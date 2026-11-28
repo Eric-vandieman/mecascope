@@ -8,7 +8,10 @@
  const messages=document.createElement('div');messages.style.cssText='max-height:400px;overflow:auto;white-space:pre-wrap;line-height:1.6';section.append(messages);
  const input=document.createElement('textarea');input.placeholder='Votre message à propos de cette recherche';input.maxLength=3000;input.rows=4;input.style.cssText='width:100%;padding:13px;border-radius:8px;background:#0f1821;color:white;border:1px solid #71502d;resize:vertical';section.append(input);
  const send=document.createElement('button');send.textContent='Envoyer mon message';send.style.marginTop='12px';section.append(send);
- const status=document.createElement('p');status.setAttribute('role','status');section.append(status);main.append(section);
+ const status=document.createElement('p');status.setAttribute('role','status');section.append(status);
+ const devisForm=document.getElementById('devis-formulaire');
+ if(devisForm&&devisForm.parentElement===main)main.insertBefore(section,devisForm);
+ else main.append(section);
  if(location.hash==='#question'){section.scrollIntoView({block:'start',behavior:'instant'});input.focus({preventScroll:true})}
  async function load(message){
   const r=await fetch('/api/unitaire'+(message===undefined?'?action=conversation&t='+encodeURIComponent(token):''),message===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'send-message',token,message})});
