@@ -1,13 +1,15 @@
 (async function(){
  const qs=new URLSearchParams(location.search),token=qs.get('t');if(!/^[a-f0-9]{64}$/i.test(token||''))return;
  const main=document.querySelector('main.mission');if(!main)return;
- const section=document.createElement('section');section.style.cssText='border-top:1px solid #6b533a;margin-top:30px;padding-top:22px';
- const h=document.createElement('h2');h.textContent='Votre conversation avec Mécascope';section.append(h);
+ const section=document.createElement('section');section.id='question';section.style.cssText='border-top:1px solid #6b533a;margin-top:30px;padding-top:22px';
+ const h=document.createElement('h2');h.textContent='Poser une question à Mécascope';section.append(h);
+ const help=document.createElement('p');help.textContent='Une question sur votre proposition ? Écrivez directement à notre équipe. Votre message sera enregistré dans la conversation de votre dossier.';section.append(help);
  const result=document.createElement('div');result.style.cssText='padding:14px;border-radius:10px;background:#15202b;margin-bottom:15px;line-height:1.7';section.append(result);
  const messages=document.createElement('div');messages.style.cssText='max-height:400px;overflow:auto;white-space:pre-wrap;line-height:1.6';section.append(messages);
  const input=document.createElement('textarea');input.placeholder='Votre message à propos de cette recherche';input.maxLength=3000;input.rows=4;input.style.cssText='width:100%;padding:13px;border-radius:8px;background:#0f1821;color:white;border:1px solid #71502d;resize:vertical';section.append(input);
  const send=document.createElement('button');send.textContent='Envoyer mon message';send.style.marginTop='12px';section.append(send);
  const status=document.createElement('p');status.setAttribute('role','status');section.append(status);main.append(section);
+ if(location.hash==='#question'){section.scrollIntoView({block:'start',behavior:'instant'});input.focus({preventScroll:true})}
  async function load(message){
   const r=await fetch('/api/unitaire'+(message===undefined?'?action=conversation&t='+encodeURIComponent(token):''),message===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'send-message',token,message})});
   const d=await r.json();if(!r.ok){if(r.status===403){input.hidden=true;send.hidden=true;result.textContent='🔒 Après paiement, connectez-vous à votre compte Mécascope confirmé (espace particulier ou espace professionnel selon votre dossier). Vos messages et le suivi y resteront accessibles.';}throw Error(d.message||'Conversation indisponible')};
