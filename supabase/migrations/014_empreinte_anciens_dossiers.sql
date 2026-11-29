@@ -4,9 +4,6 @@ create or replace function public.meca_preparer_nouveau_devis_empreinte(p_dossie
 returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 declare n integer;
 begin
- if current_user not in ('postgres','service_role') then
-   raise exception 'Accès réservé au serveur';
- end if;
  update public.meca_demandes_unitaires
  set mode_paiement='empreinte',empreinte_statut='en_attente',
      empreinte_payment_intent=null,empreinte_montant_centimes=null,
