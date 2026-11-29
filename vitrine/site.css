@@ -1068,3 +1068,14 @@ body.meca-auth-body{background:#071017 url('/fond-tarifs-client.webp') center ce
 .meca-showcase .meca-payment-trust{margin:17px auto 15px;max-width:920px}
 .meca-payment-trust-prices{margin:15px auto 24px}
 @media(max-width:620px){.meca-payment-trust{padding:15px 12px;margin:15px auto}.meca-payment-trust strong{font-size:clamp(21px,6vw,27px)}.meca-payment-trust span{font-size:12px}.meca-payment-trust small{font-size:11px}}
+
+
+/* Accueil : promesse de paiement compacte à l'emplacement de l'ancien CTA Tarifs. */
+.meca-showcase .meca-showcase-result-cta{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;min-width:0;max-width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:10px 15px!important;text-align:center;white-space:normal!important;line-height:1.2;border:1px solid #e5a65d!important;border-radius:12px;background:linear-gradient(115deg,#15191e,#3b291c,#15191e)!important;box-shadow:inset 0 1px #ffe1b84d,0 0 14px #ffa34138!important;text-decoration:none}
+.meca-showcase .meca-showcase-result-cta::before{content:"";position:absolute;inset:-2px;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 15%,#ffc27c35 35%,#fff2c270 50%,#ffc27c35 65%,transparent 85%);transform:translateX(-120%);animation:meca-result-shimmer 5s ease-in-out infinite}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-head{display:block;color:#ffd09a;font-size:clamp(13px,1.35vw,17px);font-weight:900;line-height:1.2;text-wrap:balance}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-sub{display:block;color:#f4eee7;font-size:clamp(10px,.95vw,12px);font-weight:600;line-height:1.25}
+.meca-showcase .meca-showcase-result-cta small{display:block;color:#ffce8d;font-size:10px;line-height:1.2}
+@keyframes meca-result-shimmer{0%,24%{transform:translateX(-120%)}50%,100%{transform:translateX(120%)}}
+@media(max-width:650px){.meca-showcase .meca-showcase-result-cta{padding:9px 11px!important;gap:3px}.meca-showcase .meca-showcase-result-cta .meca-result-cta-head{font-size:14px}.meca-showcase .meca-showcase-result-cta .meca-result-cta-sub{font-size:10px}.meca-showcase .meca-showcase-result-cta small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.meca-showcase .meca-showcase-result-cta::before{animation:none;opacity:.18}}
