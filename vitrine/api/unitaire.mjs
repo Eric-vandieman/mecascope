@@ -1,3 +1,5 @@
+import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
+import empreinteRelancesTask from '../lib/empreinte-relances-task.mjs';
 import {measureSms,DEFAULT_SMS} from '../lib/sms-text.mjs';
 import {createHash,createHmac} from 'node:crypto';
 const cookieName='__Host-mecascope-professional';
@@ -92,6 +94,8 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode refusée'});
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
+ if(req.method==='GET'&&extra==='empreinte-cron')return empreinteCronTask(req,res);
+ if(req.method==='GET'&&extra==='empreinte-relances')return empreinteRelancesTask(req,res);
  if(['visit','conversation','send-message'].includes(extra)){
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return res.status(503).json({message:'Stockage indisponible'});
