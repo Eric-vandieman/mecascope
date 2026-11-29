@@ -743,6 +743,12 @@ window.mecaAdminLive=async function(main,path){
    const personalLabel=document.createElement('label');personalLabel.textContent='Message au client (modifiable avant envoi)';
    const personal=document.createElement('textarea');personal.rows=11;personal.maxLength=2600;personal.style.cssText='display:block;width:100%;line-height:1.65;padding:12px';personal.placeholder='L’IA prépare automatiquement votre proposition ici. Vous pouvez tout réécrire avant de l’envoyer.';
    personalLabel.append(personal);quotePanel.append(personalLabel);
+   const livePreview=document.createElement('section');livePreview.style.cssText='margin:18px 0;border-radius:15px;overflow:hidden;border:1px solid #bd8a4d;background:#f8fafc;color:#24313f;box-shadow:0 8px 20px #0002';
+   livePreview.innerHTML='<div style="display:flex;align-items:center;gap:14px;padding:19px 22px;background:#15202b;color:white"><img src="https://xn--mcascope-b1a.fr/logo-officiel-email-20261126.jpg" width="54" height="54" alt="Logo officiel Mécascope" style="border-radius:9px;object-fit:contain"><div><strong style="font-size:23px">Mécascope</strong><div style="font-size:12px;color:#f3b36b">APERÇU DU MESSAGE CLIENT</div></div></div><div style="padding:22px"><div style="color:#a66120;font-size:12px;font-weight:800;letter-spacing:1px;margin-bottom:12px">VOTRE PROPOSITION PERSONNALISÉE</div><div data-preview-text style="white-space:pre-wrap;line-height:1.8;font-size:15px"></div></div>';
+   const previewText=livePreview.querySelector('[data-preview-text]');
+   const updateLivePreview=()=>{previewText.textContent=personal.value.trim()||'Votre proposition apparaîtra ici.'};
+   personal.addEventListener('input',updateLivePreview);updateLivePreview();
+   quotePanel.append(livePreview);
    const priceInfo=document.createElement('p');priceInfo.className='muted';quotePanel.append(priceInfo);
    const optionPreview=document.createElement('section');optionPreview.style.cssText='padding:12px 15px;border:1px solid #555;border-radius:9px;margin:12px 0';
    optionPreview.innerHTML='<h4>Formulaire que le client verra sous votre signature</h4><p>Formule proposée : 19 €, 39 €, 79 € ou 149 € selon le devis.</p><p>Options : ◯ Sans Express (0 €) &nbsp; ◯ 48 h (+20 €) &nbsp; ◯ 24 h (+50 €)</p><p>Réservation fournisseur 24 h : ◯ Oui (+10 € si confirmée) &nbsp; ◯ Non (0 €)</p><p>☐ Conditions générales acceptées</p><p><b>Validation :</b> Confirmer mon devis et autoriser l’empreinte bancaire / Refuser le devis</p><p class="muted">Aucun acompte, aucun débit immédiat. Le client voit le montant total autorisé avant de confirmer sa carte. La réservation n’est facturable que si elle est effectivement confirmée.</p>';
@@ -957,7 +963,7 @@ window.mecaAdminLive=async function(main,path){
      quoteButton.disabled=false;
      if(row.statut==='deposee'){
        if(draftDirty){proposalStatus.textContent='Formule changée : vérifiez et mettez à jour le prix et le délai dans votre texte personnalisé.'}
-       else{personal.value=defaultDraft(row,planSelect.value);proposalStatus.textContent='Brouillon mis à jour avec la formule choisie.'}
+       else{personal.value=defaultDraft(row,planSelect.value);updateLivePreview();proposalStatus.textContent='Brouillon mis à jour avec la formule choisie.'}
      }
    });
    let currentAiDossier=null;
@@ -988,7 +994,7 @@ window.mecaAdminLive=async function(main,path){
            .replace(/\s*Cordialement,[\s\S]*$/,'').trimEnd();
          const phoneLine=telephoneManquant?'\n\nPourriez-vous également me communiquer un numéro de téléphone afin de pouvoir vous joindre rapidement si un fournisseur a besoin d’une confirmation ?':'';
          const budgetLine=budgetManquant?'\n\nVous n’avez pas fixé de budget maximal pour la pièce. Toute offre fournisseur conforme, vérifiée et disponible pourra donc valider ma mission de recherche quel que soit son prix, et le solde de la prestation sera dû. Vous garderez le choix d’acheter ou non la pièce ; aucun achat ne sera effectué sans votre accord.':'';
-         personal.value=first+phoneLine+budgetLine+'\n\nVous restez libre de votre choix.\n\nCordialement,\nL’équipe Mécascope';
+         personal.value=first+phoneLine+budgetLine+'\n\nVous restez libre de votre choix.\n\nCordialement,\nL’équipe Mécascope';updateLivePreview();
        }
        aiDetails.textContent='Difficulté : '+(q.difficulte||'à préciser')+'\nPourquoi cette formule : '+(q.justification||'à vérifier')+'\nRisques / contrôles : '+(Array.isArray(q.risques)?q.risques.join(' ; '):q.risques||'à vérifier')+'\nInformations utiles : '+(Array.isArray(q.questions_client)?q.questions_client.join(' ; '):'—')+'\nPistes de recherche : '+(Array.isArray(q.pistes_recherche)?q.pistes_recherche.join(' ; '):'—');
        aiStatus.textContent='Proposition IA préparée. Vous pouvez modifier librement le message et la formule ; rien n’a été envoyé.';
