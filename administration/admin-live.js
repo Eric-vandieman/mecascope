@@ -142,10 +142,18 @@ window.mecaAdminLive=async function(main,path){
    const metrics=main.querySelector('.metrics.six');
    if(metrics){
     const rows=dossiers.filter(x=>x.type_dossier!=='professionnel');
+    let bankLoaded=false;
+    try{
+     const bank=await call({action:'dashboard_empreintes'});
+     if(!Array.isArray(bank.dossiers))throw Error('Réponse invalide');
+     const map=new Map(bank.dossiers.map(x=>[x.id,x]));
+     for(const row of rows){const b=map.get(row.id);if(b){row.mode_paiement='empreinte';row.empreinte_statut=b.empreinte_statut;row.devis_decision=b.devis_decision;row.resultat_verifie_le=b.resultat_verifie_le}}
+     bankLoaded=true;
+    }catch(e){console.warn('Suivi des empreintes indisponible',e.message)}
     const state=x=>String(x.empreinte_statut||'').toLowerCase();
     const accepted=x=>x.devis_decision==='accepte';
-    const paid=x=>x.mode_paiement==='empreinte'&&state(x)==='capturee';
-    const authorized=x=>x.mode_paiement==='empreinte'&&state(x)==='autorisee';
+    const paid=x=>bankLoaded&&x.mode_paiement==='empreinte'&&state(x)==='capturee';
+    const authorized=x=>bankLoaded&&x.mode_paiement==='empreinte'&&state(x)==='autorisee';
     const isLegacyPaid=x=>x.mode_paiement!=='empreinte'&&!!x.initial_paid_at;
     const stages=[
      {name:'Nouvelles demandes',count:rows.filter(x=>x.statut==='deposee').length,note:'Demandes reçues à traiter',href:'#/admin/demandes',color:'#f0b44c'},
@@ -159,6 +167,7 @@ window.mecaAdminLive=async function(main,path){
     const visitorCount=visitors?.querySelector('.value')?.textContent||String(d.visiteurs_jour||0);
     const visitorNote=visitors?.querySelector('.meca-single-card-desc')?.textContent||(d.visites_total||0)+' visites depuis le 25 novembre 2026';
     stages.push({name:'Visiteurs aujourd’hui',count:visitorCount,note:visitorNote,color:'#b0a8e8'});
+    if(!bankLoaded){for(const stage of stages.filter(x=>/empreinte|recherches en cours|paiements validés|devis acceptés/i.test(x.name))){stage.count='—';stage.note='Synchronisation bancaire indisponible : aucun chiffre supposé'}}
     metrics.replaceChildren();
     metrics.style.cssText+=';display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px';
     for(const item of stages){
