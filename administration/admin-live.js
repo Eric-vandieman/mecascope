@@ -9,6 +9,40 @@ window.mecaAdminLive=async function(main,path){
   const d=await call({action:'reporting'});
   const summary=main.querySelector('.meca-admin-live-status');
   if(summary)summary.textContent='Statistiques synchronisées avec la base Mécascope. Les encaissements comptés correspondent aux paiements confirmés côté serveur.';
+  if(path==='/admin'){
+   const panel=document.createElement('section');panel.className='panel';panel.style.cssText='padding:18px;margin:15px 0;border:1px solid #d9a45d;border-radius:12px';
+   const title=document.createElement('h3');title.textContent='Empreintes bancaires — dossiers et validations';
+   const status=document.createElement('p');status.textContent='Chargement des autorisations Stripe…';panel.append(title,status);
+   const host=main.querySelector('.metrics.six')||main.querySelector('.panel');host?.after(panel);
+   const bank=async payload=>{const r=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Opération refusée');return d};
+   const refresh=async()=>{
+    const data=await bank({action:'list'});panel.querySelectorAll('.meca-empreinte-row').forEach(x=>x.remove());
+    status.textContent=data.dossiers.length+' dossier(s) en mode empreinte bancaire. Les fonds ne sont pas encaissés tant que Stripe n’a pas confirmé la capture.';
+    for(const d of data.dossiers){
+     const item=document.createElement('div');item.className='meca-empreinte-row';item.style.cssText='padding:12px;margin:10px 0;border:1px solid #59636e;border-radius:9px';
+     const info=document.createElement('p');info.textContent=d.reference+' · '+d.contact+' · '+d.offre+' · '+(d.empreinte_statut||'En attente de validation bancaire')+' · '+eur(d.empreinte_montant_centimes||0)+' · Échéance : '+(d.recherche_fin_max_le?new Date(d.recherche_fin_max_le).toLocaleString('fr-FR'):'non démarrée');
+     item.append(info);
+     const button=(text,action,callback)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.margin='4px';b.onclick=async()=>{try{b.disabled=true;await callback();await refresh()}catch(e){alert(e.message)}finally{b.disabled=false}};item.append(b)};
+     if(d.empreinte_statut==='autorisee'&&!d.resultat_verifie_le)button('Valider résultat vérifié','verify',async()=>{
+      const note=prompt('Justification de la compatibilité, du stock, du prix et du budget (minimum 15 caractères) :');if(!note||note.trim().length<15){alert('Justification de 15 caractères minimum requise');return;}
+      if(!confirm('Confirmez-vous avoir vérifié la compatibilité exacte, le stock réel, le prix et le budget accepté ?'))return;
+      await bank({action:'verify',id:d.id,verificationNote:note,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true});
+     });
+     if(d.empreinte_statut==='autorisee'&&d.resultat_verifie_le)button('Capturer le paiement','capture',async()=>{
+      if(!confirm('ATTENTION : débiter réellement le client après résultat vérifié ?'))return;
+      await bank({action:'capture',id:d.id});
+     });
+     if(d.empreinte_statut==='capturee')button('Informer le client après paiement','notify',async()=>{if(confirm('Envoyer le message de réussite sans divulguer les sources fournisseurs ?'))await bank({action:'notify',id:d.id})});
+     if(['autorisee','en_attente','renouvellement_requis'].includes(d.empreinte_statut))button('Annuler empreinte','cancel',async()=>{
+      if(!confirm('Annuler l’autorisation bancaire de ce dossier ?'))return;
+      await bank({action:'cancel',id:d.id});
+     });
+     panel.append(item);
+    }
+   };
+   refresh().catch(e=>{status.textContent='Empreintes indisponibles : '+e.message});
+  }
+
   for(const [id,key] of Object.entries({'meca-single-month':'paiements_uniques_mois','meca-single-previous':'paiements_uniques_precedent','meca-single-total':'paiements_uniques_total','meca-type-targeted':'unitaire_ciblee','meca-type-deep':'unitaire_approfondie','meca-type-expert':'unitaire_expert','meca-start-payments':'paiements_initiaux','meca-success-payments':'paiements_soldes','meca-pro-priority':'abonnements_priorite','meca-pro-five':'abonnements_pro5','meca-pro-ten':'abonnements_pro10'}))set(id,d[key]??0);
   set('meca-oneoff-revenue',eur(d.ca_unitaire_centimes));
   label('Nouvelles demandes',d.nouvelles_demandes||0);label('Recherches en cours',d.recherches_en_cours||0);label('Résultats à débloquer',d.resultats_a_debloquer||0);label('Demandes urgentes',d.urgences||0);
