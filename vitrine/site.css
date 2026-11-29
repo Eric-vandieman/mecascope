@@ -1045,3 +1045,16 @@ body.meca-auth-body{background:#071017 url('/fond-tarifs-client.webp') center ce
 @media(max-width:960px){
   .meca-new-top nav.nav > a.current::after{bottom:3px!important}
 }
+
+
+/* Tarifs : options sur toute la grille et titres lisibles sur tous les écrans. */
+.meca-pricing-decor #offres .prices{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+.meca-pricing-decor #offres .prices>.price{box-sizing:border-box;min-width:0;width:100%;max-width:none}
+.meca-pricing-decor #offres .prices>.urgency{grid-column:1/-1}
+.meca-pricing-decor #offres .v15-price-heading{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 9px;height:auto;min-height:42px;max-width:100%;min-width:0;text-align:center}
+.meca-pricing-decor #offres .price .v15-price-heading h3{min-width:0;max-width:100%;white-space:normal;overflow-wrap:break-word;hyphens:auto;font-size:clamp(17px,1.65vw,22px);line-height:1.2;letter-spacing:0}
+.meca-pricing-decor #offres .meca-offer-icon{flex:0 0 auto;font-size:clamp(22px,2vw,29px);line-height:1}
+.meca-pricing-decor #offres .price .pill{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.meca-pricing-decor #offres .price p,.meca-pricing-decor #offres .price .duration{overflow-wrap:anywhere}
+@media(max-width:1100px){.meca-pricing-decor #offres .prices{grid-template-columns:repeat(2,minmax(0,1fr))}.meca-pricing-decor #offres .price .v15-price-heading h3{font-size:clamp(18px,2.5vw,22px)}}
+@media(max-width:620px){.meca-pricing-decor #offres .prices{grid-template-columns:minmax(0,1fr)}.meca-pricing-decor #offres .prices>.urgency{grid-column:1}.meca-pricing-decor #offres .price .v15-price-heading h3{font-size:clamp(19px,5vw,23px)}.meca-pricing-decor #offres .price .v15-price-heading{gap:8px}.meca-pricing-decor #offres .prices>.price{padding:17px 15px}}
