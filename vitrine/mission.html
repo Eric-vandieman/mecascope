@@ -141,7 +141,15 @@
   $('confirmation-sans-plafond').hidden=!data.budgetNonRenseigne;
   intro.hidden=!data.proposition;intro.textContent=data.proposition||'';
   offre.textContent='Référence : '+data.reference+(data.offre?' — '+data.offre:'');
-  if(data.revisionDemandee){
+  if(data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'){
+   etat.textContent='Votre empreinte bancaire est validée. Aucun montant n’a encore été prélevé. Notre recherche est en cours.';
+   conditions.textContent='Paiement uniquement si nous vérifions une offre conforme, avant communication de la source. Fin maximale : '+(data.rechercheFinMax?new Date(data.rechercheFinMax).toLocaleString('fr-FR'):'7 jours après validation bancaire')+'.';
+  }else if(data.modePaiement==='empreinte'&&data.empreinteStatut==='capturee'){
+   etat.textContent='Votre paiement a été capturé après validation du résultat. Retrouvez les prochaines étapes dans votre espace Mécascope.';
+  }else if(data.modePaiement==='empreinte'&&['annulee','expiree','renouvellement_requis'].includes(data.empreinteStatut)){
+   etat.textContent='Votre autorisation bancaire n’est plus active. Aucun nouveau prélèvement n’est autorisé sans votre accord.';
+   conditions.textContent='Contactez Mécascope si une nouvelle autorisation est nécessaire avant l’échéance initiale de recherche.';
+  }else if(data.revisionDemandee){
    etat.textContent='Votre demande de révision a été reçue. Le devis précédent est suspendu et ne peut plus être payé. Mécascope étudie vos compléments avant de vous envoyer une proposition mise à jour.';
    revisionForm.hidden=true;
    conditions.textContent='Aucun paiement à effectuer tant que le nouveau devis n’est pas disponible.';
@@ -151,9 +159,9 @@
    quote.hidden=false;conditions.textContent='Après validation de tous vos choix et acceptation, Stripe s’ouvrira automatiquement. Le travail commencera une fois le paiement confirmé et les informations nécessaires réunies.';
    showAmount();
   }else if(data.statut==='devis_envoye'&&data.decision==='accepte'){
-   etat.textContent='Vous avez accepté le devis. Réglez le montant initial et les options sélectionnées pour lancer la recherche.';
+   etat.textContent=data.modePaiement==='empreinte'?'Vous avez accepté le devis. Autorisez votre carte avec Stripe : aucun débit immédiat.':'Vous avez accepté le devis. Réglez le montant initial et les options sélectionnées pour lancer la recherche.';
    conditions.textContent='Option : '+(data.expressOption||'aucun Express')+' ; réservation : '+(data.reservationOption?'oui':'non')+'. L’option Express est incluse dans le montant initial. Les 10 € de réservation sont ajoutés seulement au solde si le fournisseur confirme effectivement la réservation.';
-   payer.dataset.stage='initial';payer.textContent='Payer '+euro(data.initial)+' avec Stripe';payer.hidden=false;
+   payer.dataset.stage='initial';payer.textContent=data.modePaiement==='empreinte'?'Valider mon empreinte bancaire de '+euro(data.empreinteMontant||data.total)+' avec Stripe':'Payer '+euro(data.initial)+' avec Stripe';payer.hidden=false;
   }else if(data.statut==='devis_envoye'&&!data.optionsPayeesAvance){
    etat.textContent='Proposition : '+euro(data.total)+' au total, dont '+euro(data.initial)+' initialement. Offre antérieure à la nouvelle présentation.';
    conditions.textContent='Les options figurent dans la proposition déjà transmise.';
