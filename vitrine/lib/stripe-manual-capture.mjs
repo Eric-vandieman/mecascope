@@ -30,10 +30,10 @@ export async function inspectAuthorization({paymentIntentId,startedAt,now=Date.n
  const captureBefore=captureExpiry({latest_charge:charge});
  return {intent,captureBefore,state:authorizationState({status:intent.status,captureBefore,startedAt,now}),deadline:commercialDeadline(startedAt)};
 }
-export async function captureAuthorization({paymentIntentId,startedAt,verifiedOffer,clientAccepted,expectedAmountCents,now=Date.now()}){
+export async function captureAuthorization({paymentIntentId,startedAt,verifiedOffer,clientAccepted,expectedAmountCents,captureAmountCents,now=Date.now()}){
  const {intent,captureBefore}=await inspectAuthorization({paymentIntentId,startedAt,now});
- if(!Number.isSafeInteger(expectedAmountCents)||intent.amount_capturable!==expectedAmountCents||intent.currency!=='eur'||!canCapture({status:intent.status,captureBefore,startedAt,verifiedOffer,clientAccepted,now}))throw Error('Capture blocked by business rules');
- return stripe('/payment_intents/'+encodeURIComponent(paymentIntentId)+'/capture',{},'POST','meca-capture-'+paymentIntentId);
+ if(!Number.isSafeInteger(expectedAmountCents)||!Number.isSafeInteger(captureAmountCents)||captureAmountCents<100||captureAmountCents>expectedAmountCents||intent.amount_capturable!==expectedAmountCents||intent.currency!=='eur'||!canCapture({status:intent.status,captureBefore,startedAt,verifiedOffer,clientAccepted,now}))throw Error('Capture blocked by business rules');
+ return stripe('/payment_intents/'+encodeURIComponent(paymentIntentId)+'/capture',{amount_to_capture:String(captureAmountCents)},'POST','meca-capture-'+paymentIntentId+'-'+captureAmountCents);
 }
 export async function cancelAuthorization({paymentIntentId}){
  const intent=await retrieveAuthorization(paymentIntentId);
