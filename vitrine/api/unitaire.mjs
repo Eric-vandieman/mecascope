@@ -128,6 +128,11 @@ export default async function handler(req,res){
  if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine refusée'});
  const b=req.body||{},action=req.method==='GET'?(req.query?.action||'status'):b.action;
  try{
+  if(action==='admin-list-empreintes'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   const dossiers=await query('meca_demandes_unitaires?mode_paiement=eq.empreinte&select=id,reference,contact,offre,statut,devis_decision,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
+   return res.status(200).json({dossiers});
+  }
   if(action==='admin-finances'){
     if(req.method!=='POST')return res.status(405).json({message:'Méthode interdite'});
     if(!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
