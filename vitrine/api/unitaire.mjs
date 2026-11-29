@@ -128,6 +128,24 @@ export default async function handler(req,res){
  if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine refusée'});
  const b=req.body||{},action=req.method==='GET'?(req.query?.action||'status'):b.action;
  try{
+  if(action==='admin-offer-renewal'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const records=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const d=records?.[0];
+   if(!d||d.mode_paiement!=='empreinte'||d.devis_decision!=='accepte'||d.empreinte_statut==='capturee'||d.resultat_verifie_le)return res.status(409).json({message:'Renouvellement non autorisé'});
+   if(!['annulee','expiree','renouvellement_requis'].includes(d.empreinte_statut))return res.status(409).json({message:'Annulez d’abord l’empreinte active avant de proposer un renouvellement'});
+   if(d.empreinte_payment_intent){
+    const {retrieveAuthorization}=await import('../lib/stripe-manual-capture.mjs');
+    const pi=await retrieveAuthorization(d.empreinte_payment_intent);
+    if(pi.status!=='canceled')return res.status(409).json({message:'Stripe ne confirme pas encore l’annulation de l’ancienne empreinte'});
+   }
+   const stamp=new Date().toISOString();
+   const updated=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&empreinte_statut=in.(annulee,expiree,renouvellement_requis)',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({empreinte_payment_intent:null,empreinte_statut:'renouvellement_requis',empreinte_annulee_le:stamp,modifie_le:stamp})});
+   if(updated?.length!==1)return res.status(409).json({message:'Dossier modifié entre-temps'});
+   await email(d.email,'Mécascope — prolonger votre recherche '+safe(d.reference),'<p>Bonjour,</p><p>Le délai de recherche de votre dossier <b>'+safe(d.reference)+'</b> est arrivé à son terme sans résultat confirmé. Aucune prestation n’a été encaissée.</p><p>Souhaitez-vous poursuivre la recherche ? Si oui, rendez-vous dans votre espace de suivi et autorisez une nouvelle empreinte bancaire. Aucun débit immédiat. Sinon, aucune démarche n’est nécessaire et la recherche est arrêtée.</p><p>Cordialement,<br>L’équipe Mécascope</p>');
+   return res.status(200).json({ok:true,message:'Ancienne autorisation annulée, prolongation proposée au client sans débit'});
+  }
   if(action==='admin-list-empreintes'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
    const dossiers=await query('meca_demandes_unitaires?mode_paiement=eq.empreinte&select=id,reference,contact,offre,statut,devis_decision,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
@@ -501,7 +519,7 @@ export default async function handler(req,res){
    params.set('customer_email',d.email);params.set('client_reference_id',d.id);
    params.set('success_url','https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token)+'&paiement=retour&etape=initial');
    params.set('cancel_url','https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token)+'&paiement=annule&etape=initial');
-   const response=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'meca-manual-checkout-'+d.id+'-v'+String(d.devis_version||1)},body:params.toString(),signal:AbortSignal.timeout(12000)});
+   const response=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'meca-manual-checkout-'+d.id+'-v'+String(d.devis_version||1)+'-'+String(d.empreinte_annulee_le||'initial')},body:params.toString(),signal:AbortSignal.timeout(12000)});
    const session=await obj(response);
    if(!response.ok||!session?.url)return res.status(503).json({message:'Empreinte momentanément indisponible'});
    return res.status(200).json({checkoutUrl:session.url,mode:'empreinte'});
