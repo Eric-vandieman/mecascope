@@ -1,11 +1,11 @@
 {
   "crons": [
     {
-      "path": "/api/empreinte-cron",
+      "path": "/api/unitaire?action=empreinte-cron",
       "schedule": "0 6 * * *"
     },
     {
-      "path": "/api/empreinte-relances",
+      "path": "/api/unitaire?action=empreinte-relances",
       "schedule": "0 7 * * *"
     }
   ]
