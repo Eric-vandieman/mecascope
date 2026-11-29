@@ -1045,7 +1045,15 @@ window.mecaAdminLive=async function(main,path){
      const fixed=planSelect.value;
      if(!plans[fixed]){proposalStatus.textContent='Choisissez une formule avant d’envoyer la proposition.';return}
      const message=buildProposal();
-     if(row.mode_paiement!=='empreinte'){proposalStatus.textContent='Ce dossier est encore en ancien mode acompte. Convertissez-le en empreinte bancaire avant d’envoyer une nouvelle proposition.';return}
+     let bankMode=row.mode_paiement==='empreinte';
+     if(!bankMode){
+      try{
+       const check=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});
+       const info=await check.json();if(!check.ok||!Array.isArray(info.dossiers))throw Error('Statut bancaire indisponible');
+       bankMode=info.dossiers.some(x=>x.id===row.id);
+      }catch(e){proposalStatus.textContent='Impossible de vérifier le mode bancaire : '+e.message+'. Envoi bloqué.';return}
+     }
+     if(!bankMode){proposalStatus.textContent='Ce dossier est encore en ancien mode acompte. Convertissez-le en empreinte bancaire avant d’envoyer une nouvelle proposition.';return}
      const negotiated=Number.isInteger(row.devis_total_personnalise_centimes)&&row.devis_total_personnalise_centimes!==null?row.devis_total_personnalise_centimes/100:plans[fixed].price;
      const requiredPrice=negotiated.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
      if(!message.includes(requiredPrice)){proposalStatus.textContent='Le message doit contenir le tarif exact enregistré : '+requiredPrice+'. Corrigez la proposition avant envoi.';return}
