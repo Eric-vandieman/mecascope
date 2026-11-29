@@ -98,10 +98,10 @@ function renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,butt
  return `<div style="background:#edf0f3;padding:26px 10px;font:16px/1.65 Arial,sans-serif;color:#25303a"><div style="max-width:620px;margin:auto;background:#fff;border-radius:18px;overflow:hidden;border:1px solid #dfe3e7"><div style="padding:26px 28px;background:#121a23;color:#fff"><table role="presentation" width="100%"><tr><td style="text-align:center"><img src="https://xn--mcascope-b1a.fr/logo-horizontal-metallic.webp" width="300" alt="Mécascope — logo officiel" style="display:block;max-width:100%;height:auto;margin:auto;object-fit:contain"></td></tr></table></div><div style="padding:26px 28px"><p style="font-size:12px;letter-spacing:1px;color:#a05c1d;font-weight:bold">DOSSIER ${safe(d.reference)}</p><h2 style="font-size:25px;line-height:1.3;margin:8px 0 18px;color:#17212c">${heading}</h2>${intro}${pieceCard}${text}${reviseCta}${questionButton}${button}<p style="font-size:13px;color:#64707b;margin-top:20px">Votre lien de dossier est personnel. Ne le partagez pas. En cas d’absence de message, pensez à vérifier vos courriers indésirables.</p></div><div style="padding:22px 28px;background:#17212c;text-align:center;color:#dfe6ec;font-size:13px"><img src="https://xn--mcascope-b1a.fr/logo-horizontal-metallic.webp" width="32" height="32" alt="" style="vertical-align:middle;margin-right:8px;border-radius:6px"><a href="https://xn--mcascope-b1a.fr/" style="color:#f0ac57;font-weight:bold;text-decoration:none">www.mécascope.fr</a><div style="margin-top:8px">L’équipe Mécascope · Votre recherche, notre mission</div></div></div></div>`;
 }
 function formatClientStudy(value){
- const source=String(value||'').replace(/\\\\n/g,'\n').replace(/\\r\\n?/g,'\n').trim();
- const paras=source.split(/\\n\\s*\\n|\\n(?=(?:Compte tenu|Nous vérifierons|VOUS NE PAYEZ|Avant de confirmer|Si le délai|Le prix de la pièce|Cordialement|L’équipe Mécascope))/i).map(x=>x.trim()).filter(Boolean);
+ const source=String(value||'').replace(/\\n/g,'\n').replace(/\r\n?/g,'\n').trim();
+ const paras=source.split(/\n\s*\n|\n(?=(?:Compte tenu|Nous vérifierons|VOUS NE PAYEZ|Avant de confirmer|Si le délai|Le prix de la pièce|Cordialement|L’équipe Mécascope))/i).map(x=>x.trim()).filter(Boolean);
  return paras.map((paragraph,index)=>{
-  let content=safe(paragraph).replace(/\\n/g,'<br>');
+  let content=safe(paragraph).replace(/\n/g,'<br>');
   content=content.replace(/(VOUS NE PAYEZ QUE SI NOUS TROUVONS VOTRE PIÈCE)/gi,'<strong style="color:#ad5d14">$1</strong>');
   content=content.replace(/(aucun acompte ni débit immédiat)/gi,'<strong>$1</strong>');
   content=content.replace(/(empreinte bancaire)/gi,'<strong>$1</strong>');
