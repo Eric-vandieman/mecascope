@@ -6,7 +6,7 @@ const webhook=read('vitrine/api/stripe-live-webhook.mjs');
 const handler=read('vitrine/api/empreinte-webhook-handler.mjs');
 const admin=read('administration/api/empreinte.mjs');
 const page=read('vitrine/mission.html');
-const cron=read('vitrine/api/empreinte-cron.mjs');
+const cron=read('vitrine/lib/empreinte-cron-task.mjs');
 const pricing=read('vitrine/tarifs.html');
 const config=JSON.parse(read('vitrine/vercel.json'));
 let checks=0;
@@ -23,6 +23,6 @@ test('Admin prevents captured cancellation',()=>assert.match(admin,/empreinte_st
 test('Client displays no immediate charge',()=>assert.match(page,/aucun débit immédiat/i));
 test('Web 19€ published in source',()=>assert.match(pricing,/Recherche Web internationale[\s\S]{0,200}19 €/));
 test('Cancellation cron protected',()=>assert.match(cron,/CRON_SECRET/));
-test('Cron configured',()=>assert.ok(config.crons.some(x=>x.path==='/api/empreinte-cron')));
-test('Reminder cron configured',()=>assert.ok(config.crons.some(x=>x.path==='/api/empreinte-relances')));
+test('Cron configured',()=>assert.ok(config.crons.some(x=>x.path==='/api/unitaire?action=empreinte-cron')));
+test('Reminder cron configured',()=>assert.ok(config.crons.some(x=>x.path==='/api/unitaire?action=empreinte-relances')));
 console.log('Static integration checks:',checks,'passed. No Stripe API or browser payment test was performed.');
