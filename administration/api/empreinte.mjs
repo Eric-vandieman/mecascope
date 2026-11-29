@@ -32,7 +32,7 @@ export default async function handler(req,res){
   if(action==='verify'){
    if(d.empreinte_statut!=='autorisee'||d.resultat_verifie_le)return res.status(409).json({message:'Autorisation non validée ou résultat déjà confirmé'});
    if(!['compatibilityVerified','stockVerified','priceVerified','withinApprovedBudget'].every(k=>b[k]===true)||String(b.verificationNote||'').trim().length<15)return res.status(400).json({message:'Justification et quatre validations obligatoires'});
-   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&empreinte_statut=eq.autorisee&resultat_verifie_le=is.null',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({resultat_verifie_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&empreinte_statut=eq.autorisee&resultat_verifie_le=is.null',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({resultat_verifie_le:new Date().toISOString(),resultat_verification_note:String(b.verificationNote).trim().slice(0,3000),modifie_le:new Date().toISOString()})});
    if(rows?.length!==1)return res.status(409).json({message:'Résultat déjà traité'});
    return res.status(200).json({ok:true});
   }
