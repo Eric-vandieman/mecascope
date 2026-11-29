@@ -55,6 +55,12 @@ if(req.body?.action==='sms_templates'){
   return res.status(response.status).json(await response.json().catch(()=>({message:'Réponse SMS indisponible'})));
  }catch{return res.status(503).json({message:'Impossible de charger ou enregistrer les modèles SMS.'})}
 }
+if(req.body?.action==='dashboard_empreintes'){
+ try{
+  const upstream=await fetch(siteApi,{method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},body:JSON.stringify({action:'admin-list-empreintes'}),signal:AbortSignal.timeout(12000)});
+  return res.status(upstream.status).json(await upstream.json().catch(()=>({message:'Réponse empreintes indisponible'})));
+ }catch{return res.status(503).json({message:'Suivi des empreintes temporairement indisponible'})}
+}
 if(req.body?.action==='finance_stripe'){
  try{
   const response=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
