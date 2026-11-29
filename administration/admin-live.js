@@ -938,7 +938,7 @@ window.mecaAdminLive=async function(main,path){
      const p=plans[q.formule];if(!planSelect.value||!plans[planSelect.value])planSelect.value=q.formule;planSelect.disabled=false;
      assessmentBody.textContent='Recommandation IA (modifiable par l’administrateur) : '+p.name+' — '+p.price+' €'
        +'\nDélai prévu : '+p.days+' jours ouvrés'
-       +'\nAcompte : '+p.initial+' € · Solde en cas de réussite : '+p.solde+' €'
+       +'\nEmpreinte bancaire : '+p.price+' € de base, sans acompte ni débit immédiat'
        +'\nDifficulté : '+(q.difficulte||'évaluation à confirmer')
        +'\nAnalyse / justification : '+(q.justification||'références et compatibilité à vérifier')
        +'\nPoints sensibles : '+(Array.isArray(q.risques)?q.risques.join(' ; '):q.risques||'à vérifier')
@@ -1041,7 +1041,8 @@ window.mecaAdminLive=async function(main,path){
      const fixed=planSelect.value;
      if(!plans[fixed]){proposalStatus.textContent='Choisissez une formule avant d’envoyer la proposition.';return}
      const message=buildProposal();
-     if(row.mode_paiement!=='empreinte'){proposalStatus.textContent='Ce dossier est encore en ancien mode acompte. Convertissez-le en empreinte bancaire avant d’envoyer une nouvelle proposition.';return}\n     const negotiated=Number.isInteger(row.devis_total_personnalise_centimes)&&row.devis_total_personnalise_centimes!==null?row.devis_total_personnalise_centimes/100:plans[fixed].price;
+     if(row.mode_paiement!=='empreinte'){proposalStatus.textContent='Ce dossier est encore en ancien mode acompte. Convertissez-le en empreinte bancaire avant d’envoyer une nouvelle proposition.';return}
+     const negotiated=Number.isInteger(row.devis_total_personnalise_centimes)&&row.devis_total_personnalise_centimes!==null?row.devis_total_personnalise_centimes/100:plans[fixed].price;
      const requiredPrice=negotiated.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
      if(!message.includes(requiredPrice)){proposalStatus.textContent='Le message doit contenir le tarif exact enregistré : '+requiredPrice+'. Corrigez la proposition avant envoi.';return}
      if(message.length<80||message.length>2800){proposalStatus.textContent='Vérifiez votre message (80 à 2 800 caractères, référence comprise).';return}
