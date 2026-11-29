@@ -49,6 +49,17 @@ export default async function handler(req,res){
    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'annulee',empreinte_annulee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
    return res.status(200).json({ok:true});
   }
+  if(action==='notify'){
+   if(d.empreinte_statut!=='capturee'||!d.empreinte_capturee_le||!d.resultat_verifie_le)return res.status(409).json({message:'Résultat non encaissé : notification interdite'});
+   if(d.solde_email_envoye_le)return res.status(200).json({ok:true,already:true});
+   const secret=process.env.RESEND_API_KEY;
+   if(!secret)return res.status(503).json({message:'Envoi e-mail indisponible'});
+   const plain='Bonjour, votre dossier Mécascope '+d.reference+' a abouti et votre paiement est confirmé. Connectez-vous à votre espace Mécascope pour poursuivre. Cordialement, l’équipe Mécascope.';
+   const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MECASCOPE_MAIL_FROM||'Mécascope <contact@xn--mcascope-b1a.fr>',to:[d.email],subject:'Votre recherche Mécascope — '+d.reference,text:plain}),signal:AbortSignal.timeout(12000)});
+   if(!sent.ok)throw Error('Envoi non confirmé');
+   await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&empreinte_statut=eq.capturee&solde_email_envoye_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({statut:'reussite',solde_email_envoye_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+   return res.status(200).json({ok:true,message:'Client informé sans divulgation de fournisseur'});
+  }
   if(action==='status'){
    const info=await inspectAuthorization({paymentIntentId:d.empreinte_payment_intent,startedAt:d.recherche_debut_le||new Date().toISOString()});
    return res.status(200).json({statut:info.state,deadline:info.deadline,captureBefore:info.captureBefore});
