@@ -958,7 +958,7 @@ window.mecaAdminLive=async function(main,path){
       'Avant de confirmer, vous pourrez choisir les options facultatives : Express 48 h (+20 €), Express 24 h (+50 €), et réservation fournisseur 24 h (+10 €, uniquement si confirmée). Le récapitulatif affiche le montant total avant votre autorisation.',
       'Si le délai expire sans résultat, nous vous demanderons si vous souhaitez prolonger la recherche ou y mettre fin. Une autorisation bancaire expirée ne sera jamais débitée et pourra nécessiter un renouvellement.',
       'Le prix de la pièce elle-même est distinct de notre prestation. Aucun achat de pièce n’est effectué sans votre accord.',
-      '', 'Cordialement,','L’équipe Mécascope'].join('\\n');
+      '', 'Cordialement,','L’équipe Mécascope'].join('\n\n');
    }
    function buildProposal(){
      const row=dossiers.find(x=>x.id===select.value);
