@@ -3,6 +3,7 @@ import {createHash,createHmac} from 'node:crypto';
 const cookieName='__Host-mecascope-professional';
 const hash=t=>createHash('sha256').update(String(t)).digest('hex');
 const offers={
+ web_mondiale:{label:'Recherche Web internationale (sans contact fournisseur)',initial:null,balance:null,deposit:0,total:19},
  ciblee:{label:'Recherche ciblée',initial:'STRIPE_PRICE_CIBLEE_INITIAL',balance:'STRIPE_PRICE_CIBLEE_SUCCESS',deposit:19,total:39},
  approfondie:{label:'Recherche approfondie',initial:'STRIPE_PRICE_APPROFONDIE_INITIAL',balance:'STRIPE_PRICE_APPROFONDIE_SUCCESS',deposit:39,total:79},
  expert:{label:'Investigation Expert',initial:'STRIPE_PRICE_EXPERT_INITIAL',balance:'STRIPE_PRICE_EXPERT_SUCCESS',deposit:69,total:149}
@@ -303,7 +304,7 @@ export default async function handler(req,res){
     if(!['deposee','devis_envoye'].includes(d.statut)||!offers[b.offre]||d.initial_paid_at||d.devis_decision==='accepte')return res.status(409).json({message:'Devis non autorisé'});
     // L'IA recommande sans jamais décider : l'administrateur choisit et confirme la formule.
     const planFige=d.qualification_ia?.formule;
-    if(!process.env[offers[b.offre].initial]||!process.env[offers[b.offre].balance])return res.status(503).json({message:'Prix Stripe de cette formule non configurés.'});
+    if(false && (!process.env[offers[b.offre].initial]||!process.env[offers[b.offre].balance]))return res.status(503).json({message:'Prix Stripe de cette formule non configurés.'});
     const advertised=d.statut==='devis_envoye'&&d.devis_total_personnalise_centimes?d.devis_total_personnalise_centimes/100:offers[b.offre].total;
     if(!proposal.includes(advertised.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €'))return res.status(409).json({message:'Le message client doit mentionner le montant exact de '+advertised+' €. Envoi bloqué.'});
     if(d.statut==='devis_envoye'&&d.devis_decision!=='en_attente')return res.status(409).json({message:'Devis déjà accepté ou refusé : aucun renvoi ou changement commercial possible.'});
@@ -354,7 +355,7 @@ export default async function handler(req,res){
     const oldDeposit=d.devis_acompte_personnalise_centimes||(offers[d.offre]?.deposit||0)*100;
     await query('meca_devis_historique?on_conflict=dossier_id,version',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({dossier_id:d.id,version:d.devis_version||1,offre:d.offre,total_centimes:oldTotal,acompte_centimes:oldDeposit,proposition_texte:d.proposition_texte})});
    }
-   const updated=(action==='admin-success'&&d.statut==='reussite')?d:await replace(d,d.statut,{statut:stage,offre:plan,jeton_hash:hash(token),...(revisionData?revisionData:action==='admin-quote'&&d.statut==='devis_envoye'?{devis_envoye_le:new Date().toISOString()}:action==='admin-quote'?{initial_price:process.env[offer.initial],solde_price:process.env[offer.balance],devis_total_personnalise_centimes:null,devis_acompte_personnalise_centimes:null,express_option:selectedExpress,reservation_option:selectedReservation,options_paiement_avance:true,devis_decision:'en_attente',proposition_texte:proposal}:{express_validee:!d.options_paiement_avance&&b.expressEligible===true,reservation_validee:b.reservationConfirmed===true&&d.reservation_option===true})},!!revisionData);
+   const updated=(action==='admin-success'&&d.statut==='reussite')?d:await replace(d,d.statut,{statut:stage,offre:plan,jeton_hash:hash(token),...(revisionData?revisionData:action==='admin-quote'&&d.statut==='devis_envoye'?{devis_envoye_le:new Date().toISOString()}:action==='admin-quote'?{mode_paiement:'empreinte',initial_price:null,solde_price:null,devis_total_personnalise_centimes:null,devis_acompte_personnalise_centimes:null,express_option:selectedExpress,reservation_option:selectedReservation,options_paiement_avance:true,devis_decision:'en_attente',proposition_texte:proposal}:{express_validee:!d.options_paiement_avance&&b.expressEligible===true,reservation_validee:b.reservationConfirmed===true&&d.reservation_option===true})},!!revisionData);
    const shownTotal=updated.devis_total_personnalise_centimes?updated.devis_total_personnalise_centimes/100:offer.total;
    const shownDeposit=updated.devis_acompte_personnalise_centimes?updated.devis_acompte_personnalise_centimes/100:offer.deposit;
    const shownBalance=shownTotal-shownDeposit;
