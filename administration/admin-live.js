@@ -9,6 +9,40 @@ window.mecaAdminLive=async function(main,path){
   const d=await call({action:'reporting'});
   const summary=main.querySelector('.meca-admin-live-status');
   if(summary)summary.textContent='Statistiques synchronisées avec la base Mécascope. Les encaissements comptés correspondent aux paiements confirmés côté serveur.';
+  if(path==='/admin'){
+   const panel=document.createElement('section');panel.className='panel';panel.style.cssText='padding:18px;margin:15px 0;border:1px solid #d9a45d;border-radius:12px';
+   const title=document.createElement('h3');title.textContent='Empreintes bancaires — dossiers et validations';
+   const status=document.createElement('p');status.textContent='Chargement des autorisations Stripe…';panel.append(title,status);
+   const host=main.querySelector('.metrics.six')||main.querySelector('.panel');host?.after(panel);
+   const bank=async payload=>{const r=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Opération refusée');return d};
+   const refresh=async()=>{
+    const data=await bank({action:'list'});panel.querySelectorAll('.meca-empreinte-row').forEach(x=>x.remove());
+    status.textContent=data.dossiers.length+' dossier(s) en mode empreinte bancaire. Les fonds ne sont pas encaissés tant que Stripe n’a pas confirmé la capture.';
+    for(const d of data.dossiers){
+     const item=document.createElement('div');item.className='meca-empreinte-row';item.style.cssText='padding:12px;margin:10px 0;border:1px solid #59636e;border-radius:9px';
+     const info=document.createElement('p');info.textContent=d.reference+' · '+d.contact+' · '+d.offre+' · '+(d.empreinte_statut||'En attente de validation bancaire')+' · '+eur(d.empreinte_montant_centimes||0)+' · Échéance : '+(d.recherche_fin_max_le?new Date(d.recherche_fin_max_le).toLocaleString('fr-FR'):'non démarrée');
+     item.append(info);
+     const button=(text,action,callback)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.margin='4px';b.onclick=async()=>{try{b.disabled=true;await callback();await refresh()}catch(e){alert(e.message)}finally{b.disabled=false}};item.append(b)};
+     if(d.empreinte_statut==='autorisee'&&!d.resultat_verifie_le)button('Valider résultat vérifié','verify',async()=>{
+      const note=prompt('Justification de la compatibilité, du stock, du prix et du budget (minimum 15 caractères) :');if(!note)return;
+      if(!confirm('Confirmez-vous avoir vérifié la compatibilité exacte, le stock réel, le prix et le budget accepté ?'))return;
+      await bank({action:'verify',id:d.id,verificationNote:note,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true});
+     });
+     if(d.empreinte_statut==='autorisee'&&d.resultat_verifie_le)button('Capturer le paiement','capture',async()=>{
+      if(!confirm('ATTENTION : débiter réellement le client après résultat vérifié ?'))return;
+      await bank({action:'capture',id:d.id});
+     });
+     if(d.empreinte_statut==='capturee')button('Informer le client après paiement','notify',async()=>{if(confirm('Envoyer le message de réussite sans divulguer les sources fournisseurs ?'))await bank({action:'notify',id:d.id})});
+     if(['autorisee','en_attente','renouvellement_requis'].includes(d.empreinte_statut))button('Annuler empreinte','cancel',async()=>{
+      if(!confirm('Annuler l’autorisation bancaire de ce dossier ?'))return;
+      await bank({action:'cancel',id:d.id});
+     });
+     panel.append(item);
+    }
+   };
+   refresh().catch(e=>{status.textContent='Empreintes indisponibles : '+e.message});
+  }
+
   for(const [id,key] of Object.entries({'meca-single-month':'paiements_uniques_mois','meca-single-previous':'paiements_uniques_precedent','meca-single-total':'paiements_uniques_total','meca-type-targeted':'unitaire_ciblee','meca-type-deep':'unitaire_approfondie','meca-type-expert':'unitaire_expert','meca-start-payments':'paiements_initiaux','meca-success-payments':'paiements_soldes','meca-pro-priority':'abonnements_priorite','meca-pro-five':'abonnements_pro5','meca-pro-ten':'abonnements_pro10'}))set(id,d[key]??0);
   set('meca-oneoff-revenue',eur(d.ca_unitaire_centimes));
   label('Nouvelles demandes',d.nouvelles_demandes||0);label('Recherches en cours',d.recherches_en_cours||0);label('Résultats à débloquer',d.resultats_a_debloquer||0);label('Demandes urgentes',d.urgences||0);
@@ -454,7 +488,7 @@ window.mecaAdminLive=async function(main,path){
      const row=dossiers.find(x=>x.id===select.value);
      if(row&&row.devis_email_resend_id)refreshDelivery(row).catch(()=>{});
    },25000);
-   const fields=[['Type de véhicule','vehicleType'],['Marque','brand'],['Modèle','model'],['Année','year'],['Motorisation','engine'],['Carburant','fuel'],['Boîte','gearbox'],['Finition','trim'],['Pièce recherchée','part'],['Référence de pièce','ref'],['VIN','vin'],['Budget maximum d’achat de la pièce','budget'],['Remarques','notes']];
+   const fields=[['Type de véhicule','vehicleType'],['Marque','brand'],['Modèle','model'],['Année','year'],['Motorisation','engine'],['Carburant','fuel'],['Boîte','gearbox'],['Finition','trim'],['Pièce recherchée','part'],['Référence de pièce','ref'],['VIN','vin'],['Budget maximum d’achat de la pièce','budget'],['Remarques','notes'],['Mode de récupération (delivery=livraison, pickup=retrait, both=les deux)','recoveryMethod'],['Origine autorisée (france/europe/world)','sourceRegion'],['Ville de retrait','pickupCity'],['Rayon de retrait en km','pickupRadiusKm']];
    function showDossier(row){
      if(!row){detail.textContent='Sélectionnez un dossier.';return}
      const lines=['DOSSIER '+(row.reference||row.id),'Statut : '+(row.statut==='refuse'?'Devis refusé — nouvelle proposition possible':row.statut||'—')+(row.statut==='devis_envoye'&&row.devis_decision==='accepte'?' (devis accepté, paiement initial attendu)':''),'Client : '+(row.contact||'—'),'E-mail : '+(row.email||'—'),'Créé le : '+(row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'),'Type : '+(row.garage_id||row.type_dossier==='professionnel'?'Professionnel — recherche à l’unité':'Particulier')];
@@ -543,11 +577,68 @@ window.mecaAdminLive=async function(main,path){
    if(path==='/admin/messages')assessmentPanel.hidden=true;
    const assessmentTitle=document.createElement('h3');assessmentTitle.textContent='Bilan IA — formule définitive du dossier';
    const assessmentBody=document.createElement('div');assessmentBody.style.cssText='white-space:pre-wrap;line-height:1.65';
-   assessmentPanel.append(assessmentTitle,assessmentBody);wrap.insertBefore(assessmentPanel,history);
+   assessmentPanel.append(assessmentTitle,assessmentBody);
+   const estimateBox=document.createElement('section');estimateBox.className='meca-estimation-prix-piece';
+   estimateBox.style.cssText='margin-top:18px;padding:15px;border:2px solid #ea5151;background:rgba(135,28,28,.14);border-radius:11px;overflow-wrap:anywhere';
+   const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔴 Prix estimé de la pièce recherchée';estimateHeader.style.cssText='margin:0 0 8px;color:#ff7272;font-size:17px';
+   const estimateText=document.createElement('div');estimateText.setAttribute('role','status');estimateText.textContent='Sélectionnez un dossier pour rechercher les prix publics de pièces comparables.';
+   estimateText.style.cssText='white-space:pre-wrap;line-height:1.6;font-size:14px';
+   const estimateSources=document.createElement('div');estimateSources.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:10px';
+   const estimateFooter=document.createElement('p');estimateFooter.className='muted';
+   estimateFooter.style.cssText='font-size:12px;line-height:1.5;margin:12px 0 4px';
+   estimateFooter.textContent='Estimation indicative basée sur des prix PUBLICS demandés, pas des ventes confirmées. Pièce seule, hors main-d’œuvre et hors prestation Mécascope. Compatibilité, état et prix réel à vérifier.';
+   const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn dark';estimateRefresh.textContent='↻ Actualiser les prix du marché';
+   estimateRefresh.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
+   estimateBox.append(estimateHeader,estimateText,estimateSources,estimateFooter,estimateRefresh);
+   assessmentPanel.append(estimateBox);wrap.insertBefore(assessmentPanel,history);
+   let activePriceRequest=null;
+   function renderPriceEstimate(estimate){
+     estimateSources.replaceChildren();
+     if(!estimate){estimateText.textContent='Recherche de prix publics en attente…';return}
+     if(estimate.statut==='estimation'){
+       const fmt=v=>Number(v).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+       estimateText.textContent='Fourchette indicative : '+fmt(estimate.min_eur)+' à '+fmt(estimate.max_eur)
+         +(estimate.nombre_comparables>=2?'\nMoyenne des annonces comparables : '+fmt(estimate.moyenne_eur)+' · Médiane : '+fmt(estimate.mediane_eur):'\nPrix repère isolé : comparaison insuffisante')
+         +'\nAnnonces comparables : '+(estimate.nombre_comparables||1)+' · Méthode : '+(estimate.methode||'indicative')
+         +'\nConfiance : +(estimate.confiance||'faible')+' · État : '+(estimate.etat||'non précisé')
+         +'\n'+(estimate.motif||'')+'\nPoints à confirmer : '+(estimate.points_attention||'Référence et disponibilité')
+         +(estimate.alertes?.length?'\n⚠️ Prix atypiques ou annonces non comparables : '+estimate.alertes.map(a=>a.prix_eur+' € ('+a.motif+')').join(' ; '):'');
+       for(const [i,src] of (estimate.sources||[]).entries()){
+         const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';
+         a.style.cssText='color:#ffc3a5;text-decoration:underline;line-height:1.45;overflow-wrap:anywhere;font-size:13px';
+         a.textContent='Source '+(i+1)+' : '+src.titre+' — '+Number(src.prix_eur).toLocaleString('fr-FR')+' € ('+[src.pays,src.type_piece,src.etat,'correspondance '+src.comparabilite,src.alerte!=='aucune'?src.alerte:''].filter(Boolean).join(' · ')+')';
+         estimateSources.append(a);
+       }
+     }else{
+       estimateText.textContent='Estimation fiable indisponible pour cette référence.\n'+(estimate.motif||'Aucun comparable public vérifié')+'\n'+(estimate.points_attention||'');
+       for(const [i,src] of (estimate.sources||[]).entries()){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='color:#ffc3a5;text-decoration:underline;font-size:13px';a.textContent='Repère non retenu '+(i+1)+' : '+src.titre+' — '+src.prix_eur+' € ('+src.comparabilite+')';estimateSources.append(a)}
+     }
+   }
+   async function estimateCurrentPrice(force=false){
+     const row=dossiers.find(x=>x.id===select.value);
+     if(!row||row.type_dossier==='professionnel'){estimateBox.hidden=true;return}
+     estimateBox.hidden=false;
+     if(activePriceRequest===row.id&&!force)return;
+     activePriceRequest=row.id;
+     const id=row.id;estimateRefresh.disabled=true;
+     if(!row.estimation_prix_piece||force)renderPriceEstimate(null);
+     else renderPriceEstimate(row.estimation_prix_piece);
+     try{
+       const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,refresh:force}),cache:'no-store'});
+       const data=await response.json().catch(()=>({}));
+       if(!response.ok)throw Error(data.message||'Recherche des prix indisponible');
+       row.estimation_prix_piece=data.estimation;
+       if(select.value===id)renderPriceEstimate(data.estimation);
+     }catch(e){
+       if(select.value===id)estimateText.textContent=(row.estimation_prix_piece?'Dernière estimation disponible. ':'')+'Recherche de prix momentanément indisponible : '+e.message;
+     }finally{if(activePriceRequest===id)activePriceRequest=null;estimateRefresh.disabled=false}
+   }
+   estimateRefresh.onclick=()=>estimateCurrentPrice(true).catch(()=>{});
+
    const conversationTitle=document.createElement('h2');conversationTitle.textContent='Conversation avec le client';wrap.insertBefore(conversationTitle,history);
    const quotePanel=document.createElement('section');quotePanel.className='panel meca-simple-proposal';quotePanel.style.cssText='margin-top:14px;border:1px solid #b07c3b;padding:18px';
    const quoteHeader=document.createElement('h3');quoteHeader.textContent='Ma proposition de recherche';quotePanel.append(quoteHeader);
-   const quoteHelp=document.createElement('p');quoteHelp.className='muted';quoteHelp.textContent='L’IA prépare un message à partir du dossier. Relisez-le, adaptez-le avec vos mots, puis envoyez. Votre client choisira lui-même les options Express 48 h (+20 €), Express 24 h (+50 €) et demande de réservation 24 h (+10 €) au moment d’accepter le devis.';quotePanel.append(quoteHelp);
+   const quoteHelp=document.createElement('p');quoteHelp.className='muted';quoteHelp.textContent='Paiement par empreinte bancaire : aucun débit à l’acceptation ; débit uniquement si une pièce conforme est trouvée et vérifiée. L’IA prépare un message à partir du dossier. Relisez-le, adaptez-le avec vos mots, puis envoyez. Votre client choisira lui-même les options Express 48 h (+20 €), Express 24 h (+50 €) et demande de réservation 24 h (+10 €) au moment d’accepter le devis.';quotePanel.append(quoteHelp);
    const planLabel=document.createElement('label');planLabel.textContent='Formule proposée';
    const planSelect=document.createElement('select');planSelect.id='meca-quote-plan';const pendingOption=document.createElement('option');pendingOption.value='';pendingOption.textContent='Analyse du dossier en cours…';planSelect.append(pendingOption);
    for(const [key,name] of [['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
@@ -757,9 +848,9 @@ window.mecaAdminLive=async function(main,path){
       '',
       ...(String(row?.telephone||'').trim()?[]:['Afin de pouvoir vous joindre rapidement si un fournisseur répond ou si une précision est nécessaire, pourriez-vous également me communiquer un numéro de téléphone ?','']),
       ...(String(d.budget??'').trim()?[]:['Vous n’avez pas fixé de budget maximal pour l’achat de la pièce. Je pourrai donc examiner les offres fournisseurs sans plafond de prix. Si je trouve une pièce compatible, réellement disponible, avec un prix fournisseur vérifié, ma mission de recherche sera considérée comme réussie, quel que soit ce prix, et le solde de la prestation sera dû selon le devis. Vous resterez libre d’acheter ou non la pièce : aucun achat ne sera effectué sans votre accord.','']),
-      'Compte tenu de ces vérifications, je vous propose la formule '+p.name+' à '+p.price+' €, avec un délai de '+p.days+' jours ouvrés après acceptation, paiement initial et réception des informations nécessaires.',
+      'Compte tenu de ces vérifications, je vous propose la formule '+p.name+' à '+p.price+' €, avec un délai de '+p.days+' jours ouvrés après acceptation, autorisation bancaire et réception des informations nécessaires.',
       '',
-      'Vous pourrez choisir sous ce message une recherche Express en 48 h (+20 €) ou en 24 h (+50 €). Cette option se règle à l’avance avec l’acompte : si le délai convenu n’est pas tenu, son supplément sera remboursé. Vous pourrez demander une réservation de la pièce pendant 24 h auprès du fournisseur (+10 €), sans la payer avec l’acompte : elle ne sera ajoutée au solde que si une réservation est effectivement confirmée par le fournisseur.',
+      'Si vous acceptez le devis, seule une empreinte bancaire correspondant au montant total accepté sera demandée : aucun montant ne sera débité au démarrage. Si nous trouvons une pièce correspondant aux caractéristiques que vous avez communiquées, avec compatibilité, disponibilité et prix vérifiés dans votre budget approuvé, le montant de la prestation sera automatiquement débité. Si nous ne trouvons pas de pièce conforme dans le délai convenu, l’empreinte sera annulée et aucun montant de recherche ne sera encaissé. Vous restez libre d’acheter ou non la pièce auprès du fournisseur. Les options Express et réservation éventuelles seront détaillées avant votre validation.',
       '',
       'Vous restez libre de votre choix.',
       '',
@@ -772,7 +863,7 @@ window.mecaAdminLive=async function(main,path){
      if(row?.statut==='devis_envoye'&&row.proposition_texte)return row.proposition_texte;
      return 'Dossier '+(row?.reference||'à sélectionner')+'\n\n'+personal.value.trim();
    }
-   function setPriceInfo(){const p=plans[planSelect.value]||plans.ciblee;priceInfo.textContent='Formule '+p.price+' € : acompte '+p.initial+' € + solde '+p.solde+' € si recherche aboutie. Options : Express 48 h (+20 €) ou 24 h (+50 €) payé avec l’acompte ; réservation 24 h (+10 €) ajoutée au solde seulement si elle est confirmée.'}
+   function setPriceInfo(){const p=plans[planSelect.value]||plans.ciblee;priceInfo.textContent='Formule '+p.price+' € : empreinte bancaire sans débit initial ; capture automatique du montant accepté uniquement après résultat conforme vérifié. En l’absence de résultat conforme : annulation de l’empreinte, aucun débit de recherche.'}
    function renderAssessment(q){
      if(!q||!plans[q.formule]){assessmentBody.textContent='Analyse IA non disponible ou en cours. Vous pouvez choisir vous-même la formule et rédiger le devis, puis confirmer son envoi.';quoteButton.disabled=!plans[planSelect.value];return}
      const p=plans[q.formule];if(!planSelect.value||!plans[planSelect.value])planSelect.value=q.formule;planSelect.disabled=false;
@@ -934,7 +1025,7 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    showDossier(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});
+    showDossier(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){

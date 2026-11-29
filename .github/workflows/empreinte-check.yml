@@ -1,0 +1,33 @@
+name: Vérifications empreinte bancaire
+on:
+  pull_request:
+    paths:
+      - 'vitrine/**'
+      - 'administration/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/empreinte-check.yml'
+  workflow_dispatch:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntaxe API et navigateur
+        run: |
+          node --check vitrine/api/unitaire.mjs
+          node --check vitrine/lib/empreinte-webhook-handler.mjs
+          node --check vitrine/lib/unitaire-webhook-handler.mjs
+          node --check vitrine/lib/empreinte-cron-task.mjs
+          node --check vitrine/lib/empreinte-relances-task.mjs
+          node --check vitrine/api/stripe-live-webhook.mjs
+          node --check vitrine/lib/stripe-manual-capture.mjs
+          node --check vitrine/lib/authorization-rules.mjs
+          node --check administration/admin-live.js
+          node --check administration/api/empreinte.mjs
+      - name: Règles de préautorisation
+        run: node vitrine/scripts/test-authorization-rules.mjs
+      - name: Cohérence des intégrations (statique)
+        run: node vitrine/scripts/test-empreinte-integration-static.mjs

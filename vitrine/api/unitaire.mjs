@@ -1,8 +1,11 @@
+import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
+import empreinteRelancesTask from '../lib/empreinte-relances-task.mjs';
 import {measureSms,DEFAULT_SMS} from '../lib/sms-text.mjs';
 import {createHash,createHmac} from 'node:crypto';
 const cookieName='__Host-mecascope-professional';
 const hash=t=>createHash('sha256').update(String(t)).digest('hex');
 const offers={
+ web_mondiale:{label:'Recherche Web internationale (sans contact fournisseur)',initial:null,balance:null,deposit:0,total:19},
  ciblee:{label:'Recherche ciblée',initial:'STRIPE_PRICE_CIBLEE_INITIAL',balance:'STRIPE_PRICE_CIBLEE_SUCCESS',deposit:19,total:39},
  approfondie:{label:'Recherche approfondie',initial:'STRIPE_PRICE_APPROFONDIE_INITIAL',balance:'STRIPE_PRICE_APPROFONDIE_SUCCESS',deposit:39,total:79},
  expert:{label:'Investigation Expert',initial:'STRIPE_PRICE_EXPERT_INITIAL',balance:'STRIPE_PRICE_EXPERT_SUCCESS',deposit:69,total:149}
@@ -32,10 +35,10 @@ async function getAdmin(req){
 function minimal(d){const offer=offers[d.offre];const negotiatedTotal=Number(d.devis_total_personnalise_centimes)||null;const negotiatedDeposit=Number(d.devis_acompte_personnalise_centimes)||null;const fullAmount=negotiatedTotal!==null?negotiatedTotal/100:offer?.total;const baseDeposit=negotiatedDeposit!==null?negotiatedDeposit/100:offer?.deposit;const expressFee=d.express_option==='24h'?50:d.express_option==='48h'?20:0;const reservationFee=d.reservation_option?10:0;
  const prepaid=d.options_paiement_avance===true;const later=(prepaid?0:(d.express_validee?expressFee:0))+(d.reservation_validee?reservationFee:0);
  const initial=offer?baseDeposit+(prepaid?expressFee:0):null;
- return {reference:d.reference,statut:d.statut,decision:d.devis_decision||'en_attente',offre:offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:d.proposition_texte||null,budgetNonRenseigne:!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
+ return {modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:d.empreinte_montant_centimes?d.empreinte_montant_centimes/100:null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,statut:d.statut,decision:d.devis_decision||'en_attente',offre:offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:d.proposition_texte||null,budgetNonRenseigne:!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
 // Après paiement initial, le suivi privé exige un compte particulier confirmé.
 async function clientAccount(req,d){
- if(!d?.initial_paid_at)return false;
+ if(!d?.initial_paid_at&&!(d?.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)))return false;
  const fromCookie=name=>{
   const raw=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1);
   if(!raw)return '';try{return decodeURIComponent(raw)}catch{return ''}
@@ -87,10 +90,43 @@ async function replace(d,status,values,revisionGuard=false){
  if(!Array.isArray(rows)||rows.length!==1)throw Error('Le dossier a changé entre-temps');
  return rows[0];
 }
+function renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button}){
+ const safeRef=safe(d.reference);
+ const part=safe(d.details?.part||'Pièce recherchée');
+ const vehicle=safe([d.details?.brand,d.details?.model,d.details?.year].filter(Boolean).join(' '));
+ const description=[d.details?.part,d.details?.model,d.details?.ref,d.details?.brand,d.details?.year,d.details?.description,d.details?.notes,d.reference,d.proposition_texte].filter(Boolean).join(' ')+' '+JSON.stringify(d.details||{});
+ const isMotoEngine=/(moto|motocyclette|rhony|stainless|st[\s-]?35|moteur)/i.test(description);
+ const photoUrl='https://cybermotorcycle.com/gallery/rhony-x/images/Rhony-x-1930c-ST35-ST50.jpg';
+ const photo=isMotoEngine?'<img src="'+photoUrl+'" width="520" alt="Illustration documentaire de moteurs Stainless ST35 et ST50 de Rhony’x, vers 1930" style="display:block;width:100%;height:auto;max-height:360px;object-fit:contain;background:#e8ebed;border-radius:9px">':'<div style="font-size:14px;color:#66717d;padding:14px 0">Illustration de la pièce indisponible.</div>';
+ const pieceCard='<div style="margin:16px 0 22px;padding:17px 20px;background:#f2f5f8;border:1px solid #dbe3e9;border-radius:12px"><div style="font-size:11px;letter-spacing:1px;color:#98612b;font-weight:bold;margin-bottom:10px">PIÈCE RECHERCHÉE</div>'+photo+'<div style="font-size:18px;font-weight:800;color:#1b2936;margin-top:12px">'+part+'</div><div style="font-size:13px;color:#65707a">'+vehicle+'</div><div style="font-size:11px;color:#74808b;margin-top:8px">'+(isMotoEngine?'Image d’illustration non contractuelle — moteurs Stainless ST35 / ST50, archive Rhony’x vers 1930. Source : CyberMotorcycle.':'Image d’illustration non contractuelle.')+'</div></div>';
+ return `<div style="background:#edf0f3;padding:26px 10px;font:16px/1.65 Arial,sans-serif;color:#25303a"><div style="max-width:620px;margin:auto;background:#fff;border-radius:18px;overflow:hidden;border:1px solid #dfe3e7"><div style="padding:26px 28px;background:#121a23;color:#fff"><table role="presentation" width="100%"><tr><td style="text-align:center"><img src="https://xn--mcascope-b1a.fr/logo-horizontal-metallic.webp" width="300" alt="Mécascope — logo officiel" style="display:block;max-width:100%;height:auto;margin:auto;object-fit:contain"></td></tr></table></div><div style="padding:26px 28px"><p style="font-size:12px;letter-spacing:1px;color:#a05c1d;font-weight:bold">DOSSIER ${safe(d.reference)}</p><h2 style="font-size:25px;line-height:1.3;margin:8px 0 18px;color:#17212c">${heading}</h2>${intro}${pieceCard}${text}${reviseCta}${questionButton}${button}<p style="font-size:13px;color:#64707b;margin-top:20px">Votre lien de dossier est personnel. Ne le partagez pas. En cas d’absence de message, pensez à vérifier vos courriers indésirables.</p></div><div style="padding:22px 28px;background:#17212c;text-align:center;color:#dfe6ec;font-size:13px"><img src="https://xn--mcascope-b1a.fr/logo-horizontal-metallic.webp" width="32" height="32" alt="" style="vertical-align:middle;margin-right:8px;border-radius:6px"><a href="https://xn--mcascope-b1a.fr/" style="color:#f0ac57;font-weight:bold;text-decoration:none">www.mécascope.fr</a><div style="margin-top:8px">L’équipe Mécascope · Votre recherche, notre mission</div></div></div></div>`;
+}
+function formatClientStudy(value){
+ const source=String(value||'').replace(/\\n/g,'\n').replace(/\r\n?/g,'\n').trim();
+ const paras=source.split(/\n\s*\n|\n(?=(?:Compte tenu|Nous vérifierons|VOUS NE PAYEZ|Avant de confirmer|Si le délai|Le prix de la pièce|Cordialement|L’équipe Mécascope))/i).map(x=>x.trim()).filter(Boolean);
+ return paras.map((paragraph,index)=>{
+  let content=safe(paragraph).replace(/\n/g,'<br>');
+  content=content.replace(/(VOUS NE PAYEZ QUE SI NOUS TROUVONS VOTRE PIÈCE)/gi,'<strong style="color:#ad5d14">$1</strong>');
+  content=content.replace(/(aucun acompte ni débit immédiat)/gi,'<strong>$1</strong>');
+  content=content.replace(/(empreinte bancaire)/gi,'<strong>$1</strong>');
+  return '<p style="margin:'+(index?'18px':'12px')+' 0 0;line-height:1.85;color:#28313c">'+content+'</p>';
+ }).join('');
+}
+function renderProposalBody({updated,action,revisionData,offer,shownTotal,shownBalance,proposal,d}){
+ const isBankProposal=updated.mode_paiement==='empreinte';
+ return ['admin-quote','admin-revise-quote'].includes(action)?
+    '<div style="padding:22px 24px;border-radius:14px;background:#f5f7f9;border:1px solid #e1e5e9"><div style="font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#a85b18;font-weight:800">Votre étude personnalisée</div><div style="line-height:1.8;margin-top:14px;color:#28313c">'+formatClientStudy(updated.proposition_texte||proposal)+'</div></div>'
+    +'<div style="margin-top:18px;padding:18px 22px;border-radius:12px;background:#fff5e9;border:1px solid #f0d2ac"><div style="font-size:13px;color:#7a4a1a;font-weight:bold">PRESTATION DE RECHERCHE</div><div style="font-size:26px;font-weight:800;color:#242a32">'+safe(offer.label)+' — '+shownTotal+' €</div><p style="margin:9px 0 0;color:#454a52">'+(isBankProposal?'Aucun acompte. Une empreinte bancaire sécurisée est demandée après votre accord. Aucun débit immédiat : le paiement de la prestation intervient uniquement après résultat conforme vérifié.':'Modalités de paiement précisées dans votre devis.')+'</p></div>'
+    +'<p style="line-height:1.7"><b>Vos options facultatives :</b> Express 48 h (+20 €), Express 24 h (+50 €), réservation fournisseur 24 h (+10 € uniquement si confirmée). Vous choisissez vos options et consultez le montant exact à autoriser dans votre espace sécurisé avant de valider.</p>'
+    +'<p style="line-height:1.7">Vous pouvez accepter, refuser ou demander une révision de votre proposition. Le prix de la pièce elle-même reste distinct de la prestation.</p>':
+    '<h2>Une source a été identifiée</h2><p>Pour votre dossier '+safe(d.reference)+', Mécascope a identifié une source conforme.</p><p>Le solde à régler est de <b>'+(shownBalance+((updated.options_paiement_avance?0:(updated.express_validee?(updated.express_option==='24h'?50:20):0))+(updated.reservation_validee?10:0)))+' €</b>.</p>';
+}
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode refusée'});
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
+ if(req.method==='GET'&&extra==='empreinte-cron')return empreinteCronTask(req,res);
+ if(req.method==='GET'&&extra==='empreinte-relances')return empreinteRelancesTask(req,res);
  if(['visit','conversation','send-message'].includes(extra)){
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return res.status(503).json({message:'Stockage indisponible'});
@@ -123,6 +159,47 @@ export default async function handler(req,res){
  if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine refusée'});
  const b=req.body||{},action=req.method==='GET'?(req.query?.action||'status'):b.action;
  try{
+  if(action==='admin-offer-renewal'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const records=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const d=records?.[0];
+   if(!d||d.mode_paiement!=='empreinte'||d.devis_decision!=='accepte'||d.empreinte_statut==='capturee'||d.resultat_verifie_le)return res.status(409).json({message:'Renouvellement non autorisé'});
+   if(!['annulee','expiree','renouvellement_requis'].includes(d.empreinte_statut))return res.status(409).json({message:'Annulez d’abord l’empreinte active avant de proposer un renouvellement'});
+   if(d.empreinte_payment_intent){
+    const {retrieveAuthorization}=await import('../lib/stripe-manual-capture.mjs');
+    const pi=await retrieveAuthorization(d.empreinte_payment_intent);
+    if(pi.status!=='canceled')return res.status(409).json({message:'Stripe ne confirme pas encore l’annulation de l’ancienne empreinte'});
+   }
+   const stamp=new Date().toISOString();
+   const updated=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&empreinte_statut=in.(annulee,expiree,renouvellement_requis)',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({empreinte_payment_intent:null,empreinte_statut:'renouvellement_requis',empreinte_annulee_le:stamp,modifie_le:stamp})});
+   if(updated?.length!==1)return res.status(409).json({message:'Dossier modifié entre-temps'});
+   await email(d.email,'Mécascope — prolonger votre recherche '+safe(d.reference),'<p>Bonjour,</p><p>Le délai de recherche de votre dossier <b>'+safe(d.reference)+'</b> est arrivé à son terme sans résultat confirmé. Aucune prestation n’a été encaissée.</p><p>Souhaitez-vous poursuivre la recherche ? Si oui, rendez-vous dans votre espace de suivi et autorisez une nouvelle empreinte bancaire. Aucun débit immédiat. Sinon, aucune démarche n’est nécessaire et la recherche est arrêtée.</p><p>Cordialement,<br>L’équipe Mécascope</p>');
+   return res.status(200).json({ok:true,message:'Ancienne autorisation annulée, prolongation proposée au client sans débit'});
+  }
+  if(action==='admin-preview-quote'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const d=rows?.[0],offer=offers[String(b.offre||'')];
+   if(!d||!offer)return res.status(404).json({message:'Dossier ou formule introuvable'});
+   const proposal=String(b.proposal||'').trim().slice(0,2800);
+   const updated={...d,mode_paiement:'empreinte',proposition_texte:proposal};
+   const shownTotal=Number.isSafeInteger(d.devis_total_personnalise_centimes)&&d.devis_total_personnalise_centimes>0?d.devis_total_personnalise_centimes/100:offer.total;
+   const text=renderProposalBody({updated,action:'admin-quote',revisionData:null,offer,shownTotal,shownBalance:0,proposal,d});
+   const heading='Votre proposition Mécascope est prête';
+   const intro='<p>Bonjour,</p><p>Nous avons étudié votre demande concernant <strong>'+safe(d.details?.part||'la pièce recherchée')+'</strong>. Vous trouverez ci-dessous les caractéristiques de la pièce concernée.</p><p>Votre proposition est prête. Vous pouvez la consulter, l’accepter ou la refuser sans engagement.</p>';
+   const link='https://xn--mcascope-b1a.fr/mission.html';
+   const button='<p style="margin:22px 0"><a href="'+link+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:14px 20px;border-radius:6px;text-decoration:none">Choisir mes options et valider le devis</a></p>';
+   const questionButton='<p style="margin:12px 0 22px"><a href="'+link+'" style="display:inline-block;background:#283b4c;color:white;font-weight:700;padding:14px 20px;border:1px solid #ed932d;border-radius:6px;text-decoration:none">Poser une question à Mécascope</a></p>';
+   const reviseCta='<p style="margin:20px 0;padding:14px;border:1px solid #b8a18c;border-radius:9px"><b>Vous disposez de nouvelles informations ?</b> Vous pourrez demander une révision depuis votre espace client.</p>';
+   return res.status(200).json({html:renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button}),note:'Aperçu du même modèle HTML que l’e-mail. Les liens définitifs sont insérés uniquement lors de l’envoi.'});
+  }
+  if(action==='admin-list-empreintes'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   const dossiers=await query('meca_demandes_unitaires?mode_paiement=eq.empreinte&select=id,reference,contact,offre,statut,devis_decision,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
+   return res.status(200).json({dossiers});
+  }
   if(action==='admin-finances'){
     if(req.method!=='POST')return res.status(405).json({message:'Méthode interdite'});
     if(!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
@@ -253,9 +330,56 @@ export default async function handler(req,res){
    }
    return res.status(200).json({ok:true,...item,source,trackingWarning});
   }
+  if(['admin-verify-result','admin-capture-empreinte','admin-cancel-empreinte'].includes(action)){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const matches=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const record=matches?.[0];
+   if(!record||record.mode_paiement!=='empreinte'||!record.empreinte_payment_intent)return res.status(409).json({message:'Empreinte inexistante'});
+   const {inspectAuthorization,captureAuthorization,cancelAuthorization}=await import('../lib/stripe-manual-capture.mjs');
+   if(action==='admin-verify-result'){
+    if(record.empreinte_statut!=='autorisee'||record.resultat_verifie_le)return res.status(409).json({message:'Résultat déjà validé ou empreinte non autorisée'});
+    const fields=['compatibilityVerified','stockVerified','priceVerified','withinApprovedBudget'];
+    if(!fields.every(k=>b[k]===true)||!String(b.verificationNote||'').trim())return res.status(400).json({message:'Compatibilité, stock, prix, budget et justification obligatoires'});
+    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_statut=eq.autorisee&resultat_verifie_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({resultat_verifie_le:new Date().toISOString(),resultat_verification_note:String(b.verificationNote).trim().slice(0,3000),modifie_le:new Date().toISOString()})});
+    return res.status(200).json({ok:true,message:'Résultat vérifié, capture possible après contrôle bancaire'});
+   }
+   if(action==='admin-capture-empreinte'){
+    if(record.devis_decision!=='accepte'||record.empreinte_statut!=='autorisee'||!record.resultat_verifie_le||!record.recherche_debut_le)return res.status(409).json({message:'Capture interdite : autorisation, devis ou résultat non validé'});
+    const pi=await captureAuthorization({paymentIntentId:record.empreinte_payment_intent,startedAt:record.recherche_debut_le,verifiedOffer:true,clientAccepted:true,expectedAmountCents:record.empreinte_montant_centimes,captureAmountCents:record.empreinte_montant_centimes-(record.reservation_option&&!record.reservation_validee?1000:0)});
+    if(pi.status!=='succeeded')return res.status(409).json({message:'Capture Stripe non confirmée'});
+    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'capturee',empreinte_capturee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+    return res.status(200).json({ok:true,message:'Capture Stripe confirmée. Vous pouvez désormais préparer la notification client sans divulguer les sources avant paiement.'});
+   }
+   if(record.empreinte_statut==='capturee')return res.status(409).json({message:'Paiement déjà capturé : annulation impossible'});
+   const pi=await cancelAuthorization({paymentIntentId:record.empreinte_payment_intent});
+   await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'annulee',empreinte_annulee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+   return res.status(200).json({ok:true,message:'Autorisation annulée auprès de Stripe'});
+  }
+  if(action==='admin-notify-empreinte'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const d=rows?.[0];
+   if(!d||d.mode_paiement!=='empreinte'||d.empreinte_statut!=='capturee'||!d.empreinte_capturee_le||!d.resultat_verifie_le)return res.status(409).json({message:'Notification interdite avant capture Stripe confirmée'});
+   if(d.solde_email_envoye_le)return res.status(200).json({ok:true,already:true});
+   await email(d.email,'Votre recherche Mécascope — '+safe(d.reference),'<p>Bonjour,</p><p>Votre dossier <b>'+safe(d.reference)+'</b> a abouti et le paiement de votre prestation est confirmé.</p><p>Connectez-vous à votre espace Mécascope pour consulter la suite de votre dossier et échanger avec notre équipe.</p><p>Cordialement,<br>L’équipe Mécascope</p>');
+   await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&empreinte_statut=eq.capturee&solde_email_envoye_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({statut:'reussite',solde_email_envoye_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+   return res.status(200).json({ok:true,message:'Client informé après capture bancaire'});
+  }
+  if(action==='admin-convert-empreinte'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const records=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const d=records?.[0];
+   if(!d||d.mode_paiement==='empreinte'||d.initial_paid_at||d.solde_paid_at||d.initial_session||d.solde_session||!['deposee','devis_envoye','refuse'].includes(d.statut)||d.devis_decision==='accepte')return res.status(409).json({message:'Ancien dossier non éligible : paiement ou devis déjà accepté'});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&mode_paiement=eq.acompte_solde&initial_paid_at=is.null&solde_paid_at=is.null&initial_session=is.null&solde_session=is.null',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({mode_paiement:'empreinte',statut:'deposee',devis_decision:'en_attente',devis_accepte_le:null,devis_envoye_le:null,proposition_texte:null,empreinte_statut:null,modifie_le:new Date().toISOString()})});
+   if(rows?.length!==1)return res.status(409).json({message:'Dossier modifié entre-temps'});
+   return res.status(200).json({ok:true,message:'Dossier préparé. Un nouveau devis doit être rédigé et accepté par le client avant toute empreinte.'});
+  }
   if(action==='admin-list'){
    if(!(await getAdmin(req)))return res.status(403).json({message:'Accès réservé à Mécascope'});
-   const rows=await query('meca_demandes_unitaires?select=id,reference,contact,email,telephone,details,offre,statut,express_option,reservation_option,express_validee,reservation_validee,initial_paid_at,solde_paid_at,cree_le&order=cree_le.desc&limit=100');
+   const rows=await query('meca_demandes_unitaires?select=id,reference,contact,email,telephone,details,offre,statut,express_option,reservation_option,express_validee,reservation_validee,initial_paid_at,solde_paid_at,mode_paiement,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,cree_le&order=cree_le.desc&limit=100');
    return res.status(200).json({dossiers:rows});
   }
   if(['admin-quote','admin-revise-quote','admin-success','admin-fail'].includes(action)){
@@ -277,7 +401,6 @@ export default async function handler(req,res){
     if(!['deposee','devis_envoye'].includes(d.statut)||!offers[b.offre]||d.initial_paid_at||d.devis_decision==='accepte')return res.status(409).json({message:'Devis non autorisé'});
     // L'IA recommande sans jamais décider : l'administrateur choisit et confirme la formule.
     const planFige=d.qualification_ia?.formule;
-    if(!process.env[offers[b.offre].initial]||!process.env[offers[b.offre].balance])return res.status(503).json({message:'Prix Stripe de cette formule non configurés.'});
     const advertised=d.statut==='devis_envoye'&&d.devis_total_personnalise_centimes?d.devis_total_personnalise_centimes/100:offers[b.offre].total;
     if(!proposal.includes(advertised.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €'))return res.status(409).json({message:'Le message client doit mentionner le montant exact de '+advertised+' €. Envoi bloqué.'});
     if(d.statut==='devis_envoye'&&d.devis_decision!=='en_attente')return res.status(409).json({message:'Devis déjà accepté ou refusé : aucun renvoi ou changement commercial possible.'});
@@ -328,21 +451,19 @@ export default async function handler(req,res){
     const oldDeposit=d.devis_acompte_personnalise_centimes||(offers[d.offre]?.deposit||0)*100;
     await query('meca_devis_historique?on_conflict=dossier_id,version',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({dossier_id:d.id,version:d.devis_version||1,offre:d.offre,total_centimes:oldTotal,acompte_centimes:oldDeposit,proposition_texte:d.proposition_texte})});
    }
-   const updated=(action==='admin-success'&&d.statut==='reussite')?d:await replace(d,d.statut,{statut:stage,offre:plan,jeton_hash:hash(token),...(revisionData?revisionData:action==='admin-quote'&&d.statut==='devis_envoye'?{devis_envoye_le:new Date().toISOString()}:action==='admin-quote'?{initial_price:process.env[offer.initial],solde_price:process.env[offer.balance],devis_total_personnalise_centimes:null,devis_acompte_personnalise_centimes:null,express_option:selectedExpress,reservation_option:selectedReservation,options_paiement_avance:true,devis_decision:'en_attente',proposition_texte:proposal}:{express_validee:!d.options_paiement_avance&&b.expressEligible===true,reservation_validee:b.reservationConfirmed===true&&d.reservation_option===true})},!!revisionData);
+   const updated=(action==='admin-success'&&d.statut==='reussite')?d:await replace(d,d.statut,{statut:stage,offre:plan,jeton_hash:hash(token),...(revisionData?revisionData:action==='admin-quote'&&d.statut==='devis_envoye'?{devis_envoye_le:new Date().toISOString()}:action==='admin-quote'?{mode_paiement:'empreinte',initial_price:null,solde_price:null,devis_total_personnalise_centimes:null,devis_acompte_personnalise_centimes:null,express_option:selectedExpress,reservation_option:selectedReservation,options_paiement_avance:true,devis_decision:'en_attente',proposition_texte:proposal}:{express_validee:!d.options_paiement_avance&&b.expressEligible===true,reservation_validee:b.reservationConfirmed===true&&d.reservation_option===true})},!!revisionData);
    const shownTotal=updated.devis_total_personnalise_centimes?updated.devis_total_personnalise_centimes/100:offer.total;
-   const shownDeposit=updated.devis_acompte_personnalise_centimes?updated.devis_acompte_personnalise_centimes/100:offer.deposit;
-   const shownBalance=shownTotal-shownDeposit;
+   const shownDeposit=updated.mode_paiement==='empreinte'?0:(updated.devis_acompte_personnalise_centimes?updated.devis_acompte_personnalise_centimes/100:offer.deposit);
+   const shownBalance=updated.mode_paiement==='empreinte'?0:shownTotal-shownDeposit;
    const link='https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token);
-   const text=['admin-quote','admin-revise-quote'].includes(action)?
-    '<p>'+(revisionData?'Voici votre nouvelle proposition, qui remplace le devis précédent':'Vous avez reçu une proposition de recherche')+' pour votre dossier <b>'+safe(d.reference)+'</b>.</p><div style="white-space:pre-line;line-height:1.65;padding:12px;border-left:3px solid #ed932d;background:#f8f8f8;color:#222">'+safe(updated.proposition_texte||proposal)+'</div><p><b>Offre : '+safe(offer.label)+' — '+shownTotal+' €</b> (acompte '+shownDeposit+' € ; solde '+shownBalance+' € uniquement en cas de résultat conforme).</p><p>Sur votre formulaire, vous pourrez sélectionner des options facultatives : recherche Express 48 h (+20 €), Express 24 h (+50 €), ou demande de réservation fournisseur (+10 €). Seule l’option Express est ajoutée à l’acompte. La demande de réservation de 10 € est facturée uniquement au solde si une réservation auprès du fournisseur a effectivement été confirmée.</p><p>'+(String(d.details?.budget??'').trim()?'':'<b>Budget de la pièce :</b> aucun montant maximal n’a été renseigné. Une offre fournisseur compatible, effectivement disponible et au prix vérifié pourra valider la mission et rendre exigible le solde de recherche, quel que soit le prix de la pièce. Vous gardez le choix de l’acheter ou non. Cette condition devra être expressément acceptée dans le formulaire.')+'</p><p>Vous pourrez accepter, refuser ou demander une révision de la formule en apportant des renseignements complémentaires, sans obligation.</p>'+(d.garage_id?'<p><b>Après paiement initial :</b> utilisez votre <b>compte professionnel Mécascope</b> pour suivre le dossier, échanger avec nous et régler le solde le cas échéant. Cette prestation est à l’unité, sans abonnement ni crédit Pro consommé.</p>':'<p><b>Après confirmation du paiement initial :</b> pour suivre votre dossier et recevoir nos messages, vous devrez créer votre compte particulier Mécascope (ou vous connecter à votre compte existant) avec cette même adresse e-mail. Nous vous inviterons à activer les notifications sur votre téléphone afin d’être informé rapidement des mises à jour, en complément des e-mails. L’autorisation des notifications reste facultative.</p>'):
-    '<h2>Une source a été identifiée</h2><p>Pour votre dossier '+safe(d.reference)+', Mécascope a identifié une source conforme.</p><p>Le solde à régler est de <b>'+(shownBalance+((updated.options_paiement_avance?0:(updated.express_validee?(updated.express_option==='24h'?50:20):0))+(updated.reservation_validee?10:0)))+' €</b>.</p>';
+   const text=renderProposalBody({updated,action,revisionData,offer,shownTotal,shownBalance,proposal,d});
    const isProposal=['admin-quote','admin-revise-quote'].includes(action);
    const heading=isProposal?(revisionData?'Votre devis Mécascope révisé est disponible':'Votre proposition Mécascope est prête'):'Votre recherche Mécascope : résultat disponible';
-   const intro=isProposal?'<p>Bonjour,</p><p>Nous avons étudié votre demande concernant le dossier <strong>'+safe(d.reference)+'</strong>. '+(revisionData?'Votre précédent devis est remplacé par cette nouvelle proposition. Le précédent lien ne permet plus de payer.':'Votre proposition est prête.')+' Vous pouvez la consulter, l’accepter ou la refuser, sans engagement.</p>':'<p>Votre dossier <strong>'+safe(d.reference)+'</strong> a été mis à jour.</p>';
+   const intro=isProposal?'<p>Bonjour,</p><p>Nous avons étudié votre demande concernant <strong>'+safe(d.details?.part||'la pièce recherchée')+'</strong>. La pièce concernée est présentée ci-dessous.</p><p>'+(revisionData?'Votre précédent devis est remplacé par cette nouvelle proposition.':'Votre proposition est prête.')+' Vous pouvez la consulter, l’accepter ou la refuser sans engagement.</p>':'<p>Votre dossier <strong>'+safe(d.reference)+'</strong> a été mis à jour.</p>';
    const button='<p style="margin:22px 0"><a href="'+safe(link)+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:14px 20px;border-radius:6px;text-decoration:none">'+(isProposal?'Choisir mes options et valider le devis':'Consulter mon dossier')+'</a></p>';
    const questionButton=isProposal?'<p style="margin:12px 0 22px"><a href="'+safe(link)+'#question" style="display:inline-block;background:#283b4c;color:#ffffff;font-weight:700;padding:14px 20px;border:1px solid #ed932d;border-radius:6px;text-decoration:none">Poser une question à Mécascope</a></p><p style="color:#52565c;font-size:14px">Une question avant de décider ? Écrivez-nous directement dans votre dossier. Notre équipe vous répondra dans votre conversation Mécascope.</p>':'';
    const reviseCta=isProposal?'<p style="margin:20px 0;padding:14px;border:1px solid #b8a18c;border-radius:9px"><b>Vous disposez de nouvelles informations ?</b><br>Vous pouvez demander une réévaluation de la formule avant de l’accepter, sans payer. <a href="'+safe(link)+'#revision" style="color:#a65b11;font-weight:bold">Demander une révision de ma formule et compléter mon dossier</a>.</p>':'';
-   const html='<div style="font:16px/1.55 Arial,sans-serif;color:#202329;max-width:580px;margin:auto"><div style="padding:14px 16px;background:#171b20;color:#ffb25c;font-weight:bold;font-size:23px"><img src="https://xn--mcascope-b1a.fr/logo-officiel-email-20261126.jpg" width="48" height="48" alt="Logo Mécascope" style="width:48px;height:48px;object-fit:contain;vertical-align:middle;margin-right:12px;border-radius:10px">Mécascope</div><h2>'+heading+'</h2>'+intro+(isProposal?'<p><strong>'+safe(offer.label)+' : '+shownTotal+' €</strong> — acompte '+shownDeposit+' €, solde '+shownBalance+' € en cas de résultat conforme.</p>':'')+'<div style="border-top:1px solid #ddd;padding-top:14px;margin-top:16px"><h3>'+ (isProposal?'Votre proposition détaillée':'Détail du dossier') +'</h3>'+text+'</div>'+reviseCta+questionButton+button+(isProposal?'<p>Vous pouvez également répondre à cet e-mail : contact@mécascope.fr.</p>':'')+'<p style="font-size:13px;color:#52565c">Ne communiquez pas ce lien personnel. Si vous ne retrouvez pas nos messages, vérifiez également les courriers indésirables.</p><p style="text-align:center;border-top:1px solid #ddd;padding-top:17px;margin-top:16px;font-size:15px"><a href="https://xn--mcascope-b1a.fr/" style="color:#a65b11;font-weight:bold;text-decoration:underline">www.mécascope.fr</a></p></div>';
+   const html=renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button});
    try{
     const resendId=await email(d.email,heading+' — '+d.reference,html,{devis:isProposal});
     if(isProposal){
@@ -372,7 +493,7 @@ export default async function handler(req,res){
    const rows=await query('meca_demandes_unitaires?id=eq.'+d.id+'&devis_page_consultee_le=is.null&statut=eq.devis_envoye',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({devis_page_consultee_le:new Date().toISOString(),devis_page_consultations:1})});
    return res.status(200).json({ok:true,recorded:Array.isArray(rows)&&rows.length===1});
   }
-  if(action==='status')return res.status(200).json({...minimal(d),accountReady:d.initial_paid_at?await clientAccount(req,d):false});
+  if(action==='status')return res.status(200).json({...minimal(d),accountReady:d.initial_paid_at||d.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)?await clientAccount(req,d):false});
   if(action==='request-revision'){
    if(req.method!=='POST')return res.status(405).json({message:'Méthode invalide'});
    if(d.statut!=='devis_envoye'||d.devis_decision!=='en_attente'||d.initial_paid_at||d.initial_session||d.revision_demandee_le)
@@ -413,6 +534,7 @@ export default async function handler(req,res){
    if(d.devis_decision!=='en_attente')return res.status(409).json({message:'Votre décision a déjà été enregistrée'});
    const express=choice==='accepter'&&['24h','48h'].includes(b.express)?b.express:null;
    const reservation=choice==='accepter'&&b.reservation===true;
+   if(d.offre==='web_mondiale'&&reservation)return res.status(400).json({message:'La recherche Web internationale exclut toute réservation fournisseur.'});
    const values=choice==='refuser'?{statut:'refuse',devis_decision:'refuse',devis_refuse_le:new Date().toISOString()}:
      {devis_decision:'accepte',devis_accepte_le:new Date().toISOString(),express_option:express,reservation_option:reservation,sans_plafond_confirme:!String(d.details?.budget??'').trim()?b.sansPlafondConfirme===true:false};
    const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&statut=eq.devis_envoye&devis_decision=eq.en_attente',{
@@ -422,6 +544,33 @@ export default async function handler(req,res){
   }
 
   if(action!=='checkout')return res.status(400).json({message:'Action inconnue'});
+  if(d.mode_paiement==='empreinte'){
+   if(b.stage!=='initial'||d.statut!=='devis_envoye'||d.devis_decision!=='accepte'||d.revision_demandee_le||d.initial_paid_at||d.solde_paid_at||d.empreinte_statut==='capturee')return res.status(409).json({message:'Empreinte indisponible pour ce dossier'});
+   if(d.empreinte_payment_intent)return res.status(409).json({message:'Une empreinte existe déjà. Consultez son statut avant de réessayer.'});
+   const total=Number.isSafeInteger(d.devis_total_personnalise_centimes)&&d.devis_total_personnalise_centimes>0?d.devis_total_personnalise_centimes:({ciblee:3900,approfondie:7900,expert:14900,web_mondiale:1900})[d.offre];
+   const extra=d.express_option==='24h'?5000:d.express_option==='48h'?2000:0;
+   const reservationHold=d.reservation_option?1000:0;
+   const amount=total+extra+reservationHold;
+   if(!Number.isSafeInteger(amount)||amount<100||amount>200000||(d.offre==='web_mondiale'&&d.reservation_option))return res.status(409).json({message:'Montant du devis incohérent'});
+   const params=new URLSearchParams();
+   params.set('mode','payment');params.set('allowed_payment_method_types[0]','card');
+   params.set('line_items[0][price_data][currency]','eur');
+   params.set('line_items[0][price_data][unit_amount]',String(amount));
+   params.set('line_items[0][price_data][product_data][name]','Mécascope — empreinte bancaire '+d.reference);
+   params.set('line_items[0][quantity]','1');
+   params.set('payment_intent_data[capture_method]','manual');
+   params.set('payment_intent_data[metadata][service]','mecascope_unitaire_empreinte');
+   params.set('payment_intent_data[metadata][dossier_id]',d.id);
+   params.set('metadata[service]','mecascope_unitaire_empreinte');
+   params.set('metadata[dossier_id]',d.id);
+   params.set('customer_email',d.email);params.set('client_reference_id',d.id);
+   params.set('success_url','https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token)+'&paiement=retour&etape=initial');
+   params.set('cancel_url','https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token)+'&paiement=annule&etape=initial');
+   const response=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'meca-manual-checkout-'+d.id+'-v'+String(d.devis_version||1)+'-'+String(d.empreinte_annulee_le||'initial')},body:params.toString(),signal:AbortSignal.timeout(12000)});
+   const session=await obj(response);
+   if(!response.ok||!session?.url)return res.status(503).json({message:'Empreinte momentanément indisponible'});
+   return res.status(200).json({checkoutUrl:session.url,mode:'empreinte'});
+  }
   const stage=b.stage,offer=offers[d.offre];
   if(!offer||!['initial','solde'].includes(stage))return res.status(400).json({message:'Paiement invalide'});
   if(stage==='solde'&&!(await clientAccount(req,d)))return res.status(403).json({message:'Connectez-vous à votre espace Mécascope confirmé, particulier ou professionnel selon le dossier, avant de régler le solde.'});

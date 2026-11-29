@@ -1045,3 +1045,60 @@ body.meca-auth-body{background:#071017 url('/fond-tarifs-client.webp') center ce
 @media(max-width:960px){
   .meca-new-top nav.nav > a.current::after{bottom:3px!important}
 }
+
+
+/* Tarifs : options sur toute la grille et titres lisibles sur tous les écrans. */
+.meca-pricing-decor #offres .prices{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+.meca-pricing-decor #offres .prices>.price{box-sizing:border-box;min-width:0;width:100%;max-width:none}
+.meca-pricing-decor #offres .prices>.urgency{grid-column:1/-1}
+.meca-pricing-decor #offres .v15-price-heading{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 9px;height:auto;min-height:42px;max-width:100%;min-width:0;text-align:center}
+.meca-pricing-decor #offres .price .v15-price-heading h3{min-width:0;max-width:100%;white-space:normal;overflow-wrap:break-word;hyphens:auto;font-size:clamp(17px,1.65vw,22px);line-height:1.2;letter-spacing:0}
+.meca-pricing-decor #offres .meca-offer-icon{flex:0 0 auto;font-size:clamp(22px,2vw,29px);line-height:1}
+.meca-pricing-decor #offres .price .pill{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.meca-pricing-decor #offres .price p,.meca-pricing-decor #offres .price .duration{overflow-wrap:anywhere}
+@media(max-width:1100px){.meca-pricing-decor #offres .prices{grid-template-columns:repeat(2,minmax(0,1fr))}.meca-pricing-decor #offres .price .v15-price-heading h3{font-size:clamp(18px,2.5vw,22px)}}
+@media(max-width:620px){.meca-pricing-decor #offres .prices{grid-template-columns:minmax(0,1fr)}.meca-pricing-decor #offres .prices>.urgency{grid-column:1}.meca-pricing-decor #offres .price .v15-price-heading h3{font-size:clamp(19px,5vw,23px)}.meca-pricing-decor #offres .price .v15-price-heading{gap:8px}.meca-pricing-decor #offres .prices>.price{padding:17px 15px}}
+
+
+/* Message de confiance : préautorisation des recherches ponctuelles. */
+.meca-payment-trust{box-sizing:border-box;width:min(100%,1000px);margin:18px auto 22px;padding:clamp(15px,2vw,23px);display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;border:1px solid #e6a45b;border-radius:15px;background:linear-gradient(120deg,rgba(13,22,28,.95),rgba(71,42,19,.93),rgba(13,22,28,.95));box-shadow:0 7px 24px #0007,inset 0 1px #ffd79b33;color:#f9f2e8}
+.meca-payment-trust strong{display:block;font-size:clamp(23px,3vw,38px);line-height:1.17;font-weight:900;color:#ffbf72;text-wrap:balance}
+.meca-payment-trust span{display:block;font-size:clamp(13px,1.4vw,16px);line-height:1.55;max-width:850px}
+.meca-payment-trust small{display:block;color:#f8d6aa;font-size:clamp(11px,1.1vw,13px);line-height:1.5}
+.meca-showcase .meca-payment-trust{margin:17px auto 15px;max-width:920px}
+.meca-payment-trust-prices{margin:15px auto 24px}
+@media(max-width:620px){.meca-payment-trust{padding:15px 12px;margin:15px auto}.meca-payment-trust strong{font-size:clamp(21px,6vw,27px)}.meca-payment-trust span{font-size:12px}.meca-payment-trust small{font-size:11px}}
+
+
+/* Accueil : promesse de paiement compacte à l'emplacement de l'ancien CTA Tarifs. */
+.meca-showcase .meca-showcase-result-cta{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;min-width:0;max-width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:10px 15px!important;text-align:center;white-space:normal!important;line-height:1.2;border:1px solid #e5a65d!important;border-radius:12px;background:linear-gradient(115deg,#15191e,#3b291c,#15191e)!important;box-shadow:inset 0 1px #ffe1b84d,0 0 14px #ffa34138!important;text-decoration:none}
+.meca-showcase .meca-showcase-result-cta::before{content:"";position:absolute;inset:-2px;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 15%,#ffc27c35 35%,#fff2c270 50%,#ffc27c35 65%,transparent 85%);transform:translateX(-120%);animation:meca-result-shimmer 5s ease-in-out infinite}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-head{display:block;color:#ffd09a;font-size:clamp(13px,1.35vw,17px);font-weight:900;line-height:1.2;text-wrap:balance}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-sub{display:block;color:#f4eee7;font-size:clamp(10px,.95vw,12px);font-weight:600;line-height:1.25}
+.meca-showcase .meca-showcase-result-cta small{display:block;color:#ffce8d;font-size:10px;line-height:1.2}
+@keyframes meca-result-shimmer{0%,24%{transform:translateX(-120%)}50%,100%{transform:translateX(120%)}}
+@media(max-width:650px){.meca-showcase .meca-showcase-result-cta{padding:9px 11px!important;gap:3px}.meca-showcase .meca-showcase-result-cta .meca-result-cta-head{font-size:14px}.meca-showcase .meca-showcase-result-cta .meca-result-cta-sub{font-size:10px}.meca-showcase .meca-showcase-result-cta small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.meca-showcase .meca-showcase-result-cta::before{animation:none;opacity:.18}}
+
+
+/* Accueil : bandeau confiance aligné sur la largeur de la rangée des six véhicules. */
+.meca-showcase .meca-showcase-actions:has(.meca-showcase-result-cta){display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
+.meca-showcase .meca-showcase-actions .meca-showcase-result-cta{flex:0 0 100%;width:100%;max-width:100%;min-height:68px;height:auto;padding:10px 19px!important;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px;text-align:left}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-head{font-size:clamp(17px,2.1vw,25px);line-height:1.2;color:#ffce92;font-weight:900}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-sub{font-size:clamp(11px,1vw,13px);line-height:1.3;color:#f4e9dd}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-button{position:relative;z-index:1;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 14px;border-radius:8px;background:linear-gradient(135deg,#ffb55b,#e88628);color:#171719;font-size:13px;font-weight:900;text-decoration:none;white-space:nowrap;box-shadow:0 2px 12px #0006}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-button:hover{filter:brightness(1.1)}
+.meca-showcase .meca-showcase-actions:has(.meca-showcase-result-cta),.meca-showcase .meca-vehicle-types{box-sizing:border-box;width:100%;max-width:100%}
+@media(max-width:650px){.meca-showcase .meca-showcase-actions .meca-showcase-result-cta{min-height:68px;padding:9px 11px!important;gap:8px}.meca-showcase .meca-showcase-result-cta .meca-result-cta-head{font-size:clamp(14px,4vw,18px)}.meca-showcase .meca-showcase-result-cta .meca-result-cta-sub{font-size:10px}.meca-showcase .meca-showcase-result-cta .meca-result-cta-button{font-size:11px;padding:7px 9px;min-height:32px}}
+@media(max-width:390px){.meca-showcase .meca-showcase-result-cta .meca-result-cta-head{font-size:13px}.meca-showcase .meca-showcase-result-cta .meca-result-cta-button{font-size:10px;padding:6px}}
+
+
+/* Bandeau résultat : contraste cuivré lumineux et titre centré dans l'espace avant le bouton. */
+.meca-showcase .meca-showcase-actions .meca-showcase-result-cta{background:linear-gradient(112deg,#102d37 0%,#145063 48%,#102d37 100%)!important;border:2px solid #67d5e6!important;box-shadow:inset 0 1px #b7f6ff65,0 0 20px #32c6de60,0 6px 18px #0008!important;gap:12px}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-copy{align-items:center;justify-content:center;text-align:center;min-width:0}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-head{color:#ffffff!important;text-shadow:0 0 12px #62ecff9c;font-weight:950}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-sub{color:#bdf3ff!important}
+.meca-showcase .meca-showcase-result-cta .meca-result-cta-button{background:linear-gradient(135deg,#ffcf76,#ff942f)!important;color:#1c2022!important;border:1px solid #ffe2a0;box-shadow:0 0 12px #ffad4280}
+.meca-showcase .meca-showcase-result-cta::before{background:linear-gradient(110deg,transparent 15%,#61d6f533 35%,#dbfbff9c 50%,#61d6f533 65%,transparent 85%)}
+@media(max-width:650px){.meca-showcase .meca-showcase-actions .meca-showcase-result-cta{gap:7px}.meca-showcase .meca-showcase-result-cta .meca-result-cta-copy{text-align:center}}

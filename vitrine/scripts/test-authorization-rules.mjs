@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {WEB_ONLY,commercialDeadline,authorizationState,canCapture,validateWebResult} from '../lib/authorization-rules.mjs';
+const startedAt='2026-11-29T10:00:00.000Z',now=Date.parse('2026-11-30T10:00:00.000Z');
+const base={status:'requires_capture',captureBefore:Math.floor(Date.parse('2026-12-04T10:00:00Z')/1000),startedAt,now};
+assert.equal(WEB_ONLY.amountCents,1900);assert.equal(WEB_ONLY.supplierContactAllowed,false);
+assert.equal(commercialDeadline(startedAt),'2026-12-06T10:00:00.000Z');
+assert.equal(authorizationState(base),'authorized');
+assert.equal(authorizationState({...base,now:Date.parse('2026-12-05T10:00:00Z')}),'reauthorization_required');
+assert.equal(authorizationState({...base,now:Date.parse('2026-12-06T10:00:00Z')}),'deadline_reached');
+assert.equal(canCapture({...base,clientAccepted:true,verifiedOffer:true}),true);
+assert.equal(canCapture({...base,clientAccepted:false,verifiedOffer:true}),false);
+assert.equal(canCapture({...base,clientAccepted:true,verifiedOffer:false}),false);
+assert.equal(validateWebResult({compatibilityVerified:true,orderableOnline:true,priceVerified:true,listingCurrent:true,withinApprovedBudget:true}),true);
+assert.equal(validateWebResult({compatibilityVerified:true,orderableOnline:false,priceVerified:true,listingCurrent:true,withinApprovedBudget:true}),false);
+console.log('Tests empreinte bancaire OK');
