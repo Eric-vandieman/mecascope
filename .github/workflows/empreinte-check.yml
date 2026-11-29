@@ -19,7 +19,8 @@ jobs:
         run: |
           node --check vitrine/api/unitaire.mjs
           node --check vitrine/api/empreinte-webhook-handler.mjs
-          node --check vitrine/api/empreinte-cron.mjs
+          node --check vitrine/lib/empreinte-cron-task.mjs
+          node --check vitrine/lib/empreinte-relances-task.mjs
           node --check vitrine/api/stripe-live-webhook.mjs
           node --check vitrine/lib/stripe-manual-capture.mjs
           node --check vitrine/lib/authorization-rules.mjs
