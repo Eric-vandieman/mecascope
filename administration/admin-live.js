@@ -419,6 +419,14 @@ window.mecaAdminLive=async function(main,path){
      item('4 · Page du devis consultée',row.devis_page_consultee_le?'✓ '+format(row.devis_page_consultee_le):'Aucune consultation enregistrée',row.devis_page_consultee_le?'#a4e9b6':'#f7cf94');
      const answer=row.revision_demandee_le?'Révision demandée · '+format(row.revision_demandee_le):row.devis_decision==='accepte'?'Devis accepté':row.devis_decision==='refuse'?'Devis refusé':row.initial_paid_at?'Acompte réglé':'Réponse en attente';
      item('5 · Réponse du client',answer,row.devis_decision==='accepte'?'#a4e9b6':'#f7cf94');
+     if(row.mode_paiement==='empreinte'){
+       const s=row.empreinte_statut||'en_attente';
+       const state={en_attente:'En attente de validation bancaire',autorisee:'✓ Empreinte bancaire autorisée',renouvellement_requis:'Autorisation expirée — nouvelle validation client requise',capturee:'✓ Paiement capturé',annulee:'Empreinte annulée',expiree:'Empreinte expirée'};
+       item('6 · Empreinte bancaire',state[s]||'Statut bancaire à vérifier',s==='autorisee'||s==='capturee'?'#a4e9b6':'#f7cf94');
+       item('7 · Début de recherche',row.recherche_debut_le?format(row.recherche_debut_le):'En attente de validation du devis et de la banque');
+       item('8 · Fin maximale (7 jours)',row.recherche_fin_max_le?format(row.recherche_fin_max_le):'Non démarrée');
+       item('9 · Résultat vérifié',row.resultat_verifie_le?format(row.resultat_verifie_le):'Non confirmé');
+     }
    }
    async function refreshDelivery(row){
      const seq=++deliveryRequest;
