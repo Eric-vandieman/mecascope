@@ -592,7 +592,7 @@ window.mecaAdminLive=async function(main,path){
    const quoteHelp=document.createElement('p');quoteHelp.className='muted';quoteHelp.textContent='L’IA prépare un message à partir du dossier. Relisez-le, adaptez-le avec vos mots, puis envoyez. Votre client choisira lui-même les options Express 48 h (+20 €), Express 24 h (+50 €) et demande de réservation 24 h (+10 €) au moment d’accepter le devis.';quotePanel.append(quoteHelp);
    const planLabel=document.createElement('label');planLabel.textContent='Formule proposée';
    const planSelect=document.createElement('select');planSelect.id='meca-quote-plan';const pendingOption=document.createElement('option');pendingOption.value='';pendingOption.textContent='Analyse du dossier en cours…';planSelect.append(pendingOption);
-   for(const [key,name] of [['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
+   for(const [key,name] of [['web_mondiale','Recherche Web internationale — 19 € · sans contact fournisseur'],['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
    planLabel.append(planSelect);quotePanel.append(planLabel);planSelect.disabled=false;
    const humanHelp=document.createElement('p');humanHelp.className='muted';humanHelp.textContent='La formule indiquée par l’IA est une suggestion : sélectionnez librement Ciblée, Approfondie ou Expert. Le prix, l’acompte et le brouillon suivront votre choix avant tout envoi.';quotePanel.append(humanHelp);
    const titleLabel=document.createElement('label');titleLabel.textContent='Civilité (ne pas deviner à partir du nom)';
@@ -628,7 +628,7 @@ window.mecaAdminLive=async function(main,path){
    revisionModeLabel.append(revisionChoice);
    const revisionOfferLabel=document.createElement('label');revisionOfferLabel.textContent='Formule Mécascope';
    const revisionOffer=document.createElement('select');revisionOffer.style.cssText='display:block;width:100%;max-width:580px;margin-top:7px;padding:10px;border-radius:7px';
-   for(const [v,label] of [['ciblee','Recherche ciblée — 39 € (acompte 19 €)'],['approfondie','Recherche approfondie — 79 € (acompte 39 €)'],['expert','Investigation Expert — 149 € (acompte 69 €)']]){
+   for(const [v,label] of [['web_mondiale','Recherche Web internationale — 19 € (empreinte bancaire)'],['ciblee','Recherche ciblée — 39 € (acompte 19 €)'],['approfondie','Recherche approfondie — 79 € (acompte 39 €)'],['expert','Investigation Expert — 149 € (acompte 69 €)']]){
      const opt=document.createElement('option');opt.value=v;opt.textContent=label;revisionOffer.append(opt)
    }
    revisionOfferLabel.append(revisionOffer);
@@ -775,7 +775,7 @@ window.mecaAdminLive=async function(main,path){
    const chatInput=document.createElement('textarea');chatInput.rows=3;chatInput.maxLength=3000;chatInput.placeholder='Une question ou un complément pour le client…';chatInput.style.cssText='width:100%;padding:12px;min-height:95px;border-radius:9px;background:#f7fafc;color:#1d2833;border:1px solid #adc3d8';
    const chatButton=document.createElement('button');chatButton.type='button';chatButton.className='btn orange';chatButton.textContent='Envoyer ma réponse au client';
    const chatStatus=document.createElement('p');chatStatus.setAttribute('role','status');chatPanel.append(chatInput,chatButton,chatStatus);wrap.append(chatPanel);
-   const plans={ciblee:{price:39,initial:19,solde:20,days:3,name:'Recherche ciblée'},approfondie:{price:79,initial:39,solde:40,days:5,name:'Recherche approfondie'},expert:{price:149,initial:69,solde:80,days:7,name:'Investigation Expert'}};
+   const plans={web_mondiale:{price:19,initial:0,solde:0,days:7,name:'Recherche Web internationale'},ciblee:{price:39,initial:19,solde:20,days:3,name:'Recherche ciblée'},approfondie:{price:79,initial:39,solde:40,days:5,name:'Recherche approfondie'},expert:{price:149,initial:69,solde:80,days:7,name:'Investigation Expert'}};
    const dossierName=row=>String(row?.contact||'').trim();
    const countryByBrand={volkswagen:'Allemagne',audi:'Allemagne',bmw:'Allemagne',mercedes:'Allemagne',opel:'Allemagne',porsche:'Allemagne',renault:'France',peugeot:'France',citroen:'France',citroën:'France',fiat:'Italie',alfa:'Italie',seat:'Espagne',skoda:'République tchèque',škoda:'République tchèque',toyota:'Japon',nissan:'Japon',honda:'Japon',volvo:'Suède',saab:'Suède',hyundai:'Corée du Sud',kia:'Corée du Sud',ford:'États-Unis',chevrolet:'États-Unis'};
    const greeting=row=>titleSelect.value
