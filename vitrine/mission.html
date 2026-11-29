@@ -155,7 +155,10 @@
    etat.textContent='Votre paiement a été capturé après validation du résultat. Retrouvez les prochaines étapes dans votre espace Mécascope.';
   }else if(data.modePaiement==='empreinte'&&['annulee','expiree','renouvellement_requis'].includes(data.empreinteStatut)){
    etat.textContent='Votre autorisation bancaire n’est plus active. Aucun nouveau prélèvement n’est autorisé sans votre accord.';
-   conditions.textContent='Contactez Mécascope si une nouvelle autorisation est nécessaire avant l’échéance initiale de recherche.';
+   conditions.textContent=data.empreinteStatut==='renouvellement_requis'?'Mécascope vous propose de prolonger la recherche. Si vous le souhaitez, vous pouvez autoriser une nouvelle empreinte bancaire, sans débit immédiat. Si vous refusez, aucune somme ne sera prélevée.':'Votre empreinte précédente est annulée ou expirée. Contactez Mécascope pour envisager une prolongation.';
+   if(data.empreinteStatut==='renouvellement_requis'){
+    payer.dataset.stage='initial';payer.textContent='Continuer la recherche : renouveler mon empreinte de '+euro(data.empreinteMontant||data.total)+' avec Stripe';payer.hidden=false;
+   }
   }else if(data.revisionDemandee){
    etat.textContent='Votre demande de révision a été reçue. Le devis précédent est suspendu et ne peut plus être payé. Mécascope étudie vos compléments avant de vous envoyer une proposition mise à jour.';
    revisionForm.hidden=true;
@@ -215,7 +218,8 @@
   catch(e){erreur.textContent=e.message}finally{accept.disabled=false;refuse.disabled=false}
  };
  payer.onclick=async()=>{
-  payer.disabled=true;erreur.textContent='Préparation du paiement sécurisé…';
+  if(current?.modePaiement==='empreinte'&&!confirm('Vous souhaitez poursuivre la recherche et autoriser une nouvelle empreinte bancaire sans débit immédiat ?'))return;
+  payer.disabled=true;erreur.textContent='Préparation de votre autorisation bancaire sécurisée…';
   try{
    const d=await api({action:'checkout',stage:payer.dataset.stage});
    const u=new URL(d.checkoutUrl);if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Lien Stripe non reconnu');
