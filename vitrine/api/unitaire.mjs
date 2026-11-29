@@ -448,6 +448,32 @@ export default async function handler(req,res){
   }
 
   if(action!=='checkout')return res.status(400).json({message:'Action inconnue'});
+  if(d.mode_paiement==='empreinte'){
+   if(b.stage!=='initial'||d.statut!=='devis_envoye'||d.devis_decision!=='accepte'||d.revision_demandee_le||d.initial_paid_at||d.solde_paid_at||d.empreinte_statut==='capturee')return res.status(409).json({message:'Empreinte indisponible pour ce dossier'});
+   if(d.empreinte_payment_intent)return res.status(409).json({message:'Une empreinte existe déjà. Consultez son statut avant de réessayer.'});
+   const total=Number.isSafeInteger(d.devis_total_personnalise_centimes)&&d.devis_total_personnalise_centimes>0?d.devis_total_personnalise_centimes:({ciblee:3900,approfondie:7900,expert:14900,web_mondiale:1900})[d.offre];
+   const extra=d.express_option==='24h'?5000:d.express_option==='48h'?2000:0;
+   const amount=total+extra;
+   if(!Number.isSafeInteger(amount)||amount<100||amount>200000||(d.offre==='web_mondiale'&&d.reservation_option))return res.status(409).json({message:'Montant du devis incohérent'});
+   const params=new URLSearchParams();
+   params.set('mode','payment');params.set('payment_method_types[0]','card');
+   params.set('line_items[0][price_data][currency]','eur');
+   params.set('line_items[0][price_data][unit_amount]',String(amount));
+   params.set('line_items[0][price_data][product_data][name]','Mécascope — empreinte bancaire '+d.reference);
+   params.set('line_items[0][quantity]','1');
+   params.set('payment_intent_data[capture_method]','manual');
+   params.set('payment_intent_data[metadata][service]','mecascope_unitaire_empreinte');
+   params.set('payment_intent_data[metadata][dossier_id]',d.id);
+   params.set('metadata[service]','mecascope_unitaire_empreinte');
+   params.set('metadata[dossier_id]',d.id);
+   params.set('customer_email',d.email);params.set('client_reference_id',d.id);
+   params.set('success_url','https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token)+'&paiement=retour&etape=initial');
+   params.set('cancel_url','https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token)+'&paiement=annule&etape=initial');
+   const response=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'meca-manual-checkout-'+d.id+'-v'+String(d.devis_version||1)},body:params.toString(),signal:AbortSignal.timeout(12000)});
+   const session=await obj(response);
+   if(!response.ok||!session?.url)return res.status(503).json({message:'Empreinte momentanément indisponible'});
+   return res.status(200).json({checkoutUrl:session.url,mode:'empreinte'});
+  }
   const stage=b.stage,offer=offers[d.offre];
   if(!offer||!['initial','solde'].includes(stage))return res.status(400).json({message:'Paiement invalide'});
   if(stage==='solde'&&!(await clientAccount(req,d)))return res.status(403).json({message:'Connectez-vous à votre espace Mécascope confirmé, particulier ou professionnel selon le dossier, avant de régler le solde.'});
