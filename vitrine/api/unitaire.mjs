@@ -478,7 +478,7 @@ export default async function handler(req,res){
    const amount=total+extra;
    if(!Number.isSafeInteger(amount)||amount<100||amount>200000||(d.offre==='web_mondiale'&&d.reservation_option))return res.status(409).json({message:'Montant du devis incohérent'});
    const params=new URLSearchParams();
-   params.set('mode','payment');params.set('payment_method_types[0]','card');
+   params.set('mode','payment');params.set('allowed_payment_method_types[0]','card');
    params.set('line_items[0][price_data][currency]','eur');
    params.set('line_items[0][price_data][unit_amount]',String(amount));
    params.set('line_items[0][price_data][product_data][name]','Mécascope — empreinte bancaire '+d.reference);
