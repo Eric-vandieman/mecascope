@@ -136,6 +136,45 @@ window.mecaAdminLive=async function(main,path){
     }
   }
 
+  // Vue métier : chaque dossier est compté dans une seule étape du parcours.
+  // Le statut d'empreinte n'est jamais assimilé à un paiement encaissé.
+  if(path==='/admin'){
+   const metrics=main.querySelector('.metrics.six');
+   if(metrics){
+    const rows=dossiers.filter(x=>x.type_dossier!=='professionnel');
+    const state=x=>String(x.empreinte_statut||'').toLowerCase();
+    const accepted=x=>x.devis_decision==='accepte';
+    const paid=x=>x.mode_paiement==='empreinte'&&state(x)==='capturee';
+    const authorized=x=>x.mode_paiement==='empreinte'&&state(x)==='autorisee';
+    const isLegacyPaid=x=>x.mode_paiement!=='empreinte'&&!!x.initial_paid_at;
+    const stages=[
+     {name:'Nouvelles demandes',count:rows.filter(x=>x.statut==='deposee').length,note:'Demandes reçues à traiter',href:'#/admin/demandes',color:'#f0b44c'},
+     {name:'Propositions envoyées',count:rows.filter(x=>x.statut==='devis_envoye'&&!accepted(x)&&x.devis_decision!=='refuse').length,note:'En attente de réponse du client',href:'#/admin/demandes?filtre=devis_en_attente',color:'#dca35e'},
+     {name:'Devis acceptés',count:rows.filter(x=>accepted(x)&&!authorized(x)&&!paid(x)&&!isLegacyPaid(x)).length,note:'Empreinte bancaire non encore validée',href:'#/admin/demandes',color:'#d4ad61'},
+     {name:'Empreintes validées',count:rows.filter(authorized).length,note:'Autorisation bancaire confirmée, aucun débit',href:'#/admin/demandes',color:'#66b5e9'},
+     {name:'Recherches en cours',count:rows.filter(x=>(authorized(x)||isLegacyPaid(x))&&!x.resultat_verifie_le&&!['annulee','cloturee','refusee'].includes(x.statut)).length,note:'Mission autorisée et active',href:'#/admin/demandes',color:'#78c9a1'},
+     {name:'Pièces trouvées · paiements validés',count:rows.filter(x=>paid(x)||(x.mode_paiement!=='empreinte'&&x.solde_paid_at)).length,note:'Paiement effectivement confirmé',href:'#/admin/demandes',color:'#64d4a1'}
+    ];
+    const visitors=metrics.querySelector('#meca-visitors-tile');
+    const visitorCount=visitors?.querySelector('.value')?.textContent||String(d.visiteurs_jour||0);
+    const visitorNote=visitors?.querySelector('.meca-single-card-desc')?.textContent||(d.visites_total||0)+' visites depuis le 25 novembre 2026';
+    stages.push({name:'Visiteurs aujourd’hui',count:visitorCount,note:visitorNote,color:'#b0a8e8'});
+    metrics.replaceChildren();
+    metrics.style.cssText+=';display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px';
+    for(const item of stages){
+     const tile=document.createElement('div');tile.className='metric';
+     tile.style.cssText='border:1px solid '+item.color+';border-radius:12px;padding:16px;min-width:0;box-sizing:border-box';
+     const content=document.createElement('div');
+     const name=document.createElement('div');name.className='label';name.textContent=item.name;
+     const value=document.createElement('div');value.className='value';value.textContent=String(item.count);
+     const note=document.createElement('small');note.textContent=item.note;note.style.cssText='display:block;line-height:1.5;margin-top:5px';
+     content.append(name,value,note);tile.append(content);
+     if(item.href){tile.style.cursor='pointer';tile.tabIndex=0;tile.setAttribute('role','button');tile.onclick=()=>{location.hash=item.href};tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tile.click()}}}
+     metrics.append(tile);
+    }
+   }
+  }
+
   if(path==='/admin/demandes'){
    const requested=new URLSearchParams(location.hash.split('?')[1]||'');
    const id=requested.get('dossier');
