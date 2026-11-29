@@ -280,9 +280,19 @@ export default async function handler(req,res){
    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'annulee',empreinte_annulee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
    return res.status(200).json({ok:true,message:'Autorisation annulée auprès de Stripe'});
   }
+  if(action==='admin-convert-empreinte'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const records=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const d=records?.[0];
+   if(!d||d.mode_paiement==='empreinte'||d.initial_paid_at||d.solde_paid_at||d.initial_session||d.solde_session||!['deposee','devis_envoye','refuse'].includes(d.statut)||d.devis_decision==='accepte')return res.status(409).json({message:'Ancien dossier non éligible : paiement ou devis déjà accepté'});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&mode_paiement=eq.acompte_solde&initial_paid_at=is.null&solde_paid_at=is.null&initial_session=is.null&solde_session=is.null',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({mode_paiement:'empreinte',statut:'deposee',devis_decision:'en_attente',devis_accepte_le:null,devis_envoye_le:null,proposition_texte:null,empreinte_statut:null,modifie_le:new Date().toISOString()})});
+   if(rows?.length!==1)return res.status(409).json({message:'Dossier modifié entre-temps'});
+   return res.status(200).json({ok:true,message:'Dossier préparé. Un nouveau devis doit être rédigé et accepté par le client avant toute empreinte.'});
+  }
   if(action==='admin-list'){
    if(!(await getAdmin(req)))return res.status(403).json({message:'Accès réservé à Mécascope'});
-   const rows=await query('meca_demandes_unitaires?select=id,reference,contact,email,telephone,details,offre,statut,express_option,reservation_option,express_validee,reservation_validee,initial_paid_at,solde_paid_at,cree_le&order=cree_le.desc&limit=100');
+   const rows=await query('meca_demandes_unitaires?select=id,reference,contact,email,telephone,details,offre,statut,express_option,reservation_option,express_validee,reservation_validee,initial_paid_at,solde_paid_at,mode_paiement,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,cree_le&order=cree_le.desc&limit=100');
    return res.status(200).json({dossiers:rows});
   }
   if(['admin-quote','admin-revise-quote','admin-success','admin-fail'].includes(action)){
@@ -439,6 +449,7 @@ export default async function handler(req,res){
    if(d.devis_decision!=='en_attente')return res.status(409).json({message:'Votre décision a déjà été enregistrée'});
    const express=choice==='accepter'&&['24h','48h'].includes(b.express)?b.express:null;
    const reservation=choice==='accepter'&&b.reservation===true;
+   if(d.offre==='web_mondiale'&&reservation)return res.status(400).json({message:'La recherche Web internationale exclut toute réservation fournisseur.'});
    const values=choice==='refuser'?{statut:'refuse',devis_decision:'refuse',devis_refuse_le:new Date().toISOString()}:
      {devis_decision:'accepte',devis_accepte_le:new Date().toISOString(),express_option:express,reservation_option:reservation,sans_plafond_confirme:!String(d.details?.budget??'').trim()?b.sansPlafondConfirme===true:false};
    const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&statut=eq.devis_envoye&devis_decision=eq.en_attente',{
