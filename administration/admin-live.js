@@ -937,9 +937,9 @@ window.mecaAdminLive=async function(main,path){
    const dossierName=row=>String(row?.contact||'').trim();
    const countryByBrand={volkswagen:'Allemagne',audi:'Allemagne',bmw:'Allemagne',mercedes:'Allemagne',opel:'Allemagne',porsche:'Allemagne',renault:'France',peugeot:'France',citroen:'France',citroën:'France',fiat:'Italie',alfa:'Italie',seat:'Espagne',skoda:'République tchèque',škoda:'République tchèque',toyota:'Japon',nissan:'Japon',honda:'Japon',volvo:'Suède',saab:'Suède',hyundai:'Corée du Sud',kia:'Corée du Sud',ford:'États-Unis',chevrolet:'États-Unis'};
    const guessTitle=row=>{
-     const name=String(dossierName(row)||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
-     if(/\\b(jean[ -]?luc|jean|pierre|paul|michel|philippe|alain|luc|marc|andre|jacques|francois|patrick|eric|thierry|bernard|christophe|nicolas|laurent|daniel)\\b/.test(name))return 'Monsieur';
-     if(/\\b(marie|sophie|isabelle|nathalie|anne|julie|claire|christine|celine|sandrine|valerie|veronique|laurence|caroline|aurelie)\\b/.test(name))return 'Madame';
+     const name=String(dossierName(row)||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+     if(/\b(jean[ -]?luc|jean|pierre|paul|michel|philippe|alain|luc|marc|andre|jacques|francois|patrick|eric|thierry|bernard|christophe|nicolas|laurent|daniel)\b/.test(name))return 'Monsieur';
+     if(/\b(marie|sophie|isabelle|nathalie|anne|julie|claire|christine|celine|sandrine|valerie|veronique|laurence|caroline|aurelie)\b/.test(name))return 'Madame';
      return '';
    };
    const greeting=row=>titleSelect.value
