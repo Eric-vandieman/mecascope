@@ -453,14 +453,6 @@ window.mecaAdminLive=async function(main,path){
      item('4 · Page du devis consultée',row.devis_page_consultee_le?'✓ '+format(row.devis_page_consultee_le):'Aucune consultation enregistrée',row.devis_page_consultee_le?'#a4e9b6':'#f7cf94');
      const answer=row.revision_demandee_le?'Révision demandée · '+format(row.revision_demandee_le):row.devis_decision==='accepte'?'Devis accepté':row.devis_decision==='refuse'?'Devis refusé':row.initial_paid_at?'Acompte réglé':'Réponse en attente';
      item('5 · Réponse du client',answer,row.devis_decision==='accepte'?'#a4e9b6':'#f7cf94');
-     if(row.mode_paiement==='empreinte'){
-       const s=row.empreinte_statut||'en_attente';
-       const state={en_attente:'En attente de validation bancaire',autorisee:'✓ Empreinte bancaire autorisée',renouvellement_requis:'Autorisation expirée — nouvelle validation client requise',capturee:'✓ Paiement capturé',annulee:'Empreinte annulée',expiree:'Empreinte expirée'};
-       item('6 · Empreinte bancaire',state[s]||'Statut bancaire à vérifier',s==='autorisee'||s==='capturee'?'#a4e9b6':'#f7cf94');
-       item('7 · Début de recherche',row.recherche_debut_le?format(row.recherche_debut_le):'En attente de validation du devis et de la banque');
-       item('8 · Fin maximale (7 jours)',row.recherche_fin_max_le?format(row.recherche_fin_max_le):'Non démarrée');
-       item('9 · Résultat vérifié',row.resultat_verifie_le?format(row.resultat_verifie_le):'Non confirmé');
-     }
    }
    async function refreshDelivery(row){
      const seq=++deliveryRequest;
@@ -496,7 +488,7 @@ window.mecaAdminLive=async function(main,path){
      const row=dossiers.find(x=>x.id===select.value);
      if(row&&row.devis_email_resend_id)refreshDelivery(row).catch(()=>{});
    },25000);
-   const fields=[['Type de véhicule','vehicleType'],['Marque','brand'],['Modèle','model'],['Année','year'],['Motorisation','engine'],['Carburant','fuel'],['Boîte','gearbox'],['Finition','trim'],['Pièce recherchée','part'],['Référence de pièce','ref'],['VIN','vin'],['Budget maximum d’achat de la pièce','budget'],['Remarques','notes']];
+   const fields=[['Type de véhicule','vehicleType'],['Marque','brand'],['Modèle','model'],['Année','year'],['Motorisation','engine'],['Carburant','fuel'],['Boîte','gearbox'],['Finition','trim'],['Pièce recherchée','part'],['Référence de pièce','ref'],['VIN','vin'],['Budget maximum d’achat de la pièce','budget'],['Remarques','notes'],['Mode de récupération (delivery=livraison, pickup=retrait, both=les deux)','recoveryMethod'],['Origine autorisée (france/europe/world)','sourceRegion'],['Ville de retrait','pickupCity'],['Rayon de retrait en km','pickupRadiusKm']];
    function showDossier(row){
      if(!row){detail.textContent='Sélectionnez un dossier.';return}
      const lines=['DOSSIER '+(row.reference||row.id),'Statut : '+(row.statut==='refuse'?'Devis refusé — nouvelle proposition possible':row.statut||'—')+(row.statut==='devis_envoye'&&row.devis_decision==='accepte'?' (devis accepté, paiement initial attendu)':''),'Client : '+(row.contact||'—'),'E-mail : '+(row.email||'—'),'Créé le : '+(row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'),'Type : '+(row.garage_id||row.type_dossier==='professionnel'?'Professionnel — recherche à l’unité':'Particulier')];
@@ -585,14 +577,71 @@ window.mecaAdminLive=async function(main,path){
    if(path==='/admin/messages')assessmentPanel.hidden=true;
    const assessmentTitle=document.createElement('h3');assessmentTitle.textContent='Bilan IA — formule définitive du dossier';
    const assessmentBody=document.createElement('div');assessmentBody.style.cssText='white-space:pre-wrap;line-height:1.65';
-   assessmentPanel.append(assessmentTitle,assessmentBody);wrap.insertBefore(assessmentPanel,history);
+   assessmentPanel.append(assessmentTitle,assessmentBody);
+   const estimateBox=document.createElement('section');estimateBox.className='meca-estimation-prix-piece';
+   estimateBox.style.cssText='margin-top:18px;padding:15px;border:2px solid #ea5151;background:rgba(135,28,28,.14);border-radius:11px;overflow-wrap:anywhere';
+   const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔴 Prix estimé de la pièce recherchée';estimateHeader.style.cssText='margin:0 0 8px;color:#ff7272;font-size:17px';
+   const estimateText=document.createElement('div');estimateText.setAttribute('role','status');estimateText.textContent='Sélectionnez un dossier pour rechercher les prix publics de pièces comparables.';
+   estimateText.style.cssText='white-space:pre-wrap;line-height:1.6;font-size:14px';
+   const estimateSources=document.createElement('div');estimateSources.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:10px';
+   const estimateFooter=document.createElement('p');estimateFooter.className='muted';
+   estimateFooter.style.cssText='font-size:12px;line-height:1.5;margin:12px 0 4px';
+   estimateFooter.textContent='Estimation indicative basée sur des prix PUBLICS demandés, pas des ventes confirmées. Pièce seule, hors main-d’œuvre et hors prestation Mécascope. Compatibilité, état et prix réel à vérifier.';
+   const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn dark';estimateRefresh.textContent='↻ Actualiser les prix du marché';
+   estimateRefresh.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
+   estimateBox.append(estimateHeader,estimateText,estimateSources,estimateFooter,estimateRefresh);
+   assessmentPanel.append(estimateBox);wrap.insertBefore(assessmentPanel,history);
+   let activePriceRequest=null;
+   function renderPriceEstimate(estimate){
+     estimateSources.replaceChildren();
+     if(!estimate){estimateText.textContent='Recherche de prix publics en attente…';return}
+     if(estimate.statut==='estimation'){
+       const fmt=v=>Number(v).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+       estimateText.textContent='Fourchette indicative : '+fmt(estimate.min_eur)+' à '+fmt(estimate.max_eur)
+         +(estimate.nombre_comparables>=2?'\nMoyenne des annonces comparables : '+fmt(estimate.moyenne_eur)+' · Médiane : '+fmt(estimate.mediane_eur):'\nPrix repère isolé : comparaison insuffisante')
+         +'\nAnnonces comparables : '+(estimate.nombre_comparables||1)+' · Méthode : '+(estimate.methode||'indicative')
+         +'\nConfiance : +(estimate.confiance||'faible')+' · État : '+(estimate.etat||'non précisé')
+         +'\n'+(estimate.motif||'')+'\nPoints à confirmer : '+(estimate.points_attention||'Référence et disponibilité')
+         +(estimate.alertes?.length?'\n⚠️ Prix atypiques ou annonces non comparables : '+estimate.alertes.map(a=>a.prix_eur+' € ('+a.motif+')').join(' ; '):'');
+       for(const [i,src] of (estimate.sources||[]).entries()){
+         const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';
+         a.style.cssText='color:#ffc3a5;text-decoration:underline;line-height:1.45;overflow-wrap:anywhere;font-size:13px';
+         a.textContent='Source '+(i+1)+' : '+src.titre+' — '+Number(src.prix_eur).toLocaleString('fr-FR')+' € ('+[src.pays,src.type_piece,src.etat,'correspondance '+src.comparabilite,src.alerte!=='aucune'?src.alerte:''].filter(Boolean).join(' · ')+')';
+         estimateSources.append(a);
+       }
+     }else{
+       estimateText.textContent='Estimation fiable indisponible pour cette référence.\n'+(estimate.motif||'Aucun comparable public vérifié')+'\n'+(estimate.points_attention||'');
+       for(const [i,src] of (estimate.sources||[]).entries()){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='color:#ffc3a5;text-decoration:underline;font-size:13px';a.textContent='Repère non retenu '+(i+1)+' : '+src.titre+' — '+src.prix_eur+' € ('+src.comparabilite+')';estimateSources.append(a)}
+     }
+   }
+   async function estimateCurrentPrice(force=false){
+     const row=dossiers.find(x=>x.id===select.value);
+     if(!row||row.type_dossier==='professionnel'){estimateBox.hidden=true;return}
+     estimateBox.hidden=false;
+     if(activePriceRequest===row.id&&!force)return;
+     activePriceRequest=row.id;
+     const id=row.id;estimateRefresh.disabled=true;
+     if(!row.estimation_prix_piece||force)renderPriceEstimate(null);
+     else renderPriceEstimate(row.estimation_prix_piece);
+     try{
+       const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,refresh:force}),cache:'no-store'});
+       const data=await response.json().catch(()=>({}));
+       if(!response.ok)throw Error(data.message||'Recherche des prix indisponible');
+       row.estimation_prix_piece=data.estimation;
+       if(select.value===id)renderPriceEstimate(data.estimation);
+     }catch(e){
+       if(select.value===id)estimateText.textContent=(row.estimation_prix_piece?'Dernière estimation disponible. ':'')+'Recherche de prix momentanément indisponible : '+e.message;
+     }finally{if(activePriceRequest===id)activePriceRequest=null;estimateRefresh.disabled=false}
+   }
+   estimateRefresh.onclick=()=>estimateCurrentPrice(true).catch(()=>{});
+
    const conversationTitle=document.createElement('h2');conversationTitle.textContent='Conversation avec le client';wrap.insertBefore(conversationTitle,history);
    const quotePanel=document.createElement('section');quotePanel.className='panel meca-simple-proposal';quotePanel.style.cssText='margin-top:14px;border:1px solid #b07c3b;padding:18px';
    const quoteHeader=document.createElement('h3');quoteHeader.textContent='Ma proposition de recherche';quotePanel.append(quoteHeader);
    const quoteHelp=document.createElement('p');quoteHelp.className='muted';quoteHelp.textContent='L’IA prépare un message à partir du dossier. Relisez-le, adaptez-le avec vos mots, puis envoyez. Votre client choisira lui-même les options Express 48 h (+20 €), Express 24 h (+50 €) et demande de réservation 24 h (+10 €) au moment d’accepter le devis.';quotePanel.append(quoteHelp);
    const planLabel=document.createElement('label');planLabel.textContent='Formule proposée';
    const planSelect=document.createElement('select');planSelect.id='meca-quote-plan';const pendingOption=document.createElement('option');pendingOption.value='';pendingOption.textContent='Analyse du dossier en cours…';planSelect.append(pendingOption);
-   for(const [key,name] of [['web_mondiale','Recherche Web internationale — 19 € · sans contact fournisseur'],['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
+   for(const [key,name] of [['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
    planLabel.append(planSelect);quotePanel.append(planLabel);planSelect.disabled=false;
    const humanHelp=document.createElement('p');humanHelp.className='muted';humanHelp.textContent='La formule indiquée par l’IA est une suggestion : sélectionnez librement Ciblée, Approfondie ou Expert. Le prix, l’acompte et le brouillon suivront votre choix avant tout envoi.';quotePanel.append(humanHelp);
    const titleLabel=document.createElement('label');titleLabel.textContent='Civilité (ne pas deviner à partir du nom)';
@@ -628,7 +677,7 @@ window.mecaAdminLive=async function(main,path){
    revisionModeLabel.append(revisionChoice);
    const revisionOfferLabel=document.createElement('label');revisionOfferLabel.textContent='Formule Mécascope';
    const revisionOffer=document.createElement('select');revisionOffer.style.cssText='display:block;width:100%;max-width:580px;margin-top:7px;padding:10px;border-radius:7px';
-   for(const [v,label] of [['web_mondiale','Recherche Web internationale — 19 € (empreinte bancaire)'],['ciblee','Recherche ciblée — 39 € (acompte 19 €)'],['approfondie','Recherche approfondie — 79 € (acompte 39 €)'],['expert','Investigation Expert — 149 € (acompte 69 €)']]){
+   for(const [v,label] of [['ciblee','Recherche ciblée — 39 € (acompte 19 €)'],['approfondie','Recherche approfondie — 79 € (acompte 39 €)'],['expert','Investigation Expert — 149 € (acompte 69 €)']]){
      const opt=document.createElement('option');opt.value=v;opt.textContent=label;revisionOffer.append(opt)
    }
    revisionOfferLabel.append(revisionOffer);
@@ -775,7 +824,7 @@ window.mecaAdminLive=async function(main,path){
    const chatInput=document.createElement('textarea');chatInput.rows=3;chatInput.maxLength=3000;chatInput.placeholder='Une question ou un complément pour le client…';chatInput.style.cssText='width:100%;padding:12px;min-height:95px;border-radius:9px;background:#f7fafc;color:#1d2833;border:1px solid #adc3d8';
    const chatButton=document.createElement('button');chatButton.type='button';chatButton.className='btn orange';chatButton.textContent='Envoyer ma réponse au client';
    const chatStatus=document.createElement('p');chatStatus.setAttribute('role','status');chatPanel.append(chatInput,chatButton,chatStatus);wrap.append(chatPanel);
-   const plans={web_mondiale:{price:19,initial:0,solde:0,days:7,name:'Recherche Web internationale'},ciblee:{price:39,initial:19,solde:20,days:3,name:'Recherche ciblée'},approfondie:{price:79,initial:39,solde:40,days:5,name:'Recherche approfondie'},expert:{price:149,initial:69,solde:80,days:7,name:'Investigation Expert'}};
+   const plans={ciblee:{price:39,initial:19,solde:20,days:3,name:'Recherche ciblée'},approfondie:{price:79,initial:39,solde:40,days:5,name:'Recherche approfondie'},expert:{price:149,initial:69,solde:80,days:7,name:'Investigation Expert'}};
    const dossierName=row=>String(row?.contact||'').trim();
    const countryByBrand={volkswagen:'Allemagne',audi:'Allemagne',bmw:'Allemagne',mercedes:'Allemagne',opel:'Allemagne',porsche:'Allemagne',renault:'France',peugeot:'France',citroen:'France',citroën:'France',fiat:'Italie',alfa:'Italie',seat:'Espagne',skoda:'République tchèque',škoda:'République tchèque',toyota:'Japon',nissan:'Japon',honda:'Japon',volvo:'Suède',saab:'Suède',hyundai:'Corée du Sud',kia:'Corée du Sud',ford:'États-Unis',chevrolet:'États-Unis'};
    const greeting=row=>titleSelect.value
@@ -976,7 +1025,7 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    showDossier(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});
+    showDossier(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){
