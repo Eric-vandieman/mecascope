@@ -743,11 +743,28 @@ window.mecaAdminLive=async function(main,path){
    const personalLabel=document.createElement('label');personalLabel.textContent='Message au client (modifiable avant envoi)';
    const personal=document.createElement('textarea');personal.rows=11;personal.maxLength=2600;personal.style.cssText='display:block;width:100%;line-height:1.65;padding:12px';personal.placeholder='L’IA prépare automatiquement votre proposition ici. Vous pouvez tout réécrire avant de l’envoyer.';
    personalLabel.append(personal);quotePanel.append(personalLabel);
-   const livePreview=document.createElement('section');livePreview.style.cssText='margin:18px 0;border-radius:15px;overflow:hidden;border:1px solid #bd8a4d;background:#f8fafc;color:#24313f;box-shadow:0 8px 20px #0002';
-   livePreview.innerHTML='<div style="display:flex;align-items:center;gap:14px;padding:19px 22px;background:#15202b;color:white"><img src="https://xn--mcascope-b1a.fr/logo-officiel-email-20261126.jpg" width="54" height="54" alt="Logo officiel Mécascope" style="border-radius:9px;object-fit:contain"><div><strong style="font-size:23px">Mécascope</strong><div style="font-size:12px;color:#f3b36b">APERÇU DU MESSAGE CLIENT</div></div></div><div style="padding:22px"><div style="color:#a66120;font-size:12px;font-weight:800;letter-spacing:1px;margin-bottom:12px">VOTRE PROPOSITION PERSONNALISÉE</div><div data-preview-text style="white-space:pre-wrap;line-height:1.8;font-size:15px"></div></div>';
-   const previewText=livePreview.querySelector('[data-preview-text]');
-   const updateLivePreview=()=>{previewText.textContent=personal.value.trim()||'Votre proposition apparaîtra ici.'};
-   personal.addEventListener('input',updateLivePreview);updateLivePreview();
+   const livePreview=document.createElement('section');livePreview.style.cssText='margin:18px 0;border:1px solid #bd8a4d;border-radius:12px;overflow:hidden;background:#fff';
+   const previewTitle=document.createElement('h4');previewTitle.textContent='Aperçu de l’e-mail envoyé au client — modèle réel';previewTitle.style.cssText='padding:14px 18px;margin:0;background:#17212c;color:white';
+   const previewFrame=document.createElement('iframe');previewFrame.title='Aperçu exact du modèle HTML de l’e-mail';previewFrame.setAttribute('sandbox','');previewFrame.style.cssText='width:100%;height:780px;border:0;background:#edf0f3';
+   const previewStatus=document.createElement('p');previewStatus.className='muted';previewStatus.style.cssText='padding:8px 16px';
+   previewStatus.textContent='Le contenu est généré par le même modèle serveur que l’e-mail. Les liens personnels sont ajoutés au moment de l’envoi.';
+   livePreview.append(previewTitle,previewFrame,previewStatus);
+   let previewVersion=0;
+   const updateLivePreview=async()=>{
+    const row=dossiers.find(x=>x.id===select.value);
+    if(!row||!plans[planSelect.value])return;
+    const version=++previewVersion;
+    previewStatus.textContent='Actualisation de l’aperçu réel…';
+    try{
+     const response=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'preview',id:row.id,offre:planSelect.value,proposal:buildProposal()})});
+     const data=await response.json();
+     if(version!==previewVersion)return;
+     if(!response.ok||!data.html)throw Error(data.message||'Aperçu indisponible');
+     previewFrame.srcdoc=data.html;
+     previewStatus.textContent=data.note||'Aperçu du modèle HTML réel.';
+    }catch(e){if(version===previewVersion)previewStatus.textContent='Aperçu indisponible : '+e.message}
+   };
+   personal.addEventListener('input',()=>{updateLivePreview()});
    quotePanel.append(livePreview);
    const priceInfo=document.createElement('p');priceInfo.className='muted';quotePanel.append(priceInfo);
    const optionPreview=document.createElement('section');optionPreview.style.cssText='padding:12px 15px;border:1px solid #555;border-radius:9px;margin:12px 0';
