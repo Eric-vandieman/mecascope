@@ -219,6 +219,32 @@ window.mecaAdminLive=async function(main,path){
   }
 
   if(path==='/admin/demandes'){
+   const eligible=dossiers.filter(x=>x.mode_paiement!=='empreinte'&&!x.initial_paid_at&&!x.solde_paid_at&&!x.initial_session&&!x.solde_session&&['deposee','devis_envoye','refuse'].includes(x.statut)&&x.devis_decision!=='accepte');
+   if(eligible.length){
+    const panel=document.createElement('section');panel.className='panel';panel.style.cssText='padding:15px;margin:14px 0;border:1px solid #777;border-radius:12px';
+    const title=document.createElement('h3');title.textContent='Préparer les devis avec empreinte bancaire';panel.append(title);
+    const help=document.createElement('p');help.textContent='Conversion réservée aux dossiers non payés et non acceptés. L’ancien devis est réinitialisé : il faut rédiger et renvoyer une nouvelle proposition avant toute empreinte.';panel.append(help);
+    for(const d of eligible){
+     const line=document.createElement('div');line.style.cssText='padding:8px 0;border-top:1px solid #555';
+     const name=document.createElement('span');name.textContent=d.reference+' · '+d.contact+' ';
+     const button=document.createElement('button');button.type='button';button.textContent='Passer en empreinte bancaire';
+     button.onclick=async()=>{
+      if(!confirm('Convertir '+d.reference+' en mode empreinte ? Le devis précédent sera annulé et devra être renvoyé. Aucun paiement ne sera effectué.'))return;
+      button.disabled=true;
+      try{
+       const response=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'convert',id:d.id})});
+       const info=await response.json().catch(()=>({}));
+       if(!response.ok)throw Error(info.message||'Conversion refusée');
+       alert('Conversion enregistrée. Rechargez le dossier et rédigez une nouvelle proposition.');location.reload();
+      }catch(e){alert(e.message);button.disabled=false}
+     };
+     line.append(name,button);panel.append(line);
+    }
+    const host=main.querySelector('.metrics.six')||main.querySelector('.panel')||main.firstElementChild;
+    host?.after(panel);
+   }
+  }
+  if(path==='/admin/demandes'){
    const requested=new URLSearchParams(location.hash.split('?')[1]||'');
    const id=requested.get('dossier');
    if(requested.get('source')!=='professionnel'&&/^[a-f0-9-]{36}$/i.test(id||'')&&!dossiers.some(x=>x.id===id)){
