@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const checkout=read('vitrine/api/unitaire.mjs');
+const webhook=read('vitrine/api/stripe-live-webhook.mjs');
+const handler=read('vitrine/api/empreinte-webhook-handler.mjs');
+const admin=read('administration/api/empreinte.mjs');
+const page=read('vitrine/mission.html');
+const cron=read('vitrine/api/empreinte-cron.mjs');
+const pricing=read('vitrine/tarifs.html');
+const config=JSON.parse(read('vitrine/vercel.json'));
+let checks=0;
+function test(name,fn){fn();checks++;console.log('PASS',name)}
+test('Stripe Checkout manual capture',()=>assert.match(checkout,/payment_intent_data\[capture_method\][\s\S]{0,40}manual/));
+test('Stripe Checkout card only',()=>assert.match(checkout,/payment_method_types\[0\][\s\S]{0,30}card/));
+test('Webhook signed',()=>assert.match(webhook,/stripe-signature/));
+test('Webhook checks livemode',()=>assert.match(webhook,/event\.livemode!==true/));
+test('Webhook processes authorization',()=>assert.match(webhook,/handleEmpreinte\(event/));
+test('Authorization requires capture status',()=>assert.match(handler,/pi\.status!=='requires_capture'/));
+test('Authorization checks dossier and amount',()=>assert.match(handler,/amount!==pi\.amount/));
+test('Admin verifies result before capture',()=>assert.match(admin,/!d\.resultat_verifie_le/));
+test('Admin prevents captured cancellation',()=>assert.match(admin,/empreinte_statut==='capturee'/));
+test('Client displays no immediate charge',()=>assert.match(page,/aucun débit immédiat/i));
+test('Web 19€ published in source',()=>assert.match(pricing,/Recherche Web internationale[\s\S]{0,200}19 €/));
+test('Cancellation cron protected',()=>assert.match(cron,/CRON_SECRET/));
+test('Cron configured',()=>assert.ok(config.crons.some(x=>x.path==='/api/empreinte-cron')));
+test('Reminder cron configured',()=>assert.ok(config.crons.some(x=>x.path==='/api/empreinte-relances')));
+console.log('Static integration checks:',checks,'passed. No Stripe API or browser payment test was performed.');
