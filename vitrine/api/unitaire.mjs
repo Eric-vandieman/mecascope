@@ -36,7 +36,7 @@ function minimal(d){const offer=offers[d.offre];const negotiatedTotal=Number(d.d
  return {modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:d.empreinte_montant_centimes?d.empreinte_montant_centimes/100:null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,statut:d.statut,decision:d.devis_decision||'en_attente',offre:offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:d.proposition_texte||null,budgetNonRenseigne:!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
 // Après paiement initial, le suivi privé exige un compte particulier confirmé.
 async function clientAccount(req,d){
- if(!d?.initial_paid_at)return false;
+ if(!d?.initial_paid_at&&!(d?.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)))return false;
  const fromCookie=name=>{
   const raw=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1);
   if(!raw)return '';try{return decodeURIComponent(raw)}catch{return ''}
@@ -280,6 +280,17 @@ export default async function handler(req,res){
    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'annulee',empreinte_annulee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
    return res.status(200).json({ok:true,message:'Autorisation annulée auprès de Stripe'});
   }
+  if(action==='admin-notify-empreinte'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const d=rows?.[0];
+   if(!d||d.mode_paiement!=='empreinte'||d.empreinte_statut!=='capturee'||!d.empreinte_capturee_le||!d.resultat_verifie_le)return res.status(409).json({message:'Notification interdite avant capture Stripe confirmée'});
+   if(d.solde_email_envoye_le)return res.status(200).json({ok:true,already:true});
+   await email(d.email,'Votre recherche Mécascope — '+safe(d.reference),'<p>Bonjour,</p><p>Votre dossier <b>'+safe(d.reference)+'</b> a abouti et le paiement de votre prestation est confirmé.</p><p>Connectez-vous à votre espace Mécascope pour consulter la suite de votre dossier et échanger avec notre équipe.</p><p>Cordialement,<br>L’équipe Mécascope</p>');
+   await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&empreinte_statut=eq.capturee&solde_email_envoye_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({statut:'reussite',solde_email_envoye_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+   return res.status(200).json({ok:true,message:'Client informé après capture bancaire'});
+  }
   if(action==='admin-convert-empreinte'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
    if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
@@ -408,7 +419,7 @@ export default async function handler(req,res){
    const rows=await query('meca_demandes_unitaires?id=eq.'+d.id+'&devis_page_consultee_le=is.null&statut=eq.devis_envoye',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({devis_page_consultee_le:new Date().toISOString(),devis_page_consultations:1})});
    return res.status(200).json({ok:true,recorded:Array.isArray(rows)&&rows.length===1});
   }
-  if(action==='status')return res.status(200).json({...minimal(d),accountReady:d.initial_paid_at?await clientAccount(req,d):false});
+  if(action==='status')return res.status(200).json({...minimal(d),accountReady:d.initial_paid_at||d.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)?await clientAccount(req,d):false});
   if(action==='request-revision'){
    if(req.method!=='POST')return res.status(405).json({message:'Méthode invalide'});
    if(d.statut!=='devis_envoye'||d.devis_decision!=='en_attente'||d.initial_paid_at||d.initial_session||d.revision_demandee_le)
