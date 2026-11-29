@@ -730,7 +730,7 @@ window.mecaAdminLive=async function(main,path){
    for(const [key,name] of [['web_mondiale','Recherche Web — 19 € · 2 jours ouvrés'],['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
    planLabel.append(planSelect);quotePanel.append(planLabel);planSelect.disabled=false;
    const humanHelp=document.createElement('p');humanHelp.className='muted';humanHelp.textContent='La formule indiquée par l’IA est une suggestion : sélectionnez librement Ciblée, Approfondie ou Expert. Le prix, l’empreinte bancaire et le brouillon suivront votre choix avant tout envoi.';quotePanel.append(humanHelp);
-   const titleLabel=document.createElement('label');titleLabel.textContent='Civilité (ne pas deviner à partir du nom)';
+   const titleLabel=document.createElement('label');titleLabel.textContent='Civilité (préremplie si le prénom est identifiable, modifiable)';
    const titleSelect=document.createElement('select');
    for(const [value,label] of [['','Madame, Monsieur (si inconnue)'],['Monsieur','Monsieur'],['Madame','Madame']]){const o=document.createElement('option');o.value=value;o.textContent=label;titleSelect.append(o)}
    titleLabel.append(titleSelect);quotePanel.append(titleLabel);
@@ -936,6 +936,12 @@ window.mecaAdminLive=async function(main,path){
    const plans={web_mondiale:{price:19,days:2,name:'Recherche Web'},ciblee:{price:39,days:3,name:'Recherche ciblée'},approfondie:{price:79,days:5,name:'Recherche approfondie'},expert:{price:149,days:7,name:'Investigation Expert'}};
    const dossierName=row=>String(row?.contact||'').trim();
    const countryByBrand={volkswagen:'Allemagne',audi:'Allemagne',bmw:'Allemagne',mercedes:'Allemagne',opel:'Allemagne',porsche:'Allemagne',renault:'France',peugeot:'France',citroen:'France',citroën:'France',fiat:'Italie',alfa:'Italie',seat:'Espagne',skoda:'République tchèque',škoda:'République tchèque',toyota:'Japon',nissan:'Japon',honda:'Japon',volvo:'Suède',saab:'Suède',hyundai:'Corée du Sud',kia:'Corée du Sud',ford:'États-Unis',chevrolet:'États-Unis'};
+   const guessTitle=row=>{
+     const name=String(dossierName(row)||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+     if(/\\b(jean[ -]?luc|jean|pierre|paul|michel|philippe|alain|luc|marc|andre|jacques|francois|patrick|eric|thierry|bernard|christophe|nicolas|laurent|daniel)\\b/.test(name))return 'Monsieur';
+     if(/\\b(marie|sophie|isabelle|nathalie|anne|julie|claire|christine|celine|sandrine|valerie|veronique|laurence|caroline|aurelie)\\b/.test(name))return 'Madame';
+     return '';
+   };
    const greeting=row=>titleSelect.value
      ?'Bonjour '+titleSelect.value+(dossierName(row)?' '+dossierName(row):'')+','
      :'Bonjour Madame, Monsieur'+(dossierName(row)?' '+dossierName(row):'')+',';
@@ -1056,6 +1062,7 @@ window.mecaAdminLive=async function(main,path){
      draftDirty=false;
      const key=row?.offre||row?.qualification_ia?.formule;
      planSelect.value=key&&plans[key]?key:'';
+     if(!titleSelect.value)titleSelect.value=guessTitle(row);
      personal.value=(existing||row?.statut==='refuse')?(row.proposition_texte||''):(row&&key&&plans[key]?defaultDraft(row,key):'');
      updateLivePreview();
      if(!row?.revision_demandee_le)proposalStatus.textContent='';aiDetails.textContent='';aiStatus.textContent='';currentAiDossier=null;
