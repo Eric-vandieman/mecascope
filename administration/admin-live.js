@@ -32,6 +32,10 @@ window.mecaAdminLive=async function(main,path){
       if(!confirm('ATTENTION : débiter réellement le client après résultat vérifié ?'))return;
       await bank({action:'capture',id:d.id});
      });
+     if(['annulee','expiree','renouvellement_requis'].includes(d.empreinte_statut))button('Proposer une prolongation et nouvelle empreinte','renew',async()=>{
+      if(!confirm('Proposer au client de prolonger la recherche ? Aucun débit, et une nouvelle empreinte nécessitera son accord.'))return;
+      await bank({action:'renew',id:d.id});
+     });
      if(d.empreinte_statut==='capturee')button('Informer le client après paiement','notify',async()=>{if(confirm('Envoyer le message de réussite sans divulguer les sources fournisseurs ?'))await bank({action:'notify',id:d.id})});
      if(['autorisee','en_attente','renouvellement_requis'].includes(d.empreinte_statut))button('Annuler empreinte','cancel',async()=>{
       if(!confirm('Annuler l’autorisation bancaire de ce dossier ?'))return;
