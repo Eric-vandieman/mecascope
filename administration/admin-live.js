@@ -1057,6 +1057,7 @@ window.mecaAdminLive=async function(main,path){
      const key=row?.offre||row?.qualification_ia?.formule;
      planSelect.value=key&&plans[key]?key:'';
      personal.value=(existing||row?.statut==='refuse')?(row.proposition_texte||''):(row&&key&&plans[key]?defaultDraft(row,key):'');
+     updateLivePreview();
      if(!row?.revision_demandee_le)proposalStatus.textContent='';aiDetails.textContent='';aiStatus.textContent='';currentAiDossier=null;
      if(row?.devis_total_personnalise_centimes){priceInfo.textContent='DEVIS RÉVISÉ : total '+(row.devis_total_personnalise_centimes/100).toLocaleString('fr-FR')+' € · acompte '+(row.devis_acompte_personnalise_centimes/100).toLocaleString('fr-FR')+' € · solde '+((row.devis_total_personnalise_centimes-row.devis_acompte_personnalise_centimes)/100).toLocaleString('fr-FR')+' €. Les options Express éventuelles restent facultatives.'}
      if(row?.qualification_ia?.formule)renderAssessment(row.qualification_ia);
