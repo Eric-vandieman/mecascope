@@ -44,7 +44,10 @@ export default async function handleEmpreinte(event,res,{key,url,admin}){
   const dr=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&empreinte_payment_intent=eq.'+encodeURIComponent(id)+'&select=id,mode_paiement,empreinte_montant_centimes,devis_decision,recherche_debut_le,recherche_fin_max_le&limit=1',{headers,signal:AbortSignal.timeout(12000)});
   if(!dr.ok)throw Error('Dossier inaccessible');
   const d=(await dr.json())[0];
-  if(!d||d.mode_paiement!=='empreinte'||d.devis_decision!=='accepte'||d.empreinte_montant_centimes!==pi.amount)throw Error('Dossier non concordant');
+  // Stripe may deliver the PaymentIntent event before checkout.session.completed.
+  // Checkout will link and validate the dossier; this early event is safe to ignore.
+  if(!d)return res.status(200).json({ignored:true,pendingCheckout:true}),true;
+  if(d.mode_paiement!=='empreinte'||d.devis_decision!=='accepte'||d.empreinte_montant_centimes!==pi.amount)throw Error('Dossier non concordant');
   const state=pi.status==='requires_capture'?'autorisee':pi.status==='succeeded'?'capturee':pi.status==='canceled'?'annulee':pi.status==='requires_payment_method'?'en_attente':null;
   if(!state)return res.status(200).json({ignored:true}),true;
   const now=new Date(),started=d.recherche_debut_le||now.toISOString();
