@@ -1,5 +1,5 @@
-import handleUnitaire from './unitaire-webhook-handler.mjs';
-import handleEmpreinte from './empreinte-webhook-handler.mjs';
+import handleUnitaire from '../lib/unitaire-webhook-handler.mjs';
+import handleEmpreinte from '../lib/empreinte-webhook-handler.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 // Intégration préparée : ne fonctionne qu'après configuration secrets LIVE + migration SQL.
 export const config={api:{bodyParser:false}};
