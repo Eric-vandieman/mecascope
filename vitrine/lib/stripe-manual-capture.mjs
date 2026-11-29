@@ -3,7 +3,7 @@ import {authorizationState,canCapture,commercialDeadline} from './authorization-
 const root='https://api.stripe.com/v1';
 async function stripe(path,params,method='POST',idempotencyKey){
  const secret=process.env.STRIPE_SECRET_KEY;
- if(!/^sk_(test|live)_/.test(secret||''))throw Error('Stripe secret unavailable');
+ if(!/^(sk|rk)_(test|live)_/.test(secret||''))throw Error('Stripe secret unavailable');
  const response=await fetch(root+path,{method,headers:{Authorization:'Bearer '+secret,...(method==='POST'?{'Content-Type':'application/x-www-form-urlencoded'}:{}),...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},...(params?{body:new URLSearchParams(params).toString()}:{}),signal:AbortSignal.timeout(12000)});
  const body=await response.json().catch(()=>null);
  if(!response.ok)throw Error('Stripe error '+response.status+': '+(body?.error?.code||'unknown'));
