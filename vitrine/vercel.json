@@ -3,6 +3,10 @@
     {
       "path": "/api/empreinte-cron",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/empreinte-relances",
+      "schedule": "0 7 * * *"
     }
   ]
 }
