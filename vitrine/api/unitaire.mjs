@@ -159,6 +159,24 @@ export default async function handler(req,res){
    await email(d.email,'Mécascope — prolonger votre recherche '+safe(d.reference),'<p>Bonjour,</p><p>Le délai de recherche de votre dossier <b>'+safe(d.reference)+'</b> est arrivé à son terme sans résultat confirmé. Aucune prestation n’a été encaissée.</p><p>Souhaitez-vous poursuivre la recherche ? Si oui, rendez-vous dans votre espace de suivi et autorisez une nouvelle empreinte bancaire. Aucun débit immédiat. Sinon, aucune démarche n’est nécessaire et la recherche est arrêtée.</p><p>Cordialement,<br>L’équipe Mécascope</p>');
    return res.status(200).json({ok:true,message:'Ancienne autorisation annulée, prolongation proposée au client sans débit'});
   }
+  if(action==='admin-preview-quote'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const d=rows?.[0],offer=offers[String(b.offre||'')];
+   if(!d||!offer)return res.status(404).json({message:'Dossier ou formule introuvable'});
+   const proposal=String(b.proposal||'').trim().slice(0,2800);
+   const updated={...d,mode_paiement:'empreinte',proposition_texte:proposal};
+   const shownTotal=Number.isSafeInteger(d.devis_total_personnalise_centimes)&&d.devis_total_personnalise_centimes>0?d.devis_total_personnalise_centimes/100:offer.total;
+   const text=renderProposalBody({updated,action:'admin-quote',revisionData:null,offer,shownTotal,shownBalance:0,proposal,d});
+   const heading='Votre proposition Mécascope est prête';
+   const intro='<p>Bonjour,</p><p>Nous avons étudié votre demande concernant le dossier <strong>'+safe(d.reference)+'</strong>. Votre proposition est prête. Vous pouvez la consulter, l’accepter ou la refuser, sans engagement.</p>';
+   const link='https://xn--mcascope-b1a.fr/mission.html';
+   const button='<p style="margin:22px 0"><a href="'+link+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:14px 20px;border-radius:6px;text-decoration:none">Choisir mes options et valider le devis</a></p>';
+   const questionButton='<p style="margin:12px 0 22px"><a href="'+link+'" style="display:inline-block;background:#283b4c;color:white;font-weight:700;padding:14px 20px;border:1px solid #ed932d;border-radius:6px;text-decoration:none">Poser une question à Mécascope</a></p>';
+   const reviseCta='<p style="margin:20px 0;padding:14px;border:1px solid #b8a18c;border-radius:9px"><b>Vous disposez de nouvelles informations ?</b> Vous pourrez demander une révision depuis votre espace client.</p>';
+   return res.status(200).json({html:renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button}),note:'Aperçu du même modèle HTML que l’e-mail. Les liens définitifs sont insérés uniquement lors de l’envoi.'});
+  }
   if(action==='admin-list-empreintes'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
    const dossiers=await query('meca_demandes_unitaires?mode_paiement=eq.empreinte&select=id,reference,contact,offre,statut,devis_decision,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
