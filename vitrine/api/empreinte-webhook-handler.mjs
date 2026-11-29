@@ -1,0 +1,33 @@
+// Called ONLY after the outer Stripe signature and livemode verification.
+// Stripe remains source of truth; client redirect is never proof of authorization.
+export default async function handleEmpreinte(event,res,{key,url,admin}){
+ if(!['payment_intent.amount_capturable_updated','payment_intent.canceled','payment_intent.succeeded','payment_intent.payment_failed'].includes(event.type))return false;
+ const o=event.data?.object||{};
+ if(o.metadata?.service!=='mecascope_unitaire_empreinte')return false;
+ const id=String(o.id||''),dossier=String(o.metadata?.dossier_id||'');
+ if(!/^pi_[A-Za-z0-9]+$/.test(id)||!/^[a-f0-9-]{36}$/i.test(dossier)){res.status(400).json({message:'Empreinte invalide'});return true}
+ const headers={apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json'};
+ try{
+  const sr=await fetch('https://api.stripe.com/v1/payment_intents/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(12000)});
+  if(!sr.ok)throw Error('Stripe indisponible');
+  const pi=await sr.json();
+  if(!pi.livemode||pi.id!==id||pi.currency!=='eur'||pi.capture_method!=='manual'||pi.metadata?.dossier_id!==dossier)throw Error('Empreinte non vérifiée');
+  const dr=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&empreinte_payment_intent=eq.'+encodeURIComponent(id)+'&select=id,mode_paiement,empreinte_montant_centimes,devis_decision,recherche_debut_le,recherche_fin_max_le&limit=1',{headers,signal:AbortSignal.timeout(12000)});
+  if(!dr.ok)throw Error('Dossier inaccessible');
+  const d=(await dr.json())[0];
+  if(!d||d.mode_paiement!=='empreinte'||d.devis_decision!=='accepte'||d.empreinte_montant_centimes!==pi.amount)throw Error('Dossier non concordant');
+  const state=pi.status==='requires_capture'?'autorisee':pi.status==='succeeded'?'capturee':pi.status==='canceled'?'annulee':pi.status==='requires_payment_method'?'en_attente':null;
+  if(!state)return res.status(200).json({ignored:true}),true;
+  const now=new Date(),started=d.recherche_debut_le||now.toISOString();
+  const deadline=d.recherche_fin_max_le||new Date(Date.parse(started)+7*86400000).toISOString();
+  // A previously expired commercial deadline must never be restarted by a webhook retry.
+  const finalState=Date.parse(deadline)<=Date.now()&&state==='autorisee'?'expiree':state;
+  const changes={empreinte_statut:finalState,modifie_le:now.toISOString()};
+  if(state==='autorisee'){changes.empreinte_autorisee_le=now.toISOString();changes.recherche_debut_le=started;changes.recherche_fin_max_le=deadline}
+  if(state==='capturee')changes.empreinte_capturee_le=now.toISOString();
+  if(state==='annulee')changes.empreinte_annulee_le=now.toISOString();
+  const patch=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&empreinte_payment_intent=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify(changes),signal:AbortSignal.timeout(12000)});
+  if(!patch.ok)throw Error('Synchronisation non confirmée');
+  res.status(200).json({received:true,state:finalState});return true;
+ }catch{res.status(500).json({message:'Synchronisation de l’empreinte non finalisée'});return true}
+}
