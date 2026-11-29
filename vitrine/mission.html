@@ -19,7 +19,7 @@
 </fieldset>
 <p class="muted">Seul le supplément Express éventuel est réglé avec l’acompte. Les 10 € de réservation ne seront facturés qu’au solde, en cas de recherche réussie ET de réservation effectivement confirmée par le fournisseur. Le supplément Express 24 h ou 48 h n’est remboursable qu’après expiration du délai convenu si aucune offre conforme n’a été identifiée dans ce délai ; aucun remboursement Express n’est déclenché avant l’échéance. La réservation fournisseur de 24 h (+10 €) est possible avec ou sans Express, même pour une recherche normale ; elle est remboursée si le fournisseur ne confirme aucune réservation. Le prix et la livraison de la pièce sont distincts.</p>
 <label id="confirmation-sans-plafond" hidden style="display:block;padding:15px;margin:18px 0;border:1px solid #efac64;border-radius:10px;line-height:1.7"><input type="checkbox" id="accord-sans-plafond"> <strong>Budget de la pièce non renseigné — confirmation obligatoire.</strong> Je reconnais que Mécascope peut présenter une offre fournisseur compatible, disponible et à prix vérifié, sans plafond de prix fixé par moi. Une telle offre peut valider la mission de recherche et rendre le solde prévu au devis exigible, même si je décide de ne pas acheter cette pièce. Aucun achat ne sera effectué sans mon accord.</label>
-<div id="resume-paiement" style="font-size:18px;font-weight:700;padding:14px;background:#12202a;border-radius:8px"></div><label style="display:block;margin-top:14px"><input type="checkbox" id="accord-conditions"> Je reconnais avoir consulté les <a href="/legal.html#cgv" target="_blank" rel="noopener noreferrer" style="color:#ffbd74">conditions générales de vente</a> et compris les montants payables immédiatement, les conditions de réalisation et les remboursements des options.</label>
+<div id="resume-paiement" style="font-size:18px;font-weight:700;padding:14px;background:#12202a;border-radius:8px"></div><label style="display:block;margin-top:14px"><input type="checkbox" id="accord-conditions"> Je reconnais avoir consulté les <a href="/legal.html#cgv" target="_blank" rel="noopener noreferrer" style="color:#ffbd74">conditions générales de vente</a> et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.</label>
 <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px"><button id="accepter" type="button">Valider mes options et accepter le devis</button><button id="refuser" type="button" style="background:#343e49;color:white;border:1px solid #9d8875">Refuser le devis</button></div>
 <section id="revision-demande" style="margin-top:22px;border-top:1px solid #7c664f;padding-top:19px">
  <h3 style="color:#efac64">Des informations à ajouter avant de choisir ?</h3>
@@ -39,7 +39,7 @@
 (async()=>{
  const qs=new URLSearchParams(location.search),token=qs.get('t');
  const stripeStage=qs.get('etape')==='solde'?'solde':'initial';
- const paymentPending=()=>qs.get('paiement')==='retour'&&(stripeStage==='solde'?!current?.balancePaid:!current?.paid);
+ const paymentPending=()=>qs.get('paiement')==='retour'&&(current?.modePaiement==='empreinte'?!['autorisee','capturee'].includes(current?.empreinteStatut):stripeStage==='solde'?!current?.balancePaid:!current?.paid);
  const $=id=>document.getElementById(id),etat=$('etat'),payer=$('payer'),offre=$('offre'),conditions=$('conditions'),erreur=$('erreur');
  const quote=$('devis-formulaire'),intro=$('message-personnel'),summary=$('resume-paiement'),priceTable=$('tableau-tarif'),accept=$('accepter'),refuse=$('refuser');
  const revision=$('revision-demande'),revisionForm=$('form-revision'),revisionFields=$('revision-champs'),revisionStatus=$('revision-statut');
@@ -141,6 +141,8 @@
   $('confirmation-sans-plafond').hidden=!data.budgetNonRenseigne;
   intro.hidden=!data.proposition;intro.textContent=data.proposition||'';
   offre.textContent='Référence : '+data.reference+(data.offre?' — '+data.offre:'');
+  const webOnly=data.offre?.includes('Web internationale');
+  for(const radio of document.querySelectorAll('input[name="reservation"]')){radio.disabled=webOnly;if(webOnly)radio.checked=radio.value==='non'}
   if(data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'){
    etat.textContent='Votre empreinte bancaire est validée. Aucun montant n’a encore été prélevé. Notre recherche est en cours.';
    conditions.textContent='Paiement uniquement si nous vérifions une offre conforme, avant communication de la source. Fin maximale : '+(data.rechercheFinMax?new Date(data.rechercheFinMax).toLocaleString('fr-FR'):'7 jours après validation bancaire')+'.';
