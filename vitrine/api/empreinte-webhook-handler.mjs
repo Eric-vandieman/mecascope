@@ -23,7 +23,12 @@ export default async function handleEmpreinte(event,res,{key,url,admin}){
   const patch=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&mode_paiement=eq.empreinte&empreinte_payment_intent=is.null',{method:'PATCH',headers:{...headers,Prefer:'return=representation'},body:JSON.stringify({empreinte_payment_intent:piId,empreinte_montant_centimes:pi.amount,empreinte_statut:'autorisee',empreinte_autorisee_le:new Date().toISOString(),recherche_debut_le:new Date().toISOString(),recherche_fin_max_le:new Date(Date.now()+7*86400000).toISOString(),modifie_le:new Date().toISOString()}),signal:AbortSignal.timeout(12000)});
   if(!patch.ok)return res.status(500).json({message:'Enregistrement indisponible'}),true;
   const rows=await patch.json();
-  if(rows.length!==1&&d.empreinte_payment_intent!==piId)return res.status(500).json({message:'Enregistrement concurrent'}),true;
+  if(rows.length!==1){
+   // A repeated Checkout webhook must never restart the seven-day search window.
+   const verify=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&select=empreinte_payment_intent,empreinte_statut&limit=1',{headers,signal:AbortSignal.timeout(12000)});
+   const current=verify.ok?(await verify.json())[0]:null;
+   if(current?.empreinte_payment_intent!==piId)return res.status(500).json({message:'Enregistrement concurrent'}),true;
+  }
   return res.status(200).json({received:true,authorized:true}),true;
  }
 
