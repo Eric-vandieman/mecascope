@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/empreinte-cron",
-      "schedule": "0 * * * *"
+      "schedule": "0 6 * * *"
     },
     {
       "path": "/api/empreinte-relances",
