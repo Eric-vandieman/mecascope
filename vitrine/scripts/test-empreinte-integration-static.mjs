@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const checkout=read('vitrine/api/unitaire.mjs');
 const webhook=read('vitrine/api/stripe-live-webhook.mjs');
-const handler=read('vitrine/api/empreinte-webhook-handler.mjs');
+const handler=read('vitrine/lib/empreinte-webhook-handler.mjs');
 const admin=read('administration/api/empreinte.mjs');
 const page=read('vitrine/mission.html');
 const cron=read('vitrine/lib/empreinte-cron-task.mjs');
