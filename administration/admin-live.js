@@ -723,9 +723,9 @@ window.mecaAdminLive=async function(main,path){
    const quoteHelp=document.createElement('p');quoteHelp.className='muted';quoteHelp.textContent='L’IA prépare un message à partir du dossier. Relisez-le, adaptez-le avec vos mots, puis envoyez. Votre client choisira lui-même les options Express 48 h (+20 €), Express 24 h (+50 €) et demande de réservation 24 h (+10 €) au moment d’accepter le devis.';quotePanel.append(quoteHelp);
    const planLabel=document.createElement('label');planLabel.textContent='Formule proposée';
    const planSelect=document.createElement('select');planSelect.id='meca-quote-plan';const pendingOption=document.createElement('option');pendingOption.value='';pendingOption.textContent='Analyse du dossier en cours…';planSelect.append(pendingOption);
-   for(const [key,name] of [['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
+   for(const [key,name] of [['web_mondiale','Recherche Web — 19 € · 2 jours ouvrés'],['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
    planLabel.append(planSelect);quotePanel.append(planLabel);planSelect.disabled=false;
-   const humanHelp=document.createElement('p');humanHelp.className='muted';humanHelp.textContent='La formule indiquée par l’IA est une suggestion : sélectionnez librement Ciblée, Approfondie ou Expert. Le prix, l’acompte et le brouillon suivront votre choix avant tout envoi.';quotePanel.append(humanHelp);
+   const humanHelp=document.createElement('p');humanHelp.className='muted';humanHelp.textContent='La formule indiquée par l’IA est une suggestion : sélectionnez librement Ciblée, Approfondie ou Expert. Le prix, l’empreinte bancaire et le brouillon suivront votre choix avant tout envoi.';quotePanel.append(humanHelp);
    const titleLabel=document.createElement('label');titleLabel.textContent='Civilité (ne pas deviner à partir du nom)';
    const titleSelect=document.createElement('select');
    for(const [value,label] of [['','Madame, Monsieur (si inconnue)'],['Monsieur','Monsieur'],['Madame','Madame']]){const o=document.createElement('option');o.value=value;o.textContent=label;titleSelect.append(o)}
@@ -906,7 +906,7 @@ window.mecaAdminLive=async function(main,path){
    const chatInput=document.createElement('textarea');chatInput.rows=3;chatInput.maxLength=3000;chatInput.placeholder='Une question ou un complément pour le client…';chatInput.style.cssText='width:100%;padding:12px;min-height:95px;border-radius:9px;background:#f7fafc;color:#1d2833;border:1px solid #adc3d8';
    const chatButton=document.createElement('button');chatButton.type='button';chatButton.className='btn orange';chatButton.textContent='Envoyer ma réponse au client';
    const chatStatus=document.createElement('p');chatStatus.setAttribute('role','status');chatPanel.append(chatInput,chatButton,chatStatus);wrap.append(chatPanel);
-   const plans={ciblee:{price:39,initial:19,solde:20,days:3,name:'Recherche ciblée'},approfondie:{price:79,initial:39,solde:40,days:5,name:'Recherche approfondie'},expert:{price:149,initial:69,solde:80,days:7,name:'Investigation Expert'}};
+   const plans={web_mondiale:{price:19,days:2,name:'Recherche Web'},ciblee:{price:39,days:3,name:'Recherche ciblée'},approfondie:{price:79,days:5,name:'Recherche approfondie'},expert:{price:149,days:7,name:'Investigation Expert'}};
    const dossierName=row=>String(row?.contact||'').trim();
    const countryByBrand={volkswagen:'Allemagne',audi:'Allemagne',bmw:'Allemagne',mercedes:'Allemagne',opel:'Allemagne',porsche:'Allemagne',renault:'France',peugeot:'France',citroen:'France',citroën:'France',fiat:'Italie',alfa:'Italie',seat:'Espagne',skoda:'République tchèque',škoda:'République tchèque',toyota:'Japon',nissan:'Japon',honda:'Japon',volvo:'Suède',saab:'Suède',hyundai:'Corée du Sud',kia:'Corée du Sud',ford:'États-Unis',chevrolet:'États-Unis'};
    const greeting=row=>titleSelect.value
@@ -918,34 +918,21 @@ window.mecaAdminLive=async function(main,path){
     const p=plans[formule]||plans.approfondie,d=row?.details||{};
     const vehicle=[d.brand,d.model,d.year].filter(Boolean).join(' ');
     const part=String(d.part||'la pièce demandée');
-    const reference=d.ref?(' (référence '+d.ref+')'):'';
-    return [
-      greeting(row),
-      '',
-      'J’ai étudié votre demande concernant '+part+reference+(vehicle?' pour votre '+vehicle:'')+'.',
-      '',
-      'Je vais d’abord vérifier les références exactes et la compatibilité pour éviter de vous orienter vers une mauvaise pièce. Il faudra également confirmer les stocks réels auprès de fournisseurs adaptés.',
-      '',
-      abroad(row),
-      '',
-      ...(String(row?.telephone||'').trim()?[]:['Afin de pouvoir vous joindre rapidement si un fournisseur répond ou si une précision est nécessaire, pourriez-vous également me communiquer un numéro de téléphone ?','']),
-      ...(String(d.budget??'').trim()?[]:['Vous n’avez pas fixé de budget maximal pour l’achat de la pièce. Je pourrai donc examiner les offres fournisseurs sans plafond de prix. Si je trouve une pièce compatible, réellement disponible, avec un prix fournisseur vérifié, ma mission de recherche sera considérée comme réussie, quel que soit ce prix, et le solde de la prestation sera dû selon le devis. Vous resterez libre d’acheter ou non la pièce : aucun achat ne sera effectué sans votre accord.','']),
-      'Compte tenu de ces vérifications, je vous propose la formule '+p.name+' à '+p.price+' €, avec un délai de '+p.days+' jours ouvrés après acceptation, paiement initial et réception des informations nécessaires.',
-      '',
-      'Vous pourrez choisir sous ce message une recherche Express en 48 h (+20 €) ou en 24 h (+50 €). Cette option se règle à l’avance avec l’acompte : si le délai convenu n’est pas tenu, son supplément sera remboursé. Vous pourrez demander une réservation de la pièce pendant 24 h auprès du fournisseur (+10 €), sans la payer avec l’acompte : elle ne sera ajoutée au solde que si une réservation est effectivement confirmée par le fournisseur.',
-      '',
-      'Vous restez libre de votre choix.',
-      '',
-      'Cordialement,',
-      'L’équipe Mécascope'
-    ].join('\n');
+    return [greeting(row),'','J’ai étudié votre demande concernant '+part+(vehicle?' pour '+vehicle:'')+'.',
+      'Compte tenu de la difficulté et des vérifications nécessaires, je vous propose '+p.name+' à '+p.price+' €, avec un délai de '+p.days+' jours ouvrés à compter de la validation de l’empreinte bancaire et de la réception des informations nécessaires.',
+      'Nous vérifierons les références, la compatibilité exacte et la disponibilité réelle. Une référence ressemblante ne sera pas considérée comme compatible sans preuve technique.',
+      'VOUS NE PAYEZ QUE SI NOUS TROUVONS VOTRE PIÈCE dans les conditions du devis. Pour lancer la recherche, seule une empreinte bancaire est demandée : aucun acompte ni débit immédiat. Le montant autorisé correspond à la prestation et aux options choisies. Après vérification de la pièce trouvée, le montant dû est débité. En cas d’échec dans le délai, aucun paiement de prestation n’est prélevé.',
+      'Avant de confirmer, vous pourrez choisir les options facultatives : Express 48 h (+20 €), Express 24 h (+50 €), et réservation fournisseur 24 h (+10 €, uniquement si confirmée). Le récapitulatif affiche le montant total avant votre autorisation.',
+      'Si le délai expire sans résultat, nous vous demanderons si vous souhaitez prolonger la recherche ou y mettre fin. Une autorisation bancaire expirée ne sera jamais débitée et pourra nécessiter un renouvellement.',
+      'Le prix de la pièce elle-même est distinct de notre prestation. Aucun achat de pièce n’est effectué sans votre accord.',
+      '', 'Cordialement,','L’équipe Mécascope'].join('\\n');
    }
    function buildProposal(){
      const row=dossiers.find(x=>x.id===select.value);
      if(row?.statut==='devis_envoye'&&row.proposition_texte)return row.proposition_texte;
      return 'Dossier '+(row?.reference||'à sélectionner')+'\n\n'+personal.value.trim();
    }
-   function setPriceInfo(){const p=plans[planSelect.value]||plans.ciblee;priceInfo.textContent='Formule '+p.price+' € : acompte '+p.initial+' € + solde '+p.solde+' € si recherche aboutie. Options : Express 48 h (+20 €) ou 24 h (+50 €) payé avec l’acompte ; réservation 24 h (+10 €) ajoutée au solde seulement si elle est confirmée.'}
+   function setPriceInfo(){const p=plans[planSelect.value]||plans.ciblee;priceInfo.textContent='Formule '+p.price+' € : empreinte bancaire sans débit immédiat. Options facultatives Express 48 h (+20 €), 24 h (+50 €), réservation fournisseur 24 h (+10 € si confirmée). Paiement de la prestation uniquement après résultat vérifié.'}
    function renderAssessment(q){
      if(!q||!plans[q.formule]){assessmentBody.textContent='Analyse IA non disponible ou en cours. Vous pouvez choisir vous-même la formule et rédiger le devis, puis confirmer son envoi.';quoteButton.disabled=!plans[planSelect.value];return}
      const p=plans[q.formule];if(!planSelect.value||!plans[planSelect.value])planSelect.value=q.formule;planSelect.disabled=false;
@@ -985,7 +972,7 @@ window.mecaAdminLive=async function(main,path){
        row.qualification_ia=q;renderAssessment(q);
        if(row.statut==='deposee'&&!draftDirty){
          const chosen=plans[planSelect.value]?planSelect.value:key;
-         const text=chosen===key?String(q.message_client||'').trim():'';
+         const text='';
          // Le tarif affiché et le message sont toujours le même : une suggestion hors tarif est rejetée.
          const exact=String(plans[chosen].price)+' €';
          const draft=text.length>75&&text.includes(exact)?text:defaultDraft(row,chosen);
@@ -1007,7 +994,7 @@ window.mecaAdminLive=async function(main,path){
    }
    aiBtn.onclick=()=>{
      const row=dossiers.find(x=>x.id===select.value);
-     if(row?.qualification_ia?.formule){renderAssessment(row.qualification_ia);aiStatus.textContent='La recommandation est figée : aucune nouvelle estimation de prix n’est lancée.';return}
+     if(row?.qualification_ia?.formule&&row.qualification_ia?.source==='analyse_ia_empreinte_v2'){renderAssessment(row.qualification_ia);aiStatus.textContent='La recommandation est actualisée.';return}
      analyzeCurrent(true);
    };
    titleSelect.onchange=()=>{
@@ -1054,7 +1041,7 @@ window.mecaAdminLive=async function(main,path){
      const fixed=planSelect.value;
      if(!plans[fixed]){proposalStatus.textContent='Choisissez une formule avant d’envoyer la proposition.';return}
      const message=buildProposal();
-     const negotiated=Number.isInteger(row.devis_total_personnalise_centimes)&&row.devis_total_personnalise_centimes!==null?row.devis_total_personnalise_centimes/100:plans[fixed].price;
+     if(row.mode_paiement!=='empreinte'){proposalStatus.textContent='Ce dossier est encore en ancien mode acompte. Convertissez-le en empreinte bancaire avant d’envoyer une nouvelle proposition.';return}\n     const negotiated=Number.isInteger(row.devis_total_personnalise_centimes)&&row.devis_total_personnalise_centimes!==null?row.devis_total_personnalise_centimes/100:plans[fixed].price;
      const requiredPrice=negotiated.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
      if(!message.includes(requiredPrice)){proposalStatus.textContent='Le message doit contenir le tarif exact enregistré : '+requiredPrice+'. Corrigez la proposition avant envoi.';return}
      if(message.length<80||message.length>2800){proposalStatus.textContent='Vérifiez votre message (80 à 2 800 caractères, référence comprise).';return}
