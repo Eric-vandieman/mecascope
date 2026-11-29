@@ -108,7 +108,7 @@
   if(!current)return;
   const x=selected();
   accept.disabled=!x.complete||!$('accord-conditions').checked||(current.budgetNonRenseigne&&!$('accord-sans-plafond').checked);
-  accept.textContent=x.complete?'Accepter le devis de '+euro(current.total)+' € et payer '+euro((current.initial||0)+x.extra):'Choisissez toutes les options pour accepter le devis';
+  accept.textContent=x.complete?(current.modePaiement==='empreinte'?'Accepter le devis de '+euro(current.total)+' € et autoriser ensuite '+euro(current.total+x.extra)+' € sans débit immédiat':'Accepter le devis de '+euro(current.total)+' € et payer '+euro((current.initial||0)+x.extra)):'Choisissez toutes les options pour accepter le devis';
   summary.textContent=(x.complete?'Vos deux choix sont validés. ':'Veuillez choisir explicitement le délai ET la réservation (oui/non) avant de valider. ')+'À régler maintenant : '+euro((current.initial||0)+x.extra)+' (acompte '+euro(current.initial||0)+' + Express '+euro(x.extra)+'). Solde en cas de réussite : '+euro(current.solde||0)+(x.reservation?' + 10 € uniquement si la réservation fournisseur est confirmée':'')+'. Montant total de la prestation en cas de réussite : '+euro((current.total||0)+x.extra+(x.reservation?10:0))+' maximum.';
  }
  async function api(payload){
@@ -120,7 +120,12 @@
   const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||'Dossier inaccessible');
   current=data;quote.hidden=true;payer.hidden=true;erreur.textContent='';
   const accountPanel=$('meca-account-after-payment');
-  accountPanel.hidden=!data.paid||data.accountReady;
+  const accessGranted=data.paid||(data.modePaiement==='empreinte'&&['autorisee','capturee'].includes(data.empreinteStatut));
+  accountPanel.hidden=!accessGranted||data.accountReady;
+  if(data.modePaiement==='empreinte'){
+   accountPanel.querySelector('h2').textContent='🔔 Suivez votre recherche : créez votre compte Mécascope';
+   $('meca-account-text').textContent='Votre autorisation bancaire est enregistrée, sans débit immédiat. Créez votre compte avec la même adresse e-mail pour suivre votre recherche et recevoir les nouvelles de votre dossier.';
+  }
   if(data.professional){
     $('meca-account-text').textContent='Votre paiement est confirmé. Connectez-vous à votre espace professionnel Mécascope : votre recherche à l’unité est rattachée à votre établissement et ne consomme aucun crédit.';
     $('meca-account-create').textContent='Accéder à mon espace Pro';
@@ -157,12 +162,12 @@
    conditions.textContent='Aucun paiement à effectuer tant que le nouveau devis n’est pas disponible.';
   }else if(data.statut==='devis_envoye'&&data.decision==='en_attente'&&data.optionsPayeesAvance){
    etat.textContent='Votre proposition est disponible. Vous pouvez accepter avec les options de votre choix, ou refuser sans paiement.';
-   priceTable.textContent='Formule : '+data.offre+' — '+euro(data.total)+' au total. Acompte : '+euro(data.initial)+'. Solde de '+euro(data.solde)+' uniquement si la recherche aboutit.';
-   quote.hidden=false;conditions.textContent='Après validation de tous vos choix et acceptation, Stripe s’ouvrira automatiquement. Le travail commencera une fois le paiement confirmé et les informations nécessaires réunies.';
+   priceTable.textContent=data.modePaiement==='empreinte'?'Formule : '+data.offre+' — '+euro(data.total)+' au total. Vous autoriserez le montant total, sans débit immédiat. Il ne sera capturé que si une offre conforme est vérifiée avant la fin de la recherche.':'Formule : '+data.offre+' — '+euro(data.total)+' au total. Acompte : '+euro(data.initial)+'. Solde de '+euro(data.solde)+' uniquement si la recherche aboutit.';
+   quote.hidden=false;conditions.textContent=data.modePaiement==='empreinte'?'Après acceptation, Stripe vous demandera une autorisation bancaire du montant total. Aucun débit immédiat. La recherche démarre après confirmation de cette autorisation, pour 7 jours maximum. Si aucune offre conforme n’est vérifiée, l’autorisation est annulée. La durée de validité bancaire peut être inférieure à 7 jours.':'Après validation de tous vos choix et acceptation, Stripe s’ouvrira automatiquement. Le travail commencera une fois le paiement confirmé et les informations nécessaires réunies.';
    showAmount();
   }else if(data.statut==='devis_envoye'&&data.decision==='accepte'){
    etat.textContent=data.modePaiement==='empreinte'?'Vous avez accepté le devis. Autorisez votre carte avec Stripe : aucun débit immédiat.':'Vous avez accepté le devis. Réglez le montant initial et les options sélectionnées pour lancer la recherche.';
-   conditions.textContent='Option : '+(data.expressOption||'aucun Express')+' ; réservation : '+(data.reservationOption?'oui':'non')+'. L’option Express est incluse dans le montant initial. Les 10 € de réservation sont ajoutés seulement au solde si le fournisseur confirme effectivement la réservation.';
+   conditions.textContent=data.modePaiement==='empreinte'?'Option : '+(data.expressOption||'aucun Express')+' ; réservation : '+(data.reservationOption?'oui':'non')+'. L’empreinte porte sur le montant total du devis et les options express acceptées. Aucun fournisseur ni lien source n’est communiqué avant la capture confirmée.':'Option : '+(data.expressOption||'aucun Express')+' ; réservation : '+(data.reservationOption?'oui':'non')+'. L’option Express est incluse dans le montant initial. Les 10 € de réservation sont ajoutés seulement au solde si le fournisseur confirme effectivement la réservation.';
    payer.dataset.stage='initial';payer.textContent=data.modePaiement==='empreinte'?'Valider mon empreinte bancaire de '+euro(data.empreinteMontant||data.total)+' avec Stripe':'Payer '+euro(data.initial)+' avec Stripe';payer.hidden=false;
   }else if(data.statut==='devis_envoye'&&!data.optionsPayeesAvance){
    etat.textContent='Proposition : '+euro(data.total)+' au total, dont '+euro(data.initial)+' initialement. Offre antérieure à la nouvelle présentation.';
