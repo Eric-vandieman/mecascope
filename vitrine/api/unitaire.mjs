@@ -265,7 +265,7 @@ export default async function handler(req,res){
     if(record.empreinte_statut!=='autorisee'||record.resultat_verifie_le)return res.status(409).json({message:'Résultat déjà validé ou empreinte non autorisée'});
     const fields=['compatibilityVerified','stockVerified','priceVerified','withinApprovedBudget'];
     if(!fields.every(k=>b[k]===true)||!String(b.verificationNote||'').trim())return res.status(400).json({message:'Compatibilité, stock, prix, budget et justification obligatoires'});
-    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_statut=eq.autorisee&resultat_verifie_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({resultat_verifie_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_statut=eq.autorisee&resultat_verifie_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({resultat_verifie_le:new Date().toISOString(),resultat_verification_note:String(b.verificationNote).trim().slice(0,3000),modifie_le:new Date().toISOString()})});
     return res.status(200).json({ok:true,message:'Résultat vérifié, capture possible après contrôle bancaire'});
    }
    if(action==='admin-capture-empreinte'){
