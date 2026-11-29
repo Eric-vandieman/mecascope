@@ -27,3 +27,5 @@ jobs:
           node --check administration/api/empreinte.mjs
       - name: Règles de préautorisation
         run: node vitrine/scripts/test-authorization-rules.mjs
+      - name: Cohérence des intégrations (statique)
+        run: node vitrine/scripts/test-empreinte-integration-static.mjs
