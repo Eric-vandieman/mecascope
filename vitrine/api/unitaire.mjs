@@ -279,7 +279,7 @@ export default async function handler(req,res){
    }
    if(action==='admin-capture-empreinte'){
     if(record.devis_decision!=='accepte'||record.empreinte_statut!=='autorisee'||!record.resultat_verifie_le||!record.recherche_debut_le)return res.status(409).json({message:'Capture interdite : autorisation, devis ou résultat non validé'});
-    const pi=await captureAuthorization({paymentIntentId:record.empreinte_payment_intent,startedAt:record.recherche_debut_le,verifiedOffer:true,clientAccepted:true,expectedAmountCents:record.empreinte_montant_centimes});
+    const pi=await captureAuthorization({paymentIntentId:record.empreinte_payment_intent,startedAt:record.recherche_debut_le,verifiedOffer:true,clientAccepted:true,expectedAmountCents:record.empreinte_montant_centimes,captureAmountCents:record.empreinte_montant_centimes-(record.reservation_option&&!record.reservation_validee?1000:0)});
     if(pi.status!=='succeeded')return res.status(409).json({message:'Capture Stripe non confirmée'});
     await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'capturee',empreinte_capturee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
     return res.status(200).json({ok:true,message:'Capture Stripe confirmée. Vous pouvez désormais préparer la notification client sans divulguer les sources avant paiement.'});
@@ -484,7 +484,8 @@ export default async function handler(req,res){
    if(d.empreinte_payment_intent)return res.status(409).json({message:'Une empreinte existe déjà. Consultez son statut avant de réessayer.'});
    const total=Number.isSafeInteger(d.devis_total_personnalise_centimes)&&d.devis_total_personnalise_centimes>0?d.devis_total_personnalise_centimes:({ciblee:3900,approfondie:7900,expert:14900,web_mondiale:1900})[d.offre];
    const extra=d.express_option==='24h'?5000:d.express_option==='48h'?2000:0;
-   const amount=total+extra;
+   const reservationHold=d.reservation_option?1000:0;
+   const amount=total+extra+reservationHold;
    if(!Number.isSafeInteger(amount)||amount<100||amount>200000||(d.offre==='web_mondiale'&&d.reservation_option))return res.status(409).json({message:'Montant du devis incohérent'});
    const params=new URLSearchParams();
    params.set('mode','payment');params.set('allowed_payment_method_types[0]','card');
