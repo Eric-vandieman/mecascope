@@ -1058,3 +1058,13 @@ body.meca-auth-body{background:#071017 url('/fond-tarifs-client.webp') center ce
 .meca-pricing-decor #offres .price p,.meca-pricing-decor #offres .price .duration{overflow-wrap:anywhere}
 @media(max-width:1100px){.meca-pricing-decor #offres .prices{grid-template-columns:repeat(2,minmax(0,1fr))}.meca-pricing-decor #offres .price .v15-price-heading h3{font-size:clamp(18px,2.5vw,22px)}}
 @media(max-width:620px){.meca-pricing-decor #offres .prices{grid-template-columns:minmax(0,1fr)}.meca-pricing-decor #offres .prices>.urgency{grid-column:1}.meca-pricing-decor #offres .price .v15-price-heading h3{font-size:clamp(19px,5vw,23px)}.meca-pricing-decor #offres .price .v15-price-heading{gap:8px}.meca-pricing-decor #offres .prices>.price{padding:17px 15px}}
+
+
+/* Message de confiance : préautorisation des recherches ponctuelles. */
+.meca-payment-trust{box-sizing:border-box;width:min(100%,1000px);margin:18px auto 22px;padding:clamp(15px,2vw,23px);display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;border:1px solid #e6a45b;border-radius:15px;background:linear-gradient(120deg,rgba(13,22,28,.95),rgba(71,42,19,.93),rgba(13,22,28,.95));box-shadow:0 7px 24px #0007,inset 0 1px #ffd79b33;color:#f9f2e8}
+.meca-payment-trust strong{display:block;font-size:clamp(23px,3vw,38px);line-height:1.17;font-weight:900;color:#ffbf72;text-wrap:balance}
+.meca-payment-trust span{display:block;font-size:clamp(13px,1.4vw,16px);line-height:1.55;max-width:850px}
+.meca-payment-trust small{display:block;color:#f8d6aa;font-size:clamp(11px,1.1vw,13px);line-height:1.5}
+.meca-showcase .meca-payment-trust{margin:17px auto 15px;max-width:920px}
+.meca-payment-trust-prices{margin:15px auto 24px}
+@media(max-width:620px){.meca-payment-trust{padding:15px 12px;margin:15px auto}.meca-payment-trust strong{font-size:clamp(21px,6vw,27px)}.meca-payment-trust span{font-size:12px}.meca-payment-trust small{font-size:11px}}
