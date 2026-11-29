@@ -253,6 +253,32 @@ export default async function handler(req,res){
    }
    return res.status(200).json({ok:true,...item,source,trackingWarning});
   }
+  if(['admin-verify-result','admin-capture-empreinte','admin-cancel-empreinte'].includes(action)){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+   const matches=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=*&limit=1');
+   const record=matches?.[0];
+   if(!record||record.mode_paiement!=='empreinte'||!record.empreinte_payment_intent)return res.status(409).json({message:'Empreinte inexistante'});
+   const {inspectAuthorization,captureAuthorization,cancelAuthorization}=await import('../lib/stripe-manual-capture.mjs');
+   if(action==='admin-verify-result'){
+    if(record.empreinte_statut!=='autorisee'||record.resultat_verifie_le)return res.status(409).json({message:'Résultat déjà validé ou empreinte non autorisée'});
+    const fields=['compatibilityVerified','stockVerified','priceVerified','withinApprovedBudget'];
+    if(!fields.every(k=>b[k]===true)||!String(b.verificationNote||'').trim())return res.status(400).json({message:'Compatibilité, stock, prix, budget et justification obligatoires'});
+    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_statut=eq.autorisee&resultat_verifie_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({resultat_verifie_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+    return res.status(200).json({ok:true,message:'Résultat vérifié, capture possible après contrôle bancaire'});
+   }
+   if(action==='admin-capture-empreinte'){
+    if(record.devis_decision!=='accepte'||record.empreinte_statut!=='autorisee'||!record.resultat_verifie_le||!record.recherche_debut_le)return res.status(409).json({message:'Capture interdite : autorisation, devis ou résultat non validé'});
+    const pi=await captureAuthorization({paymentIntentId:record.empreinte_payment_intent,startedAt:record.recherche_debut_le,verifiedOffer:true,clientAccepted:true,expectedAmountCents:record.empreinte_montant_centimes});
+    if(pi.status!=='succeeded')return res.status(409).json({message:'Capture Stripe non confirmée'});
+    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'capturee',empreinte_capturee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+    return res.status(200).json({ok:true,message:'Capture Stripe confirmée. Vous pouvez désormais préparer la notification client sans divulguer les sources avant paiement.'});
+   }
+   if(record.empreinte_statut==='capturee')return res.status(409).json({message:'Paiement déjà capturé : annulation impossible'});
+   const pi=await cancelAuthorization({paymentIntentId:record.empreinte_payment_intent});
+   await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'annulee',empreinte_annulee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
+   return res.status(200).json({ok:true,message:'Autorisation annulée auprès de Stripe'});
+  }
   if(action==='admin-list'){
    if(!(await getAdmin(req)))return res.status(403).json({message:'Accès réservé à Mécascope'});
    const rows=await query('meca_demandes_unitaires?select=id,reference,contact,email,telephone,details,offre,statut,express_option,reservation_option,express_validee,reservation_validee,initial_paid_at,solde_paid_at,cree_le&order=cree_le.desc&limit=100');
