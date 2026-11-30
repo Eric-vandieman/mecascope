@@ -47,8 +47,8 @@ const checks=[
  ['Dashboard : dossiers jaunes juste après indicateurs',dashboard.indexOf('meca-active-dossiers')>dashboard.indexOf('metrics six')&&dashboard.indexOf('meca-active-dossiers')<dashboard.indexOf('meca-single-section')&&dashboard.indexOf('meca-single-section')<dashboard.indexOf('admin-glow')],
  ['Dashboard : aucun bloc historique de maquette',!dashboard.includes('class="grid3"')&&!dashboard.includes('Dossiers non synchronisés')&&!dashboard.includes('Montants de démonstration')&&!dashboard.includes('＋ Nouvelle demande')],
  ['Dashboard : dossiers et empreintes par dossier préservés',admin.includes("const title=main.querySelector('.meca-active-dossiers .paneltitle')")&&admin.includes('function refreshBankForDossier(row)')&&admin.includes('meca-dossier-empreinte')&&!admin.includes('Empreintes bancaires — dossiers et validations')],
- ['Dashboard : rafraîchissement cache du modèle et du style',dashboardApp.includes("console.json?v=20261130-dashboard-simplified-v9")&&dashboardApp.includes("console.css?v=20261130-dashboard-simplified-v9")&&adminPage.includes("admin-enhance.js?v=20261130-dashboard-simplified-v9")],
- ['Versions assets administrateur à jour',adminPage.includes('admin-live.js?v=20261130-dashboard-simplified-v9')]
+ ['Dashboard : rafraîchissement cache du modèle et du style',dashboardApp.includes("console.json?v=20261130-analytics-v11")&&dashboardApp.includes("console.css?v=20261130-analytics-v11")&&adminPage.includes("admin-enhance.js?v=20261130-analytics-v11")],
+ ['Versions assets administrateur à jour',adminPage.includes('admin-live.js?v=20261130-analytics-v11')]
 ];
 for(const [name,ok] of checks){console.log((ok?'OK':'ECHEC')+' — '+name)}
 assert.equal(checks.every(x=>x[1]),true,'Une fonctionnalité de production serait perdue');
