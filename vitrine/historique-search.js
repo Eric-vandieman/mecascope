@@ -20,7 +20,7 @@
   <div id="meca-search-results" role="status" aria-live="polite"></div></section>`;
   function entries(doc, path, category) {
     return [...doc.querySelectorAll('article.entry')].map(entry => {
-      const title=entry.querySelector('h2')?.textContent.trim() || '';
+      const title=entry.querySelector('h2,h3')?.textContent.trim() || '';
       const history=entry.textContent.match(/Historique (?:du modèle|technique|de la pièce)\s*:\s*([^.]*)/i)?.[1] || '';
       const ranges=[...history.matchAll(/(19\d{2}|20\d{2})\s*[–-]\s*(19\d{2}|20\d{2})/g)].map(m=>[+m[1],+m[2]]);
       const oemText=entry.querySelector('p') ? [...entry.querySelectorAll('p')].find(p=>/Référence OEM\s*:/.test(p.textContent))?.textContent || '' : '';
