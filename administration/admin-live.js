@@ -23,15 +23,23 @@ window.mecaAdminLive=async function(main,path){
      const info=document.createElement('p');info.textContent=d.reference+' · '+d.contact+' · '+d.offre+' · '+(d.empreinte_statut||'En attente de validation bancaire')+' · '+eur(d.empreinte_montant_centimes||0)+' · Échéance : '+(d.recherche_fin_max_le?new Date(d.recherche_fin_max_le).toLocaleString('fr-FR'):'non démarrée');
      item.append(info);
      const button=(text,action,callback)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.margin='4px';b.onclick=async()=>{try{b.disabled=true;await callback();await refresh()}catch(e){alert(e.message)}finally{b.disabled=false}};item.append(b)};
-     if(d.empreinte_statut==='autorisee'&&!d.resultat_verifie_le)button('Valider résultat vérifié','verify',async()=>{
-      const note=prompt('Justification de la compatibilité, du stock, du prix et du budget (minimum 15 caractères) :');if(!note)return;
-      if(!confirm('Confirmez-vous avoir vérifié la compatibilité exacte, le stock réel, le prix et le budget accepté ?'))return;
-      await bank({action:'verify',id:d.id,verificationNote:note,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true});
+     if(d.empreinte_statut==='autorisee'&&!d.resultat_verifie_le)button('Vérifier la pièce trouvée','verify',async()=>{
+      const note=prompt('Justification interne : compatibilité exacte, disponibilité, prix et budget :');if(!note||note.trim().length<15)return;
+      const clientSummary=prompt('Texte que le client verra AVANT d’accepter la pièce : type, référence, compatibilité, état, prix et disponibilité. Ne saisissez AUCUN lien, nom ou contact fournisseur :');
+      if(!clientSummary||clientSummary.trim().length<35)return;
+      if(!confirm('Vérification fournisseur effectuée ? Votre client devra valider personnellement la pièce avant capture.'))return;
+      await bank({action:'verify',id:d.id,verificationNote:note,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true});
      });
-     if(d.empreinte_statut==='autorisee'&&d.resultat_verifie_le)button('Capturer le paiement','capture',async()=>{
-      if(!confirm('ATTENTION : débiter réellement le client après résultat vérifié ?'))return;
+     if(d.empreinte_statut==='autorisee'&&d.resultat_verifie_le&&!d.resultat_accepte_client_le&&!d.resultat_refuse_client_le)
+       button(d.resultat_validation_envoyee_le?'Renvoyer la validation au client':'Demander validation de la pièce au client','request_validation',async()=>{
+         if(confirm('Envoyer au client le résumé de la pièce vérifiée pour qu’il l’accepte ou la refuse avant tout débit ?'))await bank({action:'request_validation',id:d.id});
+       });
+     if(d.empreinte_statut==='autorisee'&&d.resultat_verifie_le&&d.resultat_accepte_client_le&&!d.resultat_refuse_client_le)button('Capturer après accord du client','capture',async()=>{
+      if(!confirm('ATTENTION : le client a accepté la pièce trouvée. Débiter le montant confirmé dans Stripe ?'))return;
       await bank({action:'capture',id:d.id});
      });
+     if(d.resultat_refuse_client_le){const rejected=document.createElement('p');rejected.textContent='Pièce refusée : aucun encaissement autorisé.';rejected.style.color='#ffb0a0';item.append(rejected);}
+     if(d.empreinte_statut==='autorisee'&&d.resultat_validation_envoyee_le&&!d.resultat_accepte_client_le&&!d.resultat_refuse_client_le){const pending=document.createElement('p');pending.textContent='En attente de validation du client — capture bloquée.';item.append(pending);}
      if(d.empreinte_statut==='capturee')button('Informer le client après paiement','notify',async()=>{if(confirm('Envoyer le message de réussite sans divulguer les sources fournisseurs ?'))await bank({action:'notify',id:d.id})});
      if(['autorisee','en_attente','renouvellement_requis'].includes(d.empreinte_statut))button('Annuler empreinte','cancel',async()=>{
       if(!confirm('Annuler l’autorisation bancaire de ce dossier ?'))return;
@@ -600,7 +608,7 @@ window.mecaAdminLive=async function(main,path){
        estimateText.textContent='Fourchette indicative : '+fmt(estimate.min_eur)+' à '+fmt(estimate.max_eur)
          +(estimate.nombre_comparables>=2?'\nMoyenne des annonces comparables : '+fmt(estimate.moyenne_eur)+' · Médiane : '+fmt(estimate.mediane_eur):'\nPrix repère isolé : comparaison insuffisante')
          +'\nAnnonces comparables : '+(estimate.nombre_comparables||1)+' · Méthode : '+(estimate.methode||'indicative')
-         +'\nConfiance : +(estimate.confiance||'faible')+' · État : '+(estimate.etat||'non précisé')
+         +'\nConfiance : '+(estimate.confiance||'faible')+' · État : '+(estimate.etat||'non précisé')
          +'\n'+(estimate.motif||'')+'\nPoints à confirmer : '+(estimate.points_attention||'Référence et disponibilité')
          +(estimate.alertes?.length?'\n⚠️ Prix atypiques ou annonces non comparables : '+estimate.alertes.map(a=>a.prix_eur+' € ('+a.motif+')').join(' ; '):'');
        for(const [i,src] of (estimate.sources||[]).entries()){
