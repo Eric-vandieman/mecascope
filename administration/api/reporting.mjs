@@ -125,13 +125,13 @@ if(req.body?.action==='email_tracking'){
   return res.status(response.status).json(await response.json().catch(()=>({message:'Suivi e-mail momentanément indisponible'})));
  }catch{return res.status(503).json({message:'Impossible de vérifier la livraison auprès de Resend'})}
 }
-const quoteAction={preview_quote:'admin-preview-quote',quote:'admin-quote',revise_quote:'admin-revise-quote',success:'admin-success',fail:'admin-fail'}[req.body?.action];
+const quoteAction={preview_quote:'admin-preview-quote',preview_questions:'admin-preview-questions',quote:'admin-quote',revise_quote:'admin-revise-quote',success:'admin-success',fail:'admin-fail'}[req.body?.action];
 if(quoteAction){
  const b=req.body||{};
  if(!/^[0-9a-f-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
  try{const r=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
   method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
-  body:JSON.stringify({action:quoteAction,id:b.id,offre:b.offre,express:b.express,reservation:b.reservation,proposal:b.proposal,totalCentimes:b.totalCentimes,depositCentimes:b.depositCentimes,pricingMode:b.pricingMode,expressEligible:b.expressEligible,reservationConfirmed:b.reservationConfirmed}),
+  body:JSON.stringify({action:quoteAction,id:b.id,message:b.message,offre:b.offre,express:b.express,reservation:b.reservation,proposal:b.proposal,totalCentimes:b.totalCentimes,depositCentimes:b.depositCentimes,pricingMode:b.pricingMode,expressEligible:b.expressEligible,reservationConfirmed:b.reservationConfirmed}),
   signal:AbortSignal.timeout(15000)});
   const answer=await r.json().catch(()=>({message:'Réponse indisponible'}));
   if(r.ok&&['admin-quote','admin-revise-quote'].includes(quoteAction)){
@@ -223,10 +223,10 @@ if(action==='chat'){
  try{
   const notify=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
    method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
-   body:JSON.stringify({action:'admin-notify',id:b.id}),signal:AbortSignal.timeout(12000)});
+   body:JSON.stringify({action:'admin-notify',id:b.id,type:b.messageType==='questions'?'questions':null,message:b.messageType==='questions'?String(b.message||'').trim().slice(0,3000):null}),signal:AbortSignal.timeout(12000)});
   emailed=notify.ok;
  }catch{}
- return res.status(200).json({saved:true,id:data,emailed,message:emailed?'Message enregistré et e-mail de notification envoyé.':'Message enregistré dans le dossier ; e-mail de notification non confirmé.'});
+ return res.status(200).json({saved:true,id:data,emailed,message:emailed?(b.messageType==='questions'?'Questions enregistrées et courriel Mécascope envoyé au client.':'Message enregistré et e-mail de notification envoyé.'):'Message enregistré dans le dossier ; e-mail de notification non confirmé.'});
 }
 if(action==='reply'){
  let smsResultatStatus=null;
