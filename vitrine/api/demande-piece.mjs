@@ -3,8 +3,8 @@ import {normalizeMobile} from '../lib/ovh-sms.mjs';
 
 const limited=(v,n=140)=>typeof v==='string'?v.trim().slice(0,n):'';
 const validEmail=s=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)&&s.length<=254;
-const names=['vehicleType','brand','model','year','engine','trim','vin','fuel','gearbox','ref','part','budget','colourType','colourCode','notes','recoveryMode','deliveryOrigin','pickupLocation','pickupRadiusKm'];
-const descriptions={vehicleType:'Catégorie',brand:'Marque',model:'Modèle',year:'Année',engine:'Motorisation / cylindrée',trim:'Version / finition',vin:'VIN / numéro de châssis',fuel:'Énergie',gearbox:'Transmission',ref:'Référence OEM',part:'Pièce recherchée',budget:'Budget maximal',colourType:'Couleur',colourCode:'Code peinture / teinte',notes:'Précisions',recoveryMode:'Mode de récupération',deliveryOrigin:'Provenance livraison acceptée',pickupLocation:'Ville ou code postal de retrait',pickupRadiusKm:'Rayon maximal de retrait (km)'};
+const names=['vehicleType','brand','model','year','engine','trim','vin','fuel','gearbox','ref','part','budget','colourType','colourCode','notes','searchZone'];
+const descriptions={vehicleType:'Catégorie',brand:'Marque',model:'Modèle',year:'Année',engine:'Motorisation / cylindrée',trim:'Version / finition',vin:'VIN / numéro de châssis',fuel:'Énergie',gearbox:'Transmission',ref:'Référence OEM',part:'Pièce recherchée',budget:'Budget maximal',colourType:'Couleur',colourCode:'Code peinture / teinte',notes:'Précisions',searchZone:'Zone de recherche acceptée'};
 const allowTypes=new Set(['automobile','moto','scooter','quad','agricole','collection']);
 // Limiteur de précaution par instance : compléter par une règle WAF distribuée avant une campagne massive.
 const attempts=new Map();
@@ -32,12 +32,8 @@ export default async function handler(req,res){
  if(!validEmail(email)||contact.length<2||!allowTypes.has(b.vehicleType)||!limited(b.brand)||!limited(b.model)||!limited(b.part)||!/^((19|20)\d{2})$/.test(String(b.year||'')))
   return res.status(400).json({message:'Complétez votre nom, e-mail, type de véhicule, marque, modèle, année et pièce recherchée.'});
  if(b.vin && !/^[A-HJ-NPR-Z0-9]{4,17}$/i.test(limited(b.vin,30)))return res.status(400).json({message:'Le VIN indiqué semble incorrect. Corrigez-le ou laissez ce champ vide.'});
- const mode=String(b.recoveryMode||''),ship=mode==='livraison'||mode==='les_deux',pickup=mode==='retrait'||mode==='les_deux';
- const allowedModes=new Set(['livraison','retrait','les_deux']),allowedOrigins=new Set(['france','europe','monde']),allowedDistances=new Set(['25','50','100','200','500']);
- if(!allowedModes.has(mode)||ship&&!allowedOrigins.has(String(b.deliveryOrigin||''))||pickup&&(!limited(b.pickupLocation,120)||!allowedDistances.has(String(b.pickupRadiusKm||''))))
-  return res.status(400).json({message:'Complétez la provenance et le mode de récupération de la pièce : livraison, retrait ou les deux.'});
- // La zone étrangère d'une livraison ne limite pas les recherches pour un retrait local :
- // les deux dimensions sont conservées séparément.
+ const searchZone=String(b.searchZone||'');
+ if(!['france','europe','monde'].includes(searchZone))return res.status(400).json({message:'Choisissez la zone de recherche acceptée : France, Europe ou monde entier.'});
  const photos=Array.isArray(b.photos)?b.photos:[];
  if(photos.length>5)return res.status(413).json({message:'Cinq photos maximum.'});
  const allowed=new Set(['image/jpeg','image/png','image/webp']);
