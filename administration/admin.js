@@ -79,6 +79,32 @@ async function ouvrir(payload){
         main.querySelector('.pagehead')?.after(summary);
         window.mecaAdminComposer?.(main);
       }
+      // Diagnostic Search Console indépendant du rendu des autres statistiques.
+      if(path==='/admin/statistiques'){
+        const gsc=main.querySelector('#meca-google-stats');
+        if(gsc){
+          const probe=document.createElement('div');probe.id='meca-gsc-connection-alert';
+          probe.setAttribute('role','status');
+          probe.style.cssText='padding:14px 16px;margin:12px 0;background:#243648;color:#fff;border:2px solid #db9d4f;border-radius:10px;font-size:15px;line-height:1.55';
+          probe.textContent='Diagnostic Google Search Console : contrôle de la connexion en cours…';
+          const title=gsc.querySelector('.meca-stats-head');
+          if(title)title.after(probe);else gsc.prepend(probe);
+          // La couche Google du tableau de bord met à jour son propre statut.
+          // Ce bloc d’alerte remonte ce résultat même si les tuiles restent vides.
+          let checks=0;
+          const observer=new MutationObserver(()=>{
+            const status=main.querySelector('#meca-gsc-status'),details=main.querySelector('#meca-gsc-note');
+            const line=String(status?.textContent||'');
+            if(!line||/^(Chargement|Connexion à Google en cours)/i.test(line))return;
+            const detail=String(details?.textContent||'').trim();
+            probe.textContent='Diagnostic Google : '+line+(detail?' — '+detail:'');
+            observer.disconnect();
+          });
+          observer.observe(gsc,{subtree:true,characterData:true,childList:true});
+          // Si l’autre module n’a pas fonctionné, afficher la cause sans l’inventer.
+          Promise.resolve().then(()=>{const status=main.querySelector('#meca-gsc-status');if(!status)probe.textContent='Le panneau Google Search Console est absent de la page.'});
+        }
+      }
       const tasks=[];
       const showError=(name,e)=>{
         if(sequence!==renderSequence||!main.isConnected)return;
