@@ -284,9 +284,21 @@ window.mecaAdminClients=async function(main){
    };
    selectors.model.switcher.onclick=()=>switchManual('model',manual.model.hidden);
    fields.vehicleType.dispatchEvent(new Event('change'));
+   const photoWrap=make('label');photoWrap.style.cssText='display:flex;flex-direction:column;gap:6px;margin:12px 0;font-size:13px;font-weight:650';
+   photoWrap.append(document.createTextNode('Photos de la pièce (facultatif : 5 maximum, JPG/PNG/WebP)'));
+   const photoInput=make('input',{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:'multiple'});
+   photoInput.style.cssText='padding:10px;background:#101923;border:1px solid #657a8e;border-radius:8px';
+   photoWrap.append(photoInput);
+   const photoHelp=make('p',{className:'mc-muted'});photoHelp.textContent='Les photos seront transmises par e-mail interne Mécascope, jamais dans le devis client. 950 Ko maximum par photo, 2,3 Mo au total.';
+   const readPhoto=photo=>new Promise((resolve,reject)=>{
+     const reader=new FileReader();
+     reader.onerror=()=>reject(Error('Lecture de photo impossible'));
+     reader.onload=()=>resolve({type:photo.type,data:String(reader.result||'').split(',')[1]||''});
+     reader.readAsDataURL(photo);
+   });
    const submitRequest=make('button',{type:'submit',className:'mc-button'});submitRequest.textContent='Enregistrer la demande et ouvrir le dossier';
    const requestStatus=make('p');requestStatus.setAttribute('role','status');
-   requestForm.append(requestTitle,requestHint,fieldGrid,submitRequest,requestStatus);
+   requestForm.append(requestTitle,requestHint,fieldGrid,photoWrap,photoHelp,submitRequest,requestStatus);
    createRequest.onclick=()=>{requestForm.hidden=!requestForm.hidden;if(!requestForm.hidden)fields.brand.focus()};
    requestForm.onsubmit=async event=>{
      event.preventDefault();submitRequest.disabled=true;requestStatus.textContent='Création du dossier…';
@@ -297,7 +309,12 @@ window.mecaAdminClients=async function(main){
        values.vin=values.vin.replace(/\s+/g,'').toUpperCase();
        if(!values.brand||!values.model||!values.part)throw Error('Marque, modèle et pièce recherchée obligatoires.');
        const {contact,email,telephone,...details}=values;
-       const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_phone_request',contact,email,telephone,details})});
+       const photos=[...photoInput.files];
+       if(photos.length>5)throw Error('Cinq photos maximum.');
+       if(photos.some(x=>!['image/jpeg','image/png','image/webp'].includes(x.type)||x.size>950000)||photos.reduce((n,x)=>n+x.size,0)>2300000)
+         throw Error('Photos trop volumineuses : 950 Ko par photo et 2,3 Mo en tout.');
+       const attachments=await Promise.all(photos.map(readPhoto));
+       const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_phone_request',contact,email,telephone,details,photos:attachments})});
        const result=await rr.json().catch(()=>({}));if(!rr.ok||!result.ok||!result.id)throw Error(result.message||'Création impossible');
        requestStatus.textContent='Dossier '+result.reference+' créé. Ouverture du suivi…';
        sessionStorage.setItem('meca-dossier-selected',result.id);
