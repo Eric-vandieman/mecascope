@@ -33,6 +33,38 @@ window.mecaAdminClients=async function(main){
  for(const [value,label] of [['recent','Clients les plus récents'],['old','Clients les plus anciens'],['spent','Dépenses décroissantes'],['low','Dépenses croissantes'],['orders','Plus de demandes'],['name','Nom A à Z']]){const option=make('option',{value});option.textContent=label;order.append(option)}
  for(const [label,control] of [['Rechercher un client',search],['Demande depuis',from],['Demande jusqu’au',to],['Trier les clients',order]]){const wrap=make('label');wrap.append(document.createTextNode(label),control);controls.append(wrap)}
  root.append(controls);
+ // La création manuelle reste distincte d'un compte d'authentification client.
+ const createClientBtn=make('button',{type:'button',className:'mc-button'});
+ createClientBtn.textContent='＋ Créer une fiche client (appel téléphonique)';
+ createClientBtn.style.cssText='display:block;margin:0 0 14px;padding:13px 18px';
+ const createClientForm=make('form',{className:'mc-detail'});
+ createClientForm.hidden=true;
+ const newTitle=make('h3');newTitle.textContent='Nouvelle fiche client — création manuelle';
+ const newHint=make('p',{className:'mc-muted'});
+ newHint.textContent='La fiche est enregistrée sans créer de compte de connexion. Vous pourrez ensuite créer une demande et envoyer une proposition.';
+ const newFields={};
+ const newGrid=make('div');newGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px';
+ for(const [key,label,type,required] of [['prenom','Prénom','text',false],['nom','Nom / raison sociale','text',true],['email','Adresse e-mail','email',true],['telephone','Téléphone','tel',false]]){
+   const wrap=make('label');wrap.style.cssText='display:flex;flex-direction:column;gap:6px';
+   const input=make('input',{type,name:key});input.required=required;input.maxLength=key==='email'?254:key==='telephone'?22:120;
+   input.style.cssText='padding:11px;border-radius:7px;background:#101923;color:#fff;border:1px solid #657a8e';
+   newFields[key]=input;wrap.append(document.createTextNode(label),input);newGrid.append(wrap);
+ }
+ const saveClient=make('button',{type:'submit',className:'mc-button'});saveClient.textContent='Enregistrer la fiche client';
+ const createStatus=make('p');createStatus.setAttribute('role','status');
+ createClientForm.append(newTitle,newHint,newGrid,saveClient,createStatus);
+ createClientBtn.onclick=()=>{createClientForm.hidden=!createClientForm.hidden;if(!createClientForm.hidden)newFields.nom.focus()};
+ createClientForm.onsubmit=async event=>{
+   event.preventDefault();saveClient.disabled=true;createStatus.textContent='Enregistrement…';
+   try{
+     const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_contact',...Object.fromEntries(Object.entries(newFields).map(([k,v])=>[k,v.value.trim()]))})});
+     const response=await rr.json().catch(()=>({}));if(!rr.ok||!response.ok)throw Error(response.message||'Enregistrement impossible');
+     createStatus.textContent='Fiche créée. Chargement du suivi…';
+     sessionStorage.setItem('meca-client-open-after-create',response.email);
+     location.reload();
+   }catch(err){createStatus.textContent=err.message;saveClient.disabled=false}
+ };
+ root.append(createClientBtn,createClientForm);
  const summary=make('div',{className:'mc-summary'}),list=make('div',{className:'mc-list'}),detail=make('section',{className:'mc-detail'});
  detail.hidden=true;root.append(summary,list,detail);
  const fmtDate=x=>x?new Date(x).toLocaleDateString('fr-FR'):'—';
@@ -64,12 +96,22 @@ window.mecaAdminClients=async function(main){
   if(!ss.ok)throw Error('Veuillez vous reconnecter à votre espace administrateur.');
   const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'clients'}),cache:'no-store'});
   const data=await rr.json().catch(()=>({}));if(!rr.ok)throw Error(data.message||'Liste clients indisponible');
+  // Contacts créés au téléphone : ils ne sont pas forcément inscrits au site.
+  const manualResp=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'manual_contacts'}),cache:'no-store'});
+  if(!manualResp.ok)throw Error('Chargement des fiches manuelles indisponible');
+  const manualContacts=await manualResp.json().catch(()=>[]);
   const garages=Array.isArray(data.garages)?data.garages:[];
   for(const g of garages){const p=item('pro:'+g.id,'professionnel');addInfo(p,g.nom||g.contact,g.email,g.telephone,g.cree_le);p.subtitle=g.contact?('Contact : '+g.contact):''}
   for(const c of Array.isArray(data.comptes_particuliers)?data.comptes_particuliers:[]){
    const id=lower(c.email);if(!id)continue;
    const p=item('client:'+id,'particulier');p.profile=c;
    addInfo(p,c.nom_complet||[c.prenom,c.nom].filter(Boolean).join(' ')||c.nom||'',c.email,c.telephone,c.cree_le);
+  }
+  for(const c of Array.isArray(manualContacts)?manualContacts:[]){
+    const id=lower(c.email);if(!id)continue;
+    const p=item('client:'+id,'particulier');
+    if(!p.profile)p.manual=true;
+    addInfo(p,[c.prenom,c.nom].filter(Boolean).join(' ')||c.nom,c.email,c.telephone,c.cree_le);
   }
   for(const d of Array.isArray(data.dossiers)?data.dossiers:[]){
    const id=d.garage_id?'pro:'+d.garage_id:'client:'+lower(d.email);
@@ -104,6 +146,48 @@ window.mecaAdminClients=async function(main){
      detail.append(registration);
    }
    const total=make('p');total.textContent=(p.orders.length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
+   // Nouvelle demande depuis une fiche existante : rattachement par email.
+   const createRequest=make('button',{type:'button',className:'mc-button'});
+   createRequest.textContent='＋ Créer un dossier / une demande de pièce';
+   createRequest.style.cssText='margin:14px 0';
+   const requestForm=make('form',{className:'mc-detail'});requestForm.hidden=true;
+   const requestTitle=make('h3');requestTitle.textContent='Demande enregistrée pendant un appel téléphonique';
+   const requestHint=make('p',{className:'mc-muted'});
+   requestHint.textContent='Complétez les informations dictées par le client. Aucun devis n’est envoyé automatiquement : vous vérifiez le dossier, choisissez la formule et rédigez votre proposition ensuite.';
+   const fields={};
+   const fieldGrid=make('div');fieldGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px';
+   const specs=[
+     ['contact','Nom du contact',p.name,true],['email','E-mail',p.email,true],['telephone','Téléphone',p.phone,true],
+     ['vehicleType','Type véhicule','Automobile',true],['brand','Marque','',true],['model','Modèle','',true],
+     ['year','Année','',false],['engine','Motorisation','',false],['trim','Version','',false],['fuel','Carburant','',false],
+     ['gearbox','Boîte de vitesses','',false],['vin','VIN','',false],['part','Pièce recherchée (intitulé exact)','',true],
+     ['ref','Référence OEM exacte (si connue)','',false],['budget','Budget maximal pièce (€)','',false],
+     ['notes','Précisions du client','',false]
+   ];
+   for(const [key,label,defaultValue,required] of specs){
+     const wrap=make('label');wrap.style.cssText='display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:650';
+     const input=key==='notes'?make('textarea'):make('input',{type:key==='email'?'email':key==='telephone'?'tel':'text'});
+     input.value=defaultValue||'';input.required=required;input.maxLength=key==='notes'?1200:key==='email'?254:key==='contact'||key==='part'?120:100;
+     input.style.cssText='padding:11px;border-radius:8px;background:#101923;color:#fff;border:1px solid #657a8e;min-width:0';
+     fields[key]=input;wrap.append(document.createTextNode(label),input);fieldGrid.append(wrap);
+   }
+   const submitRequest=make('button',{type:'submit',className:'mc-button'});submitRequest.textContent='Enregistrer la demande et ouvrir le dossier';
+   const requestStatus=make('p');requestStatus.setAttribute('role','status');
+   requestForm.append(requestTitle,requestHint,fieldGrid,submitRequest,requestStatus);
+   createRequest.onclick=()=>{requestForm.hidden=!requestForm.hidden;if(!requestForm.hidden)fields.brand.focus()};
+   requestForm.onsubmit=async event=>{
+     event.preventDefault();submitRequest.disabled=true;requestStatus.textContent='Création du dossier…';
+     try{
+       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));
+       const {contact,email,telephone,...details}=values;
+       const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_phone_request',contact,email,telephone,details})});
+       const result=await rr.json().catch(()=>({}));if(!rr.ok||!result.ok||!result.id)throw Error(result.message||'Création impossible');
+       requestStatus.textContent='Dossier '+result.reference+' créé. Ouverture du suivi…';
+       sessionStorage.setItem('meca-dossier-selected',result.id);
+       location.hash='#/admin/demandes?dossier='+encodeURIComponent(result.id);
+     }catch(err){requestStatus.textContent=err.message;submitRequest.disabled=false}
+   };
+   detail.append(createRequest,requestForm);
    const deletion=make('div');
    deletion.style.cssText='margin:18px 0 20px;padding:15px;border:1px solid #89695b;border-radius:11px;background:#2b2225';
    const deletionHeading=make('strong');deletionHeading.textContent='Gestion de la fiche client';deletionHeading.style.cssText='display:block;margin-bottom:10px';
@@ -141,7 +225,7 @@ window.mecaAdminClients=async function(main){
    hide.onclick=()=>deleteClient('fiche');
    purge.onclick=()=>deleteClient('complete');
 
-   if(!p.orders.length&&!p.pro.length){const t=make('p');t.textContent=p.profile?'Compte inscrit sans demande de pièce. Aucun dossier ni paiement enregistré.':'Aucune demande de pièce enregistrée pour cette fiche.';t.style.cssText='color:#ffc98c;font-weight:650';detail.append(t)}
+   if(!p.orders.length&&!p.pro.length){const t=make('p');t.textContent=p.profile?'Compte inscrit sans demande de pièce. Aucun dossier ni paiement enregistré.':p.manual?'Fiche créée manuellement ; aucune demande pour le moment.':'Aucune demande de pièce enregistrée pour cette fiche.';t.style.cssText='color:#ffc98c;font-weight:650';detail.append(t)}
    for(const d of p.orders){
     const card=make('div',{className:'mc-order'}),left=make('div'),right=make('div'),ref=make('strong');
     ref.textContent=d.reference||'Dossier sans référence';
@@ -185,7 +269,7 @@ window.mecaAdminClients=async function(main){
    for(const p of matched){
     const card=make('article',{className:'mc-client'}),a=make('div'),b=make('div'),c=make('div'),d=make('div');
     const title=make('div',{className:'mc-name'});title.textContent=p.name;const type=make('div',{className:'mc-muted'});type.textContent=p.type==='professionnel'?'Professionnel':'Particulier';
-    const latest=make('div',{className:'mc-muted'});latest.textContent=p.latest?'Dernière demande : '+fmtDate(p.latest):p.profile?'Compte inscrit · aucune demande':'Aucune demande';a.append(title,type,latest);
+    const latest=make('div',{className:'mc-muted'});latest.textContent=p.latest?'Dernière demande : '+fmtDate(p.latest):p.profile?'Compte inscrit · aucune demande':p.manual?'Fiche créée manuellement · aucune demande':'Aucune demande';a.append(title,type,latest);
     const mail=make('div');mail.textContent=p.email||'E-mail non renseigné';mail.style.overflowWrap='anywhere';const tel=make('div',{className:'mc-muted'});tel.textContent=p.phone||'Téléphone non communiqué';b.append(mail,tel);
     const spent=make('strong');spent.textContent=euro(p.spent);const n=make('div',{className:'mc-muted'});n.textContent=(p.orders.length+p.pro.length)+' demande(s)';c.append(spent,n);
     const button=make('button',{type:'button',className:'mc-button'});button.textContent='Voir le suivi';button.onclick=()=>showDetail(p);d.append(button);
@@ -195,5 +279,11 @@ window.mecaAdminClients=async function(main){
   }
   for(const ctrl of [search,from,to,order])ctrl.addEventListener(ctrl===order?'change':'input',render);
   render();
+  const emailToOpen=sessionStorage.getItem('meca-client-open-after-create');
+  if(emailToOpen){
+    sessionStorage.removeItem('meca-client-open-after-create');
+    const p=all.find(x=>lower(x.email)===lower(emailToOpen));
+    if(p)showDetail(p);
+  }
  }catch(error){showError('Impossible de charger le fichier clients : '+error.message)}
 };
