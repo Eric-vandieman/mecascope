@@ -41,6 +41,19 @@ if(req.method!=='POST')return res.status(405).end();
 try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).end()}catch{return res.status(403).end()}
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
+if(req.body?.action==='vehicle_catalog'){
+ const type=String(req.body.type||''),catalogAction=String(req.body.catalogAction||''),make=String(req.body.make||'');
+ if(!['automobile','moto','scooter','quad','agricole','collection'].includes(type)||!['makes','models'].includes(catalogAction)||make.length>150)
+  return res.status(400).json({message:'Choix de véhicule invalide'});
+ const qs=new URLSearchParams({type,action:catalogAction,catalogue:'global-20261127-vehiclesdb-v3'});
+ if(catalogAction==='models')qs.set('make',make);
+ try{
+   const r=await fetch('https://xn--mcascope-b1a.fr/api/vehicle-catalog?'+qs.toString(),{signal:AbortSignal.timeout(16000)});
+   const result=await r.json().catch(()=>({items:[]}));
+   if(!r.ok)return res.status(r.status).json({items:[],message:'Catalogue momentanément indisponible, utilisez la saisie libre'});
+   return res.status(200).json({items:Array.isArray(result.items)?result.items.slice(0,15000):[],manualEntryAllowed:true});
+ }catch{return res.status(503).json({items:[],message:'Catalogue momentanément indisponible, utilisez la saisie libre'})}
+}
 if(req.body?.action==='sms_templates'){
  const b=req.body||{},payload={action:'admin-sms-templates',mode:b.mode||'list'};
  if(payload.mode==='save'){
