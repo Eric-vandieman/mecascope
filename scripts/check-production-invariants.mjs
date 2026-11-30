@@ -8,6 +8,7 @@ const site=read('vitrine/index.html'),tarifs=read('vitrine/tarifs.html');
 const admin=read('administration/admin-live.js'),adminPage=read('administration/index.html');
 const api=read('vitrine/api/unitaire.mjs'),reporting=read('administration/api/reporting.mjs');
 const mission=read('vitrine/mission.html');
+const priceApi=read('administration/api/prix-piece.mjs');
 const checks=[
  ['4 tarifs publics 19 / 39 / 79 / 149', [19,39,79,149].every(n=>tarifs.includes('class="amount">'+n+' €'))],
  ['Formule Web visible dans devis administrateur',admin.includes("'web_mondiale','Recherche Web uniquement")],
@@ -17,6 +18,8 @@ const checks=[
  ['Encart accueil : ne payer que si la pièce est trouvée',site.includes('meca-showcase-result-cta')&&site.includes('Ne payez que si nous trouvons votre pièce !')&&site.includes('Hors abonnements professionnels.')&&!site.includes('Découvrir nos tarifs')],
  ['VIN, couleur et code peinture conservés',['name="vin"','name="colourType"','name="colourCode"'].every(x=>site.includes(x))],
  ['Formulaire téléphonique conservé',admin.includes('create_phone_request')],
+ ['Moteur de prix V7 multi-sources restauré',priceApi.includes("moteur_version:'v7'")&&priceApi.includes('rotated.map(search)')&&priceApi.includes('const withoutRef=!target')&&priceApi.includes('if(wantedBlock&&/culasse')],
+ ['Actualisation du prix dans le bilan IA',admin.includes("fetch('/api/prix-piece'")&&admin.includes('↻ Actualiser les prix du marché')],
  ['Modèle e-mail logo et image',api.includes('function renderProposalEmail')&&api.includes('logo-horizontal-metallic.webp')&&api.includes('PIÈCE RECHERCHÉE')],
  ['Aperçu HTML disponible côté serveur',api.includes("if(action==='admin-preview-quote')")&&reporting.includes("preview_quote:'admin-preview-quote'")],
  ['Aperçu du devis utilise variable offer correctement',admin.includes("action:'preview_quote',id:row.id,offre:offer,proposal")],
