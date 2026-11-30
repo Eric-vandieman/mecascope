@@ -437,3 +437,31 @@ html,body{margin:0;padding:0;max-width:none;width:100%;display:block}.shell,.adm
 .admin-mode .meca-active-dossiers .empty{color:#44351c!important}
 @media(max-width:950px){.admin-mode .metrics.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.admin-mode .metrics.six{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-mode .meca-active-dossiers .tablewrap{overflow-x:auto}}
+
+
+/* Tableau de bord épuré — validation du 30/11/2026.
+   Les commandes d'empreintes restent dans chaque dossier et non dans l'accueil. */
+.admin-mode .metrics.six>.metric.meca-stripe-ca-tile{
+ background:#fff!important;
+ border:2px solid #fff!important;
+ color:#15222f!important;
+ box-shadow:0 6px 26px #0005!important;
+ min-width:0;
+}
+.admin-mode .metrics.six>.metric.meca-stripe-ca-tile .meca-stripe-ca-content{width:100%;min-width:0}
+.admin-mode .metrics.six>.metric.meca-stripe-ca-tile .label,
+.admin-mode .metrics.six>.metric.meca-stripe-ca-tile .value,
+.admin-mode .metrics.six>.metric.meca-stripe-ca-tile small{color:#15222f!important}
+.admin-mode .metrics.six>.metric.meca-stripe-ca-tile .value{font-size:clamp(20px,2.1vw,30px)!important;overflow-wrap:anywhere;line-height:1.2}
+.admin-mode .metrics.six>#meca-revisions-tile{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:space-between!important;
+ text-align:center!important;
+ gap:8px!important;
+}
+.admin-mode .metrics.six>#meca-revisions-tile .label{display:block;text-align:center;line-height:1.35}
+.admin-mode .metrics.six>#meca-revisions-tile .value{display:block;text-align:center;margin:4px 0;font-size:34px}
+.admin-mode .metrics.six>#meca-revisions-tile small{display:block;text-align:center;line-height:1.4}
+.admin-mode .meca-dossier-empreinte[hidden]{display:none!important}
