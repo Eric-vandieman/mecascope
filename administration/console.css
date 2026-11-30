@@ -413,3 +413,27 @@ html,body{margin:0;padding:0;max-width:none;width:100%;display:block}.shell,.adm
 .admin-mode .meca-active-dossiers .bar select{
  background:#fff9e8!important;color:#332615!important;border-color:#bb8b31!important;
 }
+
+
+/* Tableau de bord approuvé : indicateurs colorés et dossier prioritaire.
+   Conserver ces styles lors de tous les déploiements du site administrateur. */
+.admin-mode .metrics.six>.metric.meca-kpi-new{background:linear-gradient(135deg,#67389e,#382159)!important;border:2px solid #bc8cff!important;color:#fff!important}
+.admin-mode .metrics.six>.metric.meca-kpi-qualification{background:linear-gradient(135deg,#194970,#112d4d)!important;border:2px solid #5ab9ff!important;color:#fff!important}
+.admin-mode .metrics.six>.metric.meca-kpi-searching{background:linear-gradient(135deg,#086a74,#103942)!important;border:2px solid #55d8de!important;color:#fff!important}
+.admin-mode .metrics.six>.metric.meca-kpi-results{background:linear-gradient(135deg,#744e16,#3a2c15)!important;border:2px solid #f7c466!important;color:#fff!important}
+.admin-mode .metrics.six>.metric.meca-kpi-revenue{background:linear-gradient(135deg,#186d44,#0b3529)!important;border:2px solid #65d8a2!important;color:#fff!important}
+.admin-mode .metrics.six>.metric.meca-kpi-urgent{background:linear-gradient(135deg,#8b2f3c,#421c2c)!important;border:2px solid #ff7b83!important;color:#fff!important}
+.admin-mode .metrics.six>.metric[class*="meca-kpi-"] .symbol,
+.admin-mode .metrics.six>.metric[class*="meca-kpi-"] .label,
+.admin-mode .metrics.six>.metric[class*="meca-kpi-"] .value{color:#fff!important}
+.admin-mode .metrics.six>.metric[class*="meca-kpi-"]{min-width:0;box-shadow:0 6px 21px #0005!important}
+.admin-mode .metrics.six>.metric.meca-proposals-awaiting-tile{background:linear-gradient(135deg,#58351b,#2a241d)!important;border:2px solid #f5a751!important}
+.admin-mode .metrics.six>#meca-revisions-tile{background:linear-gradient(135deg,#5a405e,#2e243b)!important;border:2px solid #d5a5e5!important}
+.admin-mode .metrics.six>#meca-visitors-tile{background:linear-gradient(135deg,#28445d,#172938)!important;border:2px solid #79bee4!important}
+.admin-mode .metrics.six>#meca-inbox-tile{border-width:2px!important}
+.admin-mode .metrics.six>#meca-unread-tile{border-width:2px!important}
+.admin-mode .meca-active-dossiers{position:relative;z-index:1}
+.admin-mode .meca-active-dossiers .paneltitle{font-weight:850;font-size:20px;flex-wrap:wrap}
+.admin-mode .meca-active-dossiers .empty{color:#44351c!important}
+@media(max-width:950px){.admin-mode .metrics.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.admin-mode .metrics.six{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-mode .meca-active-dossiers .tablewrap{overflow-x:auto}}
