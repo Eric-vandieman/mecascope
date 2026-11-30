@@ -3,8 +3,8 @@ import {normalizeMobile} from '../lib/ovh-sms.mjs';
 
 const limited=(v,n=140)=>typeof v==='string'?v.trim().slice(0,n):'';
 const validEmail=s=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)&&s.length<=254;
-const names=['vehicleType','brand','model','year','engine','trim','vin','fuel','gearbox','ref','part','budget','colourType','notes'];
-const descriptions={vehicleType:'Catégorie',brand:'Marque',model:'Modèle',year:'Année',engine:'Motorisation / cylindrée',trim:'Version / finition',vin:'VIN / numéro de châssis',fuel:'Énergie',gearbox:'Transmission',ref:'Référence OEM',part:'Pièce recherchée',budget:'Budget maximal',colourType:'Couleur',notes:'Précisions'};
+const names=['vehicleType','brand','model','year','engine','trim','vin','fuel','gearbox','ref','part','budget','colourType','colourCode','notes'];
+const descriptions={vehicleType:'Catégorie',brand:'Marque',model:'Modèle',year:'Année',engine:'Motorisation / cylindrée',trim:'Version / finition',vin:'VIN / numéro de châssis',fuel:'Énergie',gearbox:'Transmission',ref:'Référence OEM',part:'Pièce recherchée',budget:'Budget maximal',colourType:'Couleur',colourCode:'Code peinture / teinte',notes:'Précisions'};
 const allowTypes=new Set(['automobile','moto','scooter','quad','agricole','collection']);
 // Limiteur de précaution par instance : compléter par une règle WAF distribuée avant une campagne massive.
 const attempts=new Map();
