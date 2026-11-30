@@ -1,7 +1,7 @@
 import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
 import empreinteRelancesTask from '../lib/empreinte-relances-task.mjs';
 import {measureSms,DEFAULT_SMS} from '../lib/sms-text.mjs';
-import {createHash,createHmac} from 'node:crypto';
+import {createHash,createHmac,randomUUID} from 'node:crypto';
 const cookieName='__Host-mecascope-professional';
 const hash=t=>createHash('sha256').update(String(t)).digest('hex');
 const offers={
@@ -150,6 +150,60 @@ export default async function handler(req,res){
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
  if(req.method==='GET'&&extra==='empreinte-cron')return empreinteCronTask(req,res);
  if(req.method==='GET'&&extra==='empreinte-relances')return empreinteRelancesTask(req,res);
+ if(extra==='question-photo'){
+  if(req.method!=='POST')return res.status(405).json({message:'Méthode refusée'});
+  if(!origin(req))return res.status(403).json({message:'Origine non autorisée'});
+  try{
+   const token=String(req.body?.token||''),id=questionTokenId(token);
+   if(!id)return res.status(403).json({message:'Lien de réponse invalide ou expiré.'});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(id)+'&select=id,reference&limit=1');
+   if(!rows?.length)return res.status(404).json({message:'Dossier introuvable'});
+   const mime=String(req.body?.type||''),raw=String(req.body?.data||'');
+   if(!['image/jpeg','image/png','image/webp'].includes(mime)||raw.length>2000000||raw.length<100||!/^[A-Za-z0-9+/]+={0,2}$/.test(raw))
+    return res.status(400).json({message:'Photo invalide. Formats JPEG, PNG ou WebP, 1,5 Mo maximum.'});
+   const bytes=Buffer.from(raw,'base64');
+   if(!bytes.length||bytes.length>1500000)return res.status(413).json({message:'Photo trop volumineuse (1,5 Mo maximum).'});
+   const isJpeg=bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+   const isPng=bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+   const isWebp=bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP';
+   if(!((mime==='image/jpeg'&&isJpeg)||(mime==='image/png'&&isPng)||(mime==='image/webp'&&isWebp)))
+     return res.status(400).json({message:'Contenu image non conforme au format annoncé.'});
+   const existing=await query('meca_photos_questions?dossier_id=eq.'+encodeURIComponent(id)+'&select=id&limit=21');
+   if(existing.length>=20)return res.status(409).json({message:'Ce dossier a atteint sa limite de 20 photos. Contactez Mécascope.'});
+   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[mime],name=id+'/'+randomUUID()+'.'+ext;
+   const key=process.env.SUPABASE_SERVICE_ROLE_KEY,base=process.env.SUPABASE_URL.replace(/\/$/,'');
+   const upload=await fetch(base+'/storage/v1/object/mecascope-questions-privees/'+name,{
+    method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':mime,'x-upsert':'false'},
+    body:bytes,signal:AbortSignal.timeout(15000)});
+   if(!upload.ok)throw Error('Storage upload '+upload.status);
+   try{
+    await query('meca_photos_questions',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({dossier_id:id,storage_path:name,mime_type:mime,taille_octets:bytes.length})});
+   }catch(error){
+    await fetch(base+'/storage/v1/object/mecascope-questions-privees',{method:'DELETE',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({prefixes:[name]})}).catch(()=>{});
+    throw error;
+   }
+   return res.status(200).json({ok:true,message:'Photo ajoutée au dossier '+rows[0].reference+'.'});
+  }catch(error){console.error('Photo questions:',String(error?.message||'erreur'));return res.status(503).json({message:'Photo non enregistrée. Réessayez.'})}
+ }
+ if(extra==='admin-question-photos'){
+  if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+  const id=String(req.body?.id||'');
+  if(!/^[a-f0-9-]{36}$/i.test(id))return res.status(400).json({message:'Dossier invalide'});
+  try{
+   const photos=await query('meca_photos_questions?dossier_id=eq.'+encodeURIComponent(id)+'&select=id,storage_path,cree_le&order=cree_le.desc&limit=100');
+   const key=process.env.SUPABASE_SERVICE_ROLE_KEY,base=process.env.SUPABASE_URL.replace(/\/$/,'');
+   const result=[];
+   for(const p of photos){
+    const signed=await fetch(base+'/storage/v1/object/sign/mecascope-questions-privees/'+p.storage_path,{
+      method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},
+      body:JSON.stringify({expiresIn:600}),signal:AbortSignal.timeout(8000)});
+    if(!signed.ok)throw Error('Signature photo indisponible '+signed.status);
+    const data=await signed.json();
+    if(data.signedURL)result.push({id:p.id,cree_le:p.cree_le,url:new URL(data.signedURL,base+'/storage/v1/').href});
+   }
+   return res.status(200).json({photos:result});
+  }catch(error){console.error('Accès photos questions:',String(error?.message||'erreur'));return res.status(503).json({message:'Photos temporairement indisponibles'})}
+ }
  if(['question-info','question-answer'].includes(extra)){
   if(extra==='question-info'&&req.method!=='GET'||extra==='question-answer'&&req.method!=='POST')return res.status(405).json({message:'Méthode refusée'});
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
