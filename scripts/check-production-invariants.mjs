@@ -19,7 +19,7 @@ dashboardWindow.mecaEnhanceAdminLayout(dashboardLayout);
 const dashboard=dashboardLayout.pages['/admin'];
 const dashboardCss=read('administration/console.css');
 const dashboardApp=read('administration/admin.js');
-const dashboardKpis=['meca-kpi-new','meca-kpi-qualification','meca-kpi-searching','meca-kpi-results','meca-kpi-revenue','meca-kpi-urgent'];
+const dashboardKpis=['meca-kpi-new','meca-kpi-searching','meca-kpi-revenue'];
 
 const checks=[
  ['4 tarifs publics 19 / 39 / 79 / 149', [19,39,79,149].every(n=>tarifs.includes('class="amount">'+n+' €'))],
@@ -39,12 +39,16 @@ const checks=[
  ['Aperçu accessible dans le tableau de bord',admin.includes('Voir la proposition complète avant envoi')],
  ['Mémos historiques privés des six dossiers convertis',admin.includes("action:'initial_offer_memos'")&&admin.includes('firstOfferNotice.hidden=!memo')&&reporting.includes("initial_offer_memos:'meca_admin_lister_memos_offres_initiales'")],
  ['Envoi du vrai HTML client',api.includes('renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button})')],
- ['Dashboard : six indicateurs colorés et CSS conservés',dashboardKpis.every(x=>dashboard.includes(x)&&dashboardCss.includes(x))],
+ ['Dashboard : indicateurs utiles colorés conservés',dashboardKpis.every(x=>dashboard.includes(x)&&dashboardCss.includes(x))],
+ ['Dashboard : pas de qualifications, résultats à débloquer ni urgences doublonnées',['En qualification','Résultats à débloquer','Demandes urgentes'].every(x=>!dashboard.includes('<div class="label">'+x+'</div>'))],
+ ['Dashboard : pas de tuiles de messagerie en doublon',!admin.includes("tile.id='meca-inbox-tile'")&&!admin.includes("unreadTile.id='meca-unread-tile'")&&admin.includes('meca-inbox-unread-badge')],
+ ['Dashboard : revenu abonnements blanc parmi les KPI',admin.includes('metric meca-stripe-ca-tile')&&dashboardCss.includes('.metrics.six>.metric.meca-stripe-ca-tile')&&admin.includes('anchor?.append(tile)')],
+ ['Dashboard : devis à réviser vertical',admin.includes('flex-direction:column;align-items:center;justify-content:space-between;text-align:center')&&dashboardCss.includes('.metrics.six>#meca-revisions-tile')],
  ['Dashboard : dossiers jaunes juste après indicateurs',dashboard.indexOf('meca-active-dossiers')>dashboard.indexOf('metrics six')&&dashboard.indexOf('meca-active-dossiers')<dashboard.indexOf('meca-single-section')&&dashboard.indexOf('meca-single-section')<dashboard.indexOf('admin-glow')],
  ['Dashboard : aucun bloc historique de maquette',!dashboard.includes('class="grid3"')&&!dashboard.includes('Dossiers non synchronisés')&&!dashboard.includes('Montants de démonstration')&&!dashboard.includes('＋ Nouvelle demande')],
- ['Dashboard : compteurs de dossiers et empreintes préservés',admin.includes("const title=main.querySelector('.meca-active-dossiers .paneltitle')")&&admin.includes('Empreintes bancaires — dossiers et validations')],
- ['Dashboard : rafraîchissement cache du modèle et du style',dashboardApp.includes("console.json?v=20261130-dashboard-colors-restored-v8")&&dashboardApp.includes("console.css?v=20261130-dashboard-colors-restored-v8")&&adminPage.includes("admin-enhance.js?v=20261130-dashboard-colors-restored-v8")],
- ['Versions assets administrateur à jour',adminPage.includes('admin-live.js?v=20261130-dashboard-colors-restored-v8')]
+ ['Dashboard : dossiers et empreintes par dossier préservés',admin.includes("const title=main.querySelector('.meca-active-dossiers .paneltitle')")&&admin.includes('function refreshBankForDossier(row)')&&admin.includes('meca-dossier-empreinte')&&!admin.includes('Empreintes bancaires — dossiers et validations')],
+ ['Dashboard : rafraîchissement cache du modèle et du style',dashboardApp.includes("console.json?v=20261130-dashboard-simplified-v9")&&dashboardApp.includes("console.css?v=20261130-dashboard-simplified-v9")&&adminPage.includes("admin-enhance.js?v=20261130-dashboard-simplified-v9")],
+ ['Versions assets administrateur à jour',adminPage.includes('admin-live.js?v=20261130-dashboard-simplified-v9')]
 ];
 for(const [name,ok] of checks){console.log((ok?'OK':'ECHEC')+' — '+name)}
 assert.equal(checks.every(x=>x[1]),true,'Une fonctionnalité de production serait perdue');
