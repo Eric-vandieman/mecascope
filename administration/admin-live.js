@@ -1008,8 +1008,8 @@ window.mecaAdminLive=async function(main,path){
    const chatPanel=document.createElement('section');chatPanel.style.cssText='margin-top:22px;padding:20px;background:#182e40;border:1px solid #e6a14e;border-radius:14px';
    const chatHeading=document.createElement('h3');chatHeading.textContent='✉ Questions au client · sans devis';
    const questionTracking=document.createElement('section');
-   questionTracking.style.cssText='padding:14px 16px;margin:12px 0 18px;background:#233548;border:1px solid #718a9f;border-radius:11px;line-height:1.75';
-   const trackingTitle=document.createElement('strong');trackingTitle.textContent='Suivi du message et de la réponse du client';
+   questionTracking.style.cssText='padding:18px 20px;margin:16px 0;background:#20374a;border:2px solid #e6a14e;border-radius:13px;line-height:1.8;box-shadow:0 6px 18px #0002';
+   const trackingTitle=document.createElement('strong');trackingTitle.textContent='✉ Suivi des questions envoyées au client · Livraison et ouverture';
    const trackingContent=document.createElement('p');trackingContent.setAttribute('role','status');trackingContent.style.cssText='white-space:pre-line;margin:8px 0;color:#e3edf6';
    const trackingReload=document.createElement('button');trackingReload.type='button';trackingReload.className='btn dark small';trackingReload.textContent='↻ Vérifier la livraison et la réponse';
    questionTracking.append(trackingTitle,trackingContent,trackingReload);
@@ -1026,11 +1026,11 @@ window.mecaAdminLive=async function(main,path){
      if(!r.enregistreLe){lines.push('○ Aucune question envoyée pour ce dossier.');trackingContent.textContent=lines.join('\n');return}
      lines.push('✓ Questions enregistrées dans la conversation · '+fmt(r.enregistreLe));
      lines.push(r.accepteLe?'✓ E-mail accepté par Resend · '+fmt(r.accepteLe):'○ Envoi de l’e-mail non confirmé'+(r.erreur?' : '+r.erreur:' (historique indisponible)'));
-     lines.push(r.livraisonConfirmee?'✓ Livraison de l’e-mail signalée par Resend':r.etatResend?'○ Livraison non confirmée (Resend : '+r.etatResend+')':'○ Livraison non vérifiable pour le moment');
-     if(r.ouvertureDetectee)lines.push('✓ Ouverture de l’e-mail détectée (ne prouve pas une lecture humaine)');
+     lines.push(r.livraisonConfirmee?'✓ E-mail livré au serveur de messagerie du client'+(r.livreLe?' · '+fmt(r.livreLe):' (Resend)'):r.etatResend?'○ Livraison non confirmée (Resend : '+r.etatResend+')':'○ Livraison non confirmée pour le moment');
+     lines.push(r.ouvertureDetectee?'✓ E-mail ouvert (ouverture détectée)'+(r.ouvertLe?' · '+fmt(r.ouvertLe):''):'○ Aucune ouverture détectée à ce jour');
      lines.push(r.lienConsulteLe?'✓ Lien personnel consulté · '+fmt(r.lienConsulteLe):'○ Aucune consultation du lien confirmée');
      lines.push(r.reponseLe?'✓ Réponse du client reçue · '+fmt(r.reponseLe):'○ En attente de la réponse du client');
-     trackingContent.textContent=lines.join('\n');
+     trackingContent.textContent=lines.join('\n')+'\n\nUne ouverture détectée n’est pas une preuve de lecture humaine : certaines messageries chargent automatiquement les images. Sans événement, la lecture reste inconnue.';
     }catch(error){if(seq===questionTrackingSeq)trackingContent.textContent='Suivi indisponible : '+error.message}
    }
    trackingReload.onclick=()=>loadQuestionTracking();
@@ -1048,7 +1048,9 @@ window.mecaAdminLive=async function(main,path){
    chatPreviewArea.append(chatPreviewFrame);
    const chatButton=document.createElement('button');chatButton.type='button';chatButton.className='btn orange';chatButton.textContent='Envoyer mes questions au client';
    const chatStatus=document.createElement('p');chatStatus.setAttribute('role','status');
-   chatPanel.append(chatHeading,questionTracking,chatDescription,chatInputLabel,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
+   chatPanel.append(chatHeading,chatDescription,chatInputLabel,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
+   // Suivi visible immédiatement sous la fiche client, sans chercher dans le formulaire de questions.
+   detail.after(questionTracking);
    const chatDraft=row=>{
      const d=row?.details||{},v=[d.brand,d.model,d.year].filter(Boolean).join(' ');
      const part=String(d.part||'la pièce recherchée'),ref=d.ref?' (référence '+d.ref+')':'';
