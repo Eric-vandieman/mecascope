@@ -71,6 +71,66 @@ window.mecaAdminLive=async function(main,path){
     }
    }
   }
+  if(path==='/admin/statistiques'){
+   const el=id=>main.querySelector('#'+id);
+   const count=v=>new Intl.NumberFormat('fr-FR').format(Number(v)||0);
+   const rate=(a,b)=>Number(b)>0?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(100*Number(a||0)/Number(b))+' %':'—';
+   try{
+    const stats=await call({action:'stats_completes'});
+    if(!main.isConnected)return;
+    const f=stats.frequentation||{},p=stats.parcours||{};
+    const values={
+     'meca-stat-today':f.uniques_aujourdhui,
+     'meca-stat-unique':f.uniques_total,
+     'meca-stat-unique30':f.uniques_30j,
+     'meca-stat-views':f.pages_total,
+     'meca-stat-views30':f.pages_30j,
+     'meca-stat-requests':p.demandes
+    };
+    for(const [id,value] of Object.entries(values)){const e=el(id);if(e)e.textContent=count(value)}
+    if(el('meca-stat-pages-today'))el('meca-stat-pages-today').textContent=count(f.pages_aujourdhui)+' pages vues aujourd’hui';
+    if(el('meca-stat-requests30'))el('meca-stat-requests30').textContent=count(stats.demandes_30j)+' demandes sur 30 jours';
+    if(el('meca-stat-pro'))el('meca-stat-pro').textContent=count(stats.demandes_pro)+' demandes Pro distinctes';
+    const stages=[
+     ['Visiteurs uniques',f.uniques_total,''],
+     ['Demandes ponctuelles',p.demandes,rate(p.demandes,f.uniques_total)+' des visiteurs'],
+     ['Devis envoyés',p.devis_envoyes,rate(p.devis_envoyes,p.demandes)+' des demandes'],
+     ['Devis acceptés',p.devis_acceptes,rate(p.devis_acceptes,p.devis_envoyes)+' des devis'],
+     ['Recherches lancées',p.recherches_lancees,rate(p.recherches_lancees,p.devis_acceptes)+' des devis acceptés'],
+     ['Résultats acceptés',p.resultats_acceptes,rate(p.resultats_acceptes,p.recherches_lancees)+' des recherches']
+    ];
+    const funnel=el('meca-funnel');
+    if(funnel){
+     funnel.replaceChildren();
+     for(const [title,value,sub] of stages){
+      const tile=document.createElement('div');tile.className='meca-funnel-stage';
+      const label=document.createElement('span');label.textContent=title;
+      const number=document.createElement('strong');number.textContent=count(value);
+      const note=document.createElement('small');note.textContent=sub||'Depuis le 25/11';
+      tile.append(label,number,note);funnel.append(tile);
+     }
+    }
+    const ratios={'meca-rate-visits':rate(p.demandes,f.uniques_total),'meca-rate-quotes':rate(p.devis_envoyes,p.demandes),'meca-rate-accepted':rate(p.devis_acceptes,p.devis_envoyes),'meca-rate-searches':rate(p.recherches_lancees,p.demandes)};
+    for(const [id,value] of Object.entries(ratios)){const e=el(id);if(e)e.textContent=value}
+    const months=el('meca-stats-months');
+    if(months){
+     months.replaceChildren();
+     const rows=Array.isArray(stats.mensuel)?stats.mensuel:[];
+     for(const m of rows){
+      const tr=document.createElement('tr');
+      const month=String(m.mois||'');
+      const monthDate=/^\\d{4}-\\d{2}$/.test(month)?new Date(month+'-01T12:00:00'):null;
+      const fields=[monthDate?new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(monthDate):month,count(m.visiteurs_uniques),count(m.pages_vues),count(m.demandes),count(m.devis_envoyes),count(m.devis_acceptes),rate(m.demandes,m.visiteurs_uniques)];
+      fields.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});
+      months.append(tr);
+     }
+     if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.textContent='Aucun mois disponible.';tr.append(td);months.append(tr)}
+    }
+    if(el('meca-analytics-sync'))el('meca-analytics-sync').textContent='Données réelles · actualisées à l’ouverture';
+   }catch(error){
+    if(el('meca-analytics-sync'))el('meca-analytics-sync').textContent='Statistiques indisponibles : '+String(error?.message||'erreur serveur');
+   }
+  }
   if(path==='/admin'){
    const block=main.querySelector('.metrics.six');
    if(block&&!main.querySelector('#meca-proposals-awaiting-tile')){
@@ -98,16 +158,6 @@ window.mecaAdminLive=async function(main,path){
      revisions.onclick=()=>{location.hash='#/admin/demandes?filtre=revision_demandee'};
      revisions.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();revisions.click()}};
      block.append(revisions);
-   }
-  }
-  if(path==='/admin'){
-   const block=main.querySelector('.metrics.six');
-   if(block&&!main.querySelector('#meca-visitors-tile')){
-    const div=document.createElement('div');div.className='metric';div.id='meca-visitors-tile';
-    div.innerHTML='<div><div class="label">Visiteurs aujourd’hui</div><div class="value"></div><div class="meca-single-card-desc"></div></div>';
-    div.querySelector('.value').textContent=String(d.visiteurs_jour||0);
-    div.querySelector('.meca-single-card-desc').textContent=(d.visiteurs_uniques_total||0)+' visiteurs uniques pour '+(d.visites_total||0)+' pages vues depuis le 25 novembre 2026';
-    block.append(div);
    }
   }
   const dossiers=Array.isArray(d.dossiers)?d.dossiers:[];
