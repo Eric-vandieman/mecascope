@@ -313,7 +313,7 @@ window.mecaAdminClients=async function(main){
    const geoInfo=make('p',{className:'mc-muted'});geoInfo.textContent='Frais de livraison à la charge du client.';geo.append(geoInfo);
    function updateGeography(){
      const mode=recRadios.find(x=>x.checked)?.value||'',ship=mode==='livraison'||mode==='les_deux',pick=mode==='retrait'||mode==='les_deux';
-     shipping.hidden=!ship;pickupRow.hidden=!pick;
+     shipping.hidden=!ship;shipping.style.display=ship?'flex':'none';pickupRow.hidden=!pick;pickupRow.style.display=pick?'grid':'none';
      deliveryOrigin.required=ship;deliveryOrigin.disabled=!ship;
      pickupLocation.required=pick;pickupLocation.disabled=!pick;
      pickupRadius.required=pick;pickupRadius.disabled=!pick;
