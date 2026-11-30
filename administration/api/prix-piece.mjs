@@ -91,7 +91,7 @@ export default async function handler(req,res){
    if(target&&!refInTitle)return;
    const isListingPage=/\/s-|\/s\b|\/parts\/?\?|\/parts\/\d+\//.test(url.pathname);
 
-   const normalize=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ');
+   const normalize=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ');
    const combined=normalize(title+' '+type),wanted=normalize(piece.piece);
    const wantedBlock=/bloc moteur|motorblock|engine block|blocco motore|bloc nu/.test(wanted);
    // Exclure les moteurs complets uniquement pour les demandes de BLOC NU :
@@ -117,10 +117,10 @@ export default async function handler(req,res){
    ];
    const partPattern=typeSynonyms.find(([requested])=>requested.test(wanted))?.[1];
    const genericWords=new Set(['le','la','les','de','du','des','pour','avec','sans','sur','avant','arriere','gauche','droite','complet','complete','d','en','un','une','electrique','mecanique','basse','pression','et','piece','recherche','circuit','alimentation']);
-   const wantedTokens=wanted.split(/\\s+/).filter(t=>t.length>=4&&!genericWords.has(t));
-   const modelTokens=normalize(piece.modele).split(/\\s+/).filter(t=>t.length>=2);
+   const wantedTokens=wanted.split(/\s+/).filter(t=>t.length>=4&&!genericWords.has(t));
+   const modelTokens=normalize(piece.modele).split(/\s+/).filter(t=>t.length>=2);
    const modelOk=modelTokens.length>0&&modelTokens.some(t=>combined.split(' ').includes(t));
-   const brandTokens=normalize(piece.marque).split(/\\s+/).filter(t=>t.length>=3);
+   const brandTokens=normalize(piece.marque).split(/\s+/).filter(t=>t.length>=3);
    const brandOk=brandTokens.length>0&&brandTokens.some(t=>combined.split(' ').includes(t));
    const typeOk=partPattern?partPattern.test(combined):wantedTokens.length>0&&wantedTokens.some(t=>combined.includes(t));
    const withoutRef=!target&&modelOk&&brandOk&&typeOk;
