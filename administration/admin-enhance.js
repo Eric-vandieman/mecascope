@@ -75,7 +75,7 @@ window.mecaEnhanceAdminLayout=layout=>{
  const trafficCard='<section class="panel meca-admin-traffic" id="meca-admin-traffic"><div class="meca-stats-head"><div><h2>Fréquentation de mécascope.fr</h2><p class="muted">Données réelles depuis le 25 novembre 2026</p></div><span class="meca-stats-sync" id="meca-dash-traffic-status">Chargement…</span></div><div class="meca-stats-grid"><div class="meca-stats-kpi"><span>Visiteurs uniques aujourd’hui</span><strong id="meca-dash-unique-today">—</strong><small>Journée en cours, heure de Paris</small></div><div class="meca-stats-kpi"><span>Visiteurs uniques depuis le 25 novembre</span><strong id="meca-dash-unique-total">—</strong><small>Depuis le début du suivi</small></div><div class="meca-stats-kpi"><span>Pages vues depuis le 25 novembre</span><strong id="meca-dash-page-total">—</strong><small>Toutes pages confondues</small></div></div></section>';
  const kpiStart=p.indexOf('<div class="metrics six">');
  if(kpiStart<0)throw Error('Indicateurs du tableau de bord introuvables');
- const tokens=/<\\/?div\\b[^>]*>/g;tokens.lastIndex=kpiStart;let depth=0,ending=-1,t;
+ const tokens=/<\/?div\b[^>]*>/g;tokens.lastIndex=kpiStart;let depth=0,ending=-1,t;
  while((t=tokens.exec(p))){depth+=t[0].startsWith('</')?-1:1;if(depth===0){ending=tokens.lastIndex;break}}
  if(ending<0)throw Error('Fin des indicateurs introuvable');
  p=p.slice(0,ending)+trafficCard+p.slice(ending);
