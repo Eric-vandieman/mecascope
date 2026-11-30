@@ -101,6 +101,29 @@ function renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,butt
  const pieceCard='<div style="margin:16px 0 22px;padding:17px 20px;background:#f2f5f8;border:1px solid #dbe3e9;border-radius:12px"><div style="font-size:11px;letter-spacing:1px;color:#98612b;font-weight:bold;margin-bottom:10px">PIÈCE RECHERCHÉE</div>'+photo+'<div style="font-size:18px;font-weight:800;color:#1b2936;margin-top:12px">'+part+'</div><div style="font-size:13px;color:#65707a">'+vehicle+'</div><div style="font-size:11px;color:#74808b;margin-top:8px">'+(isMotoEngine?'Image d’illustration non contractuelle — moteurs Stainless ST35 / ST50, archive Rhony’x vers 1930. Source : CyberMotorcycle.':'Image d’illustration non contractuelle.')+'</div></div>';
  return `<div style="background:#edf0f3;padding:26px 10px;font:16px/1.65 Arial,sans-serif;color:#25303a"><div style="max-width:620px;margin:auto;background:#fff;border-radius:18px;overflow:hidden;border:1px solid #dfe3e7"><div style="padding:26px 28px;background:#121a23;color:#fff"><table role="presentation" width="100%"><tr><td style="text-align:center"><img src="https://xn--mcascope-b1a.fr/logo-horizontal-metallic.webp" width="300" alt="Mécascope — logo officiel" style="display:block;max-width:100%;height:auto;margin:auto;object-fit:contain"></td></tr></table></div><div style="padding:26px 28px"><p style="font-size:12px;letter-spacing:1px;color:#a05c1d;font-weight:bold">DOSSIER ${safe(d.reference)}</p><h2 style="font-size:25px;line-height:1.3;margin:8px 0 18px;color:#17212c">${heading}</h2>${intro}${pieceCard}${text}${reviseCta}${questionButton}${button}<p style="font-size:13px;color:#64707b;margin-top:20px">Votre lien de dossier est personnel. Ne le partagez pas. En cas d’absence de message, pensez à vérifier vos courriers indésirables.</p></div><div style="padding:22px 28px;background:#17212c;text-align:center;color:#dfe6ec;font-size:13px"><img src="https://xn--mcascope-b1a.fr/logo-horizontal-metallic.webp" width="32" height="32" alt="" style="vertical-align:middle;margin-right:8px;border-radius:6px"><a href="https://xn--mcascope-b1a.fr/" style="color:#f0ac57;font-weight:bold;text-decoration:none">www.mécascope.fr</a><div style="margin-top:8px">L’équipe Mécascope · Votre recherche, notre mission</div></div></div></div>`;
 }
+// Lien de réponse préalable à un devis : signé, limité à 30 jours et distinct du lien de paiement.
+const questionSecret=()=>process.env.STRIPE_WEBHOOK_SECRET||process.env.SUPABASE_SERVICE_ROLE_KEY;
+function questionToken(id){
+ const hex=String(id||'').replace(/-/g,'').toLowerCase();
+ if(!/^[a-f0-9]{32}$/.test(hex))throw Error('Dossier invalide');
+ const expiry=Math.floor(Date.now()/1000+30*86400).toString(16).padStart(8,'0');
+ const signature=createHmac('sha256',questionSecret()).update('mecascope-clarification-v1:'+hex+':'+expiry).digest('hex').slice(0,24);
+ return hex+expiry+signature;
+}
+function questionTokenId(token){
+ if(!/^[a-f0-9]{64}$/.test(String(token||'')))return null;
+ const hex=token.slice(0,32),expiry=token.slice(32,40),signature=token.slice(40);
+ if(parseInt(expiry,16)<Date.now()/1000)return null;
+ const expected=createHmac('sha256',questionSecret()).update('mecascope-clarification-v1:'+hex+':'+expiry).digest('hex').slice(0,24);
+ if(signature!==expected)return null;
+ return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
+function questionHtml(d,message){
+ const link='https://xn--mcascope-b1a.fr/repondre.html?t='+questionToken(d.id);
+ const text='<div style="padding:22px 24px;border-radius:14px;background:#f5f7f9;border:1px solid #e1e5e9"><div style="font-size:12px;letter-spacing:1px;color:#a85b18;font-weight:800">NOS QUESTIONS AVANT DE VOUS PROPOSER UN DEVIS</div>'+formatClientStudy(message)+'</div><p style="font-size:14px;color:#506070">Cette prise de contact ne vous engage à rien : aucun devis à accepter, aucune empreinte bancaire et aucun paiement à cette étape.</p>';
+ const button='<p style="margin:22px 0"><a href="'+safe(link)+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:15px 22px;border-radius:7px;text-decoration:none">Répondre aux questions de Mécascope</a></p>';
+ return renderProposalEmail({d,heading:'Quelques précisions concernant votre pièce',intro:'<p>Nous avons bien reçu votre demande. Avant de vous proposer une recherche adaptée, nous souhaitons recueillir quelques informations complémentaires.</p>',text,reviseCta:'',questionButton:'',button});
+}
 function formatClientStudy(value){
  const source=String(value||'').replace(/\\n/g,'\n').replace(/\r\n?/g,'\n').trim();
  const paras=source.split(/\n\s*\n|\n(?=(?:Compte tenu|Nous vérifierons|VOUS NE PAYEZ|Avant de confirmer|Si le délai|Le prix de la pièce|Cordialement|L’équipe Mécascope))/i).map(x=>x.trim()).filter(Boolean);
@@ -127,6 +150,24 @@ export default async function handler(req,res){
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
  if(req.method==='GET'&&extra==='empreinte-cron')return empreinteCronTask(req,res);
  if(req.method==='GET'&&extra==='empreinte-relances')return empreinteRelancesTask(req,res);
+ if(['question-info','question-answer'].includes(extra)){
+  if(extra==='question-info'&&req.method!=='GET'||extra==='question-answer'&&req.method!=='POST')return res.status(405).json({message:'Méthode refusée'});
+  if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
+  try{
+   const token=String(req.method==='GET'?req.query?.t:req.body?.token||'');
+   const id=questionTokenId(token);
+   if(!id)return res.status(403).json({message:'Lien de réponse invalide ou expiré. Contactez Mécascope.'});
+   const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(id)+'&select=id,reference,statut,details&limit=1');
+   const d=rows?.[0];if(!d)return res.status(404).json({message:'Dossier introuvable'});
+   if(extra==='question-info')return res.status(200).json({reference:d.reference,part:d.details?.part||'la pièce recherchée'});
+   const message=String(req.body?.message||'').trim();
+   if(message.length<3||message.length>3000)return res.status(400).json({message:'La réponse doit contenir entre 3 et 3 000 caractères.'});
+   await query('meca_messages_dossiers',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({dossier_id:id,auteur:'client',contenu:message})});
+   try{await email('contact@xn--mcascope-b1a.fr','Mécascope — réponse aux questions pour '+safe(d.reference),
+    '<div style="font:16px Arial;max-width:600px;margin:auto"><h2>Le client a répondu à vos questions</h2><p>Dossier <strong>'+safe(d.reference)+'</strong>.</p><p>Consultez la réponse dans la messagerie de votre administration Mécascope.</p></div>')}catch{}
+   return res.status(200).json({ok:true,message:'Votre réponse a bien été transmise à Mécascope. Merci !'});
+  }catch{return res.status(503).json({message:'Impossible d’enregistrer votre réponse pour le moment.'})}
+ }
  if(['visit','conversation','send-message'].includes(extra)){
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return res.status(503).json({message:'Stockage indisponible'});
@@ -233,12 +274,23 @@ export default async function handler(req,res){
   return res.status(200).json({ok:true,source:'stripe_paid_invoices',abonnements_ca_centimes:total,abonnements_ca_mois_centimes:month,abonnements_ca_precedent_centimes:previous,factures_payees:count,exact:true});
     }catch(e){return res.status(503).json({message:'Rapprochement des factures Stripe indisponible'})}
   }
-  if(action==='admin-notify'){
-    if(!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+  if(['admin-notify','admin-preview-questions'].includes(action)){
+    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
     if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
-    const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=reference,email,statut&limit=1');
-    if(!rows?.length||['echec','refuse','solde_paye'].includes(rows[0].statut))return res.status(409).json({message:'Dossier absent ou clôturé'});
-    const d=rows[0];await email(d.email,'Mécascope — nouveau message pour '+d.reference,
+    const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=id,reference,email,statut,details&limit=1');
+    if(!rows?.length)return res.status(404).json({message:'Dossier absent'});
+    const d=rows[0],message=String(b.message||'').trim();
+    if(action==='admin-preview-questions'){
+      if(message.length<20||message.length>3000)return res.status(400).json({message:'Le message doit comporter entre 20 et 3 000 caractères'});
+      return res.status(200).json({html:questionHtml(d,message)});
+    }
+    if(['echec','refuse','solde_paye'].includes(d.statut))return res.status(409).json({message:'Le dossier est clôturé ou refusé'});
+    if(b.type==='questions'){
+     if(message.length<20||message.length>3000)return res.status(400).json({message:'Questions trop courtes ou trop longues'});
+     await email(d.email,'Mécascope — quelques précisions sur votre pièce · '+d.reference,questionHtml(d,message),{devis:true});
+     return res.status(200).json({sent:true,mode:'questions'});
+    }
+    await email(d.email,'Mécascope — nouveau message pour '+d.reference,
       '<div style="font:16px Arial;max-width:550px;margin:auto"><h2>Mécascope</h2><p>Une nouvelle réponse est disponible pour votre dossier <strong>'+safe(d.reference)+'</strong>.</p><p>Consultez votre lien personnel de suivi de mission reçu dans votre précédent courriel Mécascope. Ne communiquez jamais ce lien.</p></div>');
     return res.status(200).json({sent:true});
   }
