@@ -1400,7 +1400,7 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});loadQuestionTracking().catch(()=>{});loadNote(row?.id||'').catch(()=>{});showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
+    questionTracking.after(notesPanel);showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});loadQuestionTracking().catch(()=>{});loadNote(row?.id||'').catch(()=>{});showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){
@@ -1475,8 +1475,10 @@ window.mecaAdminLive=async function(main,path){
              const h=document.createElement('h2');h.textContent='Dossier professionnel '+(row.reference||'');
              const info=document.createElement('p');info.style.whiteSpace='pre-wrap';
              info.textContent='Établissement : '+(row.contact||'—')+'\\nVéhicule : '+vehicle+'\\nPièce recherchée : '+(row.details?.part||'—')+'\\nStatut : '+row.statut;
-             const close=document.createElement('button');close.className='btn dark';close.type='button';close.textContent='Fermer la fiche';close.onclick=()=>panel.remove();
+             const close=document.createElement('button');close.className='btn dark';close.type='button';close.textContent='Fermer la fiche';close.onclick=()=>{questionTracking.after(notesPanel);notesPanel.hidden=true;panel.remove()};
              panel.append(h,info,close);
+             // Bloc-notes privé également disponible pour les dossiers professionnels.
+             panel.append(notesPanel);loadNote(row.id).catch(()=>{});
              if(['nouvelle','en_attente'].includes(row.statut)){
                const archive=document.createElement('button');archive.type='button';archive.className='btn danger';archive.textContent='Clôturer le dossier';
                archive.style.marginLeft='12px';
