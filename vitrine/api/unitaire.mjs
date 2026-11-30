@@ -213,10 +213,14 @@ export default async function handler(req,res){
    if(!id)return res.status(403).json({message:'Lien de réponse invalide ou expiré. Contactez Mécascope.'});
    const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(id)+'&select=id,reference,statut,details&limit=1');
    const d=rows?.[0];if(!d)return res.status(404).json({message:'Dossier introuvable'});
-   if(extra==='question-info')return res.status(200).json({reference:d.reference,part:d.details?.part||'la pièce recherchée'});
+   if(extra==='question-info'){
+    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(id)+'&questions_lien_consulte_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_lien_consulte_le:new Date().toISOString()})}).catch(()=>{});
+    return res.status(200).json({reference:d.reference,part:d.details?.part||'la pièce recherchée'});
+   }
    const message=String(req.body?.message||'').trim();
    if(message.length<3||message.length>3000)return res.status(400).json({message:'La réponse doit contenir entre 3 et 3 000 caractères.'});
    await query('meca_messages_dossiers',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({dossier_id:id,auteur:'client',contenu:message})});
+   await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_reponse_client_le:new Date().toISOString()})});
    try{await email('contact@xn--mcascope-b1a.fr','Mécascope — réponse aux questions pour '+safe(d.reference),
     '<div style="font:16px Arial;max-width:600px;margin:auto"><h2>Le client a répondu à vos questions</h2><p>Dossier <strong>'+safe(d.reference)+'</strong>.</p><p>Consultez la réponse dans la messagerie de votre administration Mécascope.</p></div>')}catch{}
    return res.status(200).json({ok:true,message:'Votre réponse a bien été transmise à Mécascope. Merci !'});
@@ -328,6 +332,25 @@ export default async function handler(req,res){
   return res.status(200).json({ok:true,source:'stripe_paid_invoices',abonnements_ca_centimes:total,abonnements_ca_mois_centimes:month,abonnements_ca_precedent_centimes:previous,factures_payees:count,exact:true});
     }catch(e){return res.status(503).json({message:'Rapprochement des factures Stripe indisponible'})}
   }
+  if(action==='admin-question-tracking'){
+    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+    if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+    const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=questions_envoyees_le,questions_resend_id,questions_email_accepte_le,questions_email_erreur,questions_lien_consulte_le,questions_reponse_client_le&limit=1');
+    const d=rows?.[0];if(!d)return res.status(404).json({message:'Dossier introuvable'});
+    const out={enregistreLe:d.questions_envoyees_le,accepteLe:d.questions_email_accepte_le,lienConsulteLe:d.questions_lien_consulte_le,reponseLe:d.questions_reponse_client_le,erreur:d.questions_email_erreur,etatResend:null,livraisonConfirmee:false,ouvertureDetectee:false,trackingDisponible:false};
+    if(d.questions_resend_id&&process.env.RESEND_API_KEY){
+     try{
+      const response=await fetch('https://api.resend.com/emails/'+encodeURIComponent(d.questions_resend_id),{headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY},signal:AbortSignal.timeout(7000)});
+      if(response.ok){
+       const info=await response.json(),state=String(info.last_event||info.status||'').toLowerCase();
+       out.etatResend=state||null;out.trackingDisponible=!!state;
+       out.livraisonConfirmee=/delivered|opened|clicked/.test(state);
+       out.ouvertureDetectee=/opened|clicked/.test(state);
+      }
+     }catch{}
+    }
+    return res.status(200).json(out);
+  }
   if(['admin-notify','admin-preview-questions'].includes(action)){
     if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
     if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
@@ -340,8 +363,16 @@ export default async function handler(req,res){
     }
     if(b.type==='questions'){
      if(message.length<20||message.length>3000)return res.status(400).json({message:'Questions trop courtes ou trop longues'});
-     await email(d.email,'Mécascope — quelques précisions sur votre pièce · '+d.reference,questionHtml(d,message),{devis:true});
-     return res.status(200).json({sent:true,mode:'questions'});
+     const now=new Date().toISOString();
+     await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_envoyees_le:now,questions_resend_id:null,questions_email_accepte_le:null,questions_email_erreur:null,questions_lien_consulte_le:null,questions_reponse_client_le:null})});
+     try{
+       const mailId=await email(d.email,'Mécascope — quelques précisions sur votre pièce · '+d.reference,questionHtml(d,message),{devis:true});
+       await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_resend_id:mailId,questions_email_accepte_le:new Date().toISOString(),questions_email_erreur:null})});
+       return res.status(200).json({sent:true,mode:'questions',mailAccepted:true});
+     }catch(error){
+       await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_email_erreur:'Envoi non confirmé par Resend'})}).catch(()=>{});
+       return res.status(502).json({sent:false,mode:'questions',message:'Question enregistrée, mais la notification e-mail n’a pas été confirmée par Resend.'});
+     }
     }
     if(['echec','refuse','solde_paye'].includes(d.statut))return res.status(409).json({message:'Le dossier est clôturé ou refusé'});
     await email(d.email,'Mécascope — nouveau message pour '+d.reference,
