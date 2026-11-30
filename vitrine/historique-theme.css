@@ -1,20 +1,11 @@
 /* Image envoyée par le propriétaire, même composition optimisée au format AVIF. */
 .meca-historique{min-height:100vh;isolation:isolate;position:relative;background:#090a0d;color:#f8f6f2;font:14px/1.65 Inter,Arial,sans-serif}
 .meca-historique::before{content:"";position:fixed;z-index:-1;inset:0;background:linear-gradient(180deg,rgba(5,8,12,.08),rgba(7,11,17,.22) 45%,rgba(5,8,12,.55)),url("/historique-pieces-rares-fond-original.png") center top / cover no-repeat;pointer-events:none}
-.meca-historique .top{height:auto;min-height:77px;position:sticky;z-index:40;top:0;background:linear-gradient(90deg,#0d1015f5,#080a0eea);border-bottom:1px solid #8a531f66;box-shadow:0 12px 30px #0009;display:flex;align-items:center;gap:14px;padding:8px 26px}
-.meca-historique .top .brand{width:218px;flex-shrink:0;margin:0;padding:0;border:0}
-.meca-historique .top .brand img{width:215px;height:53px;object-fit:contain;object-position:left}
-.meca-historique .top .nav{display:flex;align-items:center;flex:1;gap:12px;flex-wrap:wrap}
-.meca-historique .top .nav a{font-size:12px;display:inline-flex;align-items:center;gap:5px;text-decoration:none;padding:11px 1px;color:#e5e3e1;border-bottom:2px solid transparent;white-space:nowrap;font-weight:650}
-.meca-historique .top .nav a svg{width:17px;height:17px}
-.meca-historique .top .nav a.current,.meca-historique .top .nav a:hover{color:#ffbd62;border-bottom-color:#ff951f}
-.meca-historique .top .topright{display:flex;gap:8px;margin-left:auto;align-items:center}
-.meca-historique .top .topright .btn{font-size:12px;padding:10px 12px;white-space:nowrap}
 .meca-historique main{width:min(1210px,94%);max-width:1210px;margin:0 auto;padding:42px 12px 80px;position:relative;min-height:65vh}
 .meca-historique h1{font-size:clamp(29px,4vw,47px);color:#ffc579;line-height:1.13;text-shadow:0 2px 18px #000;max-width:1100px;margin:12px 0 18px;font-weight:900}
 .meca-historique h2{color:#ffca8d;font-size:clamp(19px,2.4vw,28px);line-height:1.25;margin:24px 0 14px}
 .meca-historique h3{color:#ffcd94}
-.meca-historique a{color:#ffd39d}
+.meca-historique main a{color:#ffd39d}
 .meca-historique p,.meca-historique li{line-height:1.7}
 .meca-historique main>p,.meca-historique main>section:not(.entry){max-width:1180px}
 .meca-historique .lead{font-size:19px;color:#ebedf1}
@@ -41,19 +32,8 @@
 .meca-historique .muted,.meca-historique .small{color:#cbd2dd}
 .meca-historique .meca-footer{background:linear-gradient(180deg,#0c1015,#07090b);border-top:1px solid #ff97294b}
 .meca-historique .footer-demo{display:none}
-@media(max-width:1120px){.meca-historique .top{flex-wrap:wrap;justify-content:center}.meca-historique .top .nav{justify-content:center;order:3;flex-basis:100%}.meca-historique .top .topright{margin-left:auto}}
-@media(max-width:680px){.meca-historique .top{padding:9px 12px;gap:6px}.meca-historique .top .brand{width:165px}.meca-historique .top .brand img{width:155px;height:45px}.meca-historique .top .topright .btn{font-size:11px;padding:8px}.meca-historique .top .nav{gap:7px}.meca-historique .top .nav a{font-size:10px;padding:6px 2px}.meca-historique .top .nav a svg{display:none}.meca-historique main{width:100%;padding:23px 14px 55px}.meca-historique .card,.meca-historique .panel,.meca-historique .entry{padding:16px}.meca-historique::before{background-position:center top}.meca-historique .entry h2,.meca-historique .entry h3{font-size:19px}}
-
-
-/* Mise en page vitrine : on restaure exactement l'échelle de la barre principale. */
-.meca-historique .top.meca-new-top{height:88px!important;min-height:88px!important;display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:clamp(10px,1.5vw,30px)!important;padding:0 clamp(16px,3vw,50px)!important;background:linear-gradient(180deg,#041119,#061016 95%)!important;border-bottom:1px solid #836343;box-shadow:0 6px 25px #0008}
-.meca-historique .top.meca-new-top .brand{width:clamp(165px,19vw,285px)!important;height:82px!important;flex:0 1 auto!important;max-width:none!important;margin:0!important;padding:0!important}
-.meca-historique .top.meca-new-top .brand img{width:100%!important;height:auto!important;max-height:68px!important;object-fit:contain!important}
-.meca-historique .top.meca-new-top .nav{display:flex!important;align-items:center!important;justify-content:center!important;flex:1!important;min-width:0!important;flex-basis:auto!important;order:unset!important;gap:clamp(12px,2vw,32px)!important;flex-wrap:nowrap!important}
-.meca-historique .top.meca-new-top .nav a{font-size:clamp(12px,1.05vw,16px)!important;line-height:1.35!important;font-weight:700!important;display:inline-flex!important;align-items:center!important;gap:9px!important;padding:27px 0!important;white-space:nowrap!important;text-align:center!important}
-.meca-historique .top.meca-new-top .nav svg{width:22px!important;height:22px!important;display:block!important;flex-shrink:0!important}
-.meca-historique .top.meca-new-top .topright{flex:none!important;display:flex!important;gap:12px!important;margin-left:auto!important}
-.meca-historique .top.meca-new-top .topright a{font-size:clamp(11px,1vw,14px)!important;padding:11px 16px!important;min-height:43px!important}
+@media(max-width:1120px){}
+@media(max-width:680px){.meca-historique main{width:100%;padding:23px 14px 55px}.meca-historique .card,.meca-historique .panel,.meca-historique .entry{padding:16px}.meca-historique::before{background-position:center top}.meca-historique .entry h2,.meca-historique .entry h3{font-size:19px}}
 .meca-historique .meca-history-hero{margin:0 0 25px;padding:35px 36px 30px;border-radius:20px;min-height:260px;max-width:none;background:linear-gradient(90deg,rgba(6,11,18,.89),rgba(6,11,18,.3) 68%,rgba(6,11,18,.7));border:1px solid #ff9a3640;box-shadow:0 16px 42px #0008}
 .meca-historique .meca-history-hero h1{max-width:760px}
 .meca-historique .meca-history-hero .lead{max-width:720px;color:#f1f3f5}
@@ -76,8 +56,8 @@
 .meca-historique .history-legend h2{margin:0 0 9px;font-size:19px}
 .meca-historique .history-legend p{margin:0 0 9px;max-width:none}
 .meca-historique .history-filter-label{font-size:13px;color:#ffa945;font-weight:800}
-@media(max-width:1250px){.meca-historique .top.meca-new-top{flex-wrap:wrap!important;height:auto!important;min-height:88px!important;padding:11px 20px!important}.meca-historique .top.meca-new-top .nav{order:3!important;flex-basis:100%!important;justify-content:space-around!important;gap:9px!important}.meca-historique .top.meca-new-top .nav a{padding:10px 0!important;font-size:clamp(11px,1.2vw,14px)!important}.meca-historique .top.meca-new-top .topright{margin-left:auto!important}}
-@media(max-width:700px){.meca-historique .top.meca-new-top{padding:9px 12px!important;gap:5px!important}.meca-historique .top.meca-new-top .brand{width:140px!important;height:48px!important}.meca-historique .top.meca-new-top .brand img{max-height:45px!important}.meca-historique .top.meca-new-top .nav{justify-content:flex-start!important;overflow-x:auto!important;gap:15px!important;scrollbar-width:thin}.meca-historique .top.meca-new-top .nav a{font-size:12px!important;flex:0 0 auto!important}.meca-historique .top.meca-new-top .nav svg{width:17px!important;height:17px!important}.meca-historique .top.meca-new-top .topright a{font-size:11px!important;padding:8px 9px!important}.meca-historique .meca-history-hero{padding:24px 18px;min-height:0}.meca-historique .history-summary{grid-template-columns:1fr;gap:8px}.meca-historique .cards.meca-history-catalogue .card{grid-template-columns:1fr!important;gap:0;min-height:0}.meca-historique .history-tile-copy{padding:25px 20px 20px}.meca-historique .history-illustration{min-height:135px;max-height:165px;border-left:0;border-top:1px solid #ffffff22;order:-1}.meca-historique .history-illustration svg{max-height:140px}}
+@media(max-width:1250px){}
+@media(max-width:700px){.meca-historique .meca-history-hero{padding:24px 18px;min-height:0}.meca-historique .history-summary{grid-template-columns:1fr;gap:8px}.meca-historique .cards.meca-history-catalogue .card{grid-template-columns:1fr!important;gap:0;min-height:0}.meca-historique .history-tile-copy{padding:25px 20px 20px}.meca-historique .history-illustration{min-height:135px;max-height:165px;border-left:0;border-top:1px solid #ffffff22;order:-1}.meca-historique .history-illustration svg{max-height:140px}}
 
 /* Bandeau illustré commun à tous les guides : même langage graphique que les cartes. */
 .meca-historique .history-guide-head{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(230px,.65fr);align-items:center;gap:22px;border-radius:20px;overflow:hidden;padding:18px 26px 18px 34px;margin-bottom:25px;min-height:235px;background:linear-gradient(110deg,rgba(10,18,28,.98),rgba(22,33,45,.93));border:1px solid rgba(255,162,72,.5);box-shadow:0 12px 40px #000b}
