@@ -35,7 +35,7 @@
  <p id="revision-statut" role="status"></p>
  </form>
 </section>
-</div><p id="offre"></p><p id="conditions" class="muted"></p><button id="payer" hidden>Autoriser mon empreinte bancaire</button><p id="erreur" role="alert"></p><p class="muted">Lien personnel : ne le partagez pas. Le retour du navigateur ne confirme pas le paiement. Seul Stripe confirme les fonds au serveur.</p></main><script>
+</div><p id="offre"></p><section id="meca-resultat" hidden style="margin:18px 0;padding:18px;border:2px solid #ed932d;border-radius:12px;background:#18222c;color:#fff"><h2>Pièce trouvée : votre confirmation est obligatoire</h2><p id="meca-resultat-resume" style="white-space:pre-wrap;line-height:1.65"></p><p><b id="meca-resultat-montant"></b></p><p>Vous restez libre d'accepter ou de refuser cette pièce. En acceptant, vous autorisez Mécascope à encaisser le montant de prestation convenu par capture de l'empreinte bancaire. En refusant, l'empreinte sera annulée sans débit.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" id="meca-resultat-accepter" style="background:#ed932d;color:#151515;font-weight:800;padding:13px;border:0;border-radius:8px">Je valide la pièce et autorise le paiement</button><button type="button" id="meca-resultat-refuser" style="background:#354757;color:#fff;padding:13px;border:1px solid #8b9baa;border-radius:8px">Je refuse la pièce — 0 €</button></div><p id="meca-resultat-statut" role="status"></p></section><p id="conditions" class="muted"></p><button id="payer" hidden>Autoriser mon empreinte bancaire</button><p id="erreur" role="alert"></p><p class="muted">Lien personnel : ne le partagez pas. Le retour du navigateur ne confirme pas le paiement. Seul Stripe confirme les fonds au serveur.</p></main><script>
 (async()=>{
  const qs=new URLSearchParams(location.search),token=qs.get('t');
  const stripeStage=qs.get('etape')==='solde'?'solde':'initial';
@@ -119,6 +119,11 @@
   const r=await fetch('/api/unitaire?action=status&t='+encodeURIComponent(token),{cache:'no-store'});
   const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||'Dossier inaccessible');
   current=data;quote.hidden=true;payer.hidden=true;erreur.textContent='';
+  const resultBox=$('meca-resultat');
+  const resultOpen=data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'&&data.resultatPropose&&!data.resultatClientAccepte&&!data.resultatClientRefuse;
+  resultBox.hidden=!resultOpen;
+  if(resultOpen){$('meca-resultat-resume').textContent=data.resultatResumeClient||'';$('meca-resultat-montant').textContent='Prestation autorisée : '+euro(data.empreinteMontant||data.total||0)+' maximum, selon les conditions du devis accepté.';}
+
   const accountPanel=$('meca-account-after-payment');
   const accessGranted=data.paid||(data.modePaiement==='empreinte'&&['autorisee','capturee'].includes(data.empreinteStatut));
   accountPanel.hidden=!accessGranted||data.accountReady;
@@ -216,6 +221,19 @@
   accept.disabled=true;refuse.disabled=true;
   try{await api({action:'decision',choice:'refuser'});await refresh()}
   catch(e){erreur.textContent=e.message}finally{accept.disabled=false;refuse.disabled=false}
+ };
+ const resultApprove=$('meca-resultat-accepter'),resultReject=$('meca-resultat-refuser'),resultState=$('meca-resultat-statut');
+ resultApprove.onclick=async()=>{
+  if(!current||!confirm('Confirmez-vous accepter la pièce présentée et autoriser le paiement de la prestation au tarif accepté ?'))return;
+  resultApprove.disabled=true;resultReject.disabled=true;resultState.textContent='Enregistrement de votre accord…';
+  try{const answer=await api({action:'result-decision',choice:'accepter',autoriserPaiement:true});resultState.textContent=answer.message;await refresh()}
+  catch(e){resultState.textContent=e.message}finally{resultApprove.disabled=false;resultReject.disabled=false}
+ };
+ resultReject.onclick=async()=>{
+  if(!current||!confirm('Refuser cette pièce et demander l’annulation de l’empreinte, sans aucun débit ?'))return;
+  resultApprove.disabled=true;resultReject.disabled=true;resultState.textContent='Annulation de l’autorisation bancaire…';
+  try{const answer=await api({action:'result-decision',choice:'refuser'});resultState.textContent=answer.message;await refresh()}
+  catch(e){resultState.textContent=e.message}finally{resultApprove.disabled=false;resultReject.disabled=false}
  };
  payer.onclick=async()=>{
   if(current?.modePaiement==='empreinte'&&!confirm('Vous souhaitez poursuivre la recherche et autoriser une nouvelle empreinte bancaire sans débit immédiat ?'))return;
