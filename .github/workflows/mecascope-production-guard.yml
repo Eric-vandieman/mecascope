@@ -1,0 +1,17 @@
+name: Mécascope - contrôles anti-régression production
+on:
+  push:
+    branches:
+      - production/mecascope-unifie-empreintes-20261130
+  pull_request:
+  workflow_dispatch:
+jobs:
+  coherence-production:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Valider les tarifs, le paiement, les formulaires et l'aperçu email
+        run: node scripts/check-production-invariants.mjs
