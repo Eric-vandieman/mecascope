@@ -227,7 +227,7 @@ window.mecaAdminClients=async function(main){
      fields[key].hidden=enabled;fields[key].disabled=enabled||!selectors[key].items.length;
      selectors[key].filter.hidden=enabled||!selectors[key].items.length;
      manual[key].required=enabled;fields[key].required=!enabled;
-     selectors[key].switcher.textContent=enabled?'Revenir au catalogue':'Mon '+(key==='brand'?'marque':'modèle')+' est absent — saisie libre';
+     selectors[key].switcher.textContent=enabled?'Revenir au catalogue':(key==='brand'?'Ma marque est absente — saisie libre':'Mon modèle est absent — saisie libre');
    };
    for(const key of ['brand','model']){
      selectors[key].switcher.onclick=()=>switchManual(key,manual[key].hidden);
@@ -317,6 +317,7 @@ window.mecaAdminClients=async function(main){
        const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_phone_request',contact,email,telephone,details,photos:attachments})});
        const result=await rr.json().catch(()=>({}));if(!rr.ok||!result.ok||!result.id)throw Error(result.message||'Création impossible');
        requestStatus.textContent='Dossier '+result.reference+' créé. Ouverture du suivi…';
+       if(attachments.length && !result.photoEmailSent)alert('Le dossier a bien été créé, mais la transmission des photos par e-mail à Mécascope n’a pas pu être confirmée. Conservez vos fichiers et transférez-les manuellement avant de poursuivre le dossier.');
        sessionStorage.setItem('meca-dossier-selected',result.id);
        location.hash='#/admin/demandes?dossier='+encodeURIComponent(result.id);
      }catch(err){requestStatus.textContent=err.message;submitRequest.disabled=false}
