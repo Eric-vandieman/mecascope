@@ -197,7 +197,8 @@ export default async function handler(req,res){
   }
   if(action==='admin-list-empreintes'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
-   const dossiers=await query('meca_demandes_unitaires?mode_paiement=eq.empreinte&select=id,reference,contact,offre,statut,devis_decision,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,resultat_resume_client,resultat_validation_envoyee_le,resultat_accepte_client_le,resultat_refuse_client_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
+   const rows=await query('meca_demandes_unitaires?select=id,reference,contact,offre,mode_paiement,statut,devis_decision,initial_paid_at,initial_session,solde_paid_at,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,resultat_resume_client,resultat_validation_envoyee_le,resultat_accepte_client_le,resultat_refuse_client_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
+   const dossiers=rows.filter(x=>x.mode_paiement==='empreinte'||(x.mode_paiement==='acompte_solde'&&x.statut==='devis_envoye'&&x.devis_decision==='en_attente'&&!x.initial_paid_at&&!x.solde_paid_at&&!x.initial_session));
    return res.status(200).json({dossiers});
   }
   if(action==='admin-finances'){
@@ -421,6 +422,7 @@ export default async function handler(req,res){
    let plan=d.offre,stage,selectedExpress=null,selectedReservation=false;let revisionData=null;
    if(action==='admin-quote'){
     if(d.revision_demandee_le)return res.status(409).json({message:'Le client a demandé une révision : utilisez Modifier le devis pour envoyer une nouvelle proposition.'});
+    if(d.statut==='devis_envoye'&&d.mode_paiement!=='empreinte')return res.status(409).json({message:'Cet ancien devis doit d’abord être converti en empreinte bancaire puis rédigé et envoyé à nouveau.'});
     if(!['deposee','devis_envoye'].includes(d.statut)||!offers[b.offre]||d.initial_paid_at||d.devis_decision==='accepte')return res.status(409).json({message:'Devis non autorisé'});
     // L'IA recommande sans jamais décider : l'administrateur choisit et confirme la formule.
     const planFige=d.qualification_ia?.formule;
