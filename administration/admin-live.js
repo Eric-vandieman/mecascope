@@ -978,11 +978,41 @@ window.mecaAdminLive=async function(main,path){
    const failButton=document.createElement('button');failButton.type='button';failButton.className='btn danger';failButton.textContent='Clôturer la recherche sans résultat';failButton.hidden=true;quotePanel.append(failButton);
    wrap.append(quotePanel);
    if(path==='/admin/messages')quotePanel.hidden=true;
-   const chatPanel=document.createElement('div');chatPanel.style.cssText='margin-top:18px;padding:18px;background:#182e40;border:1px solid #6a9cc7;border-radius:12px';
-   const chatHeading=document.createElement('h3');chatHeading.textContent='✉ Répondre au client (sans devis)';chatPanel.append(chatHeading);
-   const chatInput=document.createElement('textarea');chatInput.rows=3;chatInput.maxLength=3000;chatInput.placeholder='Une question ou un complément pour le client…';chatInput.style.cssText='width:100%;padding:12px;min-height:95px;border-radius:9px;background:#f7fafc;color:#1d2833;border:1px solid #adc3d8';
-   const chatButton=document.createElement('button');chatButton.type='button';chatButton.className='btn orange';chatButton.textContent='Envoyer ma réponse au client';
-   const chatStatus=document.createElement('p');chatStatus.setAttribute('role','status');chatPanel.append(chatInput,chatButton,chatStatus);wrap.append(chatPanel);
+   const chatPanel=document.createElement('section');chatPanel.style.cssText='margin-top:22px;padding:20px;background:#182e40;border:1px solid #e6a14e;border-radius:14px';
+   const chatHeading=document.createElement('h3');chatHeading.textContent='✉ Questions au client · sans devis';
+   const chatDescription=document.createElement('p');chatDescription.className='muted';chatDescription.textContent='Préparez vos questions avant de chiffrer la recherche. Le message est enregistré dans la conversation du dossier ; le client peut y répondre depuis son espace personnel. Aucun devis ni paiement n’est demandé.';
+   const chatInputLabel=document.createElement('label');chatInputLabel.textContent='Votre message au client (modifiable)';
+   const chatInput=document.createElement('textarea');chatInput.rows=11;chatInput.maxLength=3000;chatInput.placeholder='Précisez les informations manquantes sur la pièce…';chatInput.style.cssText='width:100%;padding:14px;min-height:260px;line-height:1.6;border-radius:9px;background:#f7fafc;color:#1d2833;border:1px solid #adc3d8';
+   chatInputLabel.append(chatInput);
+   const chatActions=document.createElement('div');chatActions.style.cssText='display:flex;flex-wrap:wrap;gap:12px;margin:12px 0';
+   const chatTemplate=document.createElement('button');chatTemplate.type='button';chatTemplate.className='btn dark';chatTemplate.textContent='↻ Préparer les questions types';
+   const chatPreviewButton=document.createElement('button');chatPreviewButton.type='button';chatPreviewButton.className='btn dark';chatPreviewButton.textContent='👁 Aperçu complet avant envoi';
+   chatActions.append(chatTemplate,chatPreviewButton);
+   const chatPreviewArea=document.createElement('div');chatPreviewArea.hidden=true;chatPreviewArea.style.cssText='margin:16px 0;padding:14px;background:#fff;border-radius:12px';
+   const chatPreviewFrame=document.createElement('iframe');chatPreviewFrame.title='Aperçu Mécascope des questions au client';chatPreviewFrame.setAttribute('sandbox','');chatPreviewFrame.style.cssText='display:block;width:100%;min-height:650px;border:0;border-radius:10px;background:#fff';
+   chatPreviewArea.append(chatPreviewFrame);
+   const chatButton=document.createElement('button');chatButton.type='button';chatButton.className='btn orange';chatButton.textContent='Envoyer mes questions au client';
+   const chatStatus=document.createElement('p');chatStatus.setAttribute('role','status');
+   chatPanel.append(chatHeading,chatDescription,chatInputLabel,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
+   const chatEscape=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+   const chatDraft=row=>{
+     const d=row?.details||{},v=[d.brand,d.model,d.year].filter(Boolean).join(' ');
+     const part=String(d.part||'la pièce recherchée'),ref=d.ref?' (référence '+d.ref+')':'';
+     return ['Bonjour '+(String(row?.contact||'').trim()||'Madame, Monsieur')+',','','Nous vous remercions d’avoir contacté Mécascope au sujet de '+part+ref+(v?' pour votre '+v:'')+'.','','Avant de vous proposer une prestation de recherche adaptée, nous souhaitons vérifier quelques informations pour identifier précisément la pièce dont vous avez besoin.','','Pourriez-vous nous préciser :','','• La référence exacte inscrite sur la pièce (ou sa référence constructeur OEM), si vous la connaissez ;','• La motorisation et la version précise du véhicule, ainsi que son année ;','• Si possible, une ou plusieurs photographies de la pièce ou de sa plaque d’identification ;','• Toute précision sur la compatibilité, l’état souhaité et votre budget maximal.','','Vous pouvez nous répondre directement depuis votre espace personnel Mécascope, dans la conversation de votre dossier '+String(row?.reference||'')+'.','','Nous examinerons vos réponses avant de vous adresser, si nécessaire, une proposition commerciale. Aucun paiement ne vous est demandé à cette étape.','','Cordialement,','L’équipe Mécascope'].join('\n');
+   };
+   let chatDraftChanged=false;
+   const updateChatDraft=row=>{if(!row)return;chatInput.value=chatDraft(row);chatDraftChanged=false;chatPreviewArea.hidden=true;};
+   chatInput.addEventListener('input',()=>{chatDraftChanged=true;chatPreviewArea.hidden=true});
+   chatTemplate.onclick=()=>{const row=dossiers.find(x=>x.id===select.value);if(row)updateChatDraft(row)};
+   chatPreviewButton.onclick=()=>{
+     const row=dossiers.find(x=>x.id===select.value),message=chatInput.value.trim();
+     if(!row||!message){chatStatus.textContent='Sélectionnez un dossier et écrivez vos questions.';return}
+     const paragraphs=message.split(/\n\s*\n/).filter(Boolean).map(block=>'<p style="white-space:pre-line;margin:0 0 18px;line-height:1.65">'+chatEscape(block)+'</p>').join('');
+     const header='<div style="background:#142534;padding:24px;text-align:center;border-radius:14px 14px 0 0"><img src="https://mecascope-administration.vercel.app/logo-ms-officiel.webp" alt="Mécascope" style="max-width:180px;max-height:68px"><div style="color:#ffae4c;font:700 21px Arial,sans-serif;margin-top:8px">MÉCASCOPE</div><div style="color:#eaf1f8;font:13px Arial,sans-serif;margin-top:8px">Votre recherche de pièces, notre expertise</div></div>';
+     const footer='<div style="background:#172d40;padding:24px;text-align:center;border-radius:0 0 14px 14px"><div style="color:#eaf1f8;margin-bottom:16px;font:14px Arial,sans-serif">Répondez à nos questions directement depuis la messagerie de votre dossier sécurisé.</div><div style="display:inline-block;background:#f4a146;color:#172534;padding:15px 25px;border-radius:8px;font:bold 15px Arial,sans-serif">Répondre aux questions dans mon espace Mécascope</div><p style="font:12px Arial,sans-serif;color:#b4c5d5">Aperçu uniquement : le lien personnel du client figure dans la notification réelle.</p></div>';
+     chatPreviewFrame.srcdoc='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#edf2f6;padding:20px 10px;font-family:Arial,sans-serif;color:#23313e"><div style="max-width:660px;margin:auto;background:#fff;border-radius:14px;box-shadow:0 4px 18px #0001">'+header+'<div style="padding:28px 30px"><div style="font-weight:700;color:#d27d1c;font-size:12px;letter-spacing:1px;margin-bottom:8px">COMPLÉMENT D’INFORMATIONS</div><h2 style="margin:0 0 12px;color:#142534">Quelques précisions concernant votre pièce</h2><p style="color:#63788b;font-size:13px;margin:0 0 24px">Dossier '+chatEscape(row.reference||'')+' · Aucun devis à valider à cette étape</p>'+paragraphs+'</div>'+footer+'</div></body></html>';
+     chatPreviewArea.hidden=false;chatStatus.textContent='Aperçu de présentation. Le message est enregistré dans le dossier et la notification utilise le système e-mail actuel.';
+   };
    const plans={web_mondiale:{price:19,initial:0,solde:19,days:7,name:'Recherche Web uniquement'},ciblee:{price:39,initial:0,solde:39,days:3,name:'Recherche ciblée'},approfondie:{price:79,initial:0,solde:79,days:5,name:'Recherche approfondie'},expert:{price:149,initial:0,solde:149,days:7,name:'Investigation Expert'}};
    const dossierName=row=>String(row?.contact||'').trim();
    const countryByBrand={volkswagen:'Allemagne',audi:'Allemagne',bmw:'Allemagne',mercedes:'Allemagne',opel:'Allemagne',porsche:'Allemagne',renault:'France',peugeot:'France',citroen:'France',citroën:'France',fiat:'Italie',alfa:'Italie',seat:'Espagne',skoda:'République tchèque',škoda:'République tchèque',toyota:'Japon',nissan:'Japon',honda:'Japon',volvo:'Suède',saab:'Suède',hyundai:'Corée du Sud',kia:'Corée du Sud',ford:'États-Unis',chevrolet:'États-Unis'};
@@ -1093,10 +1123,10 @@ window.mecaAdminLive=async function(main,path){
    };
    chatButton.onclick=async()=>{
      const row=dossiers.find(x=>x.id===select.value),message=chatInput.value.trim();
-     if(!row||!message){chatStatus.textContent='Choisissez un dossier et écrivez votre message.';return}
-     if(!confirm('Envoyer ce message au client dans son espace de suivi ?'))return;
+     if(!row||message.length<20){chatStatus.textContent='Choisissez un dossier et renseignez au moins 20 caractères de questions.';return}
+     if(!confirm('Envoyer ces questions au client dans sa conversation Mécascope, sans devis ni paiement ?'))return;
      chatButton.disabled=true;
-     try{const response=await call({action:'chat',id:row.id,message});chatInput.value='';chatStatus.textContent=response.message||'Message enregistré.';await refreshHistory();if(path==='/admin/messages'){const selected=main.querySelector('.meca-messages-layout [data-dossier="'+row.id+'"]');if(selected)selected.click()}}
+     try{const response=await call({action:'chat',id:row.id,message});chatStatus.textContent=response.message||'Questions enregistrées dans la conversation.';chatPreviewArea.hidden=true;await refreshHistory();if(path==='/admin/messages'){const selected=main.querySelector('.meca-messages-layout [data-dossier="'+row.id+'"]');if(selected)selected.click()}}
      catch(e){chatStatus.textContent=e.message}finally{chatButton.disabled=false}
    };
    form.insertAdjacentHTML('beforeend','<label class="wide"><input type="checkbox" name="expressEligible"> Délai Express tenu et éligible au supplément prévu</label><label class="wide"><input type="checkbox" name="reservationConfirmed"> Réservation fournisseur effectivement confirmée</label>');
@@ -1193,7 +1223,7 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    showDossier(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
+    showDossier(row);updateChatDraft(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){
