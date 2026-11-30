@@ -125,6 +125,16 @@ if(req.body?.action==='email_tracking'){
   return res.status(response.status).json(await response.json().catch(()=>({message:'Suivi e-mail momentanément indisponible'})));
  }catch{return res.status(503).json({message:'Impossible de vérifier la livraison auprès de Resend'})}
 }
+if(req.body?.action==='question_photos'){
+ const id=String(req.body?.id||'');
+ if(!/^[a-f0-9-]{36}$/i.test(id))return res.status(400).json({message:'Dossier invalide'});
+ try{
+  const result=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
+   method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
+   body:JSON.stringify({action:'admin-question-photos',id}),signal:AbortSignal.timeout(20000)});
+  return res.status(result.status).json(await result.json().catch(()=>({message:'Photos indisponibles'})));
+ }catch{return res.status(503).json({message:'Impossible de récupérer les photos du dossier'})}
+}
 const quoteAction={preview_quote:'admin-preview-quote',preview_questions:'admin-preview-questions',quote:'admin-quote',revise_quote:'admin-revise-quote',success:'admin-success',fail:'admin-fail'}[req.body?.action];
 if(quoteAction){
  const b=req.body||{};
