@@ -639,8 +639,9 @@ window.mecaAdminLive=async function(main,path){
      if(activePriceRequest===row.id&&!force)return;
      activePriceRequest=row.id;
      const id=row.id;estimateRefresh.disabled=true;
-     if(!row.estimation_prix_piece||force)renderPriceEstimate(null);
-     else renderPriceEstimate(row.estimation_prix_piece);
+     if(row.estimation_prix_piece)renderPriceEstimate(row.estimation_prix_piece);
+     else renderPriceEstimate(null);
+     if(force&&row.estimation_prix_piece)estimateText.textContent+='\n↻ Actualisation des comparables publics en cours…';
      try{
        const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,refresh:force}),cache:'no-store'});
        const data=await response.json().catch(()=>({}));
@@ -648,7 +649,10 @@ window.mecaAdminLive=async function(main,path){
        row.estimation_prix_piece=data.estimation;
        if(select.value===id)renderPriceEstimate(data.estimation);
      }catch(e){
-       if(select.value===id)estimateText.textContent=(row.estimation_prix_piece?'Dernière estimation disponible. ':'')+'Recherche de prix momentanément indisponible : '+e.message;
+       if(select.value===id){
+         if(row.estimation_prix_piece){renderPriceEstimate(row.estimation_prix_piece);estimateText.textContent+='\n⚠️ Mise à jour impossible pour le moment : '+e.message+' — estimation précédente conservée.';}
+         else estimateText.textContent='Aucune estimation actuelle disponible. Recherche de prix momentanément indisponible : '+e.message;
+       }
      }finally{if(activePriceRequest===id)activePriceRequest=null;estimateRefresh.disabled=false}
    }
    estimateRefresh.onclick=()=>estimateCurrentPrice(true).catch(()=>{});
