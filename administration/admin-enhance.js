@@ -88,6 +88,76 @@ window.mecaEnhanceAdminLayout=layout=>{
  layout.pages['/admin/statistiques']=layout.pages['/admin/statistiques'].replace('<section class="panel"><h2>Détail des prestations uniques',googlePanel+'<section class="panel"><h2>Détail des prestations uniques');
  // Compteurs de pages : seulement dans Statistiques, jamais sur l'accueil admin.
  layout.pages['/admin/statistiques']=layout.pages['/admin/statistiques'].replace('</main>','<section class="panel" id="meca-pages-report" style="margin-top:18px"><h2>Consultations par page</h2><p class="muted">Pages vues et visiteurs distincts enregistrés depuis le début du suivi.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th style="padding:12px 8px">Page</th><th style="padding:12px 8px;text-align:right">Pages vues</th><th style="padding:12px 8px;text-align:right">Visiteurs distincts</th></tr></thead><tbody id="meca-pages-report-rows"><tr><td colspan="3" style="padding:12px 8px">Chargement…</td></tr></tbody></table></div><p class="note" id="meca-pages-report-status"></p></section></main>');
+ // Réorganisation éditoriale de la page Statistiques (toutes les cibles de données sont conservées).
+ // Manipulation de la maquette au montage uniquement, sans requête réseau ni remplacement de chiffres.
+ {
+  const tpl=document.createElement('template');
+  tpl.innerHTML=layout.pages['/admin/statistiques'];
+  const root=tpl.content.querySelector('main');
+  if(root){
+   root.classList.add('meca-stats-redesign');
+   const head=root.querySelector('.pagehead');
+   if(head){
+    head.classList.add('meca-stats-hero');
+    head.innerHTML='<div class="meca-stats-hero-top"><span class="meca-stats-eyebrow">MÉCASCOPE · COMMAND CENTER</span><span class="meca-stats-live-pill"><span class="meca-stats-pulse"></span> Données réelles</span></div><h1>Statistiques &amp; performances</h1><p>Une vision claire de votre fréquentation, de vos demandes et de vos résultats commerciaux.</p><div class="meca-stats-hero-tags"><span>◷ Depuis le 25 novembre 2026</span><span>↻ Actualisées à l’ouverture</span></div>';
+   }
+   const activity=root.querySelector('#meca-analytics');
+   const google=root.querySelector('#meca-google-stats');
+   const pages=root.querySelector('#meca-pages-report');
+   const singles=root.querySelector('.meca-single-section');
+   const panels=[...root.querySelectorAll(':scope > section.panel')];
+   const service=panels.find(x=>x.querySelector('#meca-type-targeted'));
+   const pro=panels.find(x=>x.querySelector('#meca-pro-priority'));
+   const legacyNotice=root.querySelector(':scope > .meca-admin-live-status');
+   if(activity){
+    const headers=[...activity.querySelectorAll('h3')];
+    const monthly=document.createElement('section');monthly.className='panel meca-stats-module meca-stats-monthly';monthly.id='meca-stats-monthly';
+    monthly.innerHTML='<div class="meca-module-header"><span class="meca-module-icon">▥</span><div><span class="meca-module-kicker">ÉVOLUTION</span><h2>Les résultats mois par mois</h2><p>Suivi des visites, des demandes et des devis.</p></div></div>';
+    const conversion=document.createElement('section');conversion.className='panel meca-stats-module meca-stats-conversion';conversion.id='meca-stats-conversion';
+    conversion.innerHTML='<div class="meca-module-header"><span class="meca-module-icon">↗</span><div><span class="meca-module-kicker">PARCOURS CLIENT</span><h2>Du visiteur à la demande</h2><p>Comprendre la transformation du trafic en opportunités.</p></div></div>';
+    if(headers[0])headers[0].remove();
+    if(headers[1])headers[1].remove();
+    for(const selector of ['.meca-stats-scroll']){const el=activity.querySelector(selector);if(el)monthly.append(el)}
+    for(const selector of ['#meca-funnel','.meca-stats-ratios',':scope > .note']){const el=activity.querySelector(selector);if(el)conversion.append(el)}
+    activity.classList.add('meca-stats-module','meca-stats-traffic');
+    const title=activity.querySelector('.meca-stats-head h2');if(title)title.textContent='Votre fréquentation en un coup d’œil';
+    const intro=activity.querySelector('.meca-stats-head .muted');if(intro)intro.textContent='Visiteurs, pages consultées et demandes enregistrées sur mécascope.fr.';
+    const kicker=document.createElement('span');kicker.className='meca-module-kicker';kicker.textContent='AUDIENCE · MÉCASCOPE.FR';
+    title?.parentNode?.insertBefore(kicker,title);
+    activity.after(conversion,monthly);
+   }
+   if(google){
+    google.classList.add('meca-stats-module','meca-stats-seo');
+    const gTitle=google.querySelector('h2');if(gTitle)gTitle.textContent='Référencement sur Google';
+    const desc=google.querySelector('.muted');if(desc)desc.textContent='Retrouvez les impressions, clics et positions de votre site dans l’espace officiel Google Search Console.';
+   }
+   if(service){
+    service.id='meca-stats-services';service.classList.add('meca-stats-module','meca-stats-business');
+    const h=service.querySelector('h2');if(h)h.textContent='Prestations & encaissements';
+    const mark=document.createElement('p');mark.className='meca-stats-section-intro';mark.textContent='Suivez les prestations, les paiements confirmés et le chiffre d’affaires ponctuel.';h?.after(mark);
+    const sub=[...service.querySelectorAll('h2')].find(x=>x.textContent.includes('Encaissements'));if(sub)sub.outerHTML='<h3 class="meca-stats-inner-title">Paiements & chiffre d’affaires</h3>';
+   }
+   if(pro){
+    pro.id='meca-stats-pro';pro.classList.add('meca-stats-module','meca-stats-pro');
+    const h=pro.querySelector('h2');if(h)h.textContent='Abonnements professionnels';
+    const desc=document.createElement('p');desc.className='meca-stats-section-intro';desc.textContent='Nombre d’abonnements professionnels actifs, par formule.';h?.after(desc);
+   }
+   if(singles){
+    singles.classList.add('meca-stats-module','meca-stats-volumes');
+    const h=singles.querySelector('h2');if(h)h.textContent='Volume des prestations ponctuelles';
+   }
+   if(pages){
+    pages.classList.add('meca-stats-module','meca-stats-pages');
+    const h=pages.querySelector('h2');if(h)h.textContent='Quelles pages sont consultées ?';
+   }
+   const nav=document.createElement('nav');nav.className='meca-stats-shortcuts';nav.setAttribute('aria-label','Accès rapide aux statistiques');
+   nav.innerHTML='<a href="#meca-analytics">◉ Fréquentation</a><a href="#meca-stats-conversion">↗ Conversion</a><a href="#meca-stats-monthly">▥ Évolution</a><a href="#meca-stats-services">€ Prestations</a><a href="#meca-google-stats">◎ Google</a>';
+   const sections=[head,nav,activity,root.querySelector('#meca-stats-conversion'),root.querySelector('#meca-stats-monthly'),google,service,pro,singles,pages,legacyNotice];
+   for(const node of sections){if(node)root.append(node)}
+   // Les raccourcis sont des ancres de la page, pas des routes de navigation admin.
+   layout.pages['/admin/statistiques']=root.outerHTML;
+  }
+ }
  const composer='<section class="panel"><h2>Compte rendu fournisseur — réponse au client</h2><p class="muted">Brouillon structuré. L’envoi en conversation nécessite le raccordement aux dossiers et aux paiements confirmés.</p><form class="meca-compose-grid" id="meca-result-form"><label>Référence dossier<input name="ref" placeholder="MECA-..." required></label><label>Résultat<select name="result"><option>Pièce trouvée</option><option>Recherche infructueuse</option><option>Message simple / informations complémentaires</option></select></label><label>Pays<select name="country"><option>France</option><option>Belgique</option><option>Allemagne</option><option>Italie</option><option>Espagne</option><option>Pays-Bas</option><option>Royaume-Uni</option><option>Suisse</option><option>Autre</option></select></label><label>Pays (si autre)<input name="other" maxlength="100"></label><label>Prix pièce (€)<input name="price" type="number" min="0" step="0.01"></label><label>Délai estimé<input name="delay" maxlength="120"></label><label>État<select name="condition"><option>À confirmer</option><option>Neuve</option><option>Occasion</option><option>Reconditionnée</option></select></label><label>Compatibilité<select name="fit"><option>À confirmer</option><option>Vérifiée</option><option>Non vérifiée</option></select></label><label class="wide">Message complémentaire<textarea name="details" maxlength="2400" rows="4"></textarea></label><label class="wide">Fournisseur — note strictement privée<input name="supplier" maxlength="200"></label></form><pre class="meca-compose-preview" id="meca-compose-preview"></pre><button class="btn orange" id="meca-compose-copy" type="button">Copier le message au client</button><p class="note">Le nom et les coordonnées du fournisseur ne sont pas ajoutés au message client. Ce brouillon ne valide aucun paiement et n’envoie aucun message.</p></section>';
  layout.pages['/admin/demandes']=layout.pages['/admin/demandes'].replace('</main>',composer.replace('<section class="panel">','<section class="panel" hidden style="display:none">')+'</main>');
  for(const [route,html] of Object.entries(layout.pages)){if(route==='/admin'||route==='/admin/statistiques')continue;layout.pages[route]=html.replaceAll('Aperçu de la maquette · opérations en attente de raccordement.','Gestion des données réelles : raccordement serveur requis.').replaceAll('Environnement démonstration — aucun paiement, aucune notification SMS/e-mail réelle.','Paiements et notifications réels : raccordement à vérifier.').replaceAll('Documents de simulation générés : 0. Factures réelles à déclencher côté serveur après paiement confirmé.','Facturation à enregistrer uniquement après confirmation serveur.').replaceAll('Compte ajouté à la simulation. Une invitation sécurisée devra être envoyée depuis le serveur avant activation réelle.','Invitation non activée : vérification serveur nécessaire.').replaceAll('Données locales de démonstration','Fournisseurs à synchroniser avec la base réelle');}
