@@ -226,9 +226,9 @@ window.mecaAdminLive=async function(main,path){
      const result=await response.json();
      if(response.ok&&result.dossier)dossiers.unshift(result.dossier);
     }catch{}
-    if(!dossiers.some(x=>x.id===id))try{
+    if(!dossiers.some(x=>x.id===id)||dossiers.some(x=>x.id===id&&x.cloture_admin_le))try{
       const archived=await call({action:'archived_dossier',id});
-      if(archived?.cloture_admin_le)dossiers.unshift(archived);
+      if(archived?.cloture_admin_le){const index=dossiers.findIndex(x=>x.id===id);if(index>=0)dossiers[index]=archived;else dossiers.unshift(archived)}
     }catch{}
    }
   }
