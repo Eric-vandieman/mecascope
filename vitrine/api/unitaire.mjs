@@ -197,7 +197,7 @@ export default async function handler(req,res){
   }
   if(action==='admin-list-empreintes'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
-   const dossiers=await query('meca_demandes_unitaires?mode_paiement=eq.empreinte&select=id,reference,contact,offre,statut,devis_decision,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
+   const dossiers=await query('meca_demandes_unitaires?mode_paiement=eq.empreinte&select=id,reference,contact,offre,statut,devis_decision,empreinte_statut,empreinte_montant_centimes,recherche_fin_max_le,resultat_verifie_le,resultat_resume_client,resultat_validation_envoyee_le,resultat_accepte_client_le,resultat_refuse_client_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
    return res.status(200).json({dossiers});
   }
   if(action==='admin-finances'){
