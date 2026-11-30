@@ -50,9 +50,10 @@ if(req.body?.action==='google_search'){
   });
   if(!permission.ok)return res.status(403).json({message:'Session administrateur expirée ou accès refusé.'});
  }catch{return res.status(503).json({message:'Impossible de vérifier la session administrateur.'})}
- const clientId=process.env.GSC_CLIENT_ID,clientSecret=process.env.GSC_CLIENT_SECRET,refreshToken=process.env.GSC_REFRESH_TOKEN;
+ const clientId=String(process.env.GSC_CLIENT_ID||'').trim(),clientSecret=String(process.env.GSC_CLIENT_SECRET||'').trim(),refreshToken=String(process.env.GSC_REFRESH_TOKEN||'').trim();
  const property=process.env.GSC_SITE_URL||'sc-domain:xn--mcascope-b1a.fr';
  if(!clientId||!clientSecret||!refreshToken)return res.status(200).json({configured:false,property,periods:{},diagnostic:'Les identifiants OAuth Google sont absents de l’environnement de production Vercel.'});
+ if(!clientId.endsWith('.apps.googleusercontent.com'))return res.status(200).json({configured:false,property,periods:{},diagnostic:'GSC_CLIENT_ID n’a pas le format d’un identifiant client OAuth Google. Vérifiez le champ Vercel.'});
  try{
   const auth=await fetch('https://oauth2.googleapis.com/token',{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
