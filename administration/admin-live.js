@@ -850,15 +850,19 @@ window.mecaAdminLive=async function(main,path){
    const revisionMessage=document.createElement('textarea');revisionMessage.rows=19;revisionMessage.maxLength=2800;
    revisionMessage.style.cssText='width:100%;box-sizing:border-box;min-height:370px;padding:15px;color:#17232e;background:#fff;border:1px solid #e9a455;border-radius:9px;line-height:1.65;font:inherit;white-space:pre-wrap';
    const revisionCount=document.createElement('small');revisionCount.className='muted';
-   const previewHeading=document.createElement('h4');previewHeading.textContent='Aperçu exact du texte de la proposition';
-   const revisionPreview=document.createElement('div');revisionPreview.style.cssText='background:#fff;color:#222;padding:18px;border-radius:10px;border-left:4px solid #eda04b;white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;margin-bottom:12px';
-   const formPreview=document.createElement('div');formPreview.style.cssText='background:#202a32;color:#e9edf0;padding:14px;border-radius:9px;line-height:1.8';
+   const previewHeading=document.createElement('h4');previewHeading.textContent='Texte de la proposition (modifiable ci-dessus)';previewHeading.hidden=true;
+   const revisionPreview=document.createElement('div');revisionPreview.hidden=true;revisionPreview.style.cssText='background:#fff;color:#222;padding:18px;border-radius:10px;border-left:4px solid #eda04b;white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;margin-bottom:12px';
+   const formPreview=document.createElement('div');formPreview.hidden=true;formPreview.style.cssText='background:#202a32;color:#e9edf0;padding:14px;border-radius:9px;line-height:1.8';
    formPreview.textContent='Sous ce message, le client choisit : délai normal (0 €), Express 48 h (+20 €), Express 24 h (+50 €) ; réservation fournisseur 24 h : oui (+10 € si confirmée) / non. Puis il accepte ou refuse le devis. Ces options ne sont pas précochées.';
    const regenerate=document.createElement('button');regenerate.type='button';regenerate.className='btn dark';regenerate.textContent='↻ Recréer le message type';regenerate.style.marginBottom='14px';
    const sendRevision=document.createElement('button');sendRevision.type='button';sendRevision.className='btn orange';sendRevision.textContent='Envoyer cette nouvelle proposition';
    const cancelRevision=document.createElement('button');cancelRevision.type='button';cancelRevision.className='btn dark';cancelRevision.textContent='Annuler';cancelRevision.style.marginLeft='10px';
    const revisionStatus=document.createElement('p');revisionStatus.setAttribute('role','status');
    revisionPanel.append(revisionTitle,revisionHelp,revisionModeLabel,revisionOfferLabel,revisionFields,revisionBalance,revisionOptions,revisionMessageLabel,revisionMessage,revisionCount,previewHeading,revisionPreview,formPreview,regenerate,document.createElement('hr'),sendRevision,cancelRevision,revisionStatus);
+   // La révision réutilise l'aperçu HTML officiel du devis initial, jamais un simple rendu texte.
+   mailPreviewTitle.textContent='Aperçu complet de la nouvelle proposition commerciale';
+   mailPreviewHelp.textContent='Même présentation que le devis initial : logo Mécascope, pièce, tarif, image lorsqu’elle est disponible et boutons client. L’aperçu ne transmet aucun message.';
+   mailPreviewButton.textContent='👁 Actualiser l’aperçu de la proposition révisée';
    quotePanel.append(revisionPanel);
    let revisionMode=false;
    const euroCents=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*100):NaN};
@@ -918,7 +922,7 @@ window.mecaAdminLive=async function(main,path){
      revisionCount.textContent=revisionMessage.value.length+' / 2 800 caractères';
    };
    const regenerateRevision=()=>{revisionMessage.value=revisionDraft();updateRevisionPreview()};
-   revisionMessage.addEventListener('input',updateRevisionPreview);
+   revisionMessage.addEventListener('input',()=>{updateRevisionPreview();mailPreviewFrame.hidden=true;mailPreviewStatus.textContent='Message modifié : cliquez sur « Actualiser l’aperçu » pour voir la nouvelle mise en page.';});
    regenerate.onclick=regenerateRevision;
    revisionChoice.onchange=()=>{
      const current=dossiers.find(x=>x.id===select.value);
@@ -943,10 +947,14 @@ window.mecaAdminLive=async function(main,path){
      revisionTotal.value=String(d.devis_total_personnalise_centimes?d.devis_total_personnalise_centimes/100:original.price);
      revisionDeposit.value='0';
      revisionAmounts();regenerateRevision();
+     // Déplacer l'aperçu HTML dans le formulaire de révision, avant les actions.
+     revisionPanel.insertBefore(mailPreviewPanel,sendRevision);
+     mailPreviewFrame.hidden=true;mailPreviewFrame.removeAttribute('srcdoc');
      revisionStatus.textContent='Relisez le texte complet, modifiez-le si nécessaire puis envoyez le nouveau devis.';
+     mailPreviewButton.click();
      revisionPanel.scrollIntoView?.({block:'start',behavior:'smooth'});
    };
-   cancelRevision.onclick=()=>{revisionMode=false;revisionPanel.hidden=true;showOptions()};
+   cancelRevision.onclick=()=>{revisionMode=false;revisionPanel.hidden=true;quotePanel.insertBefore(mailPreviewPanel,quoteButton);mailPreviewTitle.textContent='Aperçu complet de l’e-mail envoyé au client';mailPreviewButton.textContent='👁 Voir la proposition complète avant envoi';mailPreviewFrame.hidden=true;showOptions()};
    sendRevision.onclick=async()=>{
      const d=dossiers.find(x=>x.id===select.value);
      if(!d||d.initial_paid_at)return;
