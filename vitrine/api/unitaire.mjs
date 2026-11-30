@@ -335,7 +335,7 @@ export default async function handler(req,res){
     if(!rows?.length)return res.status(404).json({message:'Dossier absent'});
     const d=rows[0],message=String(b.message||'').trim();
     if(action==='admin-preview-questions'){
-      if(message.length<20||message.length>3000)return res.status(400).json({message:'Le message doit comporter entre 20 et 3 000 caractères'});
+      if(message.length>3000)return res.status(400).json({message:'Le texte de l’aperçu dépasse 3 000 caractères'});
       return res.status(200).json({html:questionHtml(d,message)});
     }
     if(b.type==='questions'){
