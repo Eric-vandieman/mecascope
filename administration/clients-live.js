@@ -8,7 +8,7 @@ window.mecaAdminClients=async function(main){
  .mc-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(2,minmax(140px,1fr)) minmax(180px,1.3fr);gap:12px;margin-bottom:18px}
  .mc-toolbar label{display:flex;flex-direction:column;gap:6px;color:#d5e0ed;font-weight:600;font-size:13px}
  .mc-toolbar input,.mc-toolbar select{box-sizing:border-box;width:100%;min-width:0;background:#101923;color:#f6f8fa;border:1px solid #657a8e;padding:12px;border-radius:10px;font:inherit}
- .mc-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:18px}
+ .mc-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}
  .mc-summary>div{padding:17px;border:1px solid #455c70;background:#192734;border-radius:12px}
  .mc-summary strong{display:block;font-size:25px;color:#f9b76a}
  .mc-summary small{color:#bed0dc}
@@ -33,6 +33,38 @@ window.mecaAdminClients=async function(main){
  for(const [value,label] of [['recent','Clients les plus récents'],['old','Clients les plus anciens'],['spent','Dépenses décroissantes'],['low','Dépenses croissantes'],['orders','Plus de demandes'],['name','Nom A à Z']]){const option=make('option',{value});option.textContent=label;order.append(option)}
  for(const [label,control] of [['Rechercher un client',search],['Demande depuis',from],['Demande jusqu’au',to],['Trier les clients',order]]){const wrap=make('label');wrap.append(document.createTextNode(label),control);controls.append(wrap)}
  root.append(controls);
+ // La création manuelle reste distincte d'un compte d'authentification client.
+ const createClientBtn=make('button',{type:'button',className:'mc-button'});
+ createClientBtn.textContent='＋ Créer une fiche client (appel téléphonique)';
+ createClientBtn.style.cssText='display:block;margin:0 0 14px;padding:13px 18px';
+ const createClientForm=make('form',{className:'mc-detail'});
+ createClientForm.hidden=true;
+ const newTitle=make('h3');newTitle.textContent='Nouvelle fiche client — création manuelle';
+ const newHint=make('p',{className:'mc-muted'});
+ newHint.textContent='La fiche est enregistrée sans créer de compte de connexion. Vous pourrez ensuite créer une demande et envoyer une proposition.';
+ const newFields={};
+ const newGrid=make('div');newGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px';
+ for(const [key,label,type,required] of [['prenom','Prénom','text',false],['nom','Nom / raison sociale','text',true],['email','Adresse e-mail','email',true],['telephone','Téléphone','tel',false]]){
+   const wrap=make('label');wrap.style.cssText='display:flex;flex-direction:column;gap:6px';
+   const input=make('input',{type,name:key});input.required=required;input.maxLength=key==='email'?254:key==='telephone'?22:120;
+   input.style.cssText='padding:11px;border-radius:7px;background:#101923;color:#fff;border:1px solid #657a8e';
+   newFields[key]=input;wrap.append(document.createTextNode(label),input);newGrid.append(wrap);
+ }
+ const saveClient=make('button',{type:'submit',className:'mc-button'});saveClient.textContent='Enregistrer la fiche client';
+ const createStatus=make('p');createStatus.setAttribute('role','status');
+ createClientForm.append(newTitle,newHint,newGrid,saveClient,createStatus);
+ createClientBtn.onclick=()=>{createClientForm.hidden=!createClientForm.hidden;if(!createClientForm.hidden)newFields.nom.focus()};
+ createClientForm.onsubmit=async event=>{
+   event.preventDefault();saveClient.disabled=true;createStatus.textContent='Enregistrement…';
+   try{
+     const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_contact',...Object.fromEntries(Object.entries(newFields).map(([k,v])=>[k,v.value.trim()]))})});
+     const response=await rr.json().catch(()=>({}));if(!rr.ok||!response.ok)throw Error(response.message||'Enregistrement impossible');
+     createStatus.textContent='Fiche créée. Chargement du suivi…';
+     sessionStorage.setItem('meca-client-open-after-create',response.email);
+     location.reload();
+   }catch(err){createStatus.textContent=err.message;saveClient.disabled=false}
+ };
+ root.append(createClientBtn,createClientForm);
  const summary=make('div',{className:'mc-summary'}),list=make('div',{className:'mc-list'}),detail=make('section',{className:'mc-detail'});
  detail.hidden=true;root.append(summary,list,detail);
  const fmtDate=x=>x?new Date(x).toLocaleDateString('fr-FR'):'—';
@@ -56,7 +88,7 @@ window.mecaAdminClients=async function(main){
   if(date&&(!p.first||date<p.first))p.first=date;
  }
  const groups=new Map();
- function item(key,type){if(!groups.has(key))groups.set(key,{key,type,name:'',email:'',phone:'',first:null,latest:null,orders:[],pro:[],spent:0});return groups.get(key)}
+ function item(key,type){if(!groups.has(key))groups.set(key,{key,type,name:'',email:'',phone:'',first:null,latest:null,orders:[],pro:[],spent:0,profile:null});return groups.get(key)}
  const showError=msg=>{list.replaceChildren();const p=make('p');p.textContent=msg;list.append(p)};
  showError('Chargement du fichier clients…');
  try{
@@ -64,11 +96,22 @@ window.mecaAdminClients=async function(main){
   if(!ss.ok)throw Error('Veuillez vous reconnecter à votre espace administrateur.');
   const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'clients'}),cache:'no-store'});
   const data=await rr.json().catch(()=>({}));if(!rr.ok)throw Error(data.message||'Liste clients indisponible');
+  // Contacts créés au téléphone : ils ne sont pas forcément inscrits au site.
+  const manualResp=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'manual_contacts'}),cache:'no-store'});
+  if(!manualResp.ok)throw Error('Chargement des fiches manuelles indisponible');
+  const manualContacts=await manualResp.json().catch(()=>[]);
   const garages=Array.isArray(data.garages)?data.garages:[];
   for(const g of garages){const p=item('pro:'+g.id,'professionnel');addInfo(p,g.nom||g.contact,g.email,g.telephone,g.cree_le);p.subtitle=g.contact?('Contact : '+g.contact):''}
   for(const c of Array.isArray(data.comptes_particuliers)?data.comptes_particuliers:[]){
    const id=lower(c.email);if(!id)continue;
-   const p=item('client:'+id,'particulier');addInfo(p,c.nom||'',c.email,c.telephone,c.cree_le);
+   const p=item('client:'+id,'particulier');p.profile=c;
+   addInfo(p,c.nom_complet||[c.prenom,c.nom].filter(Boolean).join(' ')||c.nom||'',c.email,c.telephone,c.cree_le);
+  }
+  for(const c of Array.isArray(manualContacts)?manualContacts:[]){
+    const id=lower(c.email);if(!id)continue;
+    const p=item('client:'+id,'particulier');
+    if(!p.profile)p.manual=true;
+    addInfo(p,[c.prenom,c.nom].filter(Boolean).join(' ')||c.nom,c.email,c.telephone,c.cree_le);
   }
   for(const d of Array.isArray(data.dossiers)?data.dossiers:[]){
    const id=d.garage_id?'pro:'+d.garage_id:'client:'+lower(d.email);
@@ -97,7 +140,198 @@ window.mecaAdminClients=async function(main){
    detail.hidden=false;detail.replaceChildren();
    const h=make('h2');h.textContent='Suivi client — '+p.name;detail.append(h);
    const desc=make('p');desc.className='mc-muted';desc.textContent=(p.type==='professionnel'?'Compte professionnel':'Compte particulier')+' · '+(p.email||'E-mail non renseigné')+' · '+(p.phone||'Téléphone non communiqué');detail.append(desc);
+   if(p.profile){
+     const registration=make('p',{className:'mc-muted'});
+     registration.textContent='Inscription : '+fmtDateTime(p.profile.cree_le)+' · E-mail : '+(p.profile.email_confirme_le?'confirmé le '+fmtDateTime(p.profile.email_confirme_le):'non confirmé')+' · Dernière connexion : '+fmtDateTime(p.profile.derniere_connexion_le);
+     detail.append(registration);
+   }
    const total=make('p');total.textContent=(p.orders.length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
+   // Nouvelle demande depuis une fiche existante : rattachement par email.
+   const createRequest=make('button',{type:'button',className:'mc-button'});
+   createRequest.textContent='＋ Créer un dossier / une demande de pièce';
+   createRequest.style.cssText='margin:14px 0';
+   const requestForm=make('form',{className:'mc-detail'});requestForm.hidden=true;
+   const requestTitle=make('h3');requestTitle.textContent='Demande enregistrée pendant un appel téléphonique';
+   const requestHint=make('p',{className:'mc-muted'});
+   requestHint.textContent='Complétez les informations dictées par le client. Aucun devis n’est envoyé automatiquement : vous vérifiez le dossier, choisissez la formule et rédigez votre proposition ensuite.';
+   const fields={};
+   const fieldGrid=make('div');fieldGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px';
+   const specs=[
+     ['contact','Nom / contact',p.name,true],['email','Adresse e-mail',p.email,true],['telephone','Téléphone portable',p.phone,true],
+     ['vehicleType','Type de véhicule','automobile',true],['brand','Marque du véhicule','',true],['model','Modèle du véhicule','',true],
+     ['year','Année de mise en circulation','',true],['engine','Motorisation / cylindrée','',false],['trim','Version / finition','',false],
+     ['fuel','Énergie / carburant','',false],['gearbox','Boîte / transmission','',false],
+     ['part','Pièce recherchée — intitulé exact','',true],['ref','Référence OEM','',false],['vin','VIN / numéro de châssis','',false],
+     ['budget','Budget maximal (€)','',false],['colourType','Couleur / type de peinture','',false],
+     ['colourCode','Code peinture / couleur précise','',false],['urgent','Recherche urgente','',false],
+     ['notes','Informations complémentaires du client','',false]
+   ];
+   const manual={brand:make('input',{type:'text'}),model:make('input',{type:'text'})};
+   const selectors={};
+   const hints={};
+   const selectValues={
+     vehicleType:[['automobile','🚗 Automobile'],['moto','🏍️ Moto'],['scooter','🛵 Scooter'],['quad','🏁 Quad'],['agricole','🚜 Véhicule agricole'],['collection','🚘 Véhicule de collection']],
+     fuel:[['','Non précisé'],['Essence','Essence'],['Diesel','Diesel'],['Électrique','Électrique'],['Hybride','Hybride'],['GPL','GPL'],['Autre','Autre']],
+     colourType:[['','Sans exigence'],['oem','Code peinture constructeur'],['ral','RAL Classic'],['unknown','Couleur sans code']]
+   };
+   const styleInput='padding:11px;border-radius:8px;background:#101923;color:#fff;border:1px solid #657a8e;min-width:0;width:100%;box-sizing:border-box';
+   for(const [key,label,defaultValue,required] of specs){
+     const wrap=make('label');wrap.style.cssText='display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:650;min-width:0';
+     let input;
+     if(key==='notes')input=make('textarea');
+     else if(key==='urgent'){input=make('input',{type:'checkbox'});input.style.cssText='width:22px;height:22px;accent-color:#efa143'}
+     else if(['vehicleType','brand','model','fuel','colourType'].includes(key))input=make('select');
+     else input=make('input',{type:key==='email'?'email':key==='telephone'?'tel':key==='year'||key==='budget'?'number':'text'});
+     input.value=defaultValue||'';input.required=required;
+     input.maxLength=key==='notes'?1200:key==='email'?254:key==='vin'?17:key==='contact'||key==='part'?120:100;
+     if(key==='year'){input.min='1900';input.max=String(new Date().getFullYear()+1)}
+     if(key==='budget')input.min='0';
+     if(key==='vin')input.placeholder='17 caractères pour un VIN moderne';
+     if(key==='ref')input.placeholder='Ex. OM601.940';
+     if(key==='colourCode')input.placeholder='Ex. RAL 9010 ou code constructeur';
+     if(key!=='urgent')input.style.cssText=styleInput;
+     fields[key]=input;
+     if(selectValues[key]){
+       for(const [value,name] of selectValues[key])input.append(new Option(name,value));
+       input.value=defaultValue||'';
+     }
+     if(key==='brand'||key==='model'){
+       input.append(new Option('Choisissez d’abord '+(key==='brand'?'un type de véhicule':'une marque'),''));input.disabled=true;
+       const filter=make('input',{type:'search'});filter.placeholder=key==='brand'?'Filtrer les marques (Peugeot, Yamaha…)':'Filtrer les modèles (307, MT-07…)';
+       filter.style.cssText=styleInput;filter.hidden=true;
+       selectors[key]={filter,items:[]};
+       wrap.append(document.createTextNode(label),filter,input);
+       const free=manual[key];free.style.cssText=styleInput;free.maxLength=120;free.placeholder='Saisissez '+(key==='brand'?'la marque':'le modèle')+' si absent du catalogue';free.hidden=true;
+       const switcher=make('button',{type:'button'});switcher.textContent=key==='brand'?'Ma marque est absente — saisie libre':'Mon modèle est absent — saisie libre';
+       switcher.style.cssText='border:0;background:none;color:#ffbd71;cursor:pointer;text-align:left;padding:5px 0';
+       selectors[key].switcher=switcher;
+       wrap.append(free,switcher);
+     }else wrap.append(document.createTextNode(label),input);
+     fieldGrid.append(wrap);
+   }
+   const catalogNote=make('p',{className:'mc-muted'});catalogNote.setAttribute('role','status');
+   catalogNote.textContent='Catalogue partagé avec le formulaire public : choisissez un type de véhicule pour charger toutes les marques et modèles disponibles.';
+   fieldGrid.append(catalogNote);
+   const normal=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+   const fill=(key,items,hint)=>{
+     const select=fields[key],filter=selectors[key].filter,previous=select.value;
+     selectors[key].items=items;
+     const q=normal(filter.value),subset=items.filter(x=>normal(x.name).includes(q));
+     select.replaceChildren(new Option(hint,''));
+     for(const item of subset)select.append(new Option(item.name,item.id));
+     if(subset.some(item=>item.id===previous))select.value=previous;
+     select.disabled=!subset.length;filter.hidden=!items.length;
+   };
+   const switchManual=(key,enabled)=>{
+     manual[key].hidden=!enabled;
+     fields[key].hidden=enabled;fields[key].disabled=enabled||!selectors[key].items.length;
+     selectors[key].filter.hidden=enabled||!selectors[key].items.length;
+     manual[key].required=enabled;fields[key].required=!enabled;
+     selectors[key].switcher.textContent=enabled?'Revenir au catalogue':(key==='brand'?'Ma marque est absente — saisie libre':'Mon modèle est absent — saisie libre');
+   };
+   for(const key of ['brand','model']){
+     selectors[key].switcher.onclick=()=>switchManual(key,manual[key].hidden);
+     selectors[key].filter.oninput=()=>{
+       fill(key,selectors[key].items,key==='brand'?'Sélectionnez une marque':'Sélectionnez un modèle');
+       if(key==='brand'){fill('model',[],'Sélectionnez une marque');manual.model.value=''}
+     };
+   }
+   const getCatalog=async(action,type,makeId='')=>{
+     const r=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'vehicle_catalog',catalogAction:action,type,make:makeId})});
+     const response=await r.json().catch(()=>({items:[]}));
+     if(!r.ok)throw Error(response.message||'Catalogue indisponible');
+     return (Array.isArray(response.items)?response.items:[]).map(x=>({id:String(x.id||''),name:String(x.name||'')})).filter(x=>x.id&&x.name);
+   };
+   let fetchVersion=0;
+   fields.vehicleType.onchange=async()=>{
+     const n=++fetchVersion,type=fields.vehicleType.value;
+     manual.brand.value='';manual.model.value='';
+     selectors.brand.filter.value='';selectors.model.filter.value='';
+     switchManual('brand',false);switchManual('model',false);
+     fill('brand',[],'Chargement des marques…');fill('model',[],'Sélectionnez une marque');
+     catalogNote.textContent='Chargement des marques pour '+fields.vehicleType.selectedOptions[0].textContent+'…';
+     try{
+       const items=await getCatalog('makes',type);if(n!==fetchVersion)return;
+       fill('brand',items,'Sélectionnez une marque');
+       catalogNote.textContent=items.length?items.length+' marques disponibles, avec saisie libre si nécessaire.':'Aucune marque trouvée : utilisez la saisie libre.';
+       if(!items.length){switchManual('brand',true);switchManual('model',true)}
+     }catch{
+       if(n!==fetchVersion)return;
+       catalogNote.textContent='Catalogue inaccessible : saisissez librement la marque et le modèle.';
+       switchManual('brand',true);switchManual('model',true);
+     }
+   };
+   fields.brand.onchange=async()=>{
+     const n=++fetchVersion;
+     selectors.model.filter.value='';manual.model.value='';switchManual('model',false);
+     fill('model',[],'Chargement des modèles…');
+     const type=fields.vehicleType.value,makeId=fields.brand.value;
+     if(!makeId)return;
+     try{
+       const items=await getCatalog('models',type,makeId);if(n!==fetchVersion)return;
+       fill('model',items,'Sélectionnez un modèle');
+       catalogNote.textContent=items.length?items.length+' modèles disponibles pour cette marque.':'Modèle absent : saisissez-le librement.';
+       if(!items.length)switchManual('model',true);
+     }catch{
+       if(n!==fetchVersion)return;
+       catalogNote.textContent='Modèles indisponibles : saisissez le modèle librement.';
+       switchManual('model',true);
+     }
+   };
+   selectors.brand.switcher.onclick=()=>{
+     const manualMode=manual.brand.hidden;switchManual('brand',manualMode);
+     if(manualMode){fill('model',[],'Saisissez le modèle');switchManual('model',true)}
+   };
+   selectors.model.switcher.onclick=()=>switchManual('model',manual.model.hidden);
+   fields.vehicleType.dispatchEvent(new Event('change'));
+   // Même zone de recherche obligatoire que dans le formulaire public.
+   const geo=make('fieldset');geo.style.cssText='border:1px solid #b87a39;border-radius:12px;padding:15px;margin:14px 0;min-width:0';
+   const geoLegend=make('legend');geoLegend.textContent='🌍 Zone de recherche acceptée *';geoLegend.style.cssText='color:#ffc078;font-weight:800';geo.append(geoLegend);
+   const geoHint=make('p',{className:'mc-muted'});geoHint.textContent='Dans quelles zones le client autorise-t-il Mécascope à rechercher sa pièce ?';geo.append(geoHint);
+   const searchZone=make('select');searchZone.required=true;searchZone.style.cssText=styleInput;
+   for(const [value,label] of [['','Sélectionnez la zone de recherche'],['france','France uniquement'],['europe','France et Europe'],['monde','Monde entier']])searchZone.append(new Option(label,value));
+   geo.append(searchZone);
+   const fees=make('p',{className:'mc-muted'});fees.textContent='Les frais de livraison éventuels et les frais de douane restent à la charge du client.';geo.append(fees);
+   const photoWrap=make('label');photoWrap.style.cssText='display:flex;flex-direction:column;gap:6px;margin:12px 0;font-size:13px;font-weight:650';
+   photoWrap.append(document.createTextNode('Photos de la pièce (facultatif : 5 maximum, JPG/PNG/WebP)'));
+   const photoInput=make('input',{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:'multiple'});
+   photoInput.style.cssText='padding:10px;background:#101923;border:1px solid #657a8e;border-radius:8px';
+   photoWrap.append(photoInput);
+   const photoHelp=make('p',{className:'mc-muted'});photoHelp.textContent='Les photos seront transmises par e-mail interne Mécascope, jamais dans le devis client. 950 Ko maximum par photo, 2,3 Mo au total.';
+   const readPhoto=photo=>new Promise((resolve,reject)=>{
+     const reader=new FileReader();
+     reader.onerror=()=>reject(Error('Lecture de photo impossible'));
+     reader.onload=()=>resolve({type:photo.type,data:String(reader.result||'').split(',')[1]||''});
+     reader.readAsDataURL(photo);
+   });
+   const submitRequest=make('button',{type:'submit',className:'mc-button'});submitRequest.textContent='Enregistrer la demande et ouvrir le dossier';
+   const requestStatus=make('p');requestStatus.setAttribute('role','status');
+   requestForm.append(requestTitle,requestHint,fieldGrid,geo,photoWrap,photoHelp,submitRequest,requestStatus);
+   createRequest.onclick=()=>{requestForm.hidden=!requestForm.hidden;if(!requestForm.hidden)fields.brand.focus()};
+   requestForm.onsubmit=async event=>{
+     event.preventDefault();submitRequest.disabled=true;requestStatus.textContent='Création du dossier…';
+     try{
+       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,k==='urgent'?v.checked:String(v.value||'').trim()]));
+       values.brand=manual.brand.hidden?fields.brand.selectedOptions[0]?.textContent||'':manual.brand.value.trim();
+       values.model=manual.model.hidden?fields.model.selectedOptions[0]?.textContent||'':manual.model.value.trim();
+       values.vin=values.vin.replace(/\s+/g,'').toUpperCase();
+       values.searchZone=searchZone.value;
+       if(!values.brand||!values.model||!values.part)throw Error('Marque, modèle et pièce recherchée obligatoires.');
+       const {contact,email,telephone,...details}=values;
+       const photos=[...photoInput.files];
+       if(photos.length>5)throw Error('Cinq photos maximum.');
+       if(photos.some(x=>!['image/jpeg','image/png','image/webp'].includes(x.type)||x.size>950000)||photos.reduce((n,x)=>n+x.size,0)>2300000)
+         throw Error('Photos trop volumineuses : 950 Ko par photo et 2,3 Mo en tout.');
+       const attachments=await Promise.all(photos.map(readPhoto));
+       const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_phone_request',contact,email,telephone,details,photos:attachments})});
+       const result=await rr.json().catch(()=>({}));if(!rr.ok||!result.ok||!result.id)throw Error(result.message||'Création impossible');
+       requestStatus.textContent='Dossier '+result.reference+' créé. Ouverture du suivi…';
+       if(attachments.length && !result.photoEmailSent)alert('Le dossier a bien été créé, mais la transmission des photos par e-mail à Mécascope n’a pas pu être confirmée. Conservez vos fichiers et transférez-les manuellement avant de poursuivre le dossier.');
+       sessionStorage.setItem('meca-dossier-selected',result.id);
+       location.hash='#/admin/demandes?dossier='+encodeURIComponent(result.id);
+     }catch(err){requestStatus.textContent=err.message;submitRequest.disabled=false}
+   };
+   detail.append(createRequest,requestForm);
    const deletion=make('div');
    deletion.style.cssText='margin:18px 0 20px;padding:15px;border:1px solid #89695b;border-radius:11px;background:#2b2225';
    const deletionHeading=make('strong');deletionHeading.textContent='Gestion de la fiche client';deletionHeading.style.cssText='display:block;margin-bottom:10px';
@@ -135,7 +369,7 @@ window.mecaAdminClients=async function(main){
    hide.onclick=()=>deleteClient('fiche');
    purge.onclick=()=>deleteClient('complete');
 
-   if(!p.orders.length&&!p.pro.length){const t=make('p');t.textContent='Ce client possède un compte, mais aucune commande enregistrée.';detail.append(t)}
+   if(!p.orders.length&&!p.pro.length){const t=make('p');t.textContent=p.profile?'Compte inscrit sans demande de pièce. Aucun dossier ni paiement enregistré.':p.manual?'Fiche créée manuellement ; aucune demande pour le moment.':'Aucune demande de pièce enregistrée pour cette fiche.';t.style.cssText='color:#ffc98c;font-weight:650';detail.append(t)}
    for(const d of p.orders){
     const card=make('div',{className:'mc-order'}),left=make('div'),right=make('div'),ref=make('strong');
     ref.textContent=d.reference||'Dossier sans référence';
@@ -172,13 +406,14 @@ window.mecaAdminClients=async function(main){
    });
    const mode=order.value;
    matched.sort((a,b)=>mode==='spent'?b.spent-a.spent:mode==='low'?a.spent-b.spent:mode==='old'?String(a.first||'').localeCompare(String(b.first||'')):mode==='orders'?(b.orders.length+b.pro.length)-(a.orders.length+a.pro.length):mode==='name'?a.name.localeCompare(b.name,'fr'):String(b.latest||b.first||'').localeCompare(String(a.latest||a.first||'')));
-   summary.replaceChildren();addStat('Clients visibles',String(matched.length));addStat('Demandes visibles',String(matched.reduce((n,p)=>n+p.orders.length+p.pro.length,0)));addStat('Encaissé à l’unité',euro(matched.reduce((n,p)=>n+p.spent,0)));
+   summary.replaceChildren();addStat('Clients visibles',String(matched.length));addStat('Inscrits sans demande',String(matched.filter(p=>p.profile&&!p.orders.length&&!p.pro.length).length));addStat('Demandes visibles',String(matched.reduce((n,p)=>n+p.orders.length+p.pro.length,0)));
+   addStat('Encaissé à l’unité',euro(matched.reduce((n,p)=>n+p.spent,0)));
    list.replaceChildren();
    if(!matched.length){showError('Aucun client ne correspond aux critères sélectionnés.');return}
    for(const p of matched){
     const card=make('article',{className:'mc-client'}),a=make('div'),b=make('div'),c=make('div'),d=make('div');
     const title=make('div',{className:'mc-name'});title.textContent=p.name;const type=make('div',{className:'mc-muted'});type.textContent=p.type==='professionnel'?'Professionnel':'Particulier';
-    const latest=make('div',{className:'mc-muted'});latest.textContent='Dernière demande : '+(p.latest?fmtDate(p.latest):'Aucune');a.append(title,type,latest);
+    const latest=make('div',{className:'mc-muted'});latest.textContent=p.latest?'Dernière demande : '+fmtDate(p.latest):p.profile?'Compte inscrit · aucune demande':p.manual?'Fiche créée manuellement · aucune demande':'Aucune demande';a.append(title,type,latest);
     const mail=make('div');mail.textContent=p.email||'E-mail non renseigné';mail.style.overflowWrap='anywhere';const tel=make('div',{className:'mc-muted'});tel.textContent=p.phone||'Téléphone non communiqué';b.append(mail,tel);
     const spent=make('strong');spent.textContent=euro(p.spent);const n=make('div',{className:'mc-muted'});n.textContent=(p.orders.length+p.pro.length)+' demande(s)';c.append(spent,n);
     const button=make('button',{type:'button',className:'mc-button'});button.textContent='Voir le suivi';button.onclick=()=>showDetail(p);d.append(button);
@@ -188,5 +423,11 @@ window.mecaAdminClients=async function(main){
   }
   for(const ctrl of [search,from,to,order])ctrl.addEventListener(ctrl===order?'change':'input',render);
   render();
+  const emailToOpen=sessionStorage.getItem('meca-client-open-after-create');
+  if(emailToOpen){
+    sessionStorage.removeItem('meca-client-open-after-create');
+    const p=all.find(x=>lower(x.email)===lower(emailToOpen));
+    if(p)showDetail(p);
+  }
  }catch(error){showError('Impossible de charger le fichier clients : '+error.message)}
 };
