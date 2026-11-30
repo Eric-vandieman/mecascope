@@ -119,7 +119,7 @@ window.mecaAdminLive=async function(main,path){
      for(const m of rows){
       const tr=document.createElement('tr');
       const month=String(m.mois||'');
-      const monthDate=/^\\d{4}-\\d{2}$/.test(month)?new Date(month+'-01T12:00:00'):null;
+      const monthDate=/^\d{4}-\d{2}$/.test(month)?new Date(month+'-01T12:00:00'):null;
       const fields=[monthDate?new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(monthDate):month,count(m.visiteurs_uniques),count(m.pages_vues),count(m.demandes),count(m.devis_envoyes),count(m.devis_acceptes),rate(m.demandes,m.visiteurs_uniques)];
       fields.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});
       months.append(tr);
