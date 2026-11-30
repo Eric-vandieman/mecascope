@@ -397,6 +397,74 @@ window.mecaAdminLive=async function(main,path){
    deliveryNote.textContent='« Délivré » signifie accepté par la messagerie du destinataire. Le signal Resend ne prouve pas une lecture humaine. Sans suivi actif au moment de l’envoi ou si les images sont bloquées, la lecture reste inconnue. La consultation de la page est suivie séparément.';
    deliveryBox.append(deliveryHeader,deliveryLines,deliveryNote);
    detail.after(deliveryBox);deliveryBox.hidden=true;
+
+   // Suivi bancaire exclusivement dans la fiche d'un dossier sélectionné.
+   const bankPanel=document.createElement('section');bankPanel.className='panel meca-dossier-empreinte';
+   bankPanel.style.cssText='padding:16px;margin:12px 0;border:1px solid #b78a50;border-radius:12px;background:#1a2631';
+   bankPanel.hidden=true;deliveryBox.after(bankPanel);
+   let bankSeq=0;
+   const bankCall=async payload=>{
+     const response=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});
+     const body=await response.json().catch(()=>({}));
+     if(!response.ok)throw Error(body.message||'Suivi empreinte indisponible');
+     return body;
+   };
+   async function refreshBankForDossier(row){
+     const seq=++bankSeq;
+     bankPanel.hidden=true;bankPanel.replaceChildren();
+     if(!compactDemandes||!row)return;
+     const data=await bankCall({action:'list'});
+     if(seq!==bankSeq||select.value!==row.id)return;
+     const record=Array.isArray(data.dossiers)?data.dossiers.find(x=>x.id===row.id):null;
+     if(!record)return;
+     bankPanel.hidden=false;
+     const heading=document.createElement('h3');heading.textContent='Empreinte bancaire — suivi de ce dossier';
+     const info=document.createElement('p');
+     const state=record.mode_paiement==='acompte_solde'?'Ancien devis à convertir':record.empreinte_statut||'Autorisation non enregistrée';
+     info.textContent='Dossier '+record.reference+' · '+state+' · '+eur(record.empreinte_montant_centimes||0)+' · Fin de recherche : '+(record.recherche_fin_max_le?new Date(record.recherche_fin_max_le).toLocaleString('fr-FR'):'non démarrée');
+     const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+     bankPanel.append(heading,info,actions);
+     const notice=message=>{const p=document.createElement('p');p.textContent=message;p.style.color='#ffd7a0';bankPanel.append(p)};
+     const button=(label,payload,question,prepare)=>{
+       const btn=document.createElement('button');btn.type='button';btn.className='btn dark small';btn.textContent=label;
+       btn.onclick=async()=>{
+         if(question&&!confirm(question))return;
+         let details={};
+         if(prepare){details=prepare();if(!details)return}
+         btn.disabled=true;
+         try{await bankCall({action:payload,id:record.id,...details});await refreshBankForDossier(row)}
+         catch(error){alert(error.message);btn.disabled=false}
+       };
+       actions.append(btn);
+     };
+     if(record.mode_paiement==='acompte_solde'){
+       notice('Ancien devis : paiement initial bloqué. La conversion nécessite de renvoyer une proposition avec empreinte bancaire.');
+       button('Convertir le devis en empreinte','convert','Convertir cet ancien devis sans prélever le client ? Vous devrez envoyer une nouvelle proposition.');
+       return;
+     }
+     if(record.empreinte_statut==='autorisee'&&!record.resultat_verifie_le){
+       button('Vérifier la pièce trouvée','verify','Vérification complète de la pièce et du fournisseur effectuée ?',()=>{
+         const verificationNote=prompt('Justification interne : compatibilité, disponibilité, prix et budget :');
+         if(!verificationNote||verificationNote.trim().length<15)return null;
+         const clientSummary=prompt('Résumé pour le client (minimum 35 caractères) : référence, compatibilité, état, prix et disponibilité, sans coordonnées fournisseur :');
+         if(!clientSummary||clientSummary.trim().length<35)return null;
+         return {verificationNote,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true};
+       });
+     }
+     if(record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&!record.resultat_accepte_client_le&&!record.resultat_refuse_client_le){
+       notice('La capture reste impossible tant que le client n’a pas validé la pièce proposée.');
+       button(record.resultat_validation_envoyee_le?'Renvoyer le lien de validation':'Demander validation de la pièce','request_validation','Envoyer au client le résumé de la pièce pour qu’il l’accepte ou la refuse ?');
+     }
+     if(record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&record.resultat_accepte_client_le&&!record.resultat_refuse_client_le){
+       notice('Accord explicite du client enregistré. Vérifiez le montant avant capture.');
+       button('Capturer après accord du client','capture','Débiter réellement la prestation acceptée par le client dans Stripe ?');
+     }
+     if(record.resultat_refuse_client_le)notice('Pièce refusée : aucun paiement autorisé.');
+     if(record.empreinte_statut==='capturee')button('Informer le client après paiement','notify','Informer le client sans divulguer les coordonnées fournisseur ?');
+     if(['autorisee','en_attente','renouvellement_requis'].includes(record.empreinte_statut))
+       button('Annuler l’empreinte','cancel','Annuler l’autorisation bancaire de ce dossier ?');
+   }
+
    let deliveryRequest=0;
    function renderDelivery(row){
      deliveryBox.hidden=!row||!(row.devis_email_envoye_le||row.devis_envoye_le);
@@ -1028,7 +1096,7 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    showDossier(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});
+    showDossier(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){
