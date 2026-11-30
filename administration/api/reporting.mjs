@@ -85,7 +85,7 @@ if(req.body?.action==='email_tracking'){
   return res.status(response.status).json(await response.json().catch(()=>({message:'Suivi e-mail momentanément indisponible'})));
  }catch{return res.status(503).json({message:'Impossible de vérifier la livraison auprès de Resend'})}
 }
-const quoteAction={quote:'admin-quote',revise_quote:'admin-revise-quote',success:'admin-success',fail:'admin-fail'}[req.body?.action];
+const quoteAction={preview_quote:'admin-preview-quote',quote:'admin-quote',revise_quote:'admin-revise-quote',success:'admin-success',fail:'admin-fail'}[req.body?.action];
 if(quoteAction){
  const b=req.body||{};
  if(!/^[0-9a-f-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
