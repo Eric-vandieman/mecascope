@@ -61,7 +61,7 @@ if(req.body?.action==='google_search'){
   });
   const authData=await auth.json().catch(()=>({}));
   if(!auth.ok||!authData.access_token)return res.status(502).json({message:'Autorisation Google Search Console invalide ou expirée'});
-  const dateStr=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+  const dateStr=d=>{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);const val=type=>parts.find(p=>p.type===type)?.value;return val('year')+'-'+val('month')+'-'+val('day')};
   const localToday=dateStr(new Date());
   const shift=(days)=>{const [y,m,d]=localToday.split('-').map(Number);return dateStr(new Date(Date.UTC(y,m-1,d+days,12)))};
   const periods={today:[localToday,localToday],30:[shift(-29),localToday],60:[shift(-59),localToday],90:[shift(-89),localToday],all:['2026-11-25',localToday]};
