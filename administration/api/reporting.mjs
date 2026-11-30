@@ -74,7 +74,17 @@ if(req.body?.action==='google_search'){
   if(!sitesResponse.ok)return res.status(502).json({stage:'property',message:'Connexion Google obtenue, mais la liste des propriétés Search Console a été refusée (HTTP '+sitesResponse.status+').'});
   const sitesData=await sitesResponse.json().catch(()=>({}));
   const sites=Array.isArray(sitesData.siteEntry)?sitesData.siteEntry:[];
-  const matched=sites.some(x=>x.siteUrl===property&&x.permissionLevel!=='siteUnverifiedUser');
+  // Google peut retourner un domaine internationalisé en Unicode ou en punycode.
+  const normalizeSite=value=>{
+   const raw=String(value||'').trim();
+   if(raw.startsWith('sc-domain:')){
+    try{return 'sc-domain:'+new URL('https://'+raw.slice(10)).hostname.replace(/\.$/,'').toLowerCase()}catch{return raw.toLowerCase()}
+   }
+   try{const u=new URL(raw);return u.protocol+'//'+u.hostname.toLowerCase()+u.pathname.replace(/\/$/,'')+'/'}catch{return raw.toLowerCase()}
+  };
+  const entry=sites.find(x=>normalizeSite(x.siteUrl)===normalizeSite(property)&&x.permissionLevel!=='siteUnverifiedUser');
+  const matched=!!entry;
+  const googleProperty=entry?.siteUrl||property;
   if(!matched){
    return res.status(200).json({configured:true,property,authorized:false,periods:{},
     diagnostic:'Le compte Google connecté ne possède pas l’accès vérifié à cette propriété Search Console. Vérifiez le compte OAuth et la propriété Domaine.'});
@@ -85,7 +95,7 @@ if(req.body?.action==='google_search'){
   const periods={today:[localToday,localToday],30:[shift(-29),localToday],60:[shift(-59),localToday],90:[shift(-89),localToday],all:['2026-11-25',localToday]};
   const entries=await Promise.all(Object.entries(periods).map(async([key,[startDate,endDate]])=>{
    try{
-    const query=await fetch('https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(property)+'/searchAnalytics/query',{
+    const query=await fetch('https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(googleProperty)+'/searchAnalytics/query',{
      method:'POST',headers:{Authorization:'Bearer '+authData.access_token,'Content-Type':'application/json'},
      body:JSON.stringify({startDate,endDate,dimensions:[],type:'web',aggregationType:'byProperty',dataState:'all',rowLimit:1}),
      signal:AbortSignal.timeout(12000)
@@ -98,7 +108,7 @@ if(req.body?.action==='google_search'){
   }));
   const mapped=Object.fromEntries(entries);
   const ok=Object.values(mapped).filter(x=>x.available).length;
-  return res.status(200).json({configured:true,authorized:true,property,periods:mapped,
+  return res.status(200).json({configured:true,authorized:true,property:googleProperty,periods:mapped,
    diagnostic:ok===0?'Les requêtes de performance ont toutes échoué. Vérifiez leurs messages dans les périodes.':
     Object.values(mapped).some(x=>x.hasRows)?'Données Google récupérées.':'Connexion Google vérifiée : aucune impression ni aucun clic renvoyé pour les périodes interrogées.',
    checkedAt:new Date().toISOString()});
