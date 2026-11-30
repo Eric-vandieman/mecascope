@@ -696,7 +696,7 @@ window.mecaAdminLive=async function(main,path){
      if(!offer||proposal.length<30){mailPreviewStatus.textContent='Choisissez la formule et renseignez le message client.';return;}
      mailPreviewButton.disabled=true;mailPreviewStatus.textContent='Préparation de l’aperçu…';
      try{
-       const r=await call({action:'preview_quote',id:row.id,offre,proposal,pricingMode:isRevision?revisionChoice.value:'formule',totalCentimes:isRevision?euroCents(revisionTotal.value):null});
+       const r=await call({action:'preview_quote',id:row.id,offre:offer,proposal,pricingMode:isRevision?revisionChoice.value:'formule',totalCentimes:isRevision?euroCents(revisionTotal.value):null});
        if(!r.html)throw Error('Le modèle HTML du devis est indisponible');
        mailPreviewFrame.srcdoc=r.html;
        mailPreviewFrame.hidden=false;
