@@ -226,6 +226,10 @@ window.mecaAdminLive=async function(main,path){
      const result=await response.json();
      if(response.ok&&result.dossier)dossiers.unshift(result.dossier);
     }catch{}
+    if(!dossiers.some(x=>x.id===id))try{
+      const archived=await call({action:'archived_dossier',id});
+      if(archived?.cloture_admin_le)dossiers.unshift(archived);
+    }catch{}
    }
   }
   if(path==='/admin'){
@@ -1051,6 +1055,30 @@ window.mecaAdminLive=async function(main,path){
    chatPanel.append(chatHeading,chatDescription,chatInputLabel,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
    // Suivi visible immédiatement sous la fiche client, sans chercher dans le formulaire de questions.
    detail.after(questionTracking);
+   // Fiche archivée : lecture de l'historique et réouverture, sans proposition ni messages automatiques.
+   const archivePanel=document.createElement('section');archivePanel.className='panel meca-archive-banner';
+   archivePanel.style.cssText='padding:18px 22px;margin:12px 0;background:#352b29;border:2px solid #e3ad68;border-radius:12px';
+   const archiveHeading=document.createElement('h3');archiveHeading.textContent='📁 Dossier clôturé · conservé dans le fichier clients';
+   const archiveText=document.createElement('p');archiveText.style.cssText='white-space:pre-line;line-height:1.6';
+   const archiveReopen=document.createElement('button');archiveReopen.type='button';archiveReopen.className='btn orange';archiveReopen.textContent='↻ Rouvrir ce dossier';
+   const archiveMessage=document.createElement('p');archiveMessage.setAttribute('role','status');
+   archivePanel.append(archiveHeading,archiveText,archiveReopen,archiveMessage);detail.after(archivePanel);
+   archivePanel.hidden=true;
+   archiveReopen.onclick=async()=>{
+     const d=dossiers.find(x=>x.id===select.value);
+     if(!d?.cloture_admin_le)return;
+     if(!confirm('Rouvrir le dossier '+(d.reference||'')+' ? Il reviendra dans les demandes actives. Aucun nouveau devis ni paiement ne sera envoyé.'))return;
+     archiveReopen.disabled=true;archiveMessage.textContent='Réouverture en cours…';
+     try{
+       const result=await call({action:'reopen_dossier',id:d.id,type:'unitaire'});
+       if(!result.ok)throw Error(result.message||'Réouverture non confirmée');
+       archiveMessage.textContent='Dossier rouvert : retour dans les demandes actives.';
+       d.cloture_admin_le=null;d.statut=result.statut||'deposee';archivePanel.hidden=true;
+       await syncDemandesAfterAction(d.id);
+     }catch(e){archiveMessage.textContent='Réouverture impossible : '+e.message}
+     finally{archiveReopen.disabled=false}
+   };
+
 
    const notesPanel=document.createElement('section');notesPanel.className='panel meca-admin-notes';
    notesPanel.style.cssText='margin:15px 0;padding:19px;background:#1e3040;border:2px solid #e4a654;border-radius:13px';
@@ -1400,7 +1428,14 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    questionTracking.after(notesPanel);showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});loadQuestionTracking().catch(()=>{});loadNote(row?.id||'').catch(()=>{});showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
+    questionTracking.after(notesPanel);
+    archivePanel.hidden=!row?.cloture_admin_le;
+    if(row?.cloture_admin_le){
+      archiveText.textContent='Clôturé le '+new Date(row.cloture_admin_le).toLocaleString('fr-FR')+
+       (row.cloture_admin_motif?'\nMotif : '+row.cloture_admin_motif:'')+
+       '\nHistorique et bloc-notes conservés. Réouverture possible si aucun paiement ou recherche engagée.';
+    }
+    showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});loadQuestionTracking().catch(()=>{});loadNote(row?.id||'').catch(()=>{});showOptions();if(row?.cloture_admin_le){quotePanel.hidden=true;chatPanel.hidden=true;form.hidden=true}else{chatPanel.hidden=false;form.hidden=path==='/admin/messages'}updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){
