@@ -5,32 +5,59 @@ window.mecaAdminLive=async function(main,path){
  const set=(id,value)=>{const x=main.querySelector('#'+id);if(x)x.textContent=value};
  const eur=x=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(x)||0)/100);
  const label=(name,value)=>{for(const m of main.querySelectorAll('.metric')){if(m.querySelector('.label')?.textContent.includes(name)){const v=m.querySelector('.value');if(v)v.textContent=String(value);break}}};
-  if(path==='/admin/statistiques')void (async()=>{
+  if(path==='/admin/statistiques'){
    const status=main.querySelector('#meca-gsc-status'),note=main.querySelector('#meca-gsc-note');
-   try{
-    const data=await call({action:'google_search'});
-    if(main.isConnected){
+   const panel=main.querySelector('#meca-google-stats');
+   const refresh=document.createElement('button');refresh.type='button';refresh.className='btn dark small';
+   refresh.textContent='↻ Vérifier les données Google';refresh.style.cssText='margin:10px 0 12px';
+   if(panel&&note)panel.insertBefore(refresh,note);
+   let requestNumber=0;
+   const updateGsc=async()=>{
+    const seq=++requestNumber;
+    refresh.disabled=true;
+    if(status)status.textContent='Connexion à Google en cours…';
+    if(note)note.textContent='Vérification OAuth, des droits Search Console et des chiffres officiels. Aucun chiffre estimé.';
+    try{
+     const data=await call({action:'google_search'});
+     if(seq!==requestNumber||!main.isConnected)return;
+     for(const key of ['today','30','60','90','all']){
+      for(const field of ['clicks','impressions','ctr','position'])set('meca-gsc-'+key+'-'+field,'—');
+     }
      if(data?.configured!==true){
-      if(status)status.textContent='Connexion Google à configurer';
-      if(note)note.textContent='Google Search Console n’est pas encore connecté à ce tableau de bord. Aucun chiffre n’est inventé. Configurez les identifiants OAuth côté serveur pour obtenir les mesures.';
+      if(status)status.textContent='Google non connecté';
+      if(note)note.textContent=data?.diagnostic||'Renseignez les autorisations OAuth Google côté serveur.';
+     }else if(data.authorized===false){
+      if(status)status.textContent='Accès à la propriété refusé';
+      if(note)note.textContent=(data.diagnostic||'Compte Google sans accès à cette propriété.')+' Propriété configurée : '+data.property+'.';
      }else{
       const nf=new Intl.NumberFormat('fr-FR'),percent=new Intl.NumberFormat('fr-FR',{style:'percent',maximumFractionDigits:2}),decimal=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
+      let successes=0,withRows=0;const issues=[];
       for(const [key,metric] of Object.entries(data.periods||{})){
-       const pre='meca-gsc-'+key+'-';
-       const setMetric=(name,v)=>set(pre+name,v);
+       const pre='meca-gsc-'+key+'-',setMetric=(name,v)=>set(pre+name,v);
        if(metric?.available===true){
+        successes++;if(metric.hasRows)withRows++;
         setMetric('clicks',nf.format(metric.clicks||0));
         setMetric('impressions',nf.format(metric.impressions||0));
         setMetric('ctr',percent.format(metric.ctr||0));
         setMetric('position',metric.impressions>0?decimal.format(metric.position):'—');
-       }
+       }else if(metric?.error)issues.push(key+' : '+metric.error);
       }
-      if(status)status.textContent='Google Search Console · données officielles';
-      if(note)note.textContent='Clics de recherche organique Google. Les dates les plus récentes peuvent être incomplètes ; absence de données aujourd’hui ≠ zéro visiteur. Propriété : '+data.property+'.';
+      if(status)status.textContent=successes===5?(withRows?'Google connecté · chiffres à jour':'Google connecté · aucun résultat'):successes?'Google connecté · résultats partiels':'Google connecté · requêtes en échec';
+      if(note)note.textContent=(data.diagnostic||'')+' Propriété : '+data.property+'.'+
+       (data.checkedAt?' Dernière vérification : '+new Date(data.checkedAt).toLocaleString('fr-FR')+'.':'')+
+       (issues.length?' Problèmes : '+issues.join(' ; ')+'.':'')+
+       ' Les données des jours récents peuvent être incomplètes ; zéro signifie qu’aucune ligne de performance n’a été renvoyée.';
      }
-    }
-   }catch(error){if(status)status.textContent='Google Search Console indisponible';if(note)note.textContent=String(error?.message||'Connexion Google non disponible')+'. Aucun chiffre n’a été simulé.';}
-  })();
+    }catch(error){
+     if(seq!==requestNumber||!main.isConnected)return;
+     if(status)status.textContent='Connexion Google en erreur';
+     if(note)note.textContent='Échec de la connexion : '+String(error?.message||'erreur inconnue')+'. Cliquez sur « Vérifier les données Google » après correction.';
+    }finally{if(seq===requestNumber)refresh.disabled=false}
+   };
+   refresh.onclick=updateGsc;
+   void updateGsc();
+  }
+
  try{
   const d=await call({action:'reporting'});
   const summary=main.querySelector('.meca-admin-live-status');
