@@ -233,7 +233,7 @@ window.mecaAdminLive=async function(main,path){
    if(tbody){
     const title=main.querySelector('.meca-active-dossiers .paneltitle');
     if(title){const count=dossiers.length;const textNode=Array.from(title.childNodes).find(n=>n.nodeType===3);if(textNode)textNode.textContent='Demandes / Dossiers en cours ('+count+') ';}
-    tbody.replaceChildren();for(const item of dossiers.slice(0,15)){const tr=document.createElement('tr');for(const v of [item.reference,item.contact,item.details?.brand+' '+item.details?.model,item.statut,item.cree_le?.slice(0,10)]){const td=document.createElement('td');td.textContent=v||'—';tr.append(td)}const td=document.createElement('td');const btn=document.createElement('button');btn.className='btn dark small';btn.textContent='Ouvrir';btn.onclick=()=>{location.hash='#/admin/demandes';sessionStorage.setItem('meca-dossier-selected',item.id)};td.append(btn);tr.append(td);tbody.append(tr)}main.querySelector('.tablewrap .empty')?.remove()}
+    tbody.replaceChildren();for(const item of dossiers.slice(0,15)){const tr=document.createElement('tr');for(const v of [item.reference,item.contact,item.details?.brand+' '+item.details?.model,item.statut==='deposee'&&item.questions_reponse_client_le?'Client a répondu':item.statut==='deposee'&&item.questions_envoyees_le?'Questions envoyées · attente réponse':item.statut,item.cree_le?.slice(0,10)]){const td=document.createElement('td');td.textContent=v||'—';tr.append(td)}const td=document.createElement('td');const btn=document.createElement('button');btn.className='btn dark small';btn.textContent='Ouvrir';btn.onclick=()=>{location.hash='#/admin/demandes';sessionStorage.setItem('meca-dossier-selected',item.id)};td.append(btn);tr.append(td);tbody.append(tr)}main.querySelector('.tablewrap .empty')?.remove()}
   }
 
   // Messagerie autonome : la page /admin/messages n'a pas le formulaire de devis.
@@ -1007,6 +1007,34 @@ window.mecaAdminLive=async function(main,path){
    if(path==='/admin/messages')quotePanel.hidden=true;
    const chatPanel=document.createElement('section');chatPanel.style.cssText='margin-top:22px;padding:20px;background:#182e40;border:1px solid #e6a14e;border-radius:14px';
    const chatHeading=document.createElement('h3');chatHeading.textContent='✉ Questions au client · sans devis';
+   const questionTracking=document.createElement('section');
+   questionTracking.style.cssText='padding:14px 16px;margin:12px 0 18px;background:#233548;border:1px solid #718a9f;border-radius:11px;line-height:1.75';
+   const trackingTitle=document.createElement('strong');trackingTitle.textContent='Suivi du message et de la réponse du client';
+   const trackingContent=document.createElement('p');trackingContent.setAttribute('role','status');trackingContent.style.cssText='white-space:pre-line;margin:8px 0;color:#e3edf6';
+   const trackingReload=document.createElement('button');trackingReload.type='button';trackingReload.className='btn dark small';trackingReload.textContent='↻ Vérifier la livraison et la réponse';
+   questionTracking.append(trackingTitle,trackingContent,trackingReload);
+   let questionTrackingSeq=0;
+   async function loadQuestionTracking(){
+    const row=dossiers.find(x=>x.id===select.value),seq=++questionTrackingSeq;
+    if(!row){trackingContent.textContent='Sélectionnez un dossier.';return}
+    trackingContent.textContent='Vérification des informations de suivi…';
+    try{
+     const r=await call({action:'question_tracking',id:row.id});
+     if(seq!==questionTrackingSeq||row.id!==select.value)return;
+     const fmt=date=>date?new Date(date).toLocaleString('fr-FR'):'';
+     const lines=[];
+     if(!r.enregistreLe){lines.push('○ Aucune question envoyée pour ce dossier.');trackingContent.textContent=lines.join('\n');return}
+     lines.push('✓ Questions enregistrées dans la conversation · '+fmt(r.enregistreLe));
+     lines.push(r.accepteLe?'✓ E-mail accepté par Resend · '+fmt(r.accepteLe):'○ Envoi de l’e-mail non confirmé'+(r.erreur?' : '+r.erreur:' (historique indisponible)'));
+     lines.push(r.livraisonConfirmee?'✓ Livraison de l’e-mail signalée par Resend':r.etatResend?'○ Livraison non confirmée (Resend : '+r.etatResend+')':'○ Livraison non vérifiable pour le moment');
+     if(r.ouvertureDetectee)lines.push('✓ Ouverture de l’e-mail détectée (ne prouve pas une lecture humaine)');
+     lines.push(r.lienConsulteLe?'✓ Lien personnel consulté · '+fmt(r.lienConsulteLe):'○ Aucune consultation du lien confirmée');
+     lines.push(r.reponseLe?'✓ Réponse du client reçue · '+fmt(r.reponseLe):'○ En attente de la réponse du client');
+     trackingContent.textContent=lines.join('\n');
+    }catch(error){if(seq===questionTrackingSeq)trackingContent.textContent='Suivi indisponible : '+error.message}
+   }
+   trackingReload.onclick=()=>loadQuestionTracking();
+
    const chatDescription=document.createElement('p');chatDescription.className='muted';chatDescription.textContent='Préparez vos questions avant de chiffrer la recherche. Le message est enregistré dans la conversation du dossier ; le client peut y répondre depuis son espace personnel. Aucun devis ni paiement n’est demandé.';
    const chatInputLabel=document.createElement('label');chatInputLabel.textContent='Votre message au client (modifiable)';
    const chatInput=document.createElement('textarea');chatInput.rows=11;chatInput.maxLength=3000;chatInput.placeholder='Précisez les informations manquantes sur la pièce…';chatInput.style.cssText='width:100%;padding:14px;min-height:260px;line-height:1.6;border-radius:9px;background:#f7fafc;color:#1d2833;border:1px solid #adc3d8';
@@ -1020,7 +1048,7 @@ window.mecaAdminLive=async function(main,path){
    chatPreviewArea.append(chatPreviewFrame);
    const chatButton=document.createElement('button');chatButton.type='button';chatButton.className='btn orange';chatButton.textContent='Envoyer mes questions au client';
    const chatStatus=document.createElement('p');chatStatus.setAttribute('role','status');
-   chatPanel.append(chatHeading,chatDescription,chatInputLabel,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
+   chatPanel.append(chatHeading,questionTracking,chatDescription,chatInputLabel,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
    const chatDraft=row=>{
      const d=row?.details||{},v=[d.brand,d.model,d.year].filter(Boolean).join(' ');
      const part=String(d.part||'la pièce recherchée'),ref=d.ref?' (référence '+d.ref+')':'';
@@ -1184,7 +1212,7 @@ window.mecaAdminLive=async function(main,path){
      if(!row||message.length<20){chatStatus.textContent='Choisissez un dossier et renseignez au moins 20 caractères de questions.';return}
      if(!confirm('Envoyer ces questions au client dans sa conversation Mécascope, sans devis ni paiement ?'))return;
      chatButton.disabled=true;
-     try{const response=await call({action:'chat',id:row.id,message,messageType:'questions'});chatStatus.textContent=response.message||'Questions enregistrées dans la conversation.';chatPreviewArea.hidden=true;await refreshHistory();if(path==='/admin/messages'){const selected=main.querySelector('.meca-messages-layout [data-dossier="'+row.id+'"]');if(selected)selected.click()}}
+     try{const response=await call({action:'chat',id:row.id,message,messageType:'questions'});chatStatus.textContent=response.message||'Questions enregistrées dans la conversation.';await syncDemandesAfterAction(row.id);await loadQuestionTracking();await refreshHistory();if(path==='/admin/messages'){const selected=main.querySelector('.meca-messages-layout [data-dossier="'+row.id+'"]');if(selected)selected.click()}}
      catch(e){chatStatus.textContent=e.message}finally{chatButton.disabled=false}
    };
    form.insertAdjacentHTML('beforeend','<label class="wide"><input type="checkbox" name="expressEligible"> Délai Express tenu et éligible au supplément prévu</label><label class="wide"><input type="checkbox" name="reservationConfirmed"> Réservation fournisseur effectivement confirmée</label>');
@@ -1282,7 +1310,7 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
+    showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});loadQuestionTracking().catch(()=>{});showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){
@@ -1311,7 +1339,7 @@ window.mecaAdminLive=async function(main,path){
        const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un dossier, client, pièce, référence…';search.setAttribute('aria-label','Rechercher toutes les demandes');
        search.style.cssText='flex:1;min-width:210px;padding:10px';
        const status=document.createElement('select');status.setAttribute('aria-label','Statut des demandes');
-       for(const [value,label] of [['tous','Tous les statuts'],['deposee','Nouvelles demandes'],['devis_en_attente','Devis en attente'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Pièce trouvée'],['solde_paye','Terminées payées'],['refuse','Refusées']]){const o=new Option(label,value);status.append(o)}
+       for(const [value,label] of [['tous','Tous les statuts'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Pièce trouvée'],['solde_paye','Terminées payées'],['refuse','Refusées']]){const o=new Option(label,value);status.append(o)}
        const type=document.createElement('select');type.setAttribute('aria-label','Type de client');
        for(const [value,label] of [['tous','Particuliers et professionnels'],['particulier','Particuliers'],['professionnel','Professionnels']])type.append(new Option(label,value));
        const clear=document.createElement('button');clear.type='button';clear.className='btn dark small';clear.textContent='Effacer les filtres';
@@ -1341,14 +1369,14 @@ window.mecaAdminLive=async function(main,path){
        toolbar.after(counter);
        for(const row of items){
          const pro=row.type_dossier==='professionnel';
-         const tr=document.createElement('tr'),fresh=!!row.revision_demandee_le||row.statut==='deposee'||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut));
+         const tr=document.createElement('tr'),fresh=!!row.revision_demandee_le||(row.statut==='deposee'&&!row.questions_envoyees_le)||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut));
          tr.style.cssText='background:'+(fresh?'#4b3320':'#29313b')+';color:#f5f7fa;border-left:4px solid '+(fresh?'#eda34b':'#667784');
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
-         const statut=row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
+         const statut=row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
          const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
          for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td)}
          const action=document.createElement('td'),open=document.createElement('button');
-         open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.revision_demandee_le?'Réexaminer le devis':fresh?'Traiter la nouvelle demande':'Voir le dossier';
+         open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.revision_demandee_le?'Réexaminer le devis':fresh?'Traiter la nouvelle demande':row.questions_envoyees_le&&row.statut==='deposee'?'Voir les questions / suivi':'Voir le dossier';
          open.onclick=()=>{
            if(pro){
              let panel=main.querySelector('.meca-pro-dossier-detail');
