@@ -42,17 +42,17 @@ try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
 if(req.body?.action==='google_search'){
- // Autorisation admin vérifiée auprès de la même RPC que le reporting.
+ // Mesures réelles GSC uniquement, accès réservé aux administrateurs validés par Supabase.
  try{
   const permission=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_reporting',{
    method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:'{}',signal:AbortSignal.timeout(10000)
   });
-  if(!permission.ok)return res.status(403).json({message:'Accès administrateur refusé'});
- }catch{return res.status(503).json({message:'Impossible de vérifier la session administrateur'})}
+  if(!permission.ok)return res.status(403).json({message:'Session administrateur expirée ou accès refusé.'});
+ }catch{return res.status(503).json({message:'Impossible de vérifier la session administrateur.'})}
  const clientId=process.env.GSC_CLIENT_ID,clientSecret=process.env.GSC_CLIENT_SECRET,refreshToken=process.env.GSC_REFRESH_TOKEN;
  const property=process.env.GSC_SITE_URL||'sc-domain:xn--mcascope-b1a.fr';
- if(!clientId||!clientSecret||!refreshToken)return res.status(200).json({configured:false,property,periods:{}});
+ if(!clientId||!clientSecret||!refreshToken)return res.status(200).json({configured:false,property,periods:{},diagnostic:'Les identifiants OAuth Google sont absents de l’environnement de production Vercel.'});
  try{
   const auth=await fetch('https://oauth2.googleapis.com/token',{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
@@ -60,25 +60,49 @@ if(req.body?.action==='google_search'){
    signal:AbortSignal.timeout(10000)
   });
   const authData=await auth.json().catch(()=>({}));
-  if(!auth.ok||!authData.access_token)return res.status(502).json({message:'Autorisation Google Search Console invalide ou expirée'});
+  if(!auth.ok||!authData.access_token){
+   const code=String(authData.error||'').slice(0,60);
+   const detail=code==='invalid_grant'?'Le jeton Google est expiré ou révoqué. Il faut renouveler l’autorisation OAuth (attention au mode Test de Google Cloud).':
+    code==='invalid_client'?'Identifiants client OAuth Google incorrects ou non reconnus.':
+    'Google a refusé la connexion OAuth'+(code?' ('+code+')':'')+'.';
+   return res.status(502).json({stage:'oauth',message:detail});
+  }
+  // Vérifier explicitement les propriétés visibles pour distinguer site sans impressions et mauvais accès.
+  const sitesResponse=await fetch('https://www.googleapis.com/webmasters/v3/sites',{
+   headers:{Authorization:'Bearer '+authData.access_token},signal:AbortSignal.timeout(10000)
+  });
+  if(!sitesResponse.ok)return res.status(502).json({stage:'property',message:'Connexion Google obtenue, mais la liste des propriétés Search Console a été refusée (HTTP '+sitesResponse.status+').'});
+  const sitesData=await sitesResponse.json().catch(()=>({}));
+  const sites=Array.isArray(sitesData.siteEntry)?sitesData.siteEntry:[];
+  const matched=sites.some(x=>x.siteUrl===property&&x.permissionLevel!=='siteUnverifiedUser');
+  if(!matched){
+   return res.status(200).json({configured:true,property,authorized:false,periods:{},
+    diagnostic:'Le compte Google connecté ne possède pas l’accès vérifié à cette propriété Search Console. Vérifiez le compte OAuth et la propriété Domaine.'});
+  }
   const dateStr=d=>{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);const val=type=>parts.find(p=>p.type===type)?.value;return val('year')+'-'+val('month')+'-'+val('day')};
   const localToday=dateStr(new Date());
-  const shift=(days)=>{const [y,m,d]=localToday.split('-').map(Number);return dateStr(new Date(Date.UTC(y,m-1,d+days,12)))};
+  const shift=days=>{const [y,m,d]=localToday.split('-').map(Number);return dateStr(new Date(Date.UTC(y,m-1,d+days,12)))};
   const periods={today:[localToday,localToday],30:[shift(-29),localToday],60:[shift(-59),localToday],90:[shift(-89),localToday],all:['2026-11-25',localToday]};
   const entries=await Promise.all(Object.entries(periods).map(async([key,[startDate,endDate]])=>{
-   const query=await fetch('https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(property)+'/searchAnalytics/query',{
-    method:'POST',headers:{Authorization:'Bearer '+authData.access_token,'Content-Type':'application/json'},
-    body:JSON.stringify({startDate,endDate,dimensions:[],type:'web',aggregationType:'byProperty',dataState:'all',rowLimit:1}),
-    signal:AbortSignal.timeout(12000)
-   });
-   if(!query.ok)throw Error('Google Search Console a refusé la propriété ou les droits ('+query.status+')');
-   const data=await query.json();
-   const row=Array.isArray(data.rows)?data.rows[0]:null;
-   const available=!!row; // Sans ligne du jour, on ne prétend pas disposer d'une mesure définitive.
-   return [key,{available,startDate,endDate,...(available?{clicks:row.clicks||0,impressions:row.impressions||0,ctr:row.ctr||0,position:row.position||0}:{})}];
+   try{
+    const query=await fetch('https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(property)+'/searchAnalytics/query',{
+     method:'POST',headers:{Authorization:'Bearer '+authData.access_token,'Content-Type':'application/json'},
+     body:JSON.stringify({startDate,endDate,dimensions:[],type:'web',aggregationType:'byProperty',dataState:'all',rowLimit:1}),
+     signal:AbortSignal.timeout(12000)
+    });
+    if(!query.ok)return [key,{available:false,error:'Requête Google refusée (HTTP '+query.status+')',startDate,endDate}];
+    const data=await query.json();
+    const row=Array.isArray(data.rows)?data.rows[0]:null;
+    return [key,{available:true,hasRows:!!row,startDate,endDate,clicks:row?.clicks||0,impressions:row?.impressions||0,ctr:row?.ctr||0,position:row?.position||0}];
+   }catch(error){return [key,{available:false,error:String(error?.name==='TimeoutError'?'Délai dépassé':'Connexion Google indisponible'),startDate,endDate}]}
   }));
-  return res.status(200).json({configured:true,property,periods:Object.fromEntries(entries)});
- }catch(error){return res.status(502).json({message:String(error?.message||'Recherche Google indisponible').slice(0,200)})}
+  const mapped=Object.fromEntries(entries);
+  const ok=Object.values(mapped).filter(x=>x.available).length;
+  return res.status(200).json({configured:true,authorized:true,property,periods:mapped,
+   diagnostic:ok===0?'Les requêtes de performance ont toutes échoué. Vérifiez leurs messages dans les périodes.':
+    Object.values(mapped).some(x=>x.hasRows)?'Données Google récupérées.':'Connexion Google vérifiée : aucune impression ni aucun clic renvoyé pour les périodes interrogées.',
+   checkedAt:new Date().toISOString()});
+ }catch(error){return res.status(502).json({stage:'connection',message:'Google Search Console indisponible : '+String(error?.name==='TimeoutError'?'délai dépassé':error?.message||'connexion impossible').slice(0,150)})}
 }
 
 if(req.body?.action==='vehicle_catalog'){
