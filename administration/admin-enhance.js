@@ -13,7 +13,23 @@ window.mecaEnhanceAdminLayout=layout=>{
  const singles='<section class="meca-single-section"><h2>Prestations uniques</h2><div class="meca-single-cards">'+tile('Ce mois','meca-single-month','Paiements confirmés')+tile('Mois précédent','meca-single-previous','Comparatif')+tile('Depuis toujours','meca-single-total','Total historique')+'</div></section>';
  const note='<div class="meca-admin-live-status"><strong>Données réelles uniquement :</strong> le registre des prestations ponctuelles n’est pas encore connecté. Aucun paiement ni dossier réel n’est effacé. Les valeurs non disponibles sont affichées par « — ».</div>';
  let p=layout.pages['/admin'];
- const kpiClasses=[['Nouvelles demandes','meca-kpi-new'],['En qualification','meca-kpi-qualification'],['Recherches en cours','meca-kpi-searching'],['Résultats à débloquer','meca-kpi-results'],['Chiffre d’affaires','meca-kpi-revenue'],['Demandes urgentes','meca-kpi-urgent']];
+ function retirerTuileKpi(html,label){
+  const pos=html.indexOf('<div class="label">'+label+'</div>');
+  if(pos<0)return html;
+  const start=html.lastIndexOf('<div class="metric">',pos);
+  if(start<0||pos-start>420)throw Error('Tuile à retirer introuvable : '+label);
+  const tags=/<\/?div\b[^>]*>/g;tags.lastIndex=start;
+  let depth=0,match,end=-1;
+  while((match=tags.exec(html))){
+   if(match[0].startsWith('</'))depth--;
+   else depth++;
+   if(depth===0){end=tags.lastIndex;break}
+  }
+  if(end<0)throw Error('Fin de tuile introuvable : '+label);
+  return html.slice(0,start)+html.slice(end);
+ }
+ for(const label of ['En qualification','Résultats à débloquer','Demandes urgentes'])p=retirerTuileKpi(p,label);
+ const kpiClasses=[['Nouvelles demandes','meca-kpi-new'],['Recherches en cours','meca-kpi-searching'],['Chiffre d’affaires','meca-kpi-revenue']];
  for(const [label,color] of kpiClasses){
   const pos=p.indexOf('<div class="label">'+label+'</div>');
   const start=pos>=0?p.lastIndexOf('<div class="metric">',pos):-1;
