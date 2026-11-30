@@ -13,11 +13,13 @@ window.mecaEnhanceAdminLayout=layout=>{
  const singles='<section class="meca-single-section"><h2>Prestations uniques</h2><div class="meca-single-cards">'+tile('Ce mois','meca-single-month','Paiements confirmés')+tile('Mois précédent','meca-single-previous','Comparatif')+tile('Depuis toujours','meca-single-total','Total historique')+'</div></section>';
  const note='<div class="meca-admin-live-status"><strong>Données réelles uniquement :</strong> le registre des prestations ponctuelles n’est pas encore connecté. Aucun paiement ni dossier réel n’est effacé. Les valeurs non disponibles sont affichées par « — ».</div>';
  let p=layout.pages['/admin'];
- p=p.replace('class="metric"><div class="symbol"','class="metric meca-kpi-new"><div class="symbol"');
- for(const [label,color] of [['Chiffre d’affaires','meca-kpi-revenue'],['Demandes urgentes','meca-kpi-urgent']]){
-  const i=p.indexOf('<div class="label">'+label+'</div>'),start=p.lastIndexOf('<div class="metric">',i);
-  if(i>=0&&start>=0)p=p.slice(0,start)+p.slice(start).replace('<div class="metric">','<div class="metric '+color+'">');
+ const kpiClasses=[['Nouvelles demandes','meca-kpi-new'],['En qualification','meca-kpi-qualification'],['Recherches en cours','meca-kpi-searching'],['Résultats à débloquer','meca-kpi-results'],['Chiffre d’affaires','meca-kpi-revenue'],['Demandes urgentes','meca-kpi-urgent']];
+ for(const [label,color] of kpiClasses){
+  const pos=p.indexOf('<div class="label">'+label+'</div>');
+  const start=pos>=0?p.lastIndexOf('<div class="metric">',pos):-1;
+  if(start>=0&&pos-start<380)p=p.slice(0,start)+p.slice(start).replace('<div class="metric">','<div class="metric '+color+'">');
  }
+
  p=p.replace('<div class="panel admin-glow',note+singles+'<div class="panel admin-glow');
  p=p.replace('Montants de démonstration. Aucun encaissement réel.','Paiements : rapprochement bancaire à connecter.');
  p=p.replace(/Aucun dossier\./g,'Aucun dossier synchronisé dans ce tableau de bord.')
@@ -37,6 +39,20 @@ window.mecaEnhanceAdminLayout=layout=>{
    p=p.slice(0,blockStart)+p.slice(blockEnd);
    p=p.slice(0,insertAt)+highlighted+p.slice(insertAt);
   }
+ }
+ // Supprimer définitivement les anciens encarts de maquette sous les données réelles.
+ const legacyGridStart=p.indexOf('<div class="grid3">');
+ if(legacyGridStart>=0){
+  const mainEnd=p.lastIndexOf('</main>');
+  if(mainEnd>legacyGridStart)p=p.slice(0,legacyGridStart)+p.slice(mainEnd);
+ }
+ // Les filtres et boutons désactivés de la maquette ne doivent pas apparaître.
+ const deadButton='<button class="btn orange small" disabled>＋ Nouvelle demande</button>';
+ p=p.replace(deadButton,'');
+ const deadBarStart=p.indexOf('<div class="bar"><select disabled>');
+ if(deadBarStart>=0){
+  const deadBarEnd=p.indexOf('</select></div>',deadBarStart);
+  if(deadBarEnd>=0)p=p.slice(0,deadBarStart)+p.slice(deadBarEnd+'</select></div>'.length);
  }
  layout.pages['/admin']=p;
  layout.pages['/admin/statistiques']=layout.pages['/admin/statistiques'].replace('<div class="stats-page">',note+singles+'<div class="stats-page">').replace('Statistiques calculées sur les dossiers de démonstration enregistrés dans ce navigateur.','Statistiques réelles exclusivement.');
