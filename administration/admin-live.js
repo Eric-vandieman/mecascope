@@ -1369,14 +1369,14 @@ window.mecaAdminLive=async function(main,path){
        toolbar.after(counter);
        for(const row of items){
          const pro=row.type_dossier==='professionnel';
-         const tr=document.createElement('tr'),fresh=!!row.revision_demandee_le||(row.statut==='deposee'&&!row.questions_envoyees_le)||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut));
+         const tr=document.createElement('tr'),fresh=!!row.revision_demandee_le||(row.statut==='deposee'&&(!row.questions_envoyees_le||!!row.questions_reponse_client_le))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut));
          tr.style.cssText='background:'+(fresh?'#4b3320':'#29313b')+';color:#f5f7fa;border-left:4px solid '+(fresh?'#eda34b':'#667784');
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
          const statut=row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
          const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
          for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td)}
          const action=document.createElement('td'),open=document.createElement('button');
-         open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.revision_demandee_le?'Réexaminer le devis':fresh?'Traiter la nouvelle demande':row.questions_envoyees_le&&row.statut==='deposee'?'Voir les questions / suivi':'Voir le dossier';
+         open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.revision_demandee_le?'Réexaminer le devis':row.statut==='deposee'&&row.questions_reponse_client_le?'Examiner la réponse client':row.statut==='deposee'&&!row.questions_envoyees_le?'Traiter la nouvelle demande':row.questions_envoyees_le&&row.statut==='deposee'?'Voir les questions / suivi':'Voir le dossier';
          open.onclick=()=>{
            if(pro){
              let panel=main.querySelector('.meca-pro-dossier-detail');
