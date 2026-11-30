@@ -100,6 +100,8 @@ async function ouvrir(payload){
       Promise.allSettled(tasks).then(finish);
     };
     document.addEventListener('click',async e=>{
+      const shortcut=e.target.closest('.meca-stats-shortcuts a[href^="#"]');
+      if(shortcut){e.preventDefault();const destination=document.querySelector(shortcut.getAttribute('href'));destination?.scrollIntoView({behavior:'smooth',block:'start'});return}
       const target=e.target.closest('[data-go],[data-logout]');
       if(!target)return;
       e.preventDefault();
