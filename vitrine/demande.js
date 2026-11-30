@@ -70,17 +70,6 @@ function confirmerAlerteEmails(){
   if(typeof dialog.showModal==='function'){dialog.showModal();confirm.focus()}else{dialog.setAttribute('open','');dialog.style.position='fixed';dialog.style.zIndex='99999';dialog.style.top='12vh';dialog.style.left='50%';dialog.style.transform='translateX(-50%)';confirm.focus()}
  });
 }
-const recovery=[...form.querySelectorAll('[name="recoveryMode"]')];
-const delivery=form.querySelector('.meca-delivery-scope'),pickup=form.querySelector('.meca-pickup-scope');
-const deliveryOrigin=form.querySelector('[name="deliveryOrigin"]'),pickupLocation=form.querySelector('[name="pickupLocation"]'),pickupRadius=form.querySelector('[name="pickupRadiusKm"]');
-function updateGeography(){
- const mode=recovery.find(x=>x.checked)?.value||'';
- const ship=mode==='livraison'||mode==='les_deux',collect=mode==='retrait'||mode==='les_deux';
- if(delivery){delivery.hidden=!ship;deliveryOrigin.disabled=!ship;deliveryOrigin.required=ship}
- if(pickup){pickup.hidden=!collect;for(const input of [pickupLocation,pickupRadius]){input.disabled=!collect;input.required=collect}}
-}
-for(const radio of recovery)radio.addEventListener('change',updateGeography);
-updateGeography();
 form.addEventListener('submit',async event=>{
  event.preventDefault();
  const phoneValue=String(form.querySelector('[name="phone"]')?.value||'').replace(/[\s().-]/g,'');
@@ -94,7 +83,7 @@ form.addEventListener('submit',async event=>{
   const fields=new FormData(form);
   const brandSelect=form.querySelector('select[name="brand"]');
   if(brandSelect&&!brandSelect.hidden&&brandSelect.value)fields.set('brand',brandSelect.selectedOptions[0]?.textContent||'');
-  const names=['vehicleType','brand','model','year','engine','trim','vin','fuel','gearbox','ref','part','budget','colourType','colourCode','notes','recoveryMode','deliveryOrigin','pickupLocation','pickupRadiusKm','contact','email','phone','website'];
+  const names=['vehicleType','brand','model','year','engine','trim','vin','fuel','gearbox','ref','part','budget','colourType','colourCode','notes','searchZone','contact','email','phone','website'];
   const payload=Object.fromEntries(names.map(name=>[name,String(fields.get(name)||'').trim()]));
   payload.urgent=fields.get('urgent')==='oui';
   payload.vin=payload.vin.replace(/\s+/g,'').toUpperCase();
