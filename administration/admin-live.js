@@ -9,69 +9,28 @@ window.mecaAdminLive=async function(main,path){
   const d=await call({action:'reporting'});
   const summary=main.querySelector('.meca-admin-live-status');
   if(summary)summary.textContent='Statistiques synchronisées avec la base Mécascope. Les encaissements comptés correspondent aux paiements confirmés côté serveur.';
-  if(path==='/admin'){
-   const panel=document.createElement('section');panel.className='panel';panel.style.cssText='padding:18px;margin:15px 0;border:1px solid #d9a45d;border-radius:12px';
-   const title=document.createElement('h3');title.textContent='Empreintes bancaires — dossiers et validations';
-   const status=document.createElement('p');status.textContent='Chargement des autorisations Stripe…';panel.append(title,status);
-   const host=main.querySelector('.metrics.six')||main.querySelector('.panel');host?.after(panel);
-   const bank=async payload=>{const r=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Opération refusée');return d};
-   const refresh=async()=>{
-    const data=await bank({action:'list'});panel.querySelectorAll('.meca-empreinte-row').forEach(x=>x.remove());
-    status.textContent=data.dossiers.length+' dossier(s) suivis : empreintes et anciens devis à convertir. Aucun débit sans vérification et accord du client.';
-    for(const d of data.dossiers){
-     const item=document.createElement('div');item.className='meca-empreinte-row';item.style.cssText='padding:12px;margin:10px 0;border:1px solid #59636e;border-radius:9px';
-     const info=document.createElement('p');info.textContent=d.reference+' · '+d.contact+' · '+d.offre+' · '+(d.empreinte_statut||'En attente de validation bancaire')+' · '+eur(d.empreinte_montant_centimes||0)+' · Échéance : '+(d.recherche_fin_max_le?new Date(d.recherche_fin_max_le).toLocaleString('fr-FR'):'non démarrée');
-     item.append(info);
-     const button=(text,action,callback)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.margin='4px';b.onclick=async()=>{try{b.disabled=true;await callback();await refresh()}catch(e){alert(e.message)}finally{b.disabled=false}};item.append(b)};
-     if(d.mode_paiement==='acompte_solde'){
-       const warning=document.createElement('p');warning.textContent='Ancien devis avec acompte : son paiement est bloqué. Convertissez ce dossier en empreinte, puis rédigez et renvoyez une proposition sans acompte.';warning.style.cssText='color:#ffbb7b;font-weight:700';item.append(warning);
-       button('Convertir ce dossier en empreinte sans acompte','convert',async()=>{
-         if(!confirm('Confirmez-vous la conversion du dossier '+d.reference+' ? L’ancien devis sera invalidé ; vous devrez rédiger et envoyer une nouvelle proposition. Aucun paiement ne sera prélevé.'))return;
-         await bank({action:'convert',id:d.id});
-       });
-       panel.append(item);continue;
-     }
-     if(d.empreinte_statut==='autorisee'&&!d.resultat_verifie_le)button('Vérifier la pièce trouvée','verify',async()=>{
-      const note=prompt('Justification interne : compatibilité exacte, disponibilité, prix et budget :');if(!note||note.trim().length<15)return;
-      const clientSummary=prompt('Texte que le client verra AVANT d’accepter la pièce : type, référence, compatibilité, état, prix et disponibilité. Ne saisissez AUCUN lien, nom ou contact fournisseur :');
-      if(!clientSummary||clientSummary.trim().length<35)return;
-      if(!confirm('Vérification fournisseur effectuée ? Votre client devra valider personnellement la pièce avant capture.'))return;
-      await bank({action:'verify',id:d.id,verificationNote:note,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true});
-     });
-     if(d.empreinte_statut==='autorisee'&&d.resultat_verifie_le&&!d.resultat_accepte_client_le&&!d.resultat_refuse_client_le)
-       button(d.resultat_validation_envoyee_le?'Renvoyer la validation au client':'Demander validation de la pièce au client','request_validation',async()=>{
-         if(confirm('Envoyer au client le résumé de la pièce vérifiée pour qu’il l’accepte ou la refuse avant tout débit ?'))await bank({action:'request_validation',id:d.id});
-       });
-     if(d.empreinte_statut==='autorisee'&&d.resultat_verifie_le&&d.resultat_accepte_client_le&&!d.resultat_refuse_client_le)button('Capturer après accord du client','capture',async()=>{
-      if(!confirm('ATTENTION : le client a accepté la pièce trouvée. Débiter le montant confirmé dans Stripe ?'))return;
-      await bank({action:'capture',id:d.id});
-     });
-     if(d.resultat_refuse_client_le){const rejected=document.createElement('p');rejected.textContent='Pièce refusée : aucun encaissement autorisé.';rejected.style.color='#ffb0a0';item.append(rejected);}
-     if(d.empreinte_statut==='autorisee'&&d.resultat_validation_envoyee_le&&!d.resultat_accepte_client_le&&!d.resultat_refuse_client_le){const pending=document.createElement('p');pending.textContent='En attente de validation du client — capture bloquée.';item.append(pending);}
-     if(d.empreinte_statut==='capturee')button('Informer le client après paiement','notify',async()=>{if(confirm('Envoyer le message de réussite sans divulguer les sources fournisseurs ?'))await bank({action:'notify',id:d.id})});
-     if(['autorisee','en_attente','renouvellement_requis'].includes(d.empreinte_statut))button('Annuler empreinte','cancel',async()=>{
-      if(!confirm('Annuler l’autorisation bancaire de ce dossier ?'))return;
-      await bank({action:'cancel',id:d.id});
-     });
-     panel.append(item);
-    }
-   };
-   refresh().catch(e=>{status.textContent='Empreintes indisponibles : '+e.message});
-  }
 
   for(const [id,key] of Object.entries({'meca-single-month':'paiements_uniques_mois','meca-single-previous':'paiements_uniques_precedent','meca-single-total':'paiements_uniques_total','meca-type-targeted':'unitaire_ciblee','meca-type-deep':'unitaire_approfondie','meca-type-expert':'unitaire_expert','meca-start-payments':'paiements_initiaux','meca-success-payments':'paiements_soldes','meca-pro-priority':'abonnements_priorite','meca-pro-five':'abonnements_pro5','meca-pro-ten':'abonnements_pro10'}))set(id,d[key]??0);
   set('meca-oneoff-revenue',eur(d.ca_unitaire_centimes));
-  label('Nouvelles demandes',d.nouvelles_demandes||0);label('Recherches en cours',d.recherches_en_cours||0);label('Résultats à débloquer',d.resultats_a_debloquer||0);label('Demandes urgentes',d.urgences||0);
+  label('Nouvelles demandes',d.nouvelles_demandes||0);label('Recherches en cours',d.recherches_en_cours||0);
   // La synchronisation Stripe se charge sans bloquer l'affichage des onglets.
   if(path==='/admin'||path==='/admin/statistiques'){
    label('Chiffre d’affaires','—');
    label('Récurrence mensuelle','—');
-   const anchor=main.querySelector('.metrics.six')||main.querySelector('.meca-single-section')||main.querySelector('.panel');
-   const tile=document.createElement('section');tile.className='panel meca-stripe-ca';tile.style.cssText='margin:14px 0;padding:15px;border:1px solid #6a8296;border-radius:10px';
-   const title=document.createElement('strong');title.textContent='CA des abonnements — factures Stripe réellement payées';
-   const amount=document.createElement('div');amount.style.cssText='font-size:23px;font-weight:750;margin:7px 0';amount.textContent='Vérification Stripe…';
-   const sub=document.createElement('small');sub.textContent='Calcul indépendant du chargement du tableau de bord · aucun montant estimé depuis les crédits.';
-   tile.append(title,amount,sub);anchor?.after(tile);
+   const isDashboard=path==='/admin';
+   const anchor=isDashboard?main.querySelector('.metrics.six'):main.querySelector('.meca-single-section')||main.querySelector('.panel');
+   const tile=document.createElement(isDashboard?'div':'section');
+   tile.className=isDashboard?'metric meca-stripe-ca-tile':'panel meca-stripe-ca';
+   if(!isDashboard)tile.style.cssText='margin:14px 0;padding:15px;border:1px solid #6a8296;border-radius:10px';
+   const content=document.createElement('div');content.className='meca-stripe-ca-content';
+   const title=document.createElement(isDashboard?'div':'strong');title.className=isDashboard?'label':'';
+   title.textContent='CA des abonnements réellement payés';
+   const amount=document.createElement('div');amount.className=isDashboard?'value':'';
+   if(!isDashboard)amount.style.cssText='font-size:23px;font-weight:750;margin:7px 0';
+   amount.textContent='Vérification Stripe…';
+   const sub=document.createElement('small');sub.textContent='Factures Stripe payées uniquement';
+   content.append(title,amount,sub);tile.append(content);
+   if(isDashboard)anchor?.append(tile);else anchor?.after(tile);
    (async()=>{
      try{
        const finance=await call({action:'finance_stripe'});
@@ -129,11 +88,12 @@ window.mecaAdminLive=async function(main,path){
    }
    if(block&&!main.querySelector('#meca-revisions-tile')){
      const revisions=document.createElement('div');revisions.className='metric';revisions.id='meca-revisions-tile';
-     revisions.style.cssText='cursor:pointer;border:1px solid rgba(235,161,75,.65);min-width:0;box-sizing:border-box;overflow-wrap:anywhere';
+     revisions.style.cssText='cursor:pointer;border:2px solid #d5a5e5;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;gap:8px';
      revisions.tabIndex=0;revisions.setAttribute('role','button');
      const labelRevision=document.createElement('div');labelRevision.className='label';labelRevision.textContent='Devis à réviser';labelRevision.style.cssText='white-space:normal;overflow-wrap:break-word;line-height:1.4';
      const countRevision=document.createElement('div');countRevision.className='value';countRevision.textContent=String(d.revisions_en_attente||0);
      const hint=document.createElement('small');hint.textContent='Demandes clients à examiner';hint.style.cssText='display:block;white-space:normal;overflow-wrap:break-word;line-height:1.45';
+     countRevision.style.cssText='display:block;text-align:center;font-size:34px;font-weight:900;margin:6px 0';hint.style.textAlign='center';
      revisions.append(labelRevision,countRevision,hint);
      revisions.onclick=()=>{location.hash='#/admin/demandes?filtre=revision_demandee'};
      revisions.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();revisions.click()}};
@@ -166,27 +126,7 @@ window.mecaAdminLive=async function(main,path){
     mark.style.cssText='display:inline-block;margin-left:8px;padding:2px 8px;border-radius:20px;background:'+(unreadTotal?'#e9812a':'transparent')+';color:#161b22;font-weight:800';
     if(!mark.parentNode)nav.append(mark);
   }
-  if(path==='/admin'){
-    const metrics=main.querySelector('.metrics.six');
-    if(metrics){
-      const tile=document.createElement('div');tile.className='metric';tile.id='meca-inbox-tile';tile.style.cssText='cursor:pointer;border:2px solid '+(pendingCount?'#ff9933':'#586471')+';background:'+(pendingCount?'#38291e':'#1a222b');
-      tile.tabIndex=0;tile.setAttribute('role','button');
-      const box=document.createElement('div'),caption=document.createElement('div'),count=document.createElement('div'),sub=document.createElement('small');
-      caption.className='label';caption.textContent='Conversations en attente de réponse';
-      count.className='value';count.textContent=String(pendingCount);
-      sub.textContent=unreadConversationCount+' conversation(s) non lue(s) · '+unreadTotal+' message(s) non lu(s) · '+(inbox.length+proInbox.length)+' conversation(s) particulières et Pro';
-      box.append(caption,count,sub);tile.append(box);
-      const go=()=>{location.hash='#/admin/messages'};tile.onclick=go;tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
-      metrics.append(tile);
-      const unreadTile=document.createElement('div');unreadTile.className='metric';unreadTile.id='meca-unread-tile';
-      unreadTile.style.cssText='cursor:pointer;border:2px solid '+(unreadTotal?'#4cca87':'#586471')+';background:'+(unreadTotal?'#173b30':'#1a222b');
-      unreadTile.tabIndex=0;unreadTile.setAttribute('role','button');
-      const unreadBox=document.createElement('div');unreadBox.innerHTML='<div class="label">Messages non lus</div><div class="value"></div><small>Particuliers et professionnels · distinct du suivi des réponses</small>';
-      unreadBox.querySelector('.value').textContent=String(unreadTotal);
-      unreadTile.append(unreadBox);unreadTile.onclick=go;unreadTile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
-      metrics.append(unreadTile);
-    }
-  }
+
 
   if(path==='/admin/demandes'){
    const requested=new URLSearchParams(location.hash.split('?')[1]||'');
