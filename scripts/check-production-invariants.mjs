@@ -20,6 +20,7 @@ const checks=[
  ['Aperçu HTML disponible côté serveur',api.includes("if(action==='admin-preview-quote')")&&reporting.includes("preview_quote:'admin-preview-quote'")],
  ['Aperçu du devis utilise variable offer correctement',admin.includes("action:'preview_quote',id:row.id,offre:offer,proposal")],
  ['Aperçu accessible dans le tableau de bord',admin.includes('Voir la proposition complète avant envoi')],
+ ['Mémos historiques privés des six dossiers convertis',admin.includes("action:'initial_offer_memos'")&&admin.includes('firstOfferNotice.hidden=!memo')&&reporting.includes("initial_offer_memos:'meca_admin_lister_memos_offres_initiales'")],
  ['Envoi du vrai HTML client',api.includes('renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button})')],
  ['Version asset admin avec correction',adminPage.includes('admin-live.js?v=20261130-preview-offre-fix-v27')]
 ];
