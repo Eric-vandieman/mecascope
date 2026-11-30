@@ -14,6 +14,7 @@ const checks=[
  ['Empreinte bancaire sans acompte',tarifs.includes('empreinte bancaire')&&api.includes("payment_intent_data[capture_method]")],
  ['Accord client obligatoire pour encaissement',api.includes('!record.resultat_accepte_client_le')&&mission.includes('id="meca-resultat-accepter"')],
  ['Zone de recherche France/Europe/Monde',site.includes('name="searchZone"')],
+ ['Encart accueil : ne payer que si la pièce est trouvée',site.includes('meca-showcase-result-cta')&&site.includes('Ne payez que si nous trouvons votre pièce !')&&site.includes('Hors abonnements professionnels.')&&!site.includes('Découvrir nos tarifs')],
  ['VIN, couleur et code peinture conservés',['name="vin"','name="colourType"','name="colourCode"'].every(x=>site.includes(x))],
  ['Formulaire téléphonique conservé',admin.includes('create_phone_request')],
  ['Modèle e-mail logo et image',api.includes('function renderProposalEmail')&&api.includes('logo-horizontal-metallic.webp')&&api.includes('PIÈCE RECHERCHÉE')],
