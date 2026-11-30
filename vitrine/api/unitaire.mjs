@@ -199,7 +199,7 @@ export default async function handler(req,res){
       body:JSON.stringify({expiresIn:600}),signal:AbortSignal.timeout(8000)});
     if(!signed.ok)throw Error('Signature photo indisponible '+signed.status);
     const data=await signed.json();
-    if(data.signedURL)result.push({id:p.id,cree_le:p.cree_le,url:new URL(data.signedURL,base+'/storage/v1/').href});
+    if(data.signedURL)result.push({id:p.id,cree_le:p.cree_le,url:(data.signedURL.startsWith('/storage/v1/')?base+data.signedURL:base+'/storage/v1/'+data.signedURL.replace(/^\//,''))});
    }
    return res.status(200).json({photos:result});
   }catch(error){console.error('Accès photos questions:',String(error?.message||'erreur'));return res.status(503).json({message:'Photos temporairement indisponibles'})}
