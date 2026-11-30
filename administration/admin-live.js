@@ -200,8 +200,11 @@ window.mecaAdminLive=async function(main,path){
    }
   }
   if(path==='/admin'){
-   const tbody=main.querySelector('.tablewrap tbody');
-   if(tbody){tbody.replaceChildren();for(const item of dossiers.slice(0,15)){const tr=document.createElement('tr');for(const v of [item.reference,item.contact,item.details?.brand+' '+item.details?.model,item.statut,item.cree_le?.slice(0,10)]){const td=document.createElement('td');td.textContent=v||'—';tr.append(td)}const td=document.createElement('td');const btn=document.createElement('button');btn.className='btn dark small';btn.textContent='Ouvrir';btn.onclick=()=>{location.hash='#/admin/demandes';sessionStorage.setItem('meca-dossier-selected',item.id)};td.append(btn);tr.append(td);tbody.append(tr)}main.querySelector('.tablewrap .empty')?.remove()}
+   const tbody=main.querySelector('.meca-active-dossiers .tablewrap tbody');
+   if(tbody){
+    const title=main.querySelector('.meca-active-dossiers .paneltitle');
+    if(title){const count=dossiers.length;const textNode=Array.from(title.childNodes).find(n=>n.nodeType===3);if(textNode)textNode.textContent='Demandes / Dossiers en cours ('+count+') ';}
+    tbody.replaceChildren();for(const item of dossiers.slice(0,15)){const tr=document.createElement('tr');for(const v of [item.reference,item.contact,item.details?.brand+' '+item.details?.model,item.statut,item.cree_le?.slice(0,10)]){const td=document.createElement('td');td.textContent=v||'—';tr.append(td)}const td=document.createElement('td');const btn=document.createElement('button');btn.className='btn dark small';btn.textContent='Ouvrir';btn.onclick=()=>{location.hash='#/admin/demandes';sessionStorage.setItem('meca-dossier-selected',item.id)};td.append(btn);tr.append(td);tbody.append(tr)}main.querySelector('.tablewrap .empty')?.remove()}
   }
 
   // Messagerie autonome : la page /admin/messages n'a pas le formulaire de devis.
