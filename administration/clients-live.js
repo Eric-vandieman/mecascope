@@ -284,42 +284,14 @@ window.mecaAdminClients=async function(main){
    };
    selectors.model.switcher.onclick=()=>switchManual('model',manual.model.hidden);
    fields.vehicleType.dispatchEvent(new Event('change'));
-   // Reprise du choix géographique validé pour le site public (sans mélange des périmètres).
+   // Même zone de recherche obligatoire que dans le formulaire public.
    const geo=make('fieldset');geo.style.cssText='border:1px solid #b87a39;border-radius:12px;padding:15px;margin:14px 0;min-width:0';
-   const geoLegend=make('legend');geoLegend.textContent='📍 Provenance et récupération de la pièce *';geoLegend.style.cssText='color:#ffc078;font-weight:800';geo.append(geoLegend);
-   const geoHint=make('p',{className:'mc-muted'});geoHint.textContent='Précisez avec le client s’il accepte une livraison, un retrait local ou les deux.';geo.append(geoHint);
-   const recRow=make('div');recRow.style.cssText='display:flex;flex-wrap:wrap;gap:12px;margin:12px 0';
-   const recRadios=[];
-   for(const [value,text] of [['livraison','Livraison à domicile'],['retrait','Retrait sur place'],['les_deux','Livraison ou retrait']]){
-     const lab=make('label');lab.style.cssText='display:flex;align-items:center;gap:6px';
-     const radio=make('input',{type:'radio',name:'manualRecoveryMode',value});radio.required=true;
-     lab.append(radio,document.createTextNode(text));recRow.append(lab);recRadios.push(radio);
-   }
-   geo.append(recRow);
-   const shipping=make('label');shipping.style.cssText='display:flex;flex-direction:column;gap:6px;margin:12px 0';
-   shipping.append(document.createTextNode('Provenance acceptée pour une livraison *'));
-   const deliveryOrigin=make('select');deliveryOrigin.style.cssText=styleInput;
-   for(const [value,label] of [['','Choisissez une zone'],['france','France uniquement'],['europe','France et Europe'],['monde','Monde entier']])deliveryOrigin.append(new Option(label,value));
-   shipping.append(deliveryOrigin);geo.append(shipping);
-   const pickupRow=make('div');pickupRow.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0';
-   const pickCityLabel=make('label');pickCityLabel.style.cssText='display:flex;flex-direction:column;gap:6px';
-   pickCityLabel.append(document.createTextNode('Ville ou code postal de retrait *'));
-   const pickupLocation=make('input',{type:'text'});pickupLocation.style.cssText=styleInput;pickupLocation.maxLength=120;pickupLocation.placeholder='Ex. Le Mans ou 72000';pickCityLabel.append(pickupLocation);
-   const radiusLabel=make('label');radiusLabel.style.cssText='display:flex;flex-direction:column;gap:6px';
-   radiusLabel.append(document.createTextNode('Rayon maximal de retrait *'));
-   const pickupRadius=make('select');pickupRadius.style.cssText=styleInput;
-   for(const [value,label] of [['','Choisissez le rayon'],['25','25 km'],['50','50 km'],['100','100 km'],['200','200 km'],['500','500 km']])pickupRadius.append(new Option(label,value));
-   radiusLabel.append(pickupRadius);pickupRow.append(pickCityLabel,radiusLabel);geo.append(pickupRow);
-   const geoInfo=make('p',{className:'mc-muted'});geoInfo.textContent='Frais de livraison à la charge du client.';geo.append(geoInfo);
-   function updateGeography(){
-     const mode=recRadios.find(x=>x.checked)?.value||'',ship=mode==='livraison'||mode==='les_deux',pick=mode==='retrait'||mode==='les_deux';
-     shipping.hidden=!ship;shipping.style.display=ship?'flex':'none';pickupRow.hidden=!pick;pickupRow.style.display=pick?'grid':'none';
-     deliveryOrigin.required=ship;deliveryOrigin.disabled=!ship;
-     pickupLocation.required=pick;pickupLocation.disabled=!pick;
-     pickupRadius.required=pick;pickupRadius.disabled=!pick;
-   }
-   for(const radio of recRadios)radio.addEventListener('change',updateGeography);
-   updateGeography();
+   const geoLegend=make('legend');geoLegend.textContent='🌍 Zone de recherche acceptée *';geoLegend.style.cssText='color:#ffc078;font-weight:800';geo.append(geoLegend);
+   const geoHint=make('p',{className:'mc-muted'});geoHint.textContent='Dans quelles zones le client autorise-t-il Mécascope à rechercher sa pièce ?';geo.append(geoHint);
+   const searchZone=make('select');searchZone.required=true;searchZone.style.cssText=styleInput;
+   for(const [value,label] of [['','Sélectionnez la zone de recherche'],['france','France uniquement'],['europe','France et Europe'],['monde','Monde entier']])searchZone.append(new Option(label,value));
+   geo.append(searchZone);
+   const fees=make('p',{className:'mc-muted'});fees.textContent='Les frais de livraison éventuels et les frais de douane restent à la charge du client.';geo.append(fees);
    const photoWrap=make('label');photoWrap.style.cssText='display:flex;flex-direction:column;gap:6px;margin:12px 0;font-size:13px;font-weight:650';
    photoWrap.append(document.createTextNode('Photos de la pièce (facultatif : 5 maximum, JPG/PNG/WebP)'));
    const photoInput=make('input',{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:'multiple'});
@@ -343,10 +315,7 @@ window.mecaAdminClients=async function(main){
        values.brand=manual.brand.hidden?fields.brand.selectedOptions[0]?.textContent||'':manual.brand.value.trim();
        values.model=manual.model.hidden?fields.model.selectedOptions[0]?.textContent||'':manual.model.value.trim();
        values.vin=values.vin.replace(/\s+/g,'').toUpperCase();
-       values.recoveryMode=recRadios.find(x=>x.checked)?.value||'';
-       values.deliveryOrigin=deliveryOrigin.disabled?'':deliveryOrigin.value;
-       values.pickupLocation=pickupLocation.disabled?'':pickupLocation.value.trim();
-       values.pickupRadiusKm=pickupRadius.disabled?'':pickupRadius.value;
+       values.searchZone=searchZone.value;
        if(!values.brand||!values.model||!values.part)throw Error('Marque, modèle et pièce recherchée obligatoires.');
        const {contact,email,telephone,...details}=values;
        const photos=[...photoInput.files];
