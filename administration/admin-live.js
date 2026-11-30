@@ -1051,6 +1051,94 @@ window.mecaAdminLive=async function(main,path){
    chatPanel.append(chatHeading,chatDescription,chatInputLabel,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
    // Suivi visible immédiatement sous la fiche client, sans chercher dans le formulaire de questions.
    detail.after(questionTracking);
+
+   const notesPanel=document.createElement('section');notesPanel.className='panel meca-admin-notes';
+   notesPanel.style.cssText='margin:15px 0;padding:19px;background:#1e3040;border:2px solid #e4a654;border-radius:13px';
+   const notesTitle=document.createElement('h3');notesTitle.textContent='📝 Bloc-notes privé · recherches du dossier';
+   const notesHelp=document.createElement('p');notesHelp.className='muted';notesHelp.textContent='Références OEM, liens fournisseurs, prix, pistes de recherche et remarques. Notes internes uniquement : rien n’est transmis au client.';
+   const notesText=document.createElement('textarea');notesText.rows=9;notesText.maxLength=25000;notesText.placeholder='Exemple :\nRéférence OEM : 123456\nhttps://exemple-fournisseur.fr/piece\nFournisseur contacté le…\nPrix constaté : …';
+   notesText.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:210px;padding:14px;background:#fff;color:#203040;border:1px solid #b5c8d8;border-radius:9px;resize:vertical;font:15px/1.65 ui-monospace,Consolas,monospace';
+   const notesActions=document.createElement('div');notesActions.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px';
+   const notesSave=document.createElement('button');notesSave.type='button';notesSave.className='btn orange';notesSave.textContent='💾 Enregistrer les notes';
+   const notesReload=document.createElement('button');notesReload.type='button';notesReload.className='btn dark';notesReload.textContent='↻ Recharger depuis le serveur';
+   const notesCount=document.createElement('small');notesCount.className='muted';notesActions.append(notesSave,notesReload,notesCount);
+   const notesStatus=document.createElement('p');notesStatus.setAttribute('role','status');notesStatus.style.cssText='font-size:13px;color:#cbd9e4;margin-top:10px';
+   const notesLinks=document.createElement('div');notesLinks.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:10px;overflow-wrap:anywhere';
+   notesPanel.append(notesTitle,notesHelp,notesText,notesActions,notesStatus,notesLinks);
+   questionTracking.after(notesPanel);
+   const notesCache=new Map();let activeNoteId='',notesSequence=0;
+   const notesFmt=date=>date?new Date(date).toLocaleString('fr-FR'):'';
+   const renderNoteLinks=value=>{
+     notesLinks.replaceChildren();
+     const found=String(value||'').match(/https?:\/\/[^\s<>"']+/gi)||[];
+     const urls=[...new Set(found.map(x=>x.replace(/[),.;!?]+$/,'')))].slice(0,30);
+     if(!urls.length)return;
+     const heading=document.createElement('strong');heading.textContent='Liens enregistrés dans vos notes';notesLinks.append(heading);
+     for(const raw of urls){
+       try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))continue;
+       const link=document.createElement('a');link.href=u.href;link.textContent=u.href;link.rel='noopener noreferrer';link.target='_blank';link.style.color='#f5b765';notesLinks.append(link)}
+       catch{}
+     }
+   };
+   const showNoteState=()=>{
+     const state=notesCache.get(activeNoteId);
+     notesCount.textContent=notesText.value.length.toLocaleString('fr-FR')+' / 25 000';
+     if(!state)return;
+     if(state.error)notesStatus.textContent=state.error;
+     else if(state.saving)notesStatus.textContent='Sauvegarde en cours…';
+     else if(state.dirty)notesStatus.textContent='Modifications non encore enregistrées · sauvegarde automatique';
+     else notesStatus.textContent='✓ Enregistré dans Mécascope'+(state.version?' le '+notesFmt(state.version):'');
+   };
+   const saveNote=async id=>{
+     const state=notesCache.get(id);
+     if(!state||!state.dirty)return;
+     if(state.saving)return state.promise;
+     clearTimeout(state.timer);state.saving=true;state.error='';if(activeNoteId===id)showNoteState();
+     const textToSave=state.text,versionToSave=state.version;
+     state.promise=(async()=>{
+       try{
+         const result=await call({action:'dossier_note',id,operation:'enregistrer',content:textToSave,version:versionToSave});
+         state.version=result.modifie_le||null;
+         state.dirty=state.text!==textToSave;
+         state.error='';
+         if(state.dirty)state.timer=setTimeout(()=>saveNote(id).catch(()=>{}),500);
+       }catch(e){state.dirty=true;state.error='⚠ Sauvegarde impossible : '+e.message+' · Copiez vos notes avant de quitter cette page.'}
+       finally{state.saving=false;if(activeNoteId===id)showNoteState()}
+     })();
+     return state.promise;
+   };
+   const loadNote=async (id,force=false)=>{
+     const seq=++notesSequence;
+     if(!id){activeNoteId='';notesPanel.hidden=true;return}
+     activeNoteId=id;notesPanel.hidden=false;
+     let state=notesCache.get(id);
+     if(state&&!force){notesText.value=state.text;renderNoteLinks(state.text);showNoteState();return}
+     if(state?.dirty&&!force)return;
+     notesText.value='';notesText.disabled=true;notesStatus.textContent='Chargement des notes privées…';notesLinks.replaceChildren();
+     try{
+       const result=await call({action:'dossier_note',id,operation:'lire'});
+       if(seq!==notesSequence||activeNoteId!==id)return;
+       state={text:String(result.contenu||''),version:result.modifie_le||null,dirty:false,saving:false,timer:null,promise:null,error:''};
+       notesCache.set(id,state);notesText.value=state.text;renderNoteLinks(state.text);showNoteState();
+     }catch(e){if(seq===notesSequence&&activeNoteId===id)notesStatus.textContent='Notes indisponibles : '+e.message}
+     finally{if(seq===notesSequence&&activeNoteId===id)notesText.disabled=false}
+   };
+   notesText.addEventListener('input',()=>{
+     const id=activeNoteId;if(!id)return;
+     let state=notesCache.get(id);
+     if(!state){state={text:'',version:null,dirty:false,saving:false,timer:null,promise:null,error:''};notesCache.set(id,state)}
+     state.text=notesText.value;state.dirty=true;state.error='';
+     clearTimeout(state.timer);state.timer=setTimeout(()=>saveNote(id).catch(()=>{}),900);
+     renderNoteLinks(state.text);showNoteState();
+   });
+   notesSave.onclick=()=>{if(activeNoteId)saveNote(activeNoteId).catch(()=>{})};
+   notesReload.onclick=()=>{
+     const id=activeNoteId,state=notesCache.get(id);
+     if(state?.dirty&&!confirm('Des modifications ne sont pas encore enregistrées. Les abandonner et recharger ?'))return;
+     if(state)clearTimeout(state.timer);
+     notesCache.delete(id);loadNote(id,true).catch(()=>{});
+   };
+
    const chatDraft=row=>{
      const d=row?.details||{},v=[d.brand,d.model,d.year].filter(Boolean).join(' ');
      const part=String(d.part||'la pièce recherchée'),ref=d.ref?' (référence '+d.ref+')':'';
@@ -1312,7 +1400,7 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});loadQuestionTracking().catch(()=>{});showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
+    showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});loadQuestionTracking().catch(()=>{});loadNote(row?.id||'').catch(()=>{});showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){
