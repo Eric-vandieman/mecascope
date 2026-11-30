@@ -8,7 +8,7 @@ window.mecaAdminClients=async function(main){
  .mc-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(2,minmax(140px,1fr)) minmax(180px,1.3fr);gap:12px;margin-bottom:18px}
  .mc-toolbar label{display:flex;flex-direction:column;gap:6px;color:#d5e0ed;font-weight:600;font-size:13px}
  .mc-toolbar input,.mc-toolbar select{box-sizing:border-box;width:100%;min-width:0;background:#101923;color:#f6f8fa;border:1px solid #657a8e;padding:12px;border-radius:10px;font:inherit}
- .mc-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:18px}
+ .mc-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}
  .mc-summary>div{padding:17px;border:1px solid #455c70;background:#192734;border-radius:12px}
  .mc-summary strong{display:block;font-size:25px;color:#f9b76a}
  .mc-summary small{color:#bed0dc}
@@ -56,7 +56,7 @@ window.mecaAdminClients=async function(main){
   if(date&&(!p.first||date<p.first))p.first=date;
  }
  const groups=new Map();
- function item(key,type){if(!groups.has(key))groups.set(key,{key,type,name:'',email:'',phone:'',first:null,latest:null,orders:[],pro:[],spent:0});return groups.get(key)}
+ function item(key,type){if(!groups.has(key))groups.set(key,{key,type,name:'',email:'',phone:'',first:null,latest:null,orders:[],pro:[],spent:0,profile:null});return groups.get(key)}
  const showError=msg=>{list.replaceChildren();const p=make('p');p.textContent=msg;list.append(p)};
  showError('Chargement du fichier clients…');
  try{
@@ -68,7 +68,8 @@ window.mecaAdminClients=async function(main){
   for(const g of garages){const p=item('pro:'+g.id,'professionnel');addInfo(p,g.nom||g.contact,g.email,g.telephone,g.cree_le);p.subtitle=g.contact?('Contact : '+g.contact):''}
   for(const c of Array.isArray(data.comptes_particuliers)?data.comptes_particuliers:[]){
    const id=lower(c.email);if(!id)continue;
-   const p=item('client:'+id,'particulier');addInfo(p,c.nom||'',c.email,c.telephone,c.cree_le);
+   const p=item('client:'+id,'particulier');p.profile=c;
+   addInfo(p,c.nom_complet||[c.prenom,c.nom].filter(Boolean).join(' ')||c.nom||'',c.email,c.telephone,c.cree_le);
   }
   for(const d of Array.isArray(data.dossiers)?data.dossiers:[]){
    const id=d.garage_id?'pro:'+d.garage_id:'client:'+lower(d.email);
@@ -97,6 +98,11 @@ window.mecaAdminClients=async function(main){
    detail.hidden=false;detail.replaceChildren();
    const h=make('h2');h.textContent='Suivi client — '+p.name;detail.append(h);
    const desc=make('p');desc.className='mc-muted';desc.textContent=(p.type==='professionnel'?'Compte professionnel':'Compte particulier')+' · '+(p.email||'E-mail non renseigné')+' · '+(p.phone||'Téléphone non communiqué');detail.append(desc);
+   if(p.profile){
+     const registration=make('p',{className:'mc-muted'});
+     registration.textContent='Inscription : '+fmtDateTime(p.profile.cree_le)+' · E-mail : '+(p.profile.email_confirme_le?'confirmé le '+fmtDateTime(p.profile.email_confirme_le):'non confirmé')+' · Dernière connexion : '+fmtDateTime(p.profile.derniere_connexion_le);
+     detail.append(registration);
+   }
    const total=make('p');total.textContent=(p.orders.length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
    const deletion=make('div');
    deletion.style.cssText='margin:18px 0 20px;padding:15px;border:1px solid #89695b;border-radius:11px;background:#2b2225';
@@ -135,7 +141,7 @@ window.mecaAdminClients=async function(main){
    hide.onclick=()=>deleteClient('fiche');
    purge.onclick=()=>deleteClient('complete');
 
-   if(!p.orders.length&&!p.pro.length){const t=make('p');t.textContent='Ce client possède un compte, mais aucune commande enregistrée.';detail.append(t)}
+   if(!p.orders.length&&!p.pro.length){const t=make('p');t.textContent=p.profile?'Compte inscrit sans demande de pièce. Aucun dossier ni paiement enregistré.':'Aucune demande de pièce enregistrée pour cette fiche.';t.style.cssText='color:#ffc98c;font-weight:650';detail.append(t)}
    for(const d of p.orders){
     const card=make('div',{className:'mc-order'}),left=make('div'),right=make('div'),ref=make('strong');
     ref.textContent=d.reference||'Dossier sans référence';
@@ -172,13 +178,14 @@ window.mecaAdminClients=async function(main){
    });
    const mode=order.value;
    matched.sort((a,b)=>mode==='spent'?b.spent-a.spent:mode==='low'?a.spent-b.spent:mode==='old'?String(a.first||'').localeCompare(String(b.first||'')):mode==='orders'?(b.orders.length+b.pro.length)-(a.orders.length+a.pro.length):mode==='name'?a.name.localeCompare(b.name,'fr'):String(b.latest||b.first||'').localeCompare(String(a.latest||a.first||'')));
-   summary.replaceChildren();addStat('Clients visibles',String(matched.length));addStat('Demandes visibles',String(matched.reduce((n,p)=>n+p.orders.length+p.pro.length,0)));addStat('Encaissé à l’unité',euro(matched.reduce((n,p)=>n+p.spent,0)));
+   summary.replaceChildren();addStat('Clients visibles',String(matched.length));addStat('Inscrits sans demande',String(matched.filter(p=>p.profile&&!p.orders.length&&!p.pro.length).length));addStat('Demandes visibles',String(matched.reduce((n,p)=>n+p.orders.length+p.pro.length,0)));
+   addStat('Encaissé à l’unité',euro(matched.reduce((n,p)=>n+p.spent,0)));
    list.replaceChildren();
    if(!matched.length){showError('Aucun client ne correspond aux critères sélectionnés.');return}
    for(const p of matched){
     const card=make('article',{className:'mc-client'}),a=make('div'),b=make('div'),c=make('div'),d=make('div');
     const title=make('div',{className:'mc-name'});title.textContent=p.name;const type=make('div',{className:'mc-muted'});type.textContent=p.type==='professionnel'?'Professionnel':'Particulier';
-    const latest=make('div',{className:'mc-muted'});latest.textContent='Dernière demande : '+(p.latest?fmtDate(p.latest):'Aucune');a.append(title,type,latest);
+    const latest=make('div',{className:'mc-muted'});latest.textContent=p.latest?'Dernière demande : '+fmtDate(p.latest):p.profile?'Compte inscrit · aucune demande':'Aucune demande';a.append(title,type,latest);
     const mail=make('div');mail.textContent=p.email||'E-mail non renseigné';mail.style.overflowWrap='anywhere';const tel=make('div',{className:'mc-muted'});tel.textContent=p.phone||'Téléphone non communiqué';b.append(mail,tel);
     const spent=make('strong');spent.textContent=euro(p.spent);const n=make('div',{className:'mc-muted'});n.textContent=(p.orders.length+p.pro.length)+' demande(s)';c.append(spent,n);
     const button=make('button',{type:'button',className:'mc-button'});button.textContent='Voir le suivi';button.onclick=()=>showDetail(p);d.append(button);
