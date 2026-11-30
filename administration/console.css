@@ -465,3 +465,35 @@ html,body{margin:0;padding:0;max-width:none;width:100%;display:block}.shell,.adm
 .admin-mode .metrics.six>#meca-revisions-tile .value{display:block;text-align:center;margin:4px 0;font-size:34px}
 .admin-mode .metrics.six>#meca-revisions-tile small{display:block;text-align:center;line-height:1.4}
 .admin-mode .meca-dossier-empreinte[hidden]{display:none!important}
+
+
+/* Statistiques Mécascope : tableau compact, large et adaptatif */
+.meca-analytics{margin:18px 0!important;padding:20px!important}
+.meca-stats-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.meca-stats-head h2{margin:0 0 5px}
+.meca-stats-sync{font-size:12px;color:#aab8c7;white-space:nowrap}
+.meca-stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0 10px}
+.meca-stats-kpi{background:#1b252e;border:1px solid #3c5264;border-radius:12px;padding:13px 15px;display:flex;flex-direction:column;min-width:0;gap:4px}
+.meca-stats-kpi span{font-size:12px;color:#c1d0dd;line-height:1.35}
+.meca-stats-kpi strong{font-size:29px;font-weight:850;font-variant-numeric:tabular-nums;line-height:1.3}
+.meca-stats-kpi small{font-size:11px;color:#a5b1bd}
+.meca-stats-subline{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.meca-stats-subline span{font-size:12px;background:#1a2028;border-radius:7px;padding:6px 9px;color:#b9c9d6}
+.meca-analytics h3{margin:19px 0 11px;font-size:16px}
+.meca-stats-scroll{overflow-x:auto;border:1px solid #364451;border-radius:10px}
+.meca-stats-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+.meca-stats-table th,.meca-stats-table td{padding:10px 11px;border-bottom:1px solid #303a45;text-align:right;font-variant-numeric:tabular-nums}
+.meca-stats-table th:first-child,.meca-stats-table td:first-child{text-align:left}
+.meca-stats-table thead{background:#202d39;color:#cad8e5}
+.meca-stats-table tbody tr:last-child td{border-bottom:0}
+.meca-funnel-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.meca-funnel-stage{background:#19232d;border:1px solid #364956;border-radius:9px;padding:11px 8px;min-width:0;position:relative}
+.meca-funnel-stage strong{display:block;font-size:23px;margin:5px 0;font-variant-numeric:tabular-nums}
+.meca-funnel-stage span{display:block;font-size:11px;line-height:1.35;color:#c5d0dc}
+.meca-funnel-stage small{font-size:11px;color:#a9bac9}
+.meca-stats-ratios{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0 8px}
+.meca-stats-ratios>div{border:1px solid #435260;border-radius:9px;padding:10px;background:#192029;min-width:0}
+.meca-stats-ratios span{display:block;font-size:11px;color:#becbd5;line-height:1.4}
+.meca-stats-ratios strong{display:block;font-size:20px;margin-top:3px}
+@media(max-width:1100px){.meca-funnel-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.meca-analytics{padding:13px!important}.meca-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.meca-stats-ratios{grid-template-columns:repeat(2,minmax(0,1fr))}.meca-stats-kpi strong{font-size:25px}.meca-funnel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
