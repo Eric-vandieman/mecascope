@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import {runInNewContext} from 'node:vm';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const site=read('vitrine/index.html'),tarifs=read('vitrine/tarifs.html');
 const admin=read('administration/admin-live.js'),adminPage=read('administration/index.html');
@@ -11,6 +12,15 @@ const api=read('vitrine/api/unitaire.mjs'),reporting=read('administration/api/re
 const mission=read('vitrine/mission.html');
 const priceApi=read('administration/api/prix-piece.mjs');
 const resendWebhook=read('vitrine/api/resend-webhook.mjs');
+const dashboardLayout=JSON.parse(read('administration/console.json'));
+const dashboardWindow={};
+runInNewContext(read('administration/admin-enhance.js'),{window:dashboardWindow});
+dashboardWindow.mecaEnhanceAdminLayout(dashboardLayout);
+const dashboard=dashboardLayout.pages['/admin'];
+const dashboardCss=read('administration/console.css');
+const dashboardApp=read('administration/admin.js');
+const dashboardKpis=['meca-kpi-new','meca-kpi-qualification','meca-kpi-searching','meca-kpi-results','meca-kpi-revenue','meca-kpi-urgent'];
+
 const checks=[
  ['4 tarifs publics 19 / 39 / 79 / 149', [19,39,79,149].every(n=>tarifs.includes('class="amount">'+n+' €'))],
  ['Formule Web visible dans devis administrateur',admin.includes("'web_mondiale','Recherche Web uniquement")],
@@ -29,7 +39,12 @@ const checks=[
  ['Aperçu accessible dans le tableau de bord',admin.includes('Voir la proposition complète avant envoi')],
  ['Mémos historiques privés des six dossiers convertis',admin.includes("action:'initial_offer_memos'")&&admin.includes('firstOfferNotice.hidden=!memo')&&reporting.includes("initial_offer_memos:'meca_admin_lister_memos_offres_initiales'")],
  ['Envoi du vrai HTML client',api.includes('renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button})')],
- ['Version asset admin actualisée pour le moteur de prix V7',adminPage.includes('admin-live.js?v=20261130-prix-marche-v7')]
+ ['Dashboard : six indicateurs colorés et CSS conservés',dashboardKpis.every(x=>dashboard.includes(x)&&dashboardCss.includes(x))],
+ ['Dashboard : dossiers jaunes juste après indicateurs',dashboard.indexOf('meca-active-dossiers')>dashboard.indexOf('metrics six')&&dashboard.indexOf('meca-active-dossiers')<dashboard.indexOf('meca-single-section')&&dashboard.indexOf('meca-single-section')<dashboard.indexOf('admin-glow')],
+ ['Dashboard : aucun bloc historique de maquette',!dashboard.includes('class="grid3"')&&!dashboard.includes('Dossiers non synchronisés')&&!dashboard.includes('Montants de démonstration')&&!dashboard.includes('＋ Nouvelle demande')],
+ ['Dashboard : compteurs de dossiers et empreintes préservés',admin.includes("const title=main.querySelector('.meca-active-dossiers .paneltitle')")&&admin.includes('Empreintes bancaires — dossiers et validations')],
+ ['Dashboard : rafraîchissement cache du modèle et du style',dashboardApp.includes("console.json?v=20261130-dashboard-colors-restored-v8")&&dashboardApp.includes("console.css?v=20261130-dashboard-colors-restored-v8")&&adminPage.includes("admin-enhance.js?v=20261130-dashboard-colors-restored-v8")],
+ ['Versions assets administrateur à jour',adminPage.includes('admin-live.js?v=20261130-dashboard-colors-restored-v8')]
 ];
 for(const [name,ok] of checks){console.log((ok?'OK':'ECHEC')+' — '+name)}
 assert.equal(checks.every(x=>x[1]),true,'Une fonctionnalité de production serait perdue');
