@@ -125,6 +125,16 @@ if(req.body?.action==='email_tracking'){
   return res.status(response.status).json(await response.json().catch(()=>({message:'Suivi e-mail momentanément indisponible'})));
  }catch{return res.status(503).json({message:'Impossible de vérifier la livraison auprès de Resend'})}
 }
+if(req.body?.action==='question_tracking'){
+ const id=String(req.body?.id||'');
+ if(!/^[a-f0-9-]{36}$/i.test(id))return res.status(400).json({message:'Dossier invalide'});
+ try{
+  const result=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
+   method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
+   body:JSON.stringify({action:'admin-question-tracking',id}),signal:AbortSignal.timeout(16000)});
+  return res.status(result.status).json(await result.json().catch(()=>({message:'Suivi de question indisponible'})));
+ }catch{return res.status(503).json({message:'Impossible de récupérer le suivi du message'})}
+}
 if(req.body?.action==='question_photos'){
  const id=String(req.body?.id||'');
  if(!/^[a-f0-9-]{36}$/i.test(id))return res.status(400).json({message:'Dossier invalide'});
@@ -229,14 +239,15 @@ if(action==='create_phone_request'){
  return res.status(200).json({...data,photoEmailSent,photosCount:photos.length});
 }
 if(action==='chat'){
- let emailed=false;
+ let emailed=false,notificationError='';
  try{
   const notify=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
    method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
    body:JSON.stringify({action:'admin-notify',id:b.id,type:b.messageType==='questions'?'questions':null,message:b.messageType==='questions'?String(b.message||'').trim().slice(0,3000):null}),signal:AbortSignal.timeout(12000)});
   emailed=notify.ok;
- }catch{}
- return res.status(200).json({saved:true,id:data,emailed,message:emailed?(b.messageType==='questions'?'Questions enregistrées et courriel Mécascope envoyé au client.':'Message enregistré et e-mail de notification envoyé.'):'Message enregistré dans le dossier ; e-mail de notification non confirmé.'});
+  if(!notify.ok){const detail=await notify.json().catch(()=>({}));notificationError=String(detail.message||'Resend n’a pas confirmé le courriel').slice(0,200)}
+ }catch(e){notificationError=String(e?.message||'Notification impossible').slice(0,200)}
+ return res.status(200).json({saved:true,id:data,emailed,message:emailed?(b.messageType==='questions'?'Questions enregistrées et e-mail accepté par Resend (livraison non encore confirmée).':'Message enregistré et e-mail transmis à Resend.'):'Message enregistré dans le dossier ; e-mail non confirmé. '+notificationError});
 }
 if(action==='reply'){
  let smsResultatStatus=null;
