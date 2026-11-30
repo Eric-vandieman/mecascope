@@ -17,12 +17,20 @@ window.mecaAdminLive=async function(main,path){
    const bank=async payload=>{const r=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Opération refusée');return d};
    const refresh=async()=>{
     const data=await bank({action:'list'});panel.querySelectorAll('.meca-empreinte-row').forEach(x=>x.remove());
-    status.textContent=data.dossiers.length+' dossier(s) en mode empreinte bancaire. Les fonds ne sont pas encaissés tant que Stripe n’a pas confirmé la capture.';
+    status.textContent=data.dossiers.length+' dossier(s) suivis : empreintes et anciens devis à convertir. Aucun débit sans vérification et accord du client.';
     for(const d of data.dossiers){
      const item=document.createElement('div');item.className='meca-empreinte-row';item.style.cssText='padding:12px;margin:10px 0;border:1px solid #59636e;border-radius:9px';
      const info=document.createElement('p');info.textContent=d.reference+' · '+d.contact+' · '+d.offre+' · '+(d.empreinte_statut||'En attente de validation bancaire')+' · '+eur(d.empreinte_montant_centimes||0)+' · Échéance : '+(d.recherche_fin_max_le?new Date(d.recherche_fin_max_le).toLocaleString('fr-FR'):'non démarrée');
      item.append(info);
      const button=(text,action,callback)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.margin='4px';b.onclick=async()=>{try{b.disabled=true;await callback();await refresh()}catch(e){alert(e.message)}finally{b.disabled=false}};item.append(b)};
+     if(d.mode_paiement==='acompte_solde'){
+       const warning=document.createElement('p');warning.textContent='Ancien devis avec acompte : son paiement est bloqué. Convertissez ce dossier en empreinte, puis rédigez et renvoyez une proposition sans acompte.';warning.style.cssText='color:#ffbb7b;font-weight:700';item.append(warning);
+       button('Convertir ce dossier en empreinte sans acompte','convert',async()=>{
+         if(!confirm('Confirmez-vous la conversion du dossier '+d.reference+' ? L’ancien devis sera invalidé ; vous devrez rédiger et envoyer une nouvelle proposition. Aucun paiement ne sera prélevé.'))return;
+         await bank({action:'convert',id:d.id});
+       });
+       panel.append(item);continue;
+     }
      if(d.empreinte_statut==='autorisee'&&!d.resultat_verifie_le)button('Vérifier la pièce trouvée','verify',async()=>{
       const note=prompt('Justification interne : compatibilité exacte, disponibilité, prix et budget :');if(!note||note.trim().length<15)return;
       const clientSummary=prompt('Texte que le client verra AVANT d’accepter la pièce : type, référence, compatibilité, état, prix et disponibilité. Ne saisissez AUCUN lien, nom ou contact fournisseur :');
