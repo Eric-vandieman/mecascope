@@ -151,16 +151,16 @@
   $('confirmation-sans-plafond').hidden=!data.budgetNonRenseigne;
   $('meca-quote-presentation').hidden=!data.proposition;intro.textContent=data.proposition||'';
   offre.textContent='Référence : '+data.reference+(data.offre?' — '+data.offre:'');
-  const webOnly=data.offre?.includes('Web internationale');
+  const webOnly=data.offre?.includes('Web uniquement')||data.offre?.includes('Web internationale');
   for(const radio of document.querySelectorAll('input[name="reservation"]')){radio.disabled=webOnly;if(webOnly)radio.checked=radio.value==='non'}
   if(data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'){
-   etat.textContent='Votre empreinte bancaire est validée. Aucun montant n’a encore été prélevé. Notre recherche est en cours.';
+   etat.textContent=data.resultatPropose&&!data.resultatClientAccepte?'Une pièce a été identifiée : votre validation est nécessaire avant tout débit.':data.resultatClientAccepte?'Vous avez validé la pièce. Mécascope peut maintenant procéder à la capture Stripe.':'Votre empreinte bancaire est validée. Aucun montant n’a encore été prélevé. Notre recherche est en cours.';
    conditions.textContent='Paiement uniquement si nous vérifions une offre conforme, avant communication de la source. Fin maximale : '+(data.rechercheFinMax?new Date(data.rechercheFinMax).toLocaleString('fr-FR'):'7 jours après validation bancaire')+'.';
   }else if(data.modePaiement==='empreinte'&&data.empreinteStatut==='capturee'){
    etat.textContent='Votre paiement a été capturé après validation du résultat. Retrouvez les prochaines étapes dans votre espace Mécascope.';
   }else if(data.modePaiement==='empreinte'&&['annulee','expiree','renouvellement_requis'].includes(data.empreinteStatut)){
-   etat.textContent='Votre autorisation bancaire n’est plus active. Aucun nouveau prélèvement n’est autorisé sans votre accord.';
-   conditions.textContent=data.empreinteStatut==='renouvellement_requis'?'Mécascope vous propose de prolonger la recherche. Si vous le souhaitez, vous pouvez autoriser une nouvelle empreinte bancaire, sans débit immédiat. Si vous refusez, aucune somme ne sera prélevée.':'Votre empreinte précédente est annulée ou expirée. Contactez Mécascope pour envisager une prolongation.';
+   etat.textContent=data.resultatClientRefuse?'Vous avez refusé la pièce trouvée. Votre empreinte bancaire est annulée : aucun débit.':'Votre autorisation bancaire n’est plus active. Aucun nouveau prélèvement n’est autorisé sans votre accord.';
+   conditions.textContent=data.resultatClientRefuse?'Votre refus est définitif pour cette proposition ; aucun paiement n’est dû.':data.empreinteStatut==='renouvellement_requis'?'Mécascope vous propose de prolonger la recherche. Si vous le souhaitez, vous pouvez autoriser une nouvelle empreinte bancaire, sans débit immédiat. Si vous refusez, aucune somme ne sera prélevée.':'Votre empreinte précédente est annulée ou expirée. Contactez Mécascope pour envisager une prolongation.';
    if(data.empreinteStatut==='renouvellement_requis'){
     payer.dataset.stage='initial';payer.textContent='Continuer la recherche : renouveler mon empreinte de '+euro(data.empreinteMontant||data.total)+' avec Stripe';payer.hidden=false;
    }
@@ -170,7 +170,7 @@
    conditions.textContent='Aucun paiement à effectuer tant que le nouveau devis n’est pas disponible.';
   }else if(data.statut==='devis_envoye'&&data.decision==='en_attente'&&data.optionsPayeesAvance){
    etat.textContent='Votre proposition est disponible. Vous pouvez accepter avec les options de votre choix, ou refuser sans paiement.';
-   priceTable.textContent=data.modePaiement==='empreinte'?'Formule : '+data.offre+' — '+euro(data.total)+' au total. Vous autoriserez le montant total, sans débit immédiat. Il ne sera capturé que si une offre conforme est vérifiée avant la fin de la recherche.':'Formule : '+data.offre+' — '+euro(data.total)+' au total. Acompte : '+euro(data.initial)+'. Solde de '+euro(data.solde)+' uniquement si la recherche aboutit.';
+   priceTable.textContent=data.modePaiement==='empreinte'?'Formule : '+data.offre+' — '+euro(data.total)+' au total. Vous autoriserez le montant total, sans débit immédiat. Il ne sera capturé que si une pièce conforme est trouvée, vérifiée et expressément validée par vous avant l’expiration de l’empreinte.':'Formule : '+data.offre+' — '+euro(data.total)+' au total. Acompte : '+euro(data.initial)+'. Solde de '+euro(data.solde)+' uniquement si la recherche aboutit.';
    quote.hidden=false;conditions.textContent=data.modePaiement==='empreinte'?'Après acceptation, Stripe vous demandera une autorisation bancaire du montant total. Aucun débit immédiat. La recherche démarre après confirmation de cette autorisation, pour 7 jours maximum. Si aucune offre conforme n’est vérifiée, l’autorisation est annulée. La durée de validité bancaire peut être inférieure à 7 jours.':'Après validation de tous vos choix et acceptation, Stripe s’ouvrira automatiquement. Le travail commencera une fois le paiement confirmé et les informations nécessaires réunies.';
    showAmount();
   }else if(data.statut==='devis_envoye'&&data.decision==='accepte'){
