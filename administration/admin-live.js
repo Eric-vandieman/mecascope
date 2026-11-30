@@ -212,6 +212,19 @@ window.mecaAdminLive=async function(main,path){
     tile.onclick=go;tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
     block.append(tile);
    }
+   if(block&&!main.querySelector('#meca-call-48h-tile')){
+     const tile=document.createElement('div');tile.id='meca-call-48h-tile';tile.className='metric meca-call-48h-tile';
+     tile.style.cssText='cursor:pointer;border:2px solid #e6a358;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:7px;background:linear-gradient(145deg,#493522,#242f3a)';
+     tile.tabIndex=0;tile.setAttribute('role','button');tile.setAttribute('aria-label','Afficher les clients dont le devis envoyé depuis au moins 48 heures n’a pas été ouvert');
+     const label=document.createElement('div');label.className='label';label.style.cssText='white-space:normal;line-height:1.45';label.textContent='☎ Clients à contacter · 48 h';
+     const count=document.createElement('div');count.className='value';count.textContent=String(d.clients_a_contacter_48h??0);count.style.cssText='font-size:35px;font-weight:900';
+     const hint=document.createElement('small');hint.textContent='Devis envoyé depuis 48 h · non ouvert · sans réponse';hint.style.cssText='white-space:normal;line-height:1.4';
+     tile.append(label,count,hint);
+     const open=()=>{location.hash='#/admin/demandes?filtre=clients_a_contacter_48h'};
+     tile.onclick=open;tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
+     const previous=main.querySelector('#meca-proposals-awaiting-tile');
+     if(previous)previous.after(tile);else block.append(tile);
+   }
    if(block&&!main.querySelector('#meca-revisions-tile')){
      const revisions=document.createElement('div');revisions.className='metric';revisions.id='meca-revisions-tile';
      revisions.style.cssText='cursor:pointer;border:2px solid #d5a5e5;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;gap:8px';
@@ -1491,7 +1504,7 @@ window.mecaAdminLive=async function(main,path){
        const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un dossier, client, pièce, référence…';search.setAttribute('aria-label','Rechercher toutes les demandes');
        search.style.cssText='flex:1;min-width:210px;padding:10px';
        const status=document.createElement('select');status.setAttribute('aria-label','Statut des demandes');
-       for(const [value,label] of [['tous','Tous les statuts'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Pièce trouvée'],['solde_paye','Terminées payées'],['refuse','Refusées']]){const o=new Option(label,value);status.append(o)}
+       for(const [value,label] of [['tous','Tous les statuts'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Pièce trouvée'],['solde_paye','Terminées payées'],['refuse','Refusées']]){const o=new Option(label,value);status.append(o)}
        const type=document.createElement('select');type.setAttribute('aria-label','Type de client');
        for(const [value,label] of [['tous','Particuliers et professionnels'],['particulier','Particuliers'],['professionnel','Professionnels']])type.append(new Option(label,value));
        const clear=document.createElement('button');clear.type='button';clear.className='btn dark small';clear.textContent='Effacer les filtres';
@@ -1499,7 +1512,7 @@ window.mecaAdminLive=async function(main,path){
        toolbar.append(search,status,type,clear,notice);
        host.prepend(toolbar);
        const requested=new URLSearchParams(location.hash.split('?')[1]||'');
-       if(['devis_en_attente','revision_demandee'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
+       if(['devis_en_attente','revision_demandee','clients_a_contacter_48h'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
        let timer;
        search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{demandesSearch=search.value.trim();demandesPage=1;renderDemandesTable().catch(()=>{})},280)});
        status.addEventListener('change',()=>{demandesStatus=status.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
@@ -1519,14 +1532,36 @@ window.mecaAdminLive=async function(main,path){
        const counter=document.createElement('p');counter.className='meca-demandes-counter';
        counter.textContent=Number(d.nouvelles_demandes||0)+' nouvelle(s) demande(s), particuliers et Pro · En marron : à traiter · En gris : déjà traitées.';
        toolbar.after(counter);
+       // Une colonne de contact supplémentaire apparaît seulement pour la liste de relance.
+       const headerRow=main.querySelector('#list-content thead tr');
+       if(headerRow){
+         headerRow.querySelector('.meca-phone-48h-heading')?.remove();
+         if(demandesStatus==='clients_a_contacter_48h'){
+           const h=document.createElement('th');h.className='meca-phone-48h-heading';h.textContent='Téléphone / date d’envoi';
+           const last=headerRow.lastElementChild;if(last)headerRow.insertBefore(h,last);else headerRow.append(h);
+         }
+       }
        for(const row of items){
          const pro=row.type_dossier==='professionnel';
          const tr=document.createElement('tr'),fresh=!!row.revision_demandee_le||(row.statut==='deposee'&&(!row.questions_envoyees_le||!!row.questions_reponse_client_le))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut));
          tr.style.cssText='background:'+(fresh?'#4b3320':'#29313b')+';color:#f5f7fa;border-left:4px solid '+(fresh?'#eda34b':'#667784');
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
-         const statut=row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
+         const statut=row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
          const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
          for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td)}
+         if(demandesStatus==='clients_a_contacter_48h'&&!pro){
+           const td=document.createElement('td');
+           td.style.cssText='padding:8px;min-width:155px';
+           const phone=String(row.telephone||'').trim();
+           if(phone){
+             const number=document.createElement('a');number.href='tel:'+phone.replace(/[^+\d]/g,'');
+             number.textContent='☎ '+phone;number.style.cssText='color:#ffc071;font-weight:800;display:block;margin-bottom:4px';td.append(number);
+           }else{td.textContent='Téléphone non renseigné'}
+           const sent=document.createElement('small');sent.style.cssText='display:block;color:#cad5df';
+           sent.textContent='Devis envoyé : '+(row.devis_email_envoye_le?new Date(row.devis_email_envoye_le).toLocaleString('fr-FR'):'date inconnue');
+           td.append(sent);tr.append(td);
+         }
+
          const action=document.createElement('td'),open=document.createElement('button');
          open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.revision_demandee_le?'Réexaminer le devis':row.statut==='deposee'&&row.questions_reponse_client_le?'Examiner la réponse client':row.statut==='deposee'&&!row.questions_envoyees_le?'Traiter la nouvelle demande':row.questions_envoyees_le&&row.statut==='deposee'?'Voir les questions / suivi':'Voir le dossier';
          open.onclick=()=>{
