@@ -369,13 +369,25 @@ window.mecaAdminClients=async function(main){
    hide.onclick=()=>deleteClient('fiche');
    purge.onclick=()=>deleteClient('complete');
 
+   const reopenFromClient=async (d,type,button)=>{
+     if(!confirm('Rouvrir '+(d.reference||'le dossier')+' et le réintégrer dans les demandes actives ? Aucun nouveau devis ni paiement ne sera envoyé.'))return;
+     button.disabled=true;button.textContent='Réouverture…';
+     try{
+       const response=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reopen_dossier',id:d.id,type}),cache:'no-store'});
+       const result=await response.json().catch(()=>({}));
+       if(!response.ok||!result.ok)throw Error(result.message||'Réouverture impossible');
+       d.cloture_admin_le=null;d.cloture_admin_motif=null;d.statut=result.statut||d.statut;
+       showDetail(p);
+     }catch(error){alert('Dossier non rouvert : '+error.message);button.disabled=false;button.textContent='↻ Rouvrir le dossier'}
+   };
    if(!p.orders.length&&!p.pro.length){const t=make('p');t.textContent=p.profile?'Compte inscrit sans demande de pièce. Aucun dossier ni paiement enregistré.':p.manual?'Fiche créée manuellement ; aucune demande pour le moment.':'Aucune demande de pièce enregistrée pour cette fiche.';t.style.cssText='color:#ffc98c;font-weight:650';detail.append(t)}
    for(const d of p.orders){
     const card=make('div',{className:'mc-order'}),left=make('div'),right=make('div'),ref=make('strong');
     ref.textContent=d.reference||'Dossier sans référence';
     const info=make('p');info.textContent=[d.details?.brand,d.details?.model,d.details?.part].filter(Boolean).join(' · ')||'Pièce non précisée';info.style.margin='6px 0';
-    const meta=make('div',{className:'mc-muted'});meta.textContent=fmtDateTime(d.cree_le)+' · '+(statusText[d.statut]||d.statut||'Statut inconnu')+' · '+(d.devis_decision==='refuse'?'Devis refusé':d.offre||'Formule non définie');
+    const meta=make('div',{className:'mc-muted'});meta.textContent=fmtDateTime(d.cree_le)+' · '+(d.cloture_admin_le?'📁 DOSSIER CLÔTURÉ':statusText[d.statut]||d.statut||'Statut inconnu')+' · '+(d.devis_decision==='refuse'?'Devis refusé':d.offre||'Formule non définie');
     left.append(ref,info,meta);
+    if(d.cloture_admin_le){const archiveInfo=make('p',{className:'mc-muted'});archiveInfo.style.cssText='color:#ffc987;font-weight:650;margin:7px 0';archiveInfo.textContent='Clôturé le '+fmtDateTime(d.cloture_admin_le)+(d.cloture_admin_motif?' · '+d.cloture_admin_motif:'');left.append(archiveInfo)}
     if(d.devis_email_envoye_le||d.devis_email_delivre_confirme||d.devis_page_consultee_le){
       const tracking=make('div',{className:'mc-muted'});
       tracking.style.cssText='margin-top:9px;font-size:12px;line-height:1.5;overflow-wrap:anywhere';
@@ -385,15 +397,17 @@ window.mecaAdminClients=async function(main){
       left.append(tracking);
     }
     const price=make('div');price.textContent=euro(revenue(d))+' encaissés';price.style.cssText='font-weight:700;margin-bottom:9px;text-align:right';
-    const btn=make('button',{type:'button',className:'mc-button'});btn.textContent='Ouvrir le dossier';btn.onclick=()=>{sessionStorage.setItem('meca-dossier-selected',d.id);location.hash='#/admin/demandes?dossier='+encodeURIComponent(d.id)};
-    right.append(price,btn);card.append(left,right);detail.append(card);
+    const btn=make('button',{type:'button',className:'mc-button'});btn.textContent=d.cloture_admin_le?'Consulter le dossier archivé':'Ouvrir le dossier';btn.onclick=()=>{sessionStorage.setItem('meca-dossier-selected',d.id);location.hash='#/admin/demandes?dossier='+encodeURIComponent(d.id)};
+    right.append(price,btn);
+    if(d.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(d,'unitaire',reopen);right.append(reopen)}
+    card.append(left,right);detail.append(card);
    }
    for(const r of p.pro){
     const card=make('div',{className:'mc-order'}),left=make('div'),ref=make('strong');ref.textContent='Recherche professionnelle';
     const line=make('div');line.textContent=[r.marque,r.modele,r.piece].filter(Boolean).join(' · ')||'Recherche professionnelle';
-    const meta=make('small',{className:'mc-muted'});meta.textContent=fmtDateTime(r.cree_le)+' · '+(r.statut||'Enregistrée')+' · Recherche liée au forfait/crédit Pro';
+    const meta=make('small',{className:'mc-muted'});meta.textContent=fmtDateTime(r.cree_le)+' · '+(r.cloture_admin_le?'📁 DOSSIER CLÔTURÉ':r.statut||'Enregistrée')+' · Recherche liée au forfait/crédit Pro';
     left.append(ref,line,meta);
-    const right=make('div');const btn=make('button',{type:'button',className:'mc-button'});btn.textContent='Voir la recherche';btn.onclick=()=>{location.hash='#/admin/demandes?source=professionnel&dossier='+encodeURIComponent(r.id)};right.append(btn);card.append(left,right);detail.append(card);
+    const right=make('div');const btn=make('button',{type:'button',className:'mc-button'});btn.textContent='Voir la recherche';btn.onclick=()=>{location.hash='#/admin/demandes?source=professionnel&dossier='+encodeURIComponent(r.id)};right.append(btn);if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(r,'professionnel',reopen);right.append(reopen);const reason=make('small',{className:'mc-muted'});reason.textContent='Clôturé le '+fmtDateTime(r.cloture_admin_le)+(r.cloture_admin_motif?' · '+r.cloture_admin_motif:'');left.append(reason)}card.append(left,right);detail.append(card);
    }
    detail.scrollIntoView?.({behavior:'smooth',block:'start'});
   }
