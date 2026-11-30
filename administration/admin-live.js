@@ -677,6 +677,33 @@ window.mecaAdminLive=async function(main,path){
    const optionPreview=document.createElement('section');optionPreview.style.cssText='padding:12px 15px;border:1px solid #555;border-radius:9px;margin:12px 0';
    optionPreview.innerHTML='<h4>Formulaire que le client verra SOUS votre signature</h4><p>Choix obligatoire du délai : ◯ Sans Express (0 €) &nbsp; ◯ 48 h (+20 €) &nbsp; ◯ 24 h (+50 €)</p><p>Réservation fournisseur 24 h : ◯ Oui (10 € au solde uniquement si réservation confirmée) &nbsp; ◯ Non (0 €)</p><p>☐ Conditions générales acceptées</p><p><b>Boutons :</b> Confirmer mon devis et payer / Refuser le devis</p><p class="muted">Aucune option n’est précochée. Aucun paiement au démarrage : seule une empreinte bancaire est demandée. Les options choisies figurent dans le montant autorisé et ne sont capturées que selon les conditions du devis. Cette partie n’est pas à rédiger dans votre message.</p>';
    quotePanel.append(optionPreview);
+   // Aperçu réel du même HTML que l'e-mail envoyé : logo, photo, prix, contacts et boutons.
+   const mailPreviewPanel=document.createElement('section');
+   mailPreviewPanel.style.cssText='margin:18px 0;padding:16px;border:1px solid #c79a62;border-radius:13px;background:#1b2833';
+   const mailPreviewTitle=document.createElement('h3');mailPreviewTitle.textContent='Aperçu complet de l’e-mail envoyé au client';
+   const mailPreviewHelp=document.createElement('p');mailPreviewHelp.className='muted';
+   mailPreviewHelp.textContent='Modifiez le texte ci-dessus, puis cliquez pour voir le courriel réellement mis en page (logo, image illustrative si disponible, carte de la pièce, devis et boutons). Cet aperçu ne transmet aucun message.';
+   const mailPreviewButton=document.createElement('button');mailPreviewButton.type='button';mailPreviewButton.className='btn dark';mailPreviewButton.textContent='👁 Voir la proposition complète avant envoi';
+   const mailPreviewStatus=document.createElement('p');mailPreviewStatus.setAttribute('role','status');
+   const mailPreviewFrame=document.createElement('iframe');mailPreviewFrame.title='Aperçu fidèle du courriel Mécascope';mailPreviewFrame.hidden=true;
+   mailPreviewFrame.setAttribute('sandbox','');mailPreviewFrame.style.cssText='display:block;width:100%;height:760px;max-width:100%;border:0;background:#fff;border-radius:12px;margin:12px 0';
+   mailPreviewPanel.append(mailPreviewTitle,mailPreviewHelp,mailPreviewButton,mailPreviewStatus,mailPreviewFrame);quotePanel.append(mailPreviewPanel);
+   mailPreviewButton.onclick=async()=>{
+     const row=dossiers.find(x=>x.id===select.value);if(!row){mailPreviewStatus.textContent='Sélectionnez un dossier client.';return;}
+     const isRevision=revisionMode&&revisionPanel&&!revisionPanel.hidden;
+     const offer=isRevision?(revisionChoice.value==='formule'?revisionOffer.value:row.offre):planSelect.value;
+     const proposal=isRevision?revisionMessage.value.trim():personal.value.trim();
+     if(!offer||proposal.length<30){mailPreviewStatus.textContent='Choisissez la formule et renseignez le message client.';return;}
+     mailPreviewButton.disabled=true;mailPreviewStatus.textContent='Préparation de l’aperçu…';
+     try{
+       const r=await call({action:'preview_quote',id:row.id,offre,proposal,pricingMode:isRevision?revisionChoice.value:'formule',totalCentimes:isRevision?euroCents(revisionTotal.value):null});
+       if(!r.html)throw Error('Le modèle HTML du devis est indisponible');
+       mailPreviewFrame.srcdoc=r.html;
+       mailPreviewFrame.hidden=false;
+       mailPreviewStatus.textContent='Aperçu du modèle envoyé par e-mail. Boutons désactivés ici ; dans le message réel, ils ouvrent le dossier personnel sécurisé.';
+     }catch(e){mailPreviewFrame.hidden=true;mailPreviewStatus.textContent='Aperçu indisponible : '+e.message}
+     finally{mailPreviewButton.disabled=false}
+   };
    const quoteButton=document.createElement('button');quoteButton.type='button';quoteButton.className='btn orange';quoteButton.textContent='Envoyer ma proposition au client';quotePanel.append(quoteButton);
    const proposalStatus=document.createElement('p');proposalStatus.setAttribute('role','status');quotePanel.append(proposalStatus);
    const reviseButton=document.createElement('button');reviseButton.type='button';reviseButton.className='btn dark';reviseButton.textContent='✎ Modifier le devis';reviseButton.style.marginLeft='10px';reviseButton.hidden=true;quoteButton.after(reviseButton);
