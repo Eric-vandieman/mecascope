@@ -22,6 +22,7 @@ window.mecaEnhanceAdminLayout=layout=>{
 
  p=p.replace('<div class="panel admin-glow',note+singles+'<div class="panel admin-glow');
  p=p.replace('Montants de démonstration. Aucun encaissement réel.','Paiements : rapprochement bancaire à connecter.');
+ p=p.replace('Récurrence mensuelle théorique','Récurrence mensuelle');
  p=p.replace(/Aucun dossier\./g,'Aucun dossier synchronisé dans ce tableau de bord.')
  .replace(/Aucun dossier</g,'Dossiers non synchronisés<')
  .replace(/Indicateurs calculés sur les abonnements configurés dans les fiches clients\. Montant théorique, sans encaissement automatique\./g,'Les abonnements ne sont comptabilisés qu’après confirmation et rapprochement du paiement.');
