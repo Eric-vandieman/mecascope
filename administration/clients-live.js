@@ -157,20 +157,133 @@ window.mecaAdminClients=async function(main){
    const fields={};
    const fieldGrid=make('div');fieldGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px';
    const specs=[
-     ['contact','Nom du contact',p.name,true],['email','E-mail',p.email,true],['telephone','Téléphone',p.phone,true],
-     ['vehicleType','Type véhicule','Automobile',true],['brand','Marque','',true],['model','Modèle','',true],
-     ['year','Année','',false],['engine','Motorisation','',false],['trim','Version','',false],['fuel','Carburant','',false],
-     ['gearbox','Boîte de vitesses','',false],['vin','VIN','',false],['part','Pièce recherchée (intitulé exact)','',true],
-     ['ref','Référence OEM exacte (si connue)','',false],['budget','Budget maximal pièce (€)','',false],
-     ['notes','Précisions du client','',false]
+     ['contact','Nom / contact',p.name,true],['email','Adresse e-mail',p.email,true],['telephone','Téléphone portable',p.phone,true],
+     ['vehicleType','Type de véhicule','automobile',true],['brand','Marque du véhicule','',true],['model','Modèle du véhicule','',true],
+     ['year','Année de mise en circulation','',true],['engine','Motorisation / cylindrée','',false],['trim','Version / finition','',false],
+     ['fuel','Énergie / carburant','',false],['gearbox','Boîte / transmission','',false],
+     ['part','Pièce recherchée — intitulé exact','',true],['ref','Référence OEM','',false],['vin','VIN / numéro de châssis','',false],
+     ['budget','Budget maximal (€)','',false],['colourType','Couleur / type de peinture','',false],
+     ['colourCode','Code peinture / couleur précise','',false],['urgent','Recherche urgente','',false],
+     ['notes','Informations complémentaires du client','',false]
    ];
+   const manual={brand:make('input',{type:'text'}),model:make('input',{type:'text'})};
+   const selectors={};
+   const hints={};
+   const selectValues={
+     vehicleType:[['automobile','🚗 Automobile'],['moto','🏍️ Moto'],['scooter','🛵 Scooter'],['quad','🏁 Quad'],['agricole','🚜 Véhicule agricole'],['collection','🚘 Véhicule de collection']],
+     fuel:[['','Non précisé'],['Essence','Essence'],['Diesel','Diesel'],['Électrique','Électrique'],['Hybride','Hybride'],['GPL','GPL'],['Autre','Autre']],
+     colourType:[['','Sans exigence'],['oem','Code peinture constructeur'],['ral','RAL Classic'],['unknown','Couleur sans code']]
+   };
+   const styleInput='padding:11px;border-radius:8px;background:#101923;color:#fff;border:1px solid #657a8e;min-width:0;width:100%;box-sizing:border-box';
    for(const [key,label,defaultValue,required] of specs){
-     const wrap=make('label');wrap.style.cssText='display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:650';
-     const input=key==='notes'?make('textarea'):make('input',{type:key==='email'?'email':key==='telephone'?'tel':'text'});
-     input.value=defaultValue||'';input.required=required;input.maxLength=key==='notes'?1200:key==='email'?254:key==='contact'||key==='part'?120:100;
-     input.style.cssText='padding:11px;border-radius:8px;background:#101923;color:#fff;border:1px solid #657a8e;min-width:0';
-     fields[key]=input;wrap.append(document.createTextNode(label),input);fieldGrid.append(wrap);
+     const wrap=make('label');wrap.style.cssText='display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:650;min-width:0';
+     let input;
+     if(key==='notes')input=make('textarea');
+     else if(key==='urgent'){input=make('input',{type:'checkbox'});input.style.cssText='width:22px;height:22px;accent-color:#efa143'}
+     else if(['vehicleType','brand','model','fuel','colourType'].includes(key))input=make('select');
+     else input=make('input',{type:key==='email'?'email':key==='telephone'?'tel':key==='year'||key==='budget'?'number':'text'});
+     input.value=defaultValue||'';input.required=required;
+     input.maxLength=key==='notes'?1200:key==='email'?254:key==='vin'?17:key==='contact'||key==='part'?120:100;
+     if(key==='year'){input.min='1900';input.max=String(new Date().getFullYear()+1)}
+     if(key==='budget')input.min='0';
+     if(key==='vin')input.placeholder='17 caractères pour un VIN moderne';
+     if(key==='ref')input.placeholder='Ex. OM601.940';
+     if(key==='colourCode')input.placeholder='Ex. RAL 9010 ou code constructeur';
+     if(key!=='urgent')input.style.cssText=styleInput;
+     fields[key]=input;
+     if(selectValues[key]){
+       for(const [value,name] of selectValues[key])input.append(new Option(name,value));
+       input.value=defaultValue||'';
+     }
+     if(key==='brand'||key==='model'){
+       input.append(new Option('Choisissez d’abord '+(key==='brand'?'un type de véhicule':'une marque'),''));input.disabled=true;
+       const filter=make('input',{type:'search'});filter.placeholder=key==='brand'?'Filtrer les marques (Peugeot, Yamaha…)':'Filtrer les modèles (307, MT-07…)';
+       filter.style.cssText=styleInput;filter.hidden=true;
+       selectors[key]={filter,items:[]};
+       wrap.append(document.createTextNode(label),filter,input);
+       const free=manual[key];free.style.cssText=styleInput;free.maxLength=120;free.placeholder='Saisissez '+(key==='brand'?'la marque':'le modèle')+' si absent du catalogue';free.hidden=true;
+       const switcher=make('button',{type:'button'});switcher.textContent=key==='brand'?'Ma marque est absente — saisie libre':'Mon modèle est absent — saisie libre';
+       switcher.style.cssText='border:0;background:none;color:#ffbd71;cursor:pointer;text-align:left;padding:5px 0';
+       selectors[key].switcher=switcher;
+       wrap.append(free,switcher);
+     }else wrap.append(document.createTextNode(label),input);
+     fieldGrid.append(wrap);
    }
+   const catalogNote=make('p',{className:'mc-muted'});catalogNote.setAttribute('role','status');
+   catalogNote.textContent='Catalogue partagé avec le formulaire public : choisissez un type de véhicule pour charger toutes les marques et modèles disponibles.';
+   fieldGrid.append(catalogNote);
+   const normal=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+   const fill=(key,items,hint)=>{
+     const select=fields[key],filter=selectors[key].filter,previous=select.value;
+     selectors[key].items=items;
+     const q=normal(filter.value),subset=items.filter(x=>normal(x.name).includes(q));
+     select.replaceChildren(new Option(hint,''));
+     for(const item of subset)select.append(new Option(item.name,item.id));
+     if(subset.some(item=>item.id===previous))select.value=previous;
+     select.disabled=!subset.length;filter.hidden=!items.length;
+   };
+   const switchManual=(key,enabled)=>{
+     manual[key].hidden=!enabled;
+     fields[key].hidden=enabled;fields[key].disabled=enabled||!selectors[key].items.length;
+     selectors[key].filter.hidden=enabled||!selectors[key].items.length;
+     manual[key].required=enabled;fields[key].required=!enabled;
+     selectors[key].switcher.textContent=enabled?'Revenir au catalogue':'Mon '+(key==='brand'?'marque':'modèle')+' est absent — saisie libre';
+   };
+   for(const key of ['brand','model']){
+     selectors[key].switcher.onclick=()=>switchManual(key,manual[key].hidden);
+     selectors[key].filter.oninput=()=>{
+       fill(key,selectors[key].items,key==='brand'?'Sélectionnez une marque':'Sélectionnez un modèle');
+       if(key==='brand'){fill('model',[],'Sélectionnez une marque');manual.model.value=''}
+     };
+   }
+   const getCatalog=async(action,type,makeId='')=>{
+     const r=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'vehicle_catalog',catalogAction:action,type,make:makeId})});
+     const response=await r.json().catch(()=>({items:[]}));
+     if(!r.ok)throw Error(response.message||'Catalogue indisponible');
+     return (Array.isArray(response.items)?response.items:[]).map(x=>({id:String(x.id||''),name:String(x.name||'')})).filter(x=>x.id&&x.name);
+   };
+   let fetchVersion=0;
+   fields.vehicleType.onchange=async()=>{
+     const n=++fetchVersion,type=fields.vehicleType.value;
+     manual.brand.value='';manual.model.value='';
+     selectors.brand.filter.value='';selectors.model.filter.value='';
+     switchManual('brand',false);switchManual('model',false);
+     fill('brand',[],'Chargement des marques…');fill('model',[],'Sélectionnez une marque');
+     catalogNote.textContent='Chargement des marques pour '+fields.vehicleType.selectedOptions[0].textContent+'…';
+     try{
+       const items=await getCatalog('makes',type);if(n!==fetchVersion)return;
+       fill('brand',items,'Sélectionnez une marque');
+       catalogNote.textContent=items.length?items.length+' marques disponibles, avec saisie libre si nécessaire.':'Aucune marque trouvée : utilisez la saisie libre.';
+       if(!items.length){switchManual('brand',true);switchManual('model',true)}
+     }catch{
+       if(n!==fetchVersion)return;
+       catalogNote.textContent='Catalogue inaccessible : saisissez librement la marque et le modèle.';
+       switchManual('brand',true);switchManual('model',true);
+     }
+   };
+   fields.brand.onchange=async()=>{
+     const n=++fetchVersion;
+     selectors.model.filter.value='';manual.model.value='';switchManual('model',false);
+     fill('model',[],'Chargement des modèles…');
+     const type=fields.vehicleType.value,makeId=fields.brand.value;
+     if(!makeId)return;
+     try{
+       const items=await getCatalog('models',type,makeId);if(n!==fetchVersion)return;
+       fill('model',items,'Sélectionnez un modèle');
+       catalogNote.textContent=items.length?items.length+' modèles disponibles pour cette marque.':'Modèle absent : saisissez-le librement.';
+       if(!items.length)switchManual('model',true);
+     }catch{
+       if(n!==fetchVersion)return;
+       catalogNote.textContent='Modèles indisponibles : saisissez le modèle librement.';
+       switchManual('model',true);
+     }
+   };
+   selectors.brand.switcher.onclick=()=>{
+     const manualMode=manual.brand.hidden;switchManual('brand',manualMode);
+     if(manualMode){fill('model',[],'Saisissez le modèle');switchManual('model',true)}
+   };
+   selectors.model.switcher.onclick=()=>switchManual('model',manual.model.hidden);
+   fields.vehicleType.dispatchEvent(new Event('change'));
    const submitRequest=make('button',{type:'submit',className:'mc-button'});submitRequest.textContent='Enregistrer la demande et ouvrir le dossier';
    const requestStatus=make('p');requestStatus.setAttribute('role','status');
    requestForm.append(requestTitle,requestHint,fieldGrid,submitRequest,requestStatus);
@@ -178,7 +291,11 @@ window.mecaAdminClients=async function(main){
    requestForm.onsubmit=async event=>{
      event.preventDefault();submitRequest.disabled=true;requestStatus.textContent='Création du dossier…';
      try{
-       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));
+       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,k==='urgent'?v.checked:String(v.value||'').trim()]));
+       values.brand=manual.brand.hidden?fields.brand.selectedOptions[0]?.textContent||'':manual.brand.value.trim();
+       values.model=manual.model.hidden?fields.model.selectedOptions[0]?.textContent||'':manual.model.value.trim();
+       values.vin=values.vin.replace(/\s+/g,'').toUpperCase();
+       if(!values.brand||!values.model||!values.part)throw Error('Marque, modèle et pièce recherchée obligatoires.');
        const {contact,email,telephone,...details}=values;
        const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_phone_request',contact,email,telephone,details})});
        const result=await rr.json().catch(()=>({}));if(!rr.ok||!result.ok||!result.id)throw Error(result.message||'Création impossible');
