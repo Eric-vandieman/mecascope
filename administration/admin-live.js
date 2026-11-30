@@ -151,6 +151,8 @@ window.mecaAdminLive=async function(main,path){
    }
   }
   const dossiers=Array.isArray(d.dossiers)?d.dossiers:[];
+  const firstOfferMemoRows=await call({action:'initial_offer_memos'}).catch(()=>[]);
+  const firstOfferMemos=new Map((Array.isArray(firstOfferMemoRows)?firstOfferMemoRows:[]).filter(x=>x&&typeof x.dossier_id==='string').map(x=>[x.dossier_id,x]));
   const conversations=await call({action:'conversations'}).catch(()=>[]);
   const inbox=Array.isArray(conversations)?conversations:[];
   const proInboxResult=await call({action:'pro_conversations'}).catch(()=>[]);
@@ -654,6 +656,9 @@ window.mecaAdminLive=async function(main,path){
    const conversationTitle=document.createElement('h2');conversationTitle.textContent='Conversation avec le client';wrap.insertBefore(conversationTitle,history);
    const quotePanel=document.createElement('section');quotePanel.className='panel meca-simple-proposal';quotePanel.style.cssText='margin-top:14px;border:1px solid #b07c3b;padding:18px';
    const quoteHeader=document.createElement('h3');quoteHeader.textContent='Ma proposition de recherche';quotePanel.append(quoteHeader);
+   const firstOfferNotice=document.createElement('div');firstOfferNotice.hidden=true;
+   firstOfferNotice.style.cssText='padding:13px 16px;margin:10px 0 15px;border:1px solid #d4a45c;border-radius:9px;background:#2d251c;color:#ffe1aa;line-height:1.6';
+   quotePanel.append(firstOfferNotice);
    const quoteHelp=document.createElement('p');quoteHelp.className='muted';quoteHelp.textContent='Paiement par empreinte bancaire : aucun débit à l’acceptation ; débit uniquement si une pièce conforme est trouvée et vérifiée. L’IA prépare un message à partir du dossier. Relisez-le, adaptez-le avec vos mots, puis envoyez. Votre client choisira lui-même les options Express 48 h (+20 €), Express 24 h (+50 €) et demande de réservation 24 h (+10 €) au moment d’accepter le devis.';quotePanel.append(quoteHelp);
    const planLabel=document.createElement('label');planLabel.textContent='Formule proposée';
    const planSelect=document.createElement('select');planSelect.id='meca-quote-plan';const pendingOption=document.createElement('option');pendingOption.value='';pendingOption.textContent='Analyse du dossier en cours…';planSelect.append(pendingOption);
@@ -986,6 +991,15 @@ window.mecaAdminLive=async function(main,path){
 
    function showOptions(){
      const row=dossiers.find(x=>x.id===select.value),existing=row?.statut==='devis_envoye';
+     const memo=row&&firstOfferMemos.get(row.id);
+     firstOfferNotice.hidden=!memo;
+     if(memo){
+       const formatted=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(memo.total_centimes)/100);
+       const previousName={web_mondiale:'Recherche Web',ciblee:'Recherche ciblée',approfondie:'Recherche approfondie',expert:'Investigation Expert'}[memo.offre]||'Formule précédente';
+       const date=memo.envoye_le?new Date(memo.envoye_le).toLocaleDateString('fr-FR'):'';
+       firstOfferNotice.textContent='📌 MÉMO INTERNE — Première offre réellement envoyée le '+date+' : '+previousName+' à '+formatted+' (tarif de base, hors options éventuelles). Pensez à conserver ce montant lors du nouveau devis. Cette indication n’est pas envoyée au client et ne change pas les conditions actuelles d’empreinte bancaire.';
+     }
+
      quotePanel.hidden=path==='/admin/messages'||!row||!['deposee','devis_envoye','acompte_paye','refuse'].includes(row.statut);
      revisionMode=false;revisionPanel.hidden=true;
      personalLabel.hidden=false;aiPanel.hidden=false;optionPreview.hidden=false;priceInfo.hidden=false;
