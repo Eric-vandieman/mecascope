@@ -1,4 +1,4 @@
-// Mécascope - événements Resend signés (Svix), associés seulement aux devis clients.
+// Mécascope - événements Resend signés (Svix) pour devis et courriers de questions clients.
 // Les statuts sont idempotents : aucune ouverture humaine n'est inférée d'une livraison.
 import {createHmac,timingSafeEqual} from 'node:crypto';
 export const config={api:{bodyParser:false},maxDuration:15};
@@ -51,7 +51,24 @@ export default async function handler(req,res){
  const lookup=await fetch(base+'/rest/v1/meca_demandes_unitaires?devis_email_resend_id=eq.'+escaped+'&select=id,devis_email_delivre_confirme,devis_email_delivre_le,devis_email_ouverture_detectee_le&limit=1',{headers,signal:AbortSignal.timeout(8000)});
  if(!lookup.ok)return fail(res,503,'Recherche du dossier indisponible');
  const matches=await lookup.json();
- if(!matches?.length)return res.status(200).json({ok:true,ignored:true});
+ if(!matches?.length){
+  // Les courriers de qualification ont leur propre identifiant Resend, distinct de celui des devis.
+  const questionLookup=await fetch(base+'/rest/v1/meca_demandes_unitaires?questions_resend_id=eq.'+escaped+'&select=id,questions_email_delivre_le,questions_email_ouverture_detectee_le&limit=1',{headers,signal:AbortSignal.timeout(8000)});
+  if(!questionLookup.ok)return fail(res,503,'Recherche du courrier de questions indisponible');
+  const questionMatches=await questionLookup.json();
+  if(!questionMatches?.length)return res.status(200).json({ok:true,ignored:true});
+  const question=questionMatches[0];
+  let eventDate=new Date().toISOString();
+  const rawTime=String(event.created_at||'');
+  if(rawTime&&!Number.isNaN(Date.parse(rawTime))&&Math.abs(Date.now()-Date.parse(rawTime))<31*86400000)eventDate=new Date(rawTime).toISOString();
+  const patch={};
+  if(!question.questions_email_delivre_le)patch.questions_email_delivre_le=eventDate;
+  if((type==='email.opened'||type==='email.clicked')&&!question.questions_email_ouverture_detectee_le)patch.questions_email_ouverture_detectee_le=eventDate;
+  if(!Object.keys(patch).length)return res.status(200).json({ok:true,unchanged:true});
+  const saved=await fetch(base+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(question.id)+'&questions_resend_id=eq.'+escaped,{method:'PATCH',headers,body:JSON.stringify(patch),signal:AbortSignal.timeout(8000)});
+  if(!saved.ok)return fail(res,503,'Suivi du courrier de questions non enregistré');
+  return res.status(200).json({ok:true,updated:true,category:'questions'});
+ }
  const row=matches[0];
  let detected=new Date().toISOString();
  const eventTime=String(event.created_at||'');
