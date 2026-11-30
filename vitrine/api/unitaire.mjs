@@ -284,12 +284,12 @@ export default async function handler(req,res){
       if(message.length<20||message.length>3000)return res.status(400).json({message:'Le message doit comporter entre 20 et 3 000 caractères'});
       return res.status(200).json({html:questionHtml(d,message)});
     }
-    if(['echec','refuse','solde_paye'].includes(d.statut))return res.status(409).json({message:'Le dossier est clôturé ou refusé'});
     if(b.type==='questions'){
      if(message.length<20||message.length>3000)return res.status(400).json({message:'Questions trop courtes ou trop longues'});
      await email(d.email,'Mécascope — quelques précisions sur votre pièce · '+d.reference,questionHtml(d,message),{devis:true});
      return res.status(200).json({sent:true,mode:'questions'});
     }
+    if(['echec','refuse','solde_paye'].includes(d.statut))return res.status(409).json({message:'Le dossier est clôturé ou refusé'});
     await email(d.email,'Mécascope — nouveau message pour '+d.reference,
       '<div style="font:16px Arial;max-width:550px;margin:auto"><h2>Mécascope</h2><p>Une nouvelle réponse est disponible pour votre dossier <strong>'+safe(d.reference)+'</strong>.</p><p>Consultez votre lien personnel de suivi de mission reçu dans votre précédent courriel Mécascope. Ne communiquez jamais ce lien.</p></div>');
     return res.status(200).json({sent:true});
