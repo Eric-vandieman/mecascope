@@ -1026,22 +1026,51 @@ window.mecaAdminLive=async function(main,path){
      const part=String(d.part||'la pièce recherchée'),ref=d.ref?' (référence '+d.ref+')':'';
      return ['Bonjour '+(String(row?.contact||'').trim()||'Madame, Monsieur')+',','','Nous vous remercions d’avoir contacté Mécascope au sujet de '+part+ref+(v?' pour votre '+v:'')+'.','','Avant de vous proposer une prestation de recherche adaptée, nous souhaitons vérifier quelques informations pour identifier précisément la pièce dont vous avez besoin.','','Pourriez-vous nous préciser :','','• La référence exacte inscrite sur la pièce (ou sa référence constructeur OEM), si vous la connaissez ;','• La motorisation et la version précise du véhicule, ainsi que son année ;','• Si possible, une ou plusieurs photographies de la pièce ou de sa plaque d’identification ;','• Toute précision sur la compatibilité, l’état souhaité et votre budget maximal.','','Vous pouvez nous répondre directement depuis votre espace personnel Mécascope, dans la conversation de votre dossier '+String(row?.reference||'')+'.','','Nous examinerons vos réponses avant de vous adresser, si nécessaire, une proposition commerciale. Aucun paiement ne vous est demandé à cette étape.','','Cordialement,','L’équipe Mécascope'].join('\n');
    };
-   let chatDraftChanged=false;
-   const updateChatDraft=row=>{if(!row)return;chatInput.value=chatDraft(row);chatDraftChanged=false;chatPreviewArea.hidden=true;};
-   chatInput.addEventListener('input',()=>{chatDraftChanged=true;chatPreviewArea.hidden=true});
-   chatTemplate.onclick=()=>{const row=dossiers.find(x=>x.id===select.value);if(row)updateChatDraft(row)};
-   chatPreviewButton.onclick=async()=>{
-     const row=dossiers.find(x=>x.id===select.value),message=chatInput.value.trim();
-     if(!row||message.length<20){chatStatus.textContent='Sélectionnez un dossier et renseignez au moins 20 caractères de questions.';return}
-     chatPreviewButton.disabled=true;chatStatus.textContent='Création de l’aperçu fidèle au courriel…';
+   // Aperçu toujours visible : chaque modification du texte met à jour le courrier complet,
+   // même lorsque la zone est vide. Protection contre les réponses réseau dans le désordre.
+   let chatPreviewTimer=null,chatPreviewSequence=0;
+   chatPreviewArea.hidden=false;
+   const chatPreviewNotice=document.createElement('p');
+   chatPreviewNotice.className='muted';chatPreviewNotice.setAttribute('role','status');
+   chatPreviewNotice.textContent='L’aperçu complet Mécascope s’affiche ici et se met à jour automatiquement.';
+   chatPreviewArea.before(chatPreviewNotice);
+   const chatPreviewUpdate=async()=>{
+     const seq=++chatPreviewSequence;
+     const row=dossiers.find(x=>x.id===select.value);
+     if(!row){chatPreviewNotice.textContent='Sélectionnez un dossier pour voir son courrier.';return}
+     const message=chatInput.value;
+     chatPreviewNotice.textContent='Actualisation de l’aperçu…';
      try{
        const result=await call({action:'preview_questions',id:row.id,message});
+       if(seq!==chatPreviewSequence||row.id!==select.value||message!==chatInput.value)return;
        if(!result.html)throw Error('Modèle du courrier indisponible');
-       chatPreviewFrame.srcdoc=result.html;chatPreviewArea.hidden=false;
-       chatStatus.textContent='Aperçu HTML du courrier envoyé : même en-tête, visuel de la pièce et bouton personnel « Répondre aux questions ». Aucun message envoyé.';
-     }catch(e){chatPreviewArea.hidden=true;chatStatus.textContent='Aperçu indisponible : '+e.message}
-     finally{chatPreviewButton.disabled=false}
+       chatPreviewFrame.srcdoc=result.html;
+       chatPreviewArea.hidden=false;
+       chatPreviewNotice.textContent='Aperçu à jour · en-tête, pièce, bouton de réponse et pied de page conservés. Aucun message envoyé.';
+     }catch(e){
+       if(seq!==chatPreviewSequence||row.id!==select.value)return;
+       chatPreviewNotice.textContent='Impossible d’actualiser l’aperçu : '+e.message+'. Le dernier aperçu reste affiché.';
+     }
    };
+   const queueChatPreview=(immediate=false)=>{
+     clearTimeout(chatPreviewTimer);
+     // Invalider tout ancien résultat dès la première frappe.
+     ++chatPreviewSequence;
+     chatPreviewNotice.textContent='Modification en cours…';
+     chatPreviewTimer=setTimeout(chatPreviewUpdate,immediate?0:450);
+   };
+   const updateChatDraft=row=>{
+     if(!row)return;
+     chatInput.value=chatDraft(row);
+     queueChatPreview(true);
+   };
+   chatInput.addEventListener('input',()=>queueChatPreview());
+   chatTemplate.onclick=()=>{
+     const row=dossiers.find(x=>x.id===select.value);
+     if(row)updateChatDraft(row);
+   };
+   chatPreviewButton.textContent='↻ Actualiser l’aperçu maintenant';
+   chatPreviewButton.onclick=()=>queueChatPreview(true);
    const plans={web_mondiale:{price:19,initial:0,solde:19,days:7,name:'Recherche Web uniquement'},ciblee:{price:39,initial:0,solde:39,days:3,name:'Recherche ciblée'},approfondie:{price:79,initial:0,solde:79,days:5,name:'Recherche approfondie'},expert:{price:149,initial:0,solde:149,days:7,name:'Investigation Expert'}};
    const dossierName=row=>String(row?.contact||'').trim();
    const countryByBrand={volkswagen:'Allemagne',audi:'Allemagne',bmw:'Allemagne',mercedes:'Allemagne',opel:'Allemagne',porsche:'Allemagne',renault:'France',peugeot:'France',citroen:'France',citroën:'France',fiat:'Italie',alfa:'Italie',seat:'Espagne',skoda:'République tchèque',škoda:'République tchèque',toyota:'Japon',nissan:'Japon',honda:'Japon',volvo:'Suède',saab:'Suède',hyundai:'Corée du Sud',kia:'Corée du Sud',ford:'États-Unis',chevrolet:'États-Unis'};
