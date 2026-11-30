@@ -421,6 +421,33 @@ window.mecaAdminLive=async function(main,path){
    for(const row of dossiers){const option=document.createElement('option');option.value=row.id;option.textContent=row.reference+' — '+row.contact+' ('+row.statut+')';select.append(option)}
    const wrap=document.createElement('div');wrap.className='panel';wrap.append(select);
    const history=document.createElement('div');history.id='meca-live-history';history.style.cssText='white-space:pre-wrap;padding:12px;line-height:1.7';wrap.append(history);
+   const photosPanel=document.createElement('section');photosPanel.style.cssText='margin-top:16px;padding:17px;border:1px solid #6f879b;border-radius:12px;background:#1a2936';
+   const photosTitle=document.createElement('h3');photosTitle.textContent='📷 Photos envoyées par le client';
+   const photosCaption=document.createElement('p');photosCaption.className='muted';photosCaption.textContent='Photos privées reçues avec les réponses aux questions. Cliquez sur une image pour l’agrandir.';
+   const photosGrid=document.createElement('div');photosGrid.style.cssText='display:flex;flex-wrap:wrap;gap:14px';
+   const photosStatus=document.createElement('p');photosStatus.className='muted';photosStatus.setAttribute('role','status');
+   const photosReload=document.createElement('button');photosReload.type='button';photosReload.className='btn dark small';photosReload.textContent='↻ Actualiser les photos';photosReload.style.margin='10px 0';
+   photosPanel.append(photosTitle,photosCaption,photosReload,photosGrid,photosStatus);history.after(photosPanel);
+   let photosRequest=0;
+   async function loadQuestionPhotos(){
+     const id=select.value,stamp=++photosRequest;photosGrid.replaceChildren();
+     if(!id){photosPanel.hidden=true;return}
+     photosPanel.hidden=false;photosStatus.textContent='Chargement des photos…';
+     try{
+       const r=await call({action:'question_photos',id});
+       if(stamp!==photosRequest||select.value!==id)return;
+       const photos=Array.isArray(r.photos)?r.photos:[];
+       photosStatus.textContent=photos.length?photos.length+' photo(s) reçue(s) pour ce dossier. Liens privés temporaires.':'Aucune photo reçue pour ce dossier.';
+       photos.forEach((p,i)=>{
+         if(typeof p.url!=='string'||!p.url.startsWith('https://'))return;
+         const link=document.createElement('a');link.href=p.url;link.target='_blank';link.rel='noopener noreferrer';link.style.cssText='display:flex;flex-direction:column;gap:7px;max-width:170px;text-decoration:none;color:#f4c38e';
+         const img=document.createElement('img');img.src=p.url;img.alt='Photo du client '+(i+1);img.loading='lazy';img.style.cssText='width:155px;height:120px;object-fit:cover;border:1px solid #dfaa61;border-radius:9px;background:#edf2f6';
+         const label=document.createElement('small');label.textContent='Photo '+(i+1)+(p.cree_le?' · '+new Date(p.cree_le).toLocaleDateString('fr-FR'):'');
+         link.append(img,label);photosGrid.append(link);
+       });
+     }catch(e){if(stamp===photosRequest)photosStatus.textContent='Photos indisponibles : '+e.message}
+   }
+   photosReload.onclick=loadQuestionPhotos;
    // La fiche doit être hors du panneau de compte rendu, qui reste masqué avant paiement.
    if(compactDemandes&&composerPanel)composerPanel.before(wrap);
    else form.before(wrap);
@@ -1205,6 +1232,7 @@ window.mecaAdminLive=async function(main,path){
       bubble.append(head,body,date);line.append(bubble);history.append(line);
      }
      history.scrollTop=history.scrollHeight;
+     loadQuestionPhotos().catch(()=>{});
     }catch(e){history.textContent='Impossible de charger la conversation : '+e.message}
    }
 
@@ -1225,7 +1253,7 @@ window.mecaAdminLive=async function(main,path){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     form.elements.ref.value=row?.reference||'';
-    showDossier(row);updateChatDraft(row);showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
+    showDossier(row);updateChatDraft(row);loadQuestionPhotos().catch(()=>{});showOptions();updateCloseDossierButton();refreshDelivery(row).catch(()=>{});estimateCurrentPrice().catch(()=>{});refreshBankForDossier(row).catch(e=>{if(path==='/admin/demandes'&&row){bankPanel.hidden=false;bankPanel.textContent='Suivi bancaire indisponible pour ce dossier : '+e.message}});
     if(path==='/admin/messages'){
       wrap.hidden=!row;
       if(row){
