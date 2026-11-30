@@ -7,12 +7,12 @@ async function ouvrir(payload){
     const r=await appeler(payload);
     if(!r.ok){const status=document.querySelector('[role=status]');if(status)status.textContent=(await r.json().catch(()=>({}))).message||'Connexion impossible.';return;}
     const data=await r.json();
-    const layoutResponse=await fetch('/console.json');
+    const layoutResponse=await fetch('/console.json?v=20261130-dashboard-colors-restored-v8',{cache:'no-store'});
     if(!layoutResponse.ok) throw new Error('Interface indisponible');
     const layout=await layoutResponse.json();
     window.mecaEnhanceAdminLayout?.(layout);
     const css=document.createElement('link');
-    css.rel='stylesheet'; css.href='/console.css?v=20261127-dossiers-jaunes-v1';
+    css.rel='stylesheet'; css.href='/console.css?v=20261130-dashboard-colors-restored-v8';
     document.querySelector('style').remove();
     document.head.append(css);
     // Un écran de chargement neutre remplace les anciennes maquettes pendant
