@@ -132,6 +132,17 @@ if(action==='client_delete'&&(!['particulier','professionnel'].includes(args.p_t
 if(action==='pro_reply'&&!args.p_contenu)return res.status(400).json({message:'Message vide'});
 if(action==='chat'&&!args.p_contenu)return res.status(400).json({message:'Message vide'});
 if(action==='reply'&&(!args.p_contenu||(b.found&&(!args.p_pays||!args.p_delai||!args.p_fournisseur||!Number.isSafeInteger(args.p_prix_centimes)||args.p_prix_centimes<0))))return res.status(400).json({message:'Champs incomplets'});
+if(action==='create_phone_request'){
+ const photos=Array.isArray(b.photos)?b.photos:[];
+ if(photos.length>5)return res.status(413).json({message:'Cinq photos maximum.'});
+ let totalSize=0;
+ for(const x of photos){
+   if(!x||!['image/jpeg','image/png','image/webp'].includes(x.type)||typeof x.data!=='string'||x.data.length>1350000||!/^[A-Za-z0-9+/]+={0,2}$/.test(x.data))
+     return res.status(400).json({message:'Photo invalide ou trop volumineuse.'});
+   totalSize+=x.data.length;
+ }
+ if(totalSize>3200000)return res.status(413).json({message:'Photos trop volumineuses (2,3 Mo cumulés).'});
+}
 if(action==='reply'&&b.found){
  try{
   const prep=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_preparer_resultat',{
@@ -148,6 +159,25 @@ if(action==='reply'&&b.found){
  }catch{return res.status(503).json({message:'Le solde n’a pas pu être proposé, recommencez.'})}
 }
 try{const r=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/'+names[action],{method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(12000)});if(!r.ok){const reason=await r.json().catch(()=>({}));return res.status(r.status===400?400:403).json({message:['create_contact','create_phone_request','manual_contacts'].includes(action)?(reason.message||'Impossible de créer ou charger la fiche.'):action==='client_delete'?(reason.message||'Suppression refusée pour protéger les données financières.'):'Accès ou opération refusé (autorisation/paiement initial).'})}const data=await r.json();
+if(action==='create_phone_request'){
+ const photos=Array.isArray(b.photos)?b.photos:[];
+ if(!photos.length)return res.status(200).json(data);
+ let photoEmailSent=false;
+ if(process.env.RESEND_API_KEY){
+  try{
+   const attachments=photos.map((x,i)=>({filename:'piece-'+(i+1)+'.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[x.type]),content:x.data}));
+   const rMail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({
+    from:process.env.MECASCOPE_MAIL_FROM||'Mécascope <contact@xn--mcascope-b1a.fr>',
+    to:['contact@xn--mcascope-b1a.fr'],
+    subject:'Photos dossier téléphonique '+String(data.reference||''),
+    text:'Photos communiquées au téléphone pour le dossier '+String(data.reference||'')+'. Les pièces jointes sont réservées à la recherche interne.',
+    attachments
+   }),signal:AbortSignal.timeout(15000)});
+   photoEmailSent=rMail.ok;
+  }catch(error){console.error('Photos appel téléphonique : transmission non confirmée',String(error?.message||error))}
+ }
+ return res.status(200).json({...data,photoEmailSent,photosCount:photos.length});
+}
 if(action==='chat'){
  let emailed=false;
  try{
