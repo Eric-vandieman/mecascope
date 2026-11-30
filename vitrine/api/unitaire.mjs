@@ -335,17 +335,17 @@ export default async function handler(req,res){
   if(action==='admin-question-tracking'){
     if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
     if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
-    const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=questions_envoyees_le,questions_resend_id,questions_email_accepte_le,questions_email_erreur,questions_lien_consulte_le,questions_reponse_client_le&limit=1');
+    const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=questions_envoyees_le,questions_resend_id,questions_email_accepte_le,questions_email_delivre_le,questions_email_ouverture_detectee_le,questions_email_erreur,questions_lien_consulte_le,questions_reponse_client_le&limit=1');
     const d=rows?.[0];if(!d)return res.status(404).json({message:'Dossier introuvable'});
-    const out={enregistreLe:d.questions_envoyees_le,accepteLe:d.questions_email_accepte_le,lienConsulteLe:d.questions_lien_consulte_le,reponseLe:d.questions_reponse_client_le,erreur:d.questions_email_erreur,etatResend:null,livraisonConfirmee:false,ouvertureDetectee:false,trackingDisponible:false};
+    const out={enregistreLe:d.questions_envoyees_le,accepteLe:d.questions_email_accepte_le,livreLe:d.questions_email_delivre_le,ouvertLe:d.questions_email_ouverture_detectee_le,lienConsulteLe:d.questions_lien_consulte_le,reponseLe:d.questions_reponse_client_le,erreur:d.questions_email_erreur,etatResend:null,livraisonConfirmee:!!d.questions_email_delivre_le,ouvertureDetectee:!!d.questions_email_ouverture_detectee_le,trackingDisponible:!!d.questions_email_delivre_le||!!d.questions_email_ouverture_detectee_le};
     if(d.questions_resend_id&&process.env.RESEND_API_KEY){
      try{
       const response=await fetch('https://api.resend.com/emails/'+encodeURIComponent(d.questions_resend_id),{headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY},signal:AbortSignal.timeout(7000)});
       if(response.ok){
        const info=await response.json(),state=String(info.last_event||info.status||'').toLowerCase();
        out.etatResend=state||null;out.trackingDisponible=!!state;
-       out.livraisonConfirmee=/delivered|opened|clicked/.test(state);
-       out.ouvertureDetectee=/opened|clicked/.test(state);
+       out.livraisonConfirmee=out.livraisonConfirmee||/delivered|opened|clicked/.test(state);
+       out.ouvertureDetectee=out.ouvertureDetectee||/opened|clicked/.test(state);
       }
      }catch{}
     }
@@ -364,7 +364,7 @@ export default async function handler(req,res){
     if(b.type==='questions'){
      if(message.length<20||message.length>3000)return res.status(400).json({message:'Questions trop courtes ou trop longues'});
      const now=new Date().toISOString();
-     await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_envoyees_le:now,questions_resend_id:null,questions_email_accepte_le:null,questions_email_erreur:null,questions_lien_consulte_le:null,questions_reponse_client_le:null})});
+     await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_envoyees_le:now,questions_resend_id:null,questions_email_accepte_le:null,questions_email_delivre_le:null,questions_email_ouverture_detectee_le:null,questions_email_erreur:null,questions_lien_consulte_le:null,questions_reponse_client_le:null})});
      try{
        const mailId=await email(d.email,'Mécascope — quelques précisions sur votre pièce · '+d.reference,questionHtml(d,message),{devis:true});
        await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_resend_id:mailId,questions_email_accepte_le:new Date().toISOString(),questions_email_erreur:null})});
