@@ -686,7 +686,7 @@ window.mecaAdminLive=async function(main,path){
    const mailPreviewButton=document.createElement('button');mailPreviewButton.type='button';mailPreviewButton.className='btn dark';mailPreviewButton.textContent='👁 Voir la proposition complète avant envoi';
    const mailPreviewStatus=document.createElement('p');mailPreviewStatus.setAttribute('role','status');
    const mailPreviewFrame=document.createElement('iframe');mailPreviewFrame.title='Aperçu fidèle du courriel Mécascope';mailPreviewFrame.hidden=true;
-   mailPreviewFrame.setAttribute('sandbox','');mailPreviewFrame.style.cssText='display:block;width:100%;height:760px;max-width:100%;border:0;background:#fff;border-radius:12px;margin:12px 0';
+   mailPreviewFrame.setAttribute('sandbox','');mailPreviewFrame.style.cssText='width:100%;height:760px;max-width:100%;border:0;background:#fff;border-radius:12px;margin:12px 0';
    mailPreviewPanel.append(mailPreviewTitle,mailPreviewHelp,mailPreviewButton,mailPreviewStatus,mailPreviewFrame);quotePanel.append(mailPreviewPanel);
    mailPreviewButton.onclick=async()=>{
      const row=dossiers.find(x=>x.id===select.value);if(!row){mailPreviewStatus.textContent='Sélectionnez un dossier client.';return;}
