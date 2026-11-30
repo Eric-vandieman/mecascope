@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const site=read('vitrine/index.html'),tarifs=read('vitrine/tarifs.html');
 const admin=read('administration/admin-live.js'),adminPage=read('administration/index.html');
+const clientsAdmin=read('administration/clients-live.js');
 const api=read('vitrine/api/unitaire.mjs'),reporting=read('administration/api/reporting.mjs');
 const mission=read('vitrine/mission.html');
 const priceApi=read('administration/api/prix-piece.mjs');
@@ -17,7 +18,7 @@ const checks=[
  ['Zone de recherche France/Europe/Monde',site.includes('name="searchZone"')],
  ['Encart accueil : ne payer que si la pièce est trouvée',site.includes('meca-showcase-result-cta')&&site.includes('Ne payez que si nous trouvons votre pièce !')&&site.includes('Hors abonnements professionnels.')&&!site.includes('Découvrir nos tarifs')],
  ['VIN, couleur et code peinture conservés',['name="vin"','name="colourType"','name="colourCode"'].every(x=>site.includes(x))],
- ['Formulaire téléphonique conservé',admin.includes('create_phone_request')],
+ ['Formulaire téléphonique conservé',clientsAdmin.includes('create_phone_request')],
  ['Moteur de prix V7 multi-sources restauré',priceApi.includes("moteur_version:'v7'")&&priceApi.includes('rotated.map(search)')&&priceApi.includes('const withoutRef=!target')&&priceApi.includes('if(wantedBlock&&/culasse')],
  ['Actualisation du prix dans le bilan IA',admin.includes("fetch('/api/prix-piece'")&&admin.includes('↻ Actualiser les prix du marché')],
  ['Modèle e-mail logo et image',api.includes('function renderProposalEmail')&&api.includes('logo-horizontal-metallic.webp')&&api.includes('PIÈCE RECHERCHÉE')],
