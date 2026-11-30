@@ -95,7 +95,7 @@ function renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,butt
  const part=safe(d.details?.part||'Pièce recherchée');
  const vehicle=safe([d.details?.brand,d.details?.model,d.details?.year].filter(Boolean).join(' '));
  const description=[d.details?.part,d.details?.model,d.details?.ref,d.details?.brand,d.details?.year,d.details?.description,d.details?.notes,d.reference,d.proposition_texte].filter(Boolean).join(' ')+' '+JSON.stringify(d.details||{});
- const isMotoEngine=/(moto|motocyclette|rhony|stainless|st[\s-]?35|moteur)/i.test(description);
+ const isMotoEngine=/(rhony.?x|roni.?s?c?35|stainless|st[\s-]?35|st[\s-]?50)/i.test(description);
  const photoUrl='https://cybermotorcycle.com/gallery/rhony-x/images/Rhony-x-1930c-ST35-ST50.jpg';
  const photo=isMotoEngine?'<img src="'+photoUrl+'" width="520" alt="Illustration documentaire de moteurs Stainless ST35 et ST50 de Rhony’x, vers 1930" style="display:block;width:100%;height:auto;max-height:360px;object-fit:contain;background:#e8ebed;border-radius:9px">':'<div style="font-size:14px;color:#66717d;padding:14px 0">Illustration de la pièce indisponible.</div>';
  const pieceCard='<div style="margin:16px 0 22px;padding:17px 20px;background:#f2f5f8;border:1px solid #dbe3e9;border-radius:12px"><div style="font-size:11px;letter-spacing:1px;color:#98612b;font-weight:bold;margin-bottom:10px">PIÈCE RECHERCHÉE</div>'+photo+'<div style="font-size:18px;font-weight:800;color:#1b2936;margin-top:12px">'+part+'</div><div style="font-size:13px;color:#65707a">'+vehicle+'</div><div style="font-size:11px;color:#74808b;margin-top:8px">'+(isMotoEngine?'Image d’illustration non contractuelle — moteurs Stainless ST35 / ST50, archive Rhony’x vers 1930. Source : CyberMotorcycle.':'Image d’illustration non contractuelle.')+'</div></div>';
@@ -185,7 +185,7 @@ export default async function handler(req,res){
    if(!d||!offer)return res.status(404).json({message:'Dossier ou formule introuvable'});
    const proposal=String(b.proposal||'').trim().slice(0,2800);
    const updated={...d,mode_paiement:'empreinte',proposition_texte:proposal};
-   const shownTotal=Number.isSafeInteger(d.devis_total_personnalise_centimes)&&d.devis_total_personnalise_centimes>0?d.devis_total_personnalise_centimes/100:offer.total;
+   const shownTotal=String(b.pricingMode)==='personnalise'&&Number.isSafeInteger(Number(b.totalCentimes))&&Number(b.totalCentimes)>=1900?Number(b.totalCentimes)/100:(d.offre===String(b.offre||'')&&Number.isSafeInteger(d.devis_total_personnalise_centimes)&&d.devis_total_personnalise_centimes>0?d.devis_total_personnalise_centimes/100:offer.total);
    const text=renderProposalBody({updated,action:'admin-quote',revisionData:null,offer,shownTotal,shownBalance:0,proposal,d});
    const heading='Votre proposition Mécascope est prête';
    const intro='<p>Bonjour,</p><p>Nous avons étudié votre demande concernant <strong>'+safe(d.details?.part||'la pièce recherchée')+'</strong>. Vous trouverez ci-dessous les caractéristiques de la pièce concernée.</p><p>Votre proposition est prête. Vous pouvez la consulter, l’accepter ou la refuser sans engagement.</p>';
@@ -193,7 +193,7 @@ export default async function handler(req,res){
    const button='<p style="margin:22px 0"><a href="'+link+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:14px 20px;border-radius:6px;text-decoration:none">Choisir mes options et valider le devis</a></p>';
    const questionButton='<p style="margin:12px 0 22px"><a href="'+link+'" style="display:inline-block;background:#283b4c;color:white;font-weight:700;padding:14px 20px;border:1px solid #ed932d;border-radius:6px;text-decoration:none">Poser une question à Mécascope</a></p>';
    const reviseCta='<p style="margin:20px 0;padding:14px;border:1px solid #b8a18c;border-radius:9px"><b>Vous disposez de nouvelles informations ?</b> Vous pourrez demander une révision depuis votre espace client.</p>';
-   return res.status(200).json({html:renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button}),note:'Aperçu du même modèle HTML que l’e-mail. Les liens définitifs sont insérés uniquement lors de l’envoi.'});
+   return res.status(200).json({html:renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button}),note:'Aperçu du modèle exact de l’e-mail (logo officiel, illustration pertinente, texte, boutons). Les liens sécurisés uniques sont insérés au moment de l’envoi.'});
   }
   if(action==='admin-list-empreintes'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
