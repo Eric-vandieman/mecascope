@@ -5,7 +5,7 @@ import {createHash,createHmac} from 'node:crypto';
 const cookieName='__Host-mecascope-professional';
 const hash=t=>createHash('sha256').update(String(t)).digest('hex');
 const offers={
- web_mondiale:{label:'Recherche Web internationale (sans contact fournisseur)',initial:null,balance:null,deposit:0,total:19},
+ web_mondiale:{label:'Recherche Web uniquement (sans contact fournisseur)',initial:null,balance:null,deposit:0,total:19},
  ciblee:{label:'Recherche ciblée',initial:'STRIPE_PRICE_CIBLEE_INITIAL',balance:'STRIPE_PRICE_CIBLEE_SUCCESS',deposit:19,total:39},
  approfondie:{label:'Recherche approfondie',initial:'STRIPE_PRICE_APPROFONDIE_INITIAL',balance:'STRIPE_PRICE_APPROFONDIE_SUCCESS',deposit:39,total:79},
  expert:{label:'Investigation Expert',initial:'STRIPE_PRICE_EXPERT_INITIAL',balance:'STRIPE_PRICE_EXPERT_SUCCESS',deposit:69,total:149}
