@@ -41,6 +41,19 @@ if(req.method!=='POST')return res.status(405).end();
 try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).end()}catch{return res.status(403).end()}
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
+if(req.body?.action==='vehicle_catalog'){
+ const type=String(req.body.type||''),catalogAction=String(req.body.catalogAction||''),make=String(req.body.make||'');
+ if(!['automobile','moto','scooter','quad','agricole','collection'].includes(type)||!['makes','models'].includes(catalogAction)||make.length>150)
+  return res.status(400).json({message:'Choix de véhicule invalide'});
+ const qs=new URLSearchParams({type,action:catalogAction,catalogue:'global-20261127-vehiclesdb-v3'});
+ if(catalogAction==='models')qs.set('make',make);
+ try{
+   const r=await fetch('https://xn--mcascope-b1a.fr/api/vehicle-catalog?'+qs.toString(),{signal:AbortSignal.timeout(16000)});
+   const result=await r.json().catch(()=>({items:[]}));
+   if(!r.ok)return res.status(r.status).json({items:[],message:'Catalogue momentanément indisponible, utilisez la saisie libre'});
+   return res.status(200).json({items:Array.isArray(result.items)?result.items.slice(0,15000):[],manualEntryAllowed:true});
+ }catch{return res.status(503).json({items:[],message:'Catalogue momentanément indisponible, utilisez la saisie libre'})}
+}
 if(req.body?.action==='sms_templates'){
  const b=req.body||{},payload={action:'admin-sms-templates',mode:b.mode||'list'};
  if(payload.mode==='save'){
@@ -109,14 +122,27 @@ if(quoteAction){
   return res.status(r.status).json(answer);
  }catch{return res.status(503).json({message:'La proposition n’a pas pu être transmise.'})}
 }
-const b=req.body||{},names={close_dossier:'meca_admin_cloturer_dossier',demandes_page:'meca_admin_demandes_page',pro_conversations:'meca_admin_conversations_pro',pro_messages:'meca_admin_messages_pro',pro_read:'meca_admin_pro_marquer_lus',pro_reply:'meca_admin_repondre_pro',client_delete:'meca_admin_supprimer_fiche_client',clients:'meca_admin_fichier_clients',reporting:'meca_admin_reporting',pages_stats:'meca_admin_stats_pages',messages:'meca_admin_messages',conversations:'meca_admin_liste_conversations',mark_read:'meca_admin_marquer_messages_lus',reply:'meca_admin_repondre',chat:'meca_admin_message_qualification'},action=b.action;
+const b=req.body||{},names={close_dossier:'meca_admin_cloturer_dossier',demandes_page:'meca_admin_demandes_page',pro_conversations:'meca_admin_conversations_pro',pro_messages:'meca_admin_messages_pro',pro_read:'meca_admin_pro_marquer_lus',pro_reply:'meca_admin_repondre_pro',client_delete:'meca_admin_supprimer_fiche_client',clients:'meca_admin_fichier_clients',manual_contacts:'meca_admin_lister_contacts_manuels',create_contact:'meca_admin_creer_contact',create_phone_request:'meca_admin_creer_demande_telephone',reporting:'meca_admin_reporting',pages_stats:'meca_admin_stats_pages',messages:'meca_admin_messages',conversations:'meca_admin_liste_conversations',mark_read:'meca_admin_marquer_messages_lus',reply:'meca_admin_repondre',chat:'meca_admin_message_qualification'},action=b.action;
 if(!names[action])return res.status(400).end();
-if(!['demandes_page','pro_conversations','client_delete','clients','reporting','pages_stats','conversations'].includes(action)&&!/^[0-9a-f-]{36}$/i.test(String(b.id||'')))return res.status(400).end();
-const args=action==='close_dossier'?{p_id:b.id,p_type:b.type==='professionnel'?'professionnel':'unitaire',p_motif:String(b.reason||'Sans réponse du client').trim().slice(0,500)}:action==='demandes_page'?{p_page:Math.max(1,Math.min(100000,Number(b.page)||1)),p_taille:Math.max(1,Math.min(100,Number(b.size)||20)),p_recherche:String(b.search||'').slice(0,120),p_statut:String(b.status||'tous').slice(0,50),p_type:String(b.type||'tous').slice(0,30)}:['pro_messages','pro_read'].includes(action)?{p_garage:b.id}:action==='pro_reply'?{p_garage:b.id,p_contenu:String(b.message||'').trim().slice(0,3000)}:action==='client_delete'?{p_type:String(b.clientType||''),p_cle:String(b.clientKey||''),p_portee:String(b.scope||''),p_confirmation:String(b.confirmation||'')}:['messages','mark_read'].includes(action)?{p_dossier:b.id}:action==='chat'?{p_dossier:b.id,p_contenu:String(b.message||'').trim().slice(0,3000)}:action==='reply'?{p_dossier:b.id,p_contenu:String(b.message||'').trim().slice(0,3000),p_pays:b.found?String(b.country||'').trim():null,p_prix_centimes:b.found?Math.round(Number(b.price)*100):null,p_delai:b.found?String(b.delay||'').trim():null,p_etat:b.found?String(b.condition||'').trim():null,p_compatibilite:b.found?String(b.fit||'').trim():null,p_fournisseur:b.found?String(b.supplier||'').trim():null,p_precisions:String(b.details||'').trim().slice(0,3000)}:{};
+if(!['demandes_page','pro_conversations','client_delete','clients','manual_contacts','create_contact','create_phone_request','reporting','pages_stats','conversations'].includes(action)&&!/^[0-9a-f-]{36}$/i.test(String(b.id||'')))return res.status(400).end();
+const args=action==='create_contact'?{p_prenom:String(b.prenom||'').trim().slice(0,80),p_nom:String(b.nom||'').trim().slice(0,120),p_email:String(b.email||'').trim().toLowerCase().slice(0,254),p_telephone:String(b.telephone||'').trim().slice(0,22)}:
+ action==='create_phone_request'?{p_email:String(b.email||'').trim().toLowerCase().slice(0,254),p_contact:String(b.contact||'').trim().slice(0,120),p_telephone:String(b.telephone||'').trim().slice(0,22),p_details:b.details&&typeof b.details==='object'&&!Array.isArray(b.details)?b.details:{}}:
+ action==='close_dossier'?{p_id:b.id,p_type:b.type==='professionnel'?'professionnel':'unitaire',p_motif:String(b.reason||'Sans réponse du client').trim().slice(0,500)}:action==='demandes_page'?{p_page:Math.max(1,Math.min(100000,Number(b.page)||1)),p_taille:Math.max(1,Math.min(100,Number(b.size)||20)),p_recherche:String(b.search||'').slice(0,120),p_statut:String(b.status||'tous').slice(0,50),p_type:String(b.type||'tous').slice(0,30)}:['pro_messages','pro_read'].includes(action)?{p_garage:b.id}:action==='pro_reply'?{p_garage:b.id,p_contenu:String(b.message||'').trim().slice(0,3000)}:action==='client_delete'?{p_type:String(b.clientType||''),p_cle:String(b.clientKey||''),p_portee:String(b.scope||''),p_confirmation:String(b.confirmation||'')}:['messages','mark_read'].includes(action)?{p_dossier:b.id}:action==='chat'?{p_dossier:b.id,p_contenu:String(b.message||'').trim().slice(0,3000)}:action==='reply'?{p_dossier:b.id,p_contenu:String(b.message||'').trim().slice(0,3000),p_pays:b.found?String(b.country||'').trim():null,p_prix_centimes:b.found?Math.round(Number(b.price)*100):null,p_delai:b.found?String(b.delay||'').trim():null,p_etat:b.found?String(b.condition||'').trim():null,p_compatibilite:b.found?String(b.fit||'').trim():null,p_fournisseur:b.found?String(b.supplier||'').trim():null,p_precisions:String(b.details||'').trim().slice(0,3000)}:{};
 if(action==='client_delete'&&(!['particulier','professionnel'].includes(args.p_type)||!['fiche','complete'].includes(args.p_portee)||args.p_cle.length>320||args.p_cle.length<5||args.p_confirmation!==(args.p_portee==='fiche'?'SUPPRIMER':'EFFACER')))return res.status(400).json({message:'Suppression non confirmée ou paramètres invalides'});
 if(action==='pro_reply'&&!args.p_contenu)return res.status(400).json({message:'Message vide'});
 if(action==='chat'&&!args.p_contenu)return res.status(400).json({message:'Message vide'});
 if(action==='reply'&&(!args.p_contenu||(b.found&&(!args.p_pays||!args.p_delai||!args.p_fournisseur||!Number.isSafeInteger(args.p_prix_centimes)||args.p_prix_centimes<0))))return res.status(400).json({message:'Champs incomplets'});
+if(action==='create_phone_request'){
+ const photos=Array.isArray(b.photos)?b.photos:[];
+ if(photos.length>5)return res.status(413).json({message:'Cinq photos maximum.'});
+ let totalSize=0;
+ for(const x of photos){
+   if(!x||!['image/jpeg','image/png','image/webp'].includes(x.type)||typeof x.data!=='string'||x.data.length>1350000||!/^[A-Za-z0-9+/]+={0,2}$/.test(x.data))
+     return res.status(400).json({message:'Photo invalide ou trop volumineuse.'});
+   totalSize+=x.data.length;
+ }
+ if(totalSize>3200000)return res.status(413).json({message:'Photos trop volumineuses (2,3 Mo cumulés).'});
+}
 if(action==='reply'&&b.found){
  try{
   const prep=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_preparer_resultat',{
@@ -132,7 +158,26 @@ if(action==='reply'&&b.found){
   if(!confirmation.ok)return res.status(409).json({message:'Impossible de confirmer la source et de proposer le solde. Vérifiez les options souscrites.'});
  }catch{return res.status(503).json({message:'Le solde n’a pas pu être proposé, recommencez.'})}
 }
-try{const r=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/'+names[action],{method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(12000)});if(!r.ok){const reason=await r.json().catch(()=>({}));return res.status(r.status===400?400:403).json({message:action==='client_delete'?(reason.message||'Suppression refusée pour protéger les données financières.'):'Accès ou opération refusé (autorisation/paiement initial).'})}const data=await r.json();
+try{const r=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/'+names[action],{method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(12000)});if(!r.ok){const reason=await r.json().catch(()=>({}));return res.status(r.status===400?400:403).json({message:['create_contact','create_phone_request','manual_contacts'].includes(action)?(reason.message||'Impossible de créer ou charger la fiche.'):action==='client_delete'?(reason.message||'Suppression refusée pour protéger les données financières.'):'Accès ou opération refusé (autorisation/paiement initial).'})}const data=await r.json();
+if(action==='create_phone_request'){
+ const photos=Array.isArray(b.photos)?b.photos:[];
+ if(!photos.length)return res.status(200).json(data);
+ let photoEmailSent=false;
+ if(process.env.RESEND_API_KEY){
+  try{
+   const attachments=photos.map((x,i)=>({filename:'piece-'+(i+1)+'.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[x.type]),content:x.data}));
+   const rMail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({
+    from:process.env.MECASCOPE_MAIL_FROM||'Mécascope <contact@xn--mcascope-b1a.fr>',
+    to:['contact@xn--mcascope-b1a.fr'],
+    subject:'Photos dossier téléphonique '+String(data.reference||''),
+    text:'Photos communiquées au téléphone pour le dossier '+String(data.reference||'')+'. Les pièces jointes sont réservées à la recherche interne.',
+    attachments
+   }),signal:AbortSignal.timeout(15000)});
+   photoEmailSent=rMail.ok;
+  }catch(error){console.error('Photos appel téléphonique : transmission non confirmée',String(error?.message||error))}
+ }
+ return res.status(200).json({...data,photoEmailSent,photosCount:photos.length});
+}
 if(action==='chat'){
  let emailed=false;
  try{
