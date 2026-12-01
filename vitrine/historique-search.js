@@ -75,3 +75,5 @@
     });
   }
 })();
+// Même mesure agrégée que les autres pages, sans collecter les recherches, VIN ni paramètres.
+(()=>{try{if(window.__mecaHistoryVisitTracked)return;window.__mecaHistoryVisitTracked=true;let visitor=sessionStorage.getItem('meca-session-visit');if(!visitor){visitor=crypto.randomUUID();sessionStorage.setItem('meca-session-visit',visitor)}fetch('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit',visitor,path:location.pathname}),keepalive:true}).catch(()=>{})}catch{}})();
