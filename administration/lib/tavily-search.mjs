@@ -2,7 +2,7 @@
 export async function searchTavily(piece){
  const apiKey=process.env.TAVILY_API_KEY;
  if(!apiKey)return {status:'non_configure',sources:[],credits:0};
- const q=[piece.reference_constructeur?'"'+piece.reference_constructeur+'"':'',piece.marque,piece.modele,piece.annee,piece.motorisation,piece.piece].filter(Boolean).join(' ').replace(/\s+/g,' ').slice(0,350);
+ const q=[piece.reference_constructeur?'"'+piece.reference_constructeur+'"':'',piece.marque,piece.modele,piece.annee,piece.motorisation,piece.piece].filter(Boolean).join(' ').replace(/\s+/g,' ').slice(0,300)+' achat vente pièce détachée spare part for sale';
  if(!q)return {status:'identification_insuffisante',sources:[],credits:0};
  try{
   const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({query:q,search_depth:'basic',auto_parameters:false,topic:'general',max_results:10,include_answer:false,include_raw_content:false,include_images:false,include_usage:true}),signal:AbortSignal.timeout(12000)});
