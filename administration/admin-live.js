@@ -69,7 +69,8 @@ window.mecaAdminLive=async function(main,path){
      const pages=await call({action:'pages_stats'});
      if(!Array.isArray(pages))throw Error('Format de statistiques inattendu');
      const names={'/':'Accueil','/tarifs.html':'Tarifs','/qui-sommes-nous.html':'Qui sommes-nous','/mission.html':'Rechercher une pièce','/espace-pro.html':'Espace Pro','/compte.html':'Compte client','/faq.html':'FAQ','/comment.html':'Comment ça marche','/historique-pieces-rares.html':'Historique des pièces rares','/guides/pieces-auto-introuvables.html':'Historique · Automobile','/guides/moteurs-et-boites-rares.html':'Historique · Moteurs et boîtes de vitesses','/guides/pieces-moto-quad-ssv.html':'Historique · Moto, quad et SSV','/guides/pieces-collection.html':'Historique · Collection','/guides/pieces-agricoles.html':'Historique · Agricole'};
-     const catalogue=Object.keys(names).filter(p=>p.startsWith('/guides/')||p==='/historique-pieces-rares.html');
+     names['/conseils-solutions.html']='Conseils & solutions';
+     const catalogue=Object.keys(names).filter(p=>p.startsWith('/guides/')||p==='/historique-pieces-rares.html'||p==='/conseils-solutions.html');
      const byPath=new Map(pages.map(item=>[item.chemin,item]));
      for(const chemin of catalogue){if(!byPath.has(chemin))byPath.set(chemin,{chemin,vues:0,visiteurs:0});}
      const rows=[...byPath.values()].sort((a,b)=>Number(b.vues||0)-Number(a.vues||0)||String(a.chemin).localeCompare(String(b.chemin)));
