@@ -721,21 +721,21 @@ window.mecaAdminLive=async function(main,path){
    assessmentPanel.append(assessmentTitle,assessmentBody);
    const estimateBox=document.createElement('section');estimateBox.className='meca-estimation-prix-piece';
    estimateBox.style.cssText='margin-top:18px;padding:15px;border:2px solid #ea5151;background:rgba(135,28,28,.14);border-radius:11px;overflow-wrap:anywhere';
-   const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔴 Prix estimé de la pièce recherchée';estimateHeader.style.cssText='margin:0 0 8px;color:#ff7272;font-size:17px';
-   const estimateText=document.createElement('div');estimateText.setAttribute('role','status');estimateText.textContent='Sélectionnez un dossier pour rechercher les prix publics de pièces comparables.';
+   const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔎 Moteur de recherche Mécascope V8 — annonces et prix';estimateHeader.style.cssText='margin:0 0 8px;color:#ff7272;font-size:17px';
+   const estimateText=document.createElement('div');estimateText.setAttribute('role','status');estimateText.textContent='Sélectionnez un dossier puis lancez la recherche multisources.';
    estimateText.style.cssText='white-space:pre-wrap;line-height:1.6;font-size:14px';
    const estimateSources=document.createElement('div');estimateSources.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:10px';
    const estimateFooter=document.createElement('p');estimateFooter.className='muted';
    estimateFooter.style.cssText='font-size:12px;line-height:1.5;margin:12px 0 4px';
    estimateFooter.textContent='Estimation indicative basée sur des prix PUBLICS demandés, pas des ventes confirmées. Pièce seule, hors main-d’œuvre et hors prestation Mécascope. Compatibilité, état et prix réel à vérifier.';
-   const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn dark';estimateRefresh.textContent='↻ Actualiser les prix du marché';
+   const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn dark';estimateRefresh.textContent='Lancer la recherche multisources';
    estimateRefresh.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
    estimateBox.append(estimateHeader,estimateText,estimateSources,estimateFooter,estimateRefresh);
    assessmentPanel.append(estimateBox);wrap.insertBefore(assessmentPanel,history);
    let activePriceRequest=null;
    function renderPriceEstimate(estimate){
      estimateSources.replaceChildren();
-     if(!estimate){estimateText.textContent='Recherche de prix publics en attente…';return}
+     if(!estimate){estimateText.textContent='Cliquez sur Lancer la recherche multisources.';return}
      if(estimate.statut==='estimation'){
        const fmt=v=>Number(v).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
        estimateText.textContent='Fourchette indicative : '+fmt(estimate.min_eur)+' à '+fmt(estimate.max_eur)
@@ -754,12 +754,17 @@ window.mecaAdminLive=async function(main,path){
        estimateText.textContent='Estimation fiable indisponible pour cette référence.\n'+(estimate.motif||'Aucun comparable public vérifié')+'\n'+(estimate.points_attention||'');
        for(const [i,src] of (estimate.sources||[]).entries()){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='color:#ffc3a5;text-decoration:underline;font-size:13px';a.textContent='Repère non retenu '+(i+1)+' : '+src.titre+' — '+src.prix_eur+' € ('+src.comparabilite+')';estimateSources.append(a)}
      }
+     if(estimate.moteur_version==='v8'){
+       estimateText.textContent+='\nZones de recherche terminées : '+(estimate.zones_reussies??0)+' / '+(estimate.zones_total??6)+' · Stock NON confirmé. Vérification fournisseur obligatoire.';
+       const info=document.createElement('p');info.className='muted';info.textContent='Sources ciblées (pas de garantie de couverture individuelle) : '+(estimate.sources_cibles||[]).join(', ');estimateSources.prepend(info);
+     }
    }
    async function estimateCurrentPrice(force=false){
      const row=dossiers.find(x=>x.id===select.value);
      if(!row||row.type_dossier==='professionnel'){estimateBox.hidden=true;return}
      estimateBox.hidden=false;
-     if(activePriceRequest===row.id&&!force)return;
+     if(activePriceRequest===row.id)return;
+     if(!force){renderPriceEstimate(row.estimation_prix_piece||null);return;}
      activePriceRequest=row.id;
      const id=row.id;estimateRefresh.disabled=true;
      if(row.estimation_prix_piece)renderPriceEstimate(row.estimation_prix_piece);
