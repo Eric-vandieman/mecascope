@@ -68,17 +68,20 @@ window.mecaAdminLive=async function(main,path){
     try{
      const pages=await call({action:'pages_stats'});
      if(!Array.isArray(pages))throw Error('Format de statistiques inattendu');
-     const names={'/':'Accueil','/tarifs.html':'Tarifs','/qui-sommes-nous.html':'Qui sommes-nous','/mission.html':'Rechercher une pièce','/espace-pro.html':'Espace Pro','/compte.html':'Compte client'};
+     const names={'/':'Accueil','/tarifs.html':'Tarifs','/qui-sommes-nous.html':'Qui sommes-nous','/mission.html':'Rechercher une pièce','/espace-pro.html':'Espace Pro','/compte.html':'Compte client','/faq.html':'FAQ','/comment.html':'Comment ça marche','/historique-pieces-rares.html':'Historique des pièces rares','/guides/pieces-auto-introuvables.html':'Historique · Automobile','/guides/moteurs-et-boites-rares.html':'Historique · Moteurs et boîtes de vitesses','/guides/pieces-moto-quad-ssv.html':'Historique · Moto, quad et SSV','/guides/pieces-collection.html':'Historique · Collection','/guides/pieces-agricoles.html':'Historique · Agricole'};
+     const catalogue=Object.keys(names).filter(p=>p.startsWith('/guides/')||p==='/historique-pieces-rares.html');
+     const byPath=new Map(pages.map(item=>[item.chemin,item]));
+     for(const chemin of catalogue){if(!byPath.has(chemin))byPath.set(chemin,{chemin,vues:0,visiteurs:0});}
+     const rows=[...byPath.values()].sort((a,b)=>Number(b.vues||0)-Number(a.vues||0)||String(a.chemin).localeCompare(String(b.chemin)));
      tbody.replaceChildren();
-     if(!pages.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.style.padding='12px 8px';td.textContent='Aucune visite enregistrée.';tr.append(td);tbody.append(tr);}
-     for(const item of pages){
+     for(const item of rows){
       const tr=document.createElement('tr');
       const td=document.createElement('td');td.style.padding='12px 8px';td.style.borderTop='1px solid #343b45';td.textContent=names[item.chemin]||item.chemin;
       const views=document.createElement('td');views.style.cssText='padding:12px 8px;border-top:1px solid #343b45;text-align:right';views.textContent=String(item.vues??0);
       const unique=document.createElement('td');unique.style.cssText='padding:12px 8px;border-top:1px solid #343b45;text-align:right';unique.textContent=String(item.visiteurs??0);
       tr.append(td,views,unique);tbody.append(tr);
      }
-     if(status)status.textContent='Données réelles issues du suivi Mécascope, cumulées depuis son activation.';
+     if(status)status.textContent='Données réelles cumulées depuis l’activation du suivi de chaque page. Les six pages de l’historique sont affichées même sans consultation enregistrée.';
     }catch(e){
      tbody.replaceChildren();const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.style.padding='12px 8px';td.textContent='Impossible de charger les visites par page.';tr.append(td);tbody.append(tr);
      if(status)status.textContent=String(e?.message||'Erreur de chargement');
