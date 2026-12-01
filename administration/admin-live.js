@@ -720,11 +720,11 @@ window.mecaAdminLive=async function(main,path){
    const assessmentBody=document.createElement('div');assessmentBody.style.cssText='white-space:pre-wrap;line-height:1.65';
    assessmentPanel.append(assessmentTitle,assessmentBody);
    const estimateBox=document.createElement('section');estimateBox.className='meca-estimation-prix-piece';
-   estimateBox.style.cssText='margin-top:18px;padding:15px;border:2px solid #ea5151;background:rgba(135,28,28,.14);border-radius:11px;overflow-wrap:anywhere';
+   estimateBox.style.cssText='margin-top:18px;padding:15px;border:2px solid #ea5151;background:rgba(135,28,28,.14);border-radius:11px;overflow-wrap:anywhere;width:100%;box-sizing:border-box;min-width:0';
    const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔎 Moteur de recherche Mécascope V8 — annonces et prix';estimateHeader.style.cssText='margin:0 0 8px;color:#ff7272;font-size:17px';
    const estimateText=document.createElement('div');estimateText.setAttribute('role','status');estimateText.textContent='Sélectionnez un dossier puis lancez la recherche multisources.';
    estimateText.style.cssText='white-space:pre-wrap;line-height:1.6;font-size:14px';
-   const estimateSources=document.createElement('div');estimateSources.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:10px';
+   const estimateSources=document.createElement('div');estimateSources.style.cssText='display:block;width:100%;min-width:0;margin-top:10px';
    const estimateFooter=document.createElement('p');estimateFooter.className='muted';
    estimateFooter.style.cssText='font-size:12px;line-height:1.5;margin:12px 0 4px';
    estimateFooter.textContent='Estimation indicative basée sur des prix PUBLICS demandés, pas des ventes confirmées. Pièce seule, hors main-d’œuvre et hors prestation Mécascope. Compatibilité, état et prix réel à vérifier.';
@@ -736,38 +736,105 @@ window.mecaAdminLive=async function(main,path){
    function renderPriceEstimate(estimate){
      estimateSources.replaceChildren();
      if(!estimate){estimateText.textContent='Cliquez sur Lancer la recherche multisources.';return}
-     if(estimate.statut==='estimation'){
-       const fmt=v=>Number(v).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
-       estimateText.textContent='Fourchette indicative : '+fmt(estimate.min_eur)+' à '+fmt(estimate.max_eur)
-         +(estimate.nombre_comparables>=2?'\nMoyenne des annonces comparables : '+fmt(estimate.moyenne_eur)+' · Médiane : '+fmt(estimate.mediane_eur):'\nPrix repère isolé : comparaison insuffisante')
-         +'\nAnnonces comparables : '+(estimate.nombre_comparables||1)+' · Méthode : '+(estimate.methode||'indicative')
-         +'\nConfiance : '+(estimate.confiance||'faible')+' · État : '+(estimate.etat||'non précisé')
-         +'\n'+(estimate.motif||'')+'\nPoints à confirmer : '+(estimate.points_attention||'Référence et disponibilité')
-         +(estimate.alertes?.length?'\n⚠️ Prix atypiques ou annonces non comparables : '+estimate.alertes.map(a=>a.prix_eur+' € ('+a.motif+')').join(' ; '):'');
-       for(const [i,src] of (estimate.sources||[]).entries()){
-         const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';
-         a.style.cssText='color:#ffc3a5;text-decoration:underline;line-height:1.45;overflow-wrap:anywhere;font-size:13px';
-         a.textContent='Source '+(i+1)+' : '+src.titre+' — '+Number(src.prix_eur).toLocaleString('fr-FR')+' € ('+[src.pays,src.type_piece,src.etat,'correspondance '+src.comparabilite,src.alerte!=='aucune'?src.alerte:''].filter(Boolean).join(' · ')+')';
-         estimateSources.append(a);
-       }
-     }else{
-       estimateText.textContent='Estimation fiable indisponible pour cette référence.\n'+(estimate.motif||'Aucun comparable public vérifié')+'\n'+(estimate.points_attention||'');
-       for(const [i,src] of (estimate.sources||[]).entries()){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='color:#ffc3a5;text-decoration:underline;font-size:13px';a.textContent='Repère non retenu '+(i+1)+' : '+src.titre+' — '+src.prix_eur+' € ('+src.comparabilite+')';estimateSources.append(a)}
+     const dossier=dossiers.find(x=>x.id===select.value)||{};
+     const details=dossier.details||{};
+     const normalize=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+     const wanted=normalize(details.part);
+     const brand=normalize(details.brand),model=normalize(details.model);
+     const year=String(details.year||'').trim();
+     const reference=normalize(details.ref).replace(/\s/g,'');
+     const wantedEngine=/\b(moteur|motor|engine|motore)\b/.test(wanted);
+     const wantedBlock=/bloc moteur|bloc nu|engine block/.test(wanted);
+     const fmt=v=>v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>0?Number(v).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}):'Prix non indiqué';
+     const safeUrl=v=>{try{const u=new URL(String(v||''));return ['https:','http:'].includes(u.protocol)?u:null}catch{return null}};
+     const sourceName=s=>{
+       const u=safeUrl(s.url);
+       const domain=u?.hostname.replace(/^www\./,'')||'Source inconnue';
+       const names=[['opisto','Opisto'],['ovoko','Ovoko'],['ebay','eBay'],['kleinanzeigen','Kleinanzeigen'],['subito','Subito'],['ecooparts','Ecooparts'],['autocadre','Autocadre'],['largus','L’Argus'],['b-parts','B-Parts'],['careco','Caréco'],['leboncoin','Leboncoin']];
+       return names.find(([k])=>domain.includes(k))?.[1]||(s.fournisseur&&s.fournisseur!=='Recherche web'&&s.fournisseur!=='Tavily'?s.fournisseur:domain);
+     };
+     const all=[
+       ...(estimate.sources||[]).map(s=>({...s,origine:s.fournisseur==='eBay Browse'?'eBay API':'Web / V8',historique:!!s.historique})),
+       ...(estimate.historique_annonces||[]).map(s=>({...s,origine:'Historique',historique:true})),
+       ...(['strict-v1','strict-v2'].includes(estimate.filtrage_tavily)?estimate.tavily_resultats||[]:[]).map(s=>({...s,origine:'Tavily',historique:!!s.historique}))
+     ];
+     const unique=new Map();
+     for(const s of all){
+       const u=safeUrl(s.url);if(!u)continue;
+       u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_|^(gclid|fbclid|msclkid)$/i.test(k))u.searchParams.delete(k);
+       const key=u.hostname.replace(/^www\./,'')+u.pathname.replace(/\/$/,'')+u.search;
+       if(!unique.has(key)||(!s.historique&&unique.get(key).historique))unique.set(key,{...s,url:u.href});
      }
-     if(estimate.historique_annonces?.length){
-       const h=document.createElement('h4');h.textContent='Annonces précédemment trouvées — à revalider ('+estimate.historique_annonces.length+')';estimateSources.append(h);
-       for(const src of estimate.historique_annonces){try{const u=new URL(src.url);if(!['https:','http:'].includes(u.protocol))continue;const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='color:#ffd093;overflow-wrap:anywhere';a.textContent=(src.fournisseur||'Recherche web')+' — '+src.titre+' — '+(src.prix_eur==null?'Prix à confirmer':src.prix_eur+' €')+' · stock à revérifier';estimateSources.append(a)}catch{}}
+     function classify(s){
+       const title=normalize(s.titre),kind=normalize(s.type_piece),text=title+' '+kind;
+       const nameOk=(!brand||brand.split(' ').filter(x=>x.length>2).every(x=>title.includes(x)))&&(!model||model.split(' ').filter(x=>x.length>2).every(x=>title.includes(x)));
+       const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>x[0]);
+       const yearOk=!year||!years.length||years.includes(year);
+       const carUrl=/\/auto\/annonce|\/voiture|\/voitures|\/occasion\/auto|\/vehicle|\/vehicule/.test(String(s.url||'').toLowerCase());
+       const carTitle=/\b(moteur hs|engine failure|pour pieces|voiture complete|vehicule complet|vehicle for sale|car for sale|salvage car)\b/.test(title);
+       const engineTitle=/\b(moteur|motor|engine|motore|motori|komplettmotor|nackter motor)\b/.test(title);
+       const oil=/\b(huile|oil filter|engine oil|lubrifiant|reparation|manuel|technical|fiche technique|entretien)\b/.test(title);
+       const vehicle=wantedEngine&&(carTitle||(carUrl&&!/^moteur|^motor|^engine/.test(title))||(!engineTitle&&/\b(giulietta|alfa romeo)\b/.test(title)&&/\b(garantie|distinctive|km|cv)\b/.test(title)));
+       const partOk=wantedEngine?engineTitle&&!vehicle&&!oil:requestedPartMatch(title,wanted);
+       const blockOk=!wantedBlock||/\b(bloc moteur|bloc nu|engine block|motorblock)\b/.test(title);
+       const refText=normalize(s.reference_vue).replace(/\s/g,'');
+       const refOk=!reference||title.replace(/\s/g,'').includes(reference)||refText===reference&&title.replace(/\s/g,'').includes(reference);
+       const hasYearEvidence=!!year&&years.includes(year);
+       let stars=1,reason='Annonce hors demande ou véhicule complet';
+       if(vehicle){reason='Véhicule complet / moteur HS — pas un moteur vendu seul';}
+       else if(oil){reason='Produit ou documentation hors demande';}
+       else if(!partOk||!blockOk){reason='Type de pièce différent ou non démontré';}
+       else if(!nameOk||!yearOk||!refOk){stars=2;reason='Variante de véhicule, d’année ou de référence';}
+       else if(reference&&refOk&&hasYearEvidence){stars=5;reason='Référence et pièce concordantes — stock à confirmer';}
+       else if(nameOk&&hasYearEvidence){stars=4;reason='Pièce du bon modèle/année — moteur/OEM à confirmer';}
+       else {stars=3;reason='Pièce et modèle concordants — année/OEM à confirmer';}
+       const vinMatch=String(s.titre||'').toUpperCase().match(/\b[A-HJ-NPR-Z0-9]{17}\b/);
+       const vin=vinMatch?vinMatch[0]:'Non indiqué';
+       const rawRef=String(s.reference_vue||'').trim();
+       const isListingId=/^[0-9]{7,9}$/.test(rawRef)&&String(s.titre||'').indexOf(rawRef)<0;
+       const oem=rawRef&&!isListingId?rawRef+(normalize(s.titre).replace(/\s/g,'').includes(normalize(rawRef).replace(/\s/g,''))?'':' (à vérifier)'):'Non confirmé';
+       return {...s,stars,reason,vin,oem,name:sourceName(s),nature:vehicle?'Véhicule complet':partOk?(wantedEngine?'Moteur seul / ensemble':'Pièce demandée'):'Autre / indéterminé',price:s.prix_eur!=null&&Number(s.prix_eur)>0?Number(s.prix_eur):null};
      }
-     if(estimate.moteur_version==='v8'){
-       const tv=estimate.api_fournisseurs?.tavily;
-       if(['strict-v1','strict-v2'].includes(estimate.filtrage_tavily))estimateText.textContent+='\nTavily : '+(estimate.tavily_resultats?.length||0)+' piste(s) conservée(s) au total · dernière recherche : '+(estimate.tavily_resultats_bruts||0)+' résultats bruts ; stock à confirmer.';
-       if(tv)estimateText.textContent+='\nAPI Tavily : '+({ok:'connectée',non_configure:'clé absente',cle_invalide:'clé invalide',quota_ou_limite:'quota ou limite atteint',erreur:'service indisponible'}[tv]||tv)+' · '+(estimate.tavily_resultats?.length||0)+' résultats · crédits : '+(estimate.tavily_credits??'non confirmé');
-       for(const src of (['strict-v1','strict-v2'].includes(estimate.filtrage_tavily)?estimate.tavily_resultats||[]:[])){try{const u=new URL(src.url);if(u.protocol!=='https:')continue;const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='color:#a7d6ff;overflow-wrap:anywhere';a.textContent='Tavily'+(src.historique?' (historique)':'')+' — '+src.titre+' (prix, compatibilité et stock à vérifier)';estimateSources.append(a);const p=document.createElement('small');p.textContent=src.extrait||'';estimateSources.append(p)}catch{}}
-       const api=estimate.api_fournisseurs?.ebay; if(api)estimateText.textContent+='\nAPI eBay : '+({non_configure:'identifiants requis',ok:'connectée',partiel:'réponse partielle',erreur:'accès indisponible',identification_insuffisante:'identification insuffisante'}[api]||api);
-       estimateText.textContent+='\nZones de recherche terminées : '+(estimate.zones_reussies??0)+' / '+(estimate.zones_total??6)+' · Stock NON confirmé. Vérification fournisseur obligatoire.';
-       const info=document.createElement('p');info.className='muted';info.textContent='Sources ciblées (pas de garantie de couverture individuelle) : '+(estimate.sources_cibles||[]).join(', ');estimateSources.prepend(info);
-       for(const src of estimate.sources||[]){if(src.fournisseur!=='eBay Browse')continue;const p=document.createElement('p');p.className='muted';p.textContent='API eBay : '+src.titre+' — '+src.stock_annonce+' · compatibilité non confirmée';estimateSources.append(p);}
+     function requestedPartMatch(title,wanted){
+       const tokens=wanted.split(' ').filter(x=>x.length>=4&&!['pour','avec','sans','complet','piece'].includes(x));
+       return tokens.length>0&&tokens.some(x=>title.includes(x));
      }
+     const rows=[...unique.values()].map(classify).sort((a,b)=>b.stars-a.stars||(a.price??Infinity)-(b.price??Infinity)||a.name.localeCompare(b.name,'fr'));
+     const strong=rows.filter(x=>x.stars>=4),variants=rows.filter(x=>x.stars<4);
+     const summary=document.createElement('div');summary.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
+     for(const [label,value,color] of [['Total des offres',rows.length,'#263b53'],['Moteurs / pièces ciblés',strong.length,'#0e574a'],['Variantes et hors sujet',variants.length,'#6b3b20']]){
+       const p=document.createElement('span');p.style.cssText='padding:9px 13px;border-radius:8px;background:'+color+';color:white;font-weight:700;font-size:13px';p.textContent=label+' : '+value;summary.append(p);
+     }
+     estimateSources.append(summary);
+     const expl=document.createElement('p');expl.style.cssText='font-size:13px;line-height:1.55;color:#d4dfeb;margin:2px 0 12px';
+     expl.textContent='Classement : 5 ★ référence et pièce concordantes ; 4 ★ bonne pièce et véhicule/année ; 3 ★ pièce et modèle concordants sans preuve suffisante ; 1–2 ★ variante ou hors demande. Les étoiles indiquent la pertinence documentaire, jamais une compatibilité ou un stock certifiés. Tri : étoiles décroissantes, puis prix croissants. VIN/OEM absents = non confirmés.';
+     estimateSources.append(expl);
+     const prices=strong.filter(x=>x.price!==null).map(x=>x.price);
+     estimateText.textContent='Recherche multisources V8 · '+rows.length+' offres regroupées · '+(prices.length?'Prix des offres les mieux ciblées : '+fmt(Math.min(...prices))+' à '+fmt(Math.max(...prices)):'Aucun prix suffisamment ciblé')+'\n'+(details.part?'Demande : '+details.part+' · ':'')+(details.brand||'')+' '+(details.model||'')+' '+(year||'')+'\nMotorisation demandée : '+(details.engine||'non renseignée')+' · OEM client : '+(details.ref||'non renseigné')+'\nStock et compatibilité finale à contrôler avec le vendeur. Les véhicules complets ne rentrent pas dans les prix des moteurs.';
+     if(estimate.api_fournisseurs)estimateText.textContent+='\nConnecteurs : Tavily '+(estimate.api_fournisseurs.tavily||'—')+' · eBay '+(estimate.api_fournisseurs.ebay||'—')+' · Web '+(estimate.zones_reussies??'?')+'/'+(estimate.zones_total??'?')+' zones.';
+     const scrolling=document.createElement('div');scrolling.style.cssText='width:100%;max-width:100%;overflow-x:auto;border:1px solid #53667c;border-radius:12px;background:#111b29';
+     const table=document.createElement('table');table.style.cssText='width:100%;min-width:1150px;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.45;text-align:left';
+     const head=document.createElement('thead');const hdr=document.createElement('tr');
+     const columns=['#','Source / annonce','Correspondance','Nature','Prix','Référence OEM / moteur','VIN','Pays / état','Statut','Offre'];
+     for(const name of columns){const th=document.createElement('th');th.textContent=name;th.style.cssText='position:sticky;top:0;padding:13px 10px;background:#24374d;color:#f1f5fb;border-bottom:1px solid #677b94;white-space:nowrap;z-index:1';hdr.append(th)}
+     head.append(hdr);table.append(head);
+     const body=document.createElement('tbody');
+     for(const [i,s] of rows.entries()){
+       const tr=document.createElement('tr');tr.style.cssText='background:'+(s.stars>=4?(i%2?'#103c34':'#123f37'):s.stars===3?(i%2?'#58401b':'#60461d'):(i%2?'#4a2830':'#522c33'))+';color:#f5f7fb';
+       const cells=[String(i+1),s.name+'|'+String(s.titre||''),s.stars+'|'+s.reason,s.nature,fmt(s.price),s.oem,s.vin,[s.pays||'Non indiqué',s.etat||'État inconnu'].join(' · '),(s.historique?'Historique · ':'')+(s.stock_annonce&&s.stock_annonce!=='non confirme'?s.stock_annonce:'Stock non confirmé')+' · '+s.origine,''];
+       cells.forEach((v,j)=>{
+         const td=document.createElement('td');td.style.cssText='padding:12px 10px;border-bottom:1px solid #ffffff25;vertical-align:top;overflow-wrap:anywhere;max-width:'+(j===1?'270px':'180px');
+         if(j===1){const name=document.createElement('strong');name.textContent=s.name;const t=document.createElement('div');t.textContent=String(s.titre||'');t.style.cssText='opacity:.9;margin-top:3px';td.append(name,t)}
+         else if(j===2){const stars=document.createElement('strong');stars.textContent='★'.repeat(s.stars)+'☆'.repeat(5-s.stars);stars.style.cssText='color:'+(s.stars>=4?'#b8f5d6':s.stars===3?'#ffe3a2':'#ffb9b9')+';white-space:nowrap;font-size:15px';const t=document.createElement('div');t.textContent=s.reason;td.append(stars,t)}
+         else if(j===9){const a=document.createElement('a');a.textContent='Voir l’annonce ↗';a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:inline-block;padding:7px 10px;border:1px solid #bad9fa;color:#eaf5ff;border-radius:7px;text-decoration:none;white-space:nowrap';td.append(a)}
+         else{td.textContent=v;if(j===4)td.style.fontWeight='800'}
+         tr.append(td);
+       });
+       body.append(tr);
+     }
+     table.append(body);scrolling.append(table);estimateSources.append(scrolling);
+     if(!rows.length){const p=document.createElement('p');p.textContent='Aucune annonce enregistrée pour cette recherche.';estimateSources.append(p)}
+     const foot=document.createElement('p');foot.className='muted';foot.style.cssText='margin-top:9px;font-size:12px';foot.textContent='Sources historiques conservées, liens de vente à revérifier. Les références extraites des annonces ne sont pas forcément des OEM constructeur. Les variations de motorisation (1.4 TB, 1.6 JTD, 2.0 JTDM) ne sont pas interchangeables sans validation.';estimateSources.append(foot);
    }
    async function estimateCurrentPrice(force=false){
      const row=dossiers.find(x=>x.id===select.value);
