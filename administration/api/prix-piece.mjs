@@ -1,6 +1,7 @@
 'use strict';
 import {searchEbay} from '../lib/ebay-browse.mjs';
 import {searchTavily} from '../lib/tavily-search.mjs';
+import {createHash} from 'node:crypto';
 export const config={maxDuration:60};
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const respond=(res,status,message)=>res.status(status).json({message});
@@ -25,7 +26,7 @@ export default async function handler(req,res){
   // Vérification des droits admin effectuée dans ces fonctions SQL SECURITY DEFINER.
   const context=await rpc('meca_admin_contexte_piece',{p_type:'particulier',p_dossier:id});
   const saved=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null});
-  if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.filtrage_tavily==='strict-v1'&&saved.date_recherche===new Date().toISOString().slice(0,10))return res.status(200).json({estimation:saved,enregistre:true});
+  if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===2&&saved.date_recherche===new Date().toISOString().slice(0,10))return res.status(200).json({estimation:saved,enregistre:true});
   if(!process.env.OPENAI_API_KEY)return respond(res,503,'Recherche de prix indisponible : clé IA absente');
   const details=context?.details||{};
   const piece={
@@ -42,6 +43,9 @@ export default async function handler(req,res){
   };
   if(!piece.piece||!piece.marque)return res.status(200).json({estimation:{statut:'indisponible',motif:'Pièce ou marque non précisée',sources:[]},enregistre:false});
 
+  const fingerprint=createHash('sha256').update(JSON.stringify(piece)).digest('hex');
+  const sameRequest=!saved?.recherche_empreinte||saved.recherche_empreinte===fingerprint;
+  const previous=sameRequest?saved:null;
   const wantedRef=String(piece.reference_constructeur||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   const round=Number(saved?.nombre_relances||0);
   const searchGroups=[
@@ -78,7 +82,7 @@ export default async function handler(req,res){
   // Trois zones cherchées en parallèle pour rester sous la durée maximale de la fonction.
   const [results,ebay,tavily]=await Promise.all([Promise.allSettled(rotated.map(search)),searchEbay(piece),searchTavily(piece)]);
   const errors=results.filter(r=>r.status==='rejected').map(r=>String(r.reason?.message||r.reason).slice(0,90));
-  if(results.every(r=>r.status==='rejected')&&!ebay.sources.length&&!tavily.sources.length)throw Error('Recherches internet indisponibles : '+errors.slice(0,3).join(' ; '));
+  if(results.every(r=>r.status==='rejected')&&!ebay.sources.length&&!tavily.sources.length&&!previous?.sources?.length&&!previous?.tavily_resultats?.length)throw Error('Recherches internet indisponibles : '+errors.slice(0,3).join(' ; '));
   // Tavily fournit des pistes, jamais des preuves. Filtre sémantique restrictif sur les offres.
   const filterTavily=async()=>{
    if(!tavily.sources.length)return [];
@@ -92,7 +96,7 @@ export default async function handler(req,res){
    }catch{return []}
   };
   const filteredTavily=await filterTavily();
-  const seen=new Set(),sources=[];
+  const seen=new Map(),sources=[];
   const wantedNormalized=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^OM(?=\d{6}$)/,'');
   const target=wantedNormalized(wantedRef);
   const addSource=x=>{
@@ -100,7 +104,7 @@ export default async function handler(req,res){
    if(!['https:','http:'].includes(url.protocol)||!url.hostname.includes('.'))return;
    url.hash='';
    const key=url.hostname.replace(/^www\./,'')+url.pathname.replace(/\/$/,'').toLowerCase();
-   if(seen.has(key))return;
+   if(x.comparabilite==='exclue')return;
    const price=x.prix_eur==null||x.prix_eur===''?null:Number(x.prix_eur);
    if(price!==null&&(!Number.isFinite(price)||price<=0||price>100000))return;
    const ref=wantedNormalized(x.reference_vue);
@@ -146,8 +150,10 @@ export default async function handler(req,res){
    const typeOk=partPattern?partPattern.test(combined):wantedTokens.length>0&&wantedTokens.some(t=>combined.includes(t));
    const withoutRef=!target&&modelOk&&brandOk&&typeOk;
    const exact=price!==null&&(confirmed||withoutRef)&&compatibleType&&(!wantedBlock||blockInTitle)&&!isListingPage&&String(x.comparabilite||'').toLowerCase()==='exacte'&&String(x.alerte||'aucune')==='aucune';
-   seen.add(key);
-   sources.push({fournisseur:x.fournisseur==='eBay Browse'?'eBay Browse':'Recherche web',stock_annonce:x.fournisseur==='eBay Browse'?x.stock_annonce:'non confirme',stock_verifie_le:x.fournisseur==='eBay Browse'?x.stock_verifie_le:null,titre:title.slice(0,115),url:url.href,prix_eur:price===null?null:Math.round(price*100)/100,etat:String(x.etat||'inconnu').slice(0,25),comparabilite:exact?'exacte':'a_verifier',reference_vue:String(x.reference_vue||'').slice(0,70),type_piece:type.slice(0,85),pays:String(x.pays||'inconnu').slice(0,35),alerte:exact?'aucune':String(isListingPage?'Page de résultats, offre directe à retrouver':x.alerte&&x.alerte!=='aucune'?x.alerte:!confirmed?'OEM non confirmé':'Configuration à vérifier').slice(0,65)});
+   const candidate={fournisseur:x.fournisseur==='eBay Browse'?'eBay Browse':'Recherche web',stock_annonce:x.fournisseur==='eBay Browse'?x.stock_annonce:'non confirme',stock_verifie_le:x.fournisseur==='eBay Browse'?x.stock_verifie_le:null,titre:title.slice(0,115),url:url.href,prix_eur:price===null?null:Math.round(price*100)/100,etat:String(x.etat||'inconnu').slice(0,25),comparabilite:exact?'exacte':'a_verifier',reference_vue:String(x.reference_vue||'').slice(0,70),type_piece:type.slice(0,85),pays:String(x.pays||'inconnu').slice(0,35),alerte:exact?'aucune':String(isListingPage?'Page de résultats, offre directe à retrouver':x.alerte&&x.alerte!=='aucune'?x.alerte:!confirmed?'OEM non confirmé':'Configuration à vérifier').slice(0,65),date_decouverte:x.date_decouverte||new Date().toISOString(),historique:false};
+   const old=seen.get(key);
+   if(old){const rank=v=>(v.comparabilite==='exacte'?4:0)+(v.prix_eur!=null?1:0);if(rank(candidate)>rank(old)){sources[sources.indexOf(old)]=candidate;seen.set(key,candidate);}return;}
+   seen.set(key,candidate);sources.push(candidate);
   };
   // Préserver les recherches précédentes, puis compléter avec les nouveaux sites.
   // Les résultats anciens ne sont pas des preuves de disponibilité actuelle.
@@ -157,7 +163,13 @@ export default async function handler(req,res){
    for(const x of (Array.isArray(result.value?.sources)?result.value.sources:[]))addSource(x);
   }
   sources.sort((a,b)=>(a.comparabilite==='exacte'?0:1)-(b.comparabilite==='exacte'?0:1));
-  sources.length=Math.min(sources.length,8);
+  const currentSources=[...sources];
+  const urlKey=x=>{try{const u=new URL(x.url);return u.hostname.replace(/^www\./,'')+u.pathname.replace(/\/$/,'').toLowerCase()}catch{return ''}};
+  const history=new Map();
+  for(const x of [...(previous?.historique_annonces||[]),...(previous?.sources||[])]){const k=urlKey(x);if(k&&!seen.has(k)&&x.comparabilite==='exacte'){history.set(k,{...x,historique:true,stock_annonce:'non confirme',stock_verifie_le:null,date_decouverte:x.date_decouverte||previous?.date_recherche||null});}}
+  const oldTavily=previous?.filtrage_tavily==='strict-v1'||previous?.filtrage_tavily==='strict-v2'?(previous.tavily_resultats||[]):[];
+  const tvMap=new Map();for(const x of oldTavily){const k=urlKey(x);if(k)tvMap.set(k,{...x,historique:true,stock_annonce:'non confirme'});}for(const x of filteredTavily){const k=urlKey(x);if(k)tvMap.set(k,{...x,historique:false,date_decouverte:new Date().toISOString()});}
+  const allTavily=[...tvMap.values()];
   const exact=sources.filter(x=>x.comparabilite==='exacte'&&x.alerte==='aucune'&&x.prix_eur!=null);
   // À défaut d'annonce de bloc strictement identique, fournir séparément les prix
   // de moteurs portant le même OEM, sans les présenter comme le prix du bloc nu.
@@ -184,11 +196,11 @@ export default async function handler(req,res){
    points_attention:errors.length?'Certaines zones ont échoué : '+errors.slice(0,2).join('; '):'Vérifier la référence constructeur, composition, disponibilité et livraison.',
    methode:fallback?'Repères de blocs de même OEM, état et pièces incluses non confirmés':prices.length<2?'Prix isolé, pas de moyenne fiable':'Moyenne et médiane des offres strictement comparables',
    alertes:sources.filter(x=>x.alerte!=='aucune'||x.comparabilite!=='exacte').slice(0,6).map(x=>({titre:x.titre,prix_eur:x.prix_eur,motif:x.alerte!=='aucune'?x.alerte:'Référence ou type à vérifier'})),
-   sources:sources.slice(0,8),tavily_resultats:filteredTavily,tavily_resultats_bruts:tavily.sources.length,filtrage_tavily:'strict-v1',api_fournisseurs:{ebay:ebay.status,tavily:tavily.status},tavily_credits:tavily.credits,stock_confirme:false,sources_cibles:searchGroups.flatMap(g=>g.sites.split(', ')),zones_reussies:results.filter(r=>r.status==='fulfilled').length,zones_total:searchGroups.length,
+   sources:currentSources,historique_annonces:[...history.values()],recherche_empreinte:fingerprint,tavily_resultats:allTavily,tavily_resultats_bruts:tavily.sources.length,filtrage_tavily:'strict-v2',fusion_version:2,api_fournisseurs:{ebay:ebay.status,tavily:tavily.status},tavily_credits:tavily.credits,stock_confirme:false,sources_cibles:searchGroups.flatMap(g=>g.sites.split(', ')),zones_reussies:results.filter(r=>r.status==='fulfilled').length,zones_total:searchGroups.length,
    date_recherche:new Date().toISOString().slice(0,10)
   };
   const persisted=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimate});
-  return res.status(200).json({estimation:persisted||estimate,enregistre:true});
+  return res.status(200).json({estimation:{...estimate,...(persisted||{}),historique_annonces:estimate.historique_annonces,tavily_resultats:estimate.tavily_resultats},enregistre:true});
  }catch(e){
   if(e.status===401||e.status===403)return respond(res,e.status,'Accès administrateur refusé');
   console.error('meca-piece-price',{message:String(e.message||e).slice(0,170)});
