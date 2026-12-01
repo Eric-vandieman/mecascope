@@ -1,4 +1,5 @@
 'use strict';
+import {searchEbay} from '../lib/ebay-browse.mjs';
 export const config={maxDuration:60};
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const respond=(res,status,message)=>res.status(status).json({message});
@@ -74,9 +75,9 @@ export default async function handler(req,res){
    return parsed;
   };
   // Trois zones cherchées en parallèle pour rester sous la durée maximale de la fonction.
-  const results=await Promise.allSettled(rotated.map(search));
+  const [results,ebay]=await Promise.all([Promise.allSettled(rotated.map(search)),searchEbay(piece)]);
   const errors=results.filter(r=>r.status==='rejected').map(r=>String(r.reason?.message||r.reason).slice(0,90));
-  if(results.every(r=>r.status==='rejected')&&!saved?.sources?.length)throw Error('Recherches internet indisponibles : '+errors.slice(0,3).join(' ; '));
+  if(results.every(r=>r.status==='rejected')&&!ebay.sources.length)throw Error('Recherches internet indisponibles : '+errors.slice(0,3).join(' ; '));
   const seen=new Set(),sources=[];
   const wantedNormalized=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^OM(?=\d{6}$)/,'');
   const target=wantedNormalized(wantedRef);
@@ -132,10 +133,11 @@ export default async function handler(req,res){
    const withoutRef=!target&&modelOk&&brandOk&&typeOk;
    const exact=price!==null&&(confirmed||withoutRef)&&compatibleType&&(!wantedBlock||blockInTitle)&&!isListingPage&&String(x.comparabilite||'').toLowerCase()==='exacte'&&String(x.alerte||'aucune')==='aucune';
    seen.add(key);
-   sources.push({titre:title.slice(0,115),url:url.href,prix_eur:price===null?null:Math.round(price*100)/100,etat:String(x.etat||'inconnu').slice(0,25),comparabilite:exact?'exacte':'a_verifier',reference_vue:String(x.reference_vue||'').slice(0,70),type_piece:type.slice(0,85),pays:String(x.pays||'inconnu').slice(0,35),alerte:exact?'aucune':String(isListingPage?'Page de résultats, offre directe à retrouver':x.alerte&&x.alerte!=='aucune'?x.alerte:!confirmed?'OEM non confirmé':'Configuration à vérifier').slice(0,65)});
+   sources.push({fournisseur:x.fournisseur==='eBay Browse'?'eBay Browse':'Recherche web',stock_annonce:x.fournisseur==='eBay Browse'?x.stock_annonce:'non confirme',stock_verifie_le:x.fournisseur==='eBay Browse'?x.stock_verifie_le:null,titre:title.slice(0,115),url:url.href,prix_eur:price===null?null:Math.round(price*100)/100,etat:String(x.etat||'inconnu').slice(0,25),comparabilite:exact?'exacte':'a_verifier',reference_vue:String(x.reference_vue||'').slice(0,70),type_piece:type.slice(0,85),pays:String(x.pays||'inconnu').slice(0,35),alerte:exact?'aucune':String(isListingPage?'Page de résultats, offre directe à retrouver':x.alerte&&x.alerte!=='aucune'?x.alerte:!confirmed?'OEM non confirmé':'Configuration à vérifier').slice(0,65)});
   };
   // Préserver les recherches précédentes, puis compléter avec les nouveaux sites.
   // Les résultats anciens ne sont pas des preuves de disponibilité actuelle.
+  for(const x of ebay.sources)addSource(x);
   for(const result of results){
    if(result.status!=='fulfilled')continue;
    for(const x of (Array.isArray(result.value?.sources)?result.value.sources:[]))addSource(x);
@@ -168,7 +170,7 @@ export default async function handler(req,res){
    points_attention:errors.length?'Certaines zones ont échoué : '+errors.slice(0,2).join('; '):'Vérifier la référence constructeur, composition, disponibilité et livraison.',
    methode:fallback?'Repères de blocs de même OEM, état et pièces incluses non confirmés':prices.length<2?'Prix isolé, pas de moyenne fiable':'Moyenne et médiane des offres strictement comparables',
    alertes:sources.filter(x=>x.alerte!=='aucune'||x.comparabilite!=='exacte').slice(0,6).map(x=>({titre:x.titre,prix_eur:x.prix_eur,motif:x.alerte!=='aucune'?x.alerte:'Référence ou type à vérifier'})),
-   sources:sources.slice(0,8),stock_confirme:false,sources_cibles:searchGroups.flatMap(g=>g.sites.split(', ')),zones_reussies:results.filter(r=>r.status==='fulfilled').length,zones_total:searchGroups.length,
+   sources:sources.slice(0,8),api_fournisseurs:{ebay:ebay.status},stock_confirme:false,sources_cibles:searchGroups.flatMap(g=>g.sites.split(', ')),zones_reussies:results.filter(r=>r.status==='fulfilled').length,zones_total:searchGroups.length,
    date_recherche:new Date().toISOString().slice(0,10)
   };
   const persisted=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimate});
