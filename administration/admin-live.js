@@ -755,8 +755,10 @@ window.mecaAdminLive=async function(main,path){
        for(const [i,src] of (estimate.sources||[]).entries()){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='color:#ffc3a5;text-decoration:underline;font-size:13px';a.textContent='Repère non retenu '+(i+1)+' : '+src.titre+' — '+src.prix_eur+' € ('+src.comparabilite+')';estimateSources.append(a)}
      }
      if(estimate.moteur_version==='v8'){
+       const api=estimate.api_fournisseurs?.ebay; if(api)estimateText.textContent+='\nAPI eBay : '+({non_configure:'identifiants requis',ok:'connectée',partiel:'réponse partielle',erreur:'accès indisponible',identification_insuffisante:'identification insuffisante'}[api]||api);
        estimateText.textContent+='\nZones de recherche terminées : '+(estimate.zones_reussies??0)+' / '+(estimate.zones_total??6)+' · Stock NON confirmé. Vérification fournisseur obligatoire.';
        const info=document.createElement('p');info.className='muted';info.textContent='Sources ciblées (pas de garantie de couverture individuelle) : '+(estimate.sources_cibles||[]).join(', ');estimateSources.prepend(info);
+       for(const src of estimate.sources||[]){if(src.fournisseur!=='eBay Browse')continue;const p=document.createElement('p');p.className='muted';p.textContent='API eBay : '+src.titre+' — '+src.stock_annonce+' · compatibilité non confirmée';estimateSources.append(p);}
      }
    }
    async function estimateCurrentPrice(force=false){
