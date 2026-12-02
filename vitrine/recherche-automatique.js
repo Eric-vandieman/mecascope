@@ -5,7 +5,12 @@
  const directParams=new URLSearchParams(location.search);
  const currentVehicleYear=new Date().getFullYear();
  const yearField=document.querySelector('[name="year"]');
- if(yearField){yearField.max=String(currentVehicleYear);}
+ if(yearField){
+  yearField.max=String(currentVehicleYear);
+  const minYear=()=>{yearField.min=new FormData(document.getElementById('meca-auto-search')).get('vehicleType')==='collection'?'1886':'1900'};
+  document.getElementById('meca-auto-search')?.addEventListener('change',minYear);
+  minYear();
+ }
  const directHumanMode=directParams.get('humain')==='direct';
  const directHumanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
  const steps=['vehicle','search','verify','pay'];
@@ -1011,7 +1016,7 @@ complementForm?.addEventListener('submit',async e=>{
    action:'search',formule_voulue:complementPlan,
    zone:complementPlan==='990'?'france':'monde',
    vehicleType:input.vehicleType||'automobile',brand:input.brand||'',
-   model:input.model||'',year:input.year||'',engine:input.engine||'',
+   model:input.model||'',year:input.year||'',engine:input.engine||'',vin:input.vin||'',
    gearbox:input.gearbox||'',fuel:input.fuel||'',
    part:piece,ref:String(extra.ref||'').trim(),
    description_precise:String(extra.description_precise||'').trim(),
