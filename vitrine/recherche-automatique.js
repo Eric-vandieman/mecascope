@@ -68,13 +68,13 @@
     const h=stored.fields;
     const values={
      vehicleType:h.vehicleType||'automobile',brand:h.brand||'',model:h.model||'',
-     year:h.year||'',engine:h.engine||'',part:h.part||'',ref:h.ref||'',
+     year:h.year||'',engine:h.engine||'',part:h.part||'',ref:h.ref||'',gearbox_ref:h.gearbox_ref||'',
      vin:h.vin||'',fuel:h.fuel||'',zone:h.searchZone||'france',
      description_precise:[
       h.notes,h.trim?'Version / finition : '+h.trim:'',
       h.gearbox?'Boîte : '+h.gearbox:'',
       h.colourCode?'Couleur / code peinture : '+h.colourCode:'',
-      h.budget?'Budget indicatif pièce : '+h.budget+' €':''
+      h.gearbox_ref?'Référence de boîte : '+h.gearbox_ref:''
      ].filter(Boolean).join(' · ').slice(0,1800)
     };
     for(const [name,value] of Object.entries(values)){
