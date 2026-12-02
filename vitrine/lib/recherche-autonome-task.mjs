@@ -63,6 +63,55 @@ async function searchTavily(criteria){
  }
  return {pistes:[...byLink.values()],statut:'ok'};
 }
+// Read at most three original supplier pages using the existing Tavily key.
+// Direct page text is stronger evidence than a search snippet, but not a live
+// inventory confirmation or a manufacturer-approved fitment decision.
+async function enrichSupplierEvidence(offers,criteria){
+ const targets=offers.filter(o=>o.annee_coherente&&o.preuves?.disponibilite!=='annonce_indisponible').slice(0,3);
+ if(!targets.length||!process.env.TAVILY_API_KEY)return {pistes:offers,extractions:0,statut:'aucune_offre'};
+ try{
+  const response=await fetch('https://api.tavily.com/extract',{
+   method:'POST',headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({urls:targets.map(x=>x.url),extract_depth:'basic',include_images:false,format:'text'}),
+   signal:AbortSignal.timeout(12000)
+  });
+  const result=await parse(response);
+  if(!response.ok||!Array.isArray(result?.results))return {pistes:offers,extractions:0,statut:'extraction_indisponible'};
+  let extracts=0;
+  const byUrl=new Map(result.results.map(x=>[secureURL(x.url)?.href,x]));
+  for(const item of targets){
+   const raw=String(byUrl.get(item.url)?.raw_content||'').slice(0,50000);
+   if(raw.length<150)continue;
+   const cleaned=raw.replace(/\s+/g,' ');
+   // Require the same model and brand in source content; some domains redirect
+   // sold listings to category/home pages that no longer describe the offer.
+   const body=normalize(cleaned);
+   const ok=[criteria.brand,criteria.model].every(v=>normalize(v).split(' ').filter(x=>x.length>=2).every(w=>body.includes(w)));
+   if(!ok)continue;
+   const title=normalize(item.titre).split(' ').filter(x=>x.length>3).slice(0,6);
+   const content=normalize(cleaned);
+   let pos=-1;
+   for(const word of title){const idx=content.indexOf(word);if(idx>=0){pos=idx;break}}
+   // Only the top of the vendor page, not its unrelated footer/recommendations.
+   const excerpt=cleaned.slice(0,Math.min(cleaned.length,3800));
+   const pageEvidence=collectAutoEvidence({titre:item.titre,extrait:excerpt},criteria);
+   item.preuves_page={
+    extrait_consulte:true,verification_le:new Date().toISOString(),
+    prix_annonce_eur:pageEvidence.prix_annonce_eur,
+    prix_statut:pageEvidence.prix_statut,
+    disponibilite_declaree:pageEvidence.disponibilite,
+    references_oem:pageEvidence.references_oem.slice(0,6),
+    erreurs:pageEvidence.erreurs,
+    confirmation_stock_reel:false,
+    confirmation_oem_constructeur:false
+   };
+   // Store documentary observations without replacing the original snippets.
+   // Preserve the fact that price/stock observed in page body may be stale.
+   extracts++;
+  }
+  return {pistes:offers,extractions:extracts,statut:extracts?'pages_consultees':'aucune_page_exploitable'};
+ }catch{return {pistes:offers,extractions:0,statut:'extraction_indisponible'}}
+}
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private,no-store');
  if(req.method!=='POST')return reply(res,405,'Méthode non autorisée');
@@ -183,8 +232,11 @@ export default async function handler(req,res){
  try{
   const result=await searchTavily(criteria);
   if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
+  const pageReview=await enrichSupplierEvidence(result.pistes,criteria);
   const relevant=result.pistes.filter(x=>x.annee_coherente&&x.preuves?.disponibilite!=='annonce_indisponible');
   const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
+  preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
+  preuveBilan.extraction_fournisseurs_statut=pageReview.statut;
   const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1;
   const matches=relevant.length;
   const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
