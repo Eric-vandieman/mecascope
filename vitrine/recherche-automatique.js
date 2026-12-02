@@ -57,6 +57,40 @@
  brandInput.addEventListener('change',()=>{modelInput.value='';loadModels().catch(()=>{})});
  brandInput.addEventListener('blur',()=>loadModels().catch(()=>{}));
  loadBrands().catch(()=>{});
+ // Prefill from the homepage without sending contact data through the URL.
+ // The client reviews and confirms the criteria before the real search begins.
+ try{
+  const raw=sessionStorage.getItem('meca2_home_prefill_v1');
+  if(raw){
+   const stored=JSON.parse(raw);
+   if(stored&&Number.isFinite(stored.createdAt)&&Date.now()-stored.createdAt<2*60*60*1000
+    &&stored.fields&&typeof stored.fields==='object'){
+    const h=stored.fields;
+    const values={
+     vehicleType:h.vehicleType||'automobile',brand:h.brand||'',model:h.model||'',
+     year:h.year||'',engine:h.engine||'',part:h.part||'',ref:h.ref||'',
+     vin:h.vin||'',fuel:h.fuel||'',zone:h.searchZone||'france',
+     description_precise:[
+      h.notes,h.trim?'Version / finition : '+h.trim:'',
+      h.gearbox?'Boîte : '+h.gearbox:'',
+      h.colourCode?'Couleur / code peinture : '+h.colourCode:'',
+      h.budget?'Budget indicatif pièce : '+h.budget+' €':''
+     ].filter(Boolean).join(' · ').slice(0,1800)
+    };
+    for(const [name,value] of Object.entries(values)){
+     const input=form.elements.namedItem(name);
+     if(input&&typeof value==='string')input.value=value;
+    }
+    const note=document.createElement('p');
+    note.className='meca-auto-warning';
+    note.textContent='Vos informations véhicule et pièce saisies sur l’accueil ont été reprises. Vérifiez-les puis lancez la recherche. Un compte particulier connecté est nécessaire. Le nom, l’e-mail et le téléphone saisis sur l’accueil ne sont pas enregistrés comme nouvelle fiche client par cette étape : gérez vos coordonnées dans votre espace compte.'
+      +(h.photoCount>0?' Les photos sélectionnées sur l’accueil ne sont pas analysées par le moteur automatique.':'');
+    form.insertBefore(note,form.querySelector('.meca-auto-fields'));
+   }
+   sessionStorage.removeItem('meca2_home_prefill_v1');
+  }
+ }catch{ /* Une recherche manuelle doit rester accessible si le stockage est bloqué. */ }
+
 
  const status=document.getElementById('meca-auto-status'),button=document.getElementById('meca-auto-submit');
  const results=document.getElementById('meca-auto-results'),summary=document.getElementById('meca-auto-summary');
