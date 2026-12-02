@@ -179,12 +179,12 @@ async function load(){
    card.append(diagnostics);
 
    if(item.offre_verifiee){const note=label('p','Offre validée en interne : prix de la pièce '+(item.prix_piece_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})+' · prestation '+(item.prix_prestation_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}));note.className='notice';card.append(note)}
-   if(item.statut!=='terminee'||!p.length){card.append(label('p','Aucune offre permettant une validation sur cette recherche.'));entries.append(card);continue}
+   if(item.statut!=='terminee'||!p.length||!p.some(x=>Number(x.pertinence_etoiles)>=3)){card.append(label('p','Aucune offre notée au moins 3 étoiles pour cette recherche. Les recherches précédentes peuvent nécessiter une nouvelle analyse.'));entries.append(card);continue}
    const form=document.createElement('form');
    const select=label('select','');select.name='url';select.required=true;
    select.append(new Option('Choisissez une annonce à vérifier',''));
-   for(const offer of p){if(!offer.url?.startsWith('https://')||offer.annee_coherente!==true)continue;
-     select.append(new Option((offer.titre||offer.url).slice(0,100),offer.url))
+   for(const offer of p){if(!offer.url?.startsWith('https://')||offer.annee_coherente!==true||Number(offer.pertinence_etoiles||0)<3)continue;
+     select.append(new Option('★'.repeat(offer.pertinence_etoiles||3)+'☆'.repeat(5-(offer.pertinence_etoiles||3))+' · '+(offer.titre||offer.url).slice(0,100),offer.url))
    }
    const field=(title,child)=>{const l=label('label',title);l.append(child);form.append(l);return child};
    field('Annonce vérifiée auprès du fournisseur *',select);
@@ -192,12 +192,12 @@ async function load(){
    preview.onclick=e=>{if(!select.value)e.preventDefault()};
    select.onchange=()=>{preview.href=select.value||'#'};form.append(preview);
    const price=field('Prix réellement affiché de la pièce (€) *',document.createElement('input'));price.type='number';price.min='1';price.max='1000000';price.step='0.01';price.placeholder='Ex. 250.00';price.required=true;
-   const oem=field('Référence OEM du constructeur vérifiée *',document.createElement('input'));oem.required=true;oem.minLength=4;oem.maxLength=75;oem.placeholder='Numéro documenté, ne pas inventer';
+   const oem=field('Référence OEM confirmée si disponible',document.createElement('input'));oem.maxLength=75;oem.placeholder='Ne rien inventer si référence non documentée';
    const motor=field('Motorisation exacte vérifiée',document.createElement('input'));motor.maxLength=120;
    const why=field('Justificatifs : source constructeur, compatibilité, stock et contrôle fournisseur *',document.createElement('textarea'));why.minLength=30;why.required=true;why.placeholder='Indiquez les preuves vérifiées et la date de confirmation du stock et du tarif…';
    const check=document.createElement('fieldset');
    const legend=label('legend','Validation obligatoire avant vente');check.append(legend);
-   for(const statement of ['J’ai confirmé la compatibilité exacte avec le véhicule et la référence OEM du client.','J’ai confirmé la disponibilité et le prix actuel auprès du fournisseur.']){
+   for(const statement of ['J’ai contrôlé que la note 3 à 5 étoiles reflète uniquement une pertinence documentaire, et signalé toute compatibilité encore incertaine.','J’ai contrôlé le prix et la disponibilité déclarée de l’annonce auprès du fournisseur.']){
     const l=label('label',statement),box=document.createElement('input');box.type='checkbox';box.required=true;l.prepend(box);check.append(l)
    }
    form.append(check);
@@ -206,8 +206,8 @@ async function load(){
    form.onsubmit=async e=>{
     e.preventDefault();if(!form.reportValidity())return;submit.disabled=true;
     try{const cents=Math.round(Number(price.value)*100);
-      const response=await call('auto-confirm',{recherche_id:item.id,url:select.value,prix_piece_centimes:cents,reference_oem:oem.value,motorisation:motor.value,justification:why.value});
-      msg.textContent='Validation enregistrée · prestation '+(response.validation.prix_prestation_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})+' · aucun paiement déclenché';
+      const response=await call('auto-confirm-starred',{recherche_id:item.id,url:select.value,prix_piece_centimes:cents,reference_oem:oem.value,justification:why.value});
+      msg.textContent='Annonce '+response.validation.etoiles+'/5 enregistrée · '+response.validation.liens_valides+' annonce(s) contrôlée(s). Vous pouvez valider d’autres liens. Aucun paiement déclenché.';
     }catch(error){msg.textContent=error.message}
     finally{submit.disabled=false}
    };
