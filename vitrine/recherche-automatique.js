@@ -479,6 +479,20 @@
  const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
  const expressRadios=[...document.querySelectorAll('input[name="humanExpress"]')];
  const humanReservation=document.getElementById('meca-auto-human-reservation');
+ const humanPhone=document.getElementById('meca-auto-human-phone');
+ function phoneIsValid(value){
+  const digits=String(value||'').replace(/\D/g,'');
+  return /^[+0-9 ()-]{9,22}$/.test(String(value||'').trim())&&digits.length>=9&&digits.length<=15;
+ }
+ function prepareHumanPhone(){
+  if(!humanPhone)return;
+  const fromSearch=String(form.elements.namedItem('phone')?.value||'').trim();
+  if(!humanPhone.value.trim()&&fromSearch)humanPhone.value=fromSearch;
+ }
+ humanPhone?.addEventListener('input',()=>{
+  humanPhone.setCustomValidity('');
+  humanPhone.removeAttribute('aria-invalid');
+ });
  deliveryOption?.addEventListener('change',()=>{
   const text=deliveryOption.checked?'Gestion de livraison souhaitée : +20 € sur devis séparé, sans paiement immédiat.':'Gestion de livraison non demandée.';
   const status=document.getElementById('meca-auto-human-status');
@@ -617,6 +631,14 @@
   }catch{humanStatus.textContent='Impossible de charger votre choix. Vous pouvez réessayer.'}
  }
  humanSubmit?.addEventListener('click',async()=>{
+  prepareHumanPhone();
+  if(!phoneIsValid(humanPhone?.value)){
+   humanStatus.textContent='Le numéro de téléphone est obligatoire pour la recherche humaine. Complétez-le avant de confirmer.';
+   humanPhone?.setAttribute('aria-invalid','true');
+   humanPhone?.setCustomValidity('Numéro de téléphone obligatoire pour une recherche humaine.');
+   humanPhone?.reportValidity();
+   humanPhone?.focus();return;
+  }
   if(!lastSearchId||humanRequestBusy||!humanConsent.checked){
    humanStatus.textContent='Cochez votre accord sur le paiement conditionnel avant de confirmer.';return;
   }
@@ -625,7 +647,7 @@
   humanRequestBusy=true;updateHumanButton();
   try{
    const options=selectedHumanOptions();
-   const data=await request({action:'human-select',id:lastSearchId,formule:selected,express:options.express,reservation:options.reservation,acceptConditions:true});
+   const data=await request({action:'human-select',id:lastSearchId,formule:selected,express:options.express,reservation:options.reservation,acceptConditions:true,telephone:humanPhone.value.trim()});
    humanChoice=data.choix;
    let deliverySuffix='';
    try{
@@ -832,6 +854,7 @@
   });
  }));
  humanDirect?.addEventListener('click',()=>{
+  prepareHumanPhone();
   if(!humanSection)return;
   // Le formulaire humain est initialement imbriqué dans la section de résultats masquée.
   // Le déplacer dans le tableau de bord le rend utilisable même sans recherche auto préalable.
@@ -847,6 +870,7 @@
   }
  });
  humanOpen?.addEventListener('click',()=>{
+  prepareHumanPhone();
   if(!humanSection)return;
   humanSection.hidden=false;
   humanSection.scrollIntoView({behavior:'smooth',block:'start'});
