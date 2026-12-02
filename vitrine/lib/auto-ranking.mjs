@@ -1,0 +1,42 @@
+// Documentary fitment ranking. Never claim an OEM match is manufacturer certified.
+// Ratings measure evidence in the listing, not guaranteed compatibility or stock.
+const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const ref=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const words=(s,n)=>norm(s).split(' ').filter(x=>x.length>=n);
+const all=(ws,t)=>ws.length>0&&ws.every(w=>t.includes(w));
+export function scoreAutoResult(criteria,offer){
+ const title=norm(offer.titre),body=norm(offer.extrait);
+ const text=title+' '+body;
+ const reasons=[];
+ const brand=all(words(criteria.brand,2),text),model=all(words(criteria.model,2),text);
+ // Must already be a plausible *part* listing. Rating is not an eligibility override.
+ if(!brand||!model||offer.annee_coherente===false||
+    offer.stock_declare==='annonce_indisponible'||!title){
+  return {etoiles:1,raison:'Correspondance documentaire insuffisante',classe:'hors_cible'};
+ }
+ const requested=ref(criteria.ref);
+ const listed=[...(offer.preuves?.references_oem||[]),...(offer.preuves_page?.references_oem||[])].map(x=>ref(x.reference));
+ const oemExact=!!requested&&(listed.includes(requested)||ref(title).includes(requested));
+ const oemConflict=!!requested&&listed.length>0&&!oemExact;
+ const engine=words(criteria.engine,3);
+ const engineDocumented=!!engine.length&&all(engine,text);
+ const year=String(criteria.year||'');
+ const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>x[0]);
+ const yearDocumented=!!year&&years.includes(year);
+ if(oemConflict)reasons.push('Référence OEM différente de la référence demandée');
+ if(!engineDocumented)reasons.push('Motorisation exacte non démontrée');
+ if(!yearDocumented)reasons.push('Année exacte absente du titre');
+ if(offer.variantes_a_confirmer)reasons.push('Variantes possibles');
+ if((offer.risques||[]).some(x=>/différent|contradictoire|indisponible/i.test(x)))reasons.push('Indices contradictoires');
+ let stars=3;
+ if(oemExact&&engineDocumented&&yearDocumented&&!reasons.some(x=>/contradictoire|différente/.test(x)))stars=5;
+ else if((oemExact||(engineDocumented&&yearDocumented))&&!oemConflict)stars=4;
+ if(oemConflict)stars=3;
+ if(offer.stock_confirme!==true)reasons.push('Stock à confirmer auprès du vendeur');
+ return {etoiles:stars,raison:stars===5?'Référence et configuration documentées':stars===4?'Correspondance forte selon les documents':'Correspondance proche, contrôle nécessaire',classe:stars>=4?'pertinente':'proche',points_a_verifier:reasons.slice(0,6),compatibilite_certifiee:false};
+}
+export function autoPlanRules(amountCents){
+ if(amountCents===990)return {maximum:3,minStars:4,selectionClient:true};
+ if(amountCents===1990)return {maximum:10,minStars:3,selectionClient:false};
+ return null;
+}
