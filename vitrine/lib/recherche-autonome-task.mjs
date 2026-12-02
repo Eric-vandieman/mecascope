@@ -387,6 +387,31 @@ export default async function handler(req,res){
   try{prepared=await serverRpc('meca_express_preparer_commande',{p_human:current.id,p_user:user.id})}
   catch{return reply(res,409,'L’option Express doit être revalidée par Mécascope')}
   if(prepared.deja_paye)return res.json({deja_paye:true,id});
+  // Reprendre une session Stripe existante après un retour « Annuler ».
+  // Une session expirée peut être renouvelée seulement après confirmation auprès de Stripe.
+  try{
+   const pending=await rpc('meca_auto_session_paiement_attente',{p_recherche:id});
+   const oldId=String(pending?.session_id||'');
+   if(oldId){
+    if(!/^cs_live_[A-Za-z0-9_]+$/.test(oldId))return reply(res,409,'Identifiant de paiement précédent invalide.');
+    const currentResponse=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(oldId),{
+     headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(12000)}).catch(()=>null);
+    if(!currentResponse?.ok)return reply(res,503,'Vérification du paiement précédent indisponible : aucun nouveau débit lancé.');
+    const currentSession=await parse(currentResponse);
+    if(currentSession?.status==='open'&&currentSession?.url&&currentSession?.id===oldId
+       &&currentSession?.metadata?.recherche_id===id&&currentSession?.metadata?.utilisateur===user.id){
+     return res.json({checkout_url:currentSession.url,reprise:true});
+    }
+    if(currentSession?.status!=='expired')return reply(res,409,'Paiement précédent en cours de confirmation. Vérifiez le statut avant de relancer.');
+    const reset=await fetch(base+'/rest/v1/rpc/meca_auto_reinitialiser_session_expiree',{
+     method:'POST',headers:{apikey:admin,'Content-Type':'application/json',
+       ...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+     body:JSON.stringify({p_commande:pending.commande_id,p_session:oldId}),
+     signal:AbortSignal.timeout(10000)}).catch(()=>null);
+    if(!reset?.ok||await parse(reset)!==true)return reply(res,503,'Impossible de renouveler la session expirée.');
+   }
+  }catch(e){return reply(res,503,'Vérification du paiement précédent indisponible. Aucun nouveau débit lancé.')}
+
   if(![2000,5000].includes(prepared.montant_centimes))return reply(res,409,'Montant Express incorrect');
   if(prepared.stripe_session_id){
    try{
@@ -591,7 +616,7 @@ export default async function handler(req,res){
    const paid=await fetch('https://api.stripe.com/v1/checkout/sessions',{
     method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,
      'Content-Type':'application/x-www-form-urlencoded',
-     'Idempotency-Key':'meca-panier-'+basket.panier_id+'-'+basket.total_centimes},
+     'Idempotency-Key':'meca-panier-'+basket.panier_id+'-'+basket.total_centimes+'-'+Date.now()},
     body:data,signal:AbortSignal.timeout(18000)
    }).catch(()=>null);
    const session=paid?await parse(paid):null;
@@ -636,7 +661,7 @@ export default async function handler(req,res){
   });
   const sessionResp=await fetch('https://api.stripe.com/v1/checkout/sessions',{
    method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded',
-     'Idempotency-Key':'meca-auto-'+prepared.commande_id},
+     'Idempotency-Key':'meca-auto-'+prepared.commande_id+'-'+Date.now()},
    body,signal:AbortSignal.timeout(18000)
   }).catch(()=>null);
   const session=sessionResp?await parse(sessionResp):null;
