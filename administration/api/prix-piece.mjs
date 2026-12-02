@@ -28,6 +28,7 @@ export default async function handler(req,res){
   // Vérification des droits admin effectuée dans ces fonctions SQL SECURITY DEFINER.
   const context=await rpc('meca_admin_contexte_piece',{p_type:'particulier',p_dossier:id});
   const saved=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null});
+  if(req.body?.archive_only){const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id});return res.status(200).json({estimation:saved?{...saved,offres_archive}:{statut:'indisponible',sources:[],offres_archive},enregistre:!!saved});}
   if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===4&&saved.api_fournisseurs?.serpapi==='ok'&&saved.date_recherche===new Date().toISOString().slice(0,10)){
     const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]);
     return res.status(200).json({estimation:{...saved,offres_archive},enregistre:true});
