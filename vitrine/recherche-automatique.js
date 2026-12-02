@@ -22,7 +22,7 @@
   results.scrollIntoView({behavior:'smooth',block:'start'});
  }
  async function request(payload){
-  const r=await fetch('/api/recherche-autonome',{method:'POST',credentials:'same-origin',cache:'no-store',
+  const r=await fetch('/api/particulier-auth?action=recherche-auto',{method:'POST',credentials:'same-origin',cache:'no-store',
    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error(data.message||'Recherche indisponible');e.status=r.status;throw e}
