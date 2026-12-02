@@ -49,8 +49,8 @@ export default async function handler(req,res){
     return res.status(200).json({decision:result});
   }
   if(action==='auto-list'){
-    const [recherches,statistiques,statistiques_api,recherches_humaines]=await Promise.all([rpc('meca_admin_auto_recherches',{p_limite:50}),rpc('meca_admin_auto_stats',{}),rpc('meca_admin_auto_api_stats',{}),rpc('meca_admin_auto_recherches_humaines',{p_limite:100})]);
-    return res.status(200).json({recherches,statistiques,statistiques_api,recherches_humaines});
+    const [recherches,statistiques,statistiques_api,recherches_humaines,commandes_express]=await Promise.all([rpc('meca_admin_auto_recherches',{p_limite:50}),rpc('meca_admin_auto_stats',{}),rpc('meca_admin_auto_api_stats',{}),rpc('meca_admin_auto_recherches_humaines',{p_limite:100}),rpc('meca_admin_auto_express',{p_limit:100})]);
+    return res.status(200).json({recherches,statistiques,statistiques_api,recherches_humaines,commandes_express});
   }
   if(action==='auto-human-confirm'){
     const human=String(req.body?.human_id||''),title=String(req.body?.titre||'').trim();
