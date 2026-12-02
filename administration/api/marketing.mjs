@@ -12,9 +12,9 @@ export default async function handler(req,res){
  const body=req.body||{};
  if(!allowed.has(body.action))return res.status(400).json({message:'Action inconnue'});
  try{
-  const result=await fetch('https://xn--mcascope-b1a.fr/api/marketing',{
+  const result=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
    method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-   body:JSON.stringify(body),signal:AbortSignal.timeout(45000)});
+   body:JSON.stringify({...body,action:'admin-marketing',operation:body.action}),signal:AbortSignal.timeout(45000)});
   const data=await result.json().catch(()=>({message:'Réponse du service marketing indisponible'}));
   return res.status(result.status).json(data);
  }catch(e){return res.status(503).json({message:'Connexion au service marketing indisponible.'})}
