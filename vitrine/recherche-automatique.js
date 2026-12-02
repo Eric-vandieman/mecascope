@@ -14,6 +14,64 @@
   }
  }
  markStep('vehicle');
+ const dashboard=document.getElementById('meca-auto-dashboard-intro');
+ const dashboardSummary=document.getElementById('meca-auto-criteria-summary');
+ const dashboardDetails=document.getElementById('meca-auto-criteria-details');
+ const planStatus=document.getElementById('meca-auto-plan-status');
+ const planButtons=[...document.querySelectorAll('[data-meca-plan]')];
+ const prospects=document.getElementById('meca-auto-prospects');
+ const prospectsList=document.getElementById('meca-auto-prospects-list');
+ const humanCta=document.getElementById('meca-auto-human-cta');
+ const humanOpen=document.getElementById('meca-auto-open-human');
+ let selectedAutoPlan='';
+ function showDashboard(){
+  document.body.classList.add('meca-result-flow');
+  if(!dashboard)return;
+  dashboard.hidden=false;
+  const values=Object.fromEntries(new FormData(form));
+  const parts=[values.brand,values.model,values.year].filter(Boolean);
+  dashboardSummary.textContent=parts.join(' · ')+' — '+(values.part||'Pièce à préciser');
+  dashboardDetails.replaceChildren();
+  const chips=[
+   ['Catégorie',values.vehicleType],['Motorisation',values.engine],['Transmission',values.gearbox],
+   ['Référence OEM',values.ref],['VIN',values.vin?'Renseigné':'Non renseigné'],
+   ['Zone',values.zone==='france'?'France':values.zone==='europe'?'Europe':'Monde'],
+   ['Pièces compatibles',values.acceptCompatible==='oui'?'Oui':'Non']
+  ];
+  for(const [label,value] of chips){if(!value)continue;const chip=document.createElement('span');chip.textContent=label+' : '+value;dashboardDetails.append(chip)}
+ }
+ function renderMaskedProspects(data){
+  if(!prospects||!prospectsList)return;
+  const raw=Array.isArray(data.pistes_masquees)?data.pistes_masquees:[];
+  const limit=selectedAutoPlan==='990'?3:10;
+  const qualifying=raw.filter(p=>Number(p.etoiles||0)>=(selectedAutoPlan==='990'?4:3)).slice(0,limit);
+  prospects.hidden=false;prospectsList.replaceChildren();
+  if(!qualifying.length){
+   const empty=document.createElement('p');empty.className='meca-auto-small';
+   empty.textContent=raw.length?'Des pistes ont été analysées, mais aucune ne satisfait pour l’instant les critères d’étoiles de la formule choisie. Aucun paiement ne sera proposé.':'Aucune piste exploitable dans cette recherche. Vous pouvez choisir une recherche humaine personnalisée.';
+   prospectsList.append(empty);return;
+  }
+  for(const [index,p] of qualifying.entries()){
+   const row=document.createElement('article');row.className='meca-auto-prospect-card';
+   const title=document.createElement('div');title.className='meca-auto-prospect-title';title.textContent=String(p.titre||'Piste de pièce n°'+(index+1));
+   const stars=Math.max(1,Math.min(5,Number(p.etoiles)||1));
+   const grade=document.createElement('div');grade.className='meca-auto-prospect-stars';
+   grade.textContent='★'.repeat(stars)+'☆'.repeat(5-stars)+' · '+String(p.pertinence||'À vérifier');
+   row.append(title,grade);
+   if(Array.isArray(p.points_a_verifier)&&p.points_a_verifier.length){
+    const caution=document.createElement('p');caution.className='meca-auto-small';caution.textContent='Points à vérifier : '+p.points_a_verifier.slice(0,3).join(' · ');
+    row.append(caution);
+   }
+   const locked=document.createElement('div');locked.className='meca-auto-prospect-lock';
+   const lock=document.createElement('span');lock.textContent='🔒 Fournisseur et lien :';
+   const placeholder=document.createElement('strong');placeholder.textContent='Accès réservé après paiement';
+   locked.append(lock,placeholder);row.append(locked);prospectsList.append(row);
+  }
+  if(raw.length>qualifying.length){
+   const more=document.createElement('p');more.className='meca-auto-small';more.textContent=raw.length+' pistes documentaires analysées ; seules les '+qualifying.length+' premières respectant le seuil de la formule sont affichées.';prospectsList.append(more);
+  }
+ }
+
 
  const vehicleType=form.elements.vehicleType,brandInput=form.elements.brand,modelInput=form.elements.model;
  const identifiants=['vin','ref','gearbox_ref'].map(name=>form.elements.namedItem(name));
@@ -118,6 +176,10 @@
  }catch{ /* Une recherche manuelle doit rester accessible si le stockage est bloqué. */ }
 
 
+ if(new URLSearchParams(location.search).get('origine')==='accueil'){
+  // Le formulaire a déjà été validé sur l’accueil : afficher directement le récapitulatif.
+  showDashboard();
+ }
  const status=document.getElementById('meca-auto-status'),button=document.getElementById('meca-auto-submit');
  const results=document.getElementById('meca-auto-results'),summary=document.getElementById('meca-auto-summary');
  const count=document.getElementById('meca-auto-count'),targeted=document.getElementById('meca-auto-targeted');
@@ -223,7 +285,7 @@
    const meta=document.createElement('p');meta.className='meca-auto-small';meta.style.margin='4px 0';
    const stars=Math.max(3,Math.min(5,Number(item.etoiles)||3));
    meta.textContent='★'.repeat(stars)+'☆'.repeat(5-stars)+' · '+String(item.correspondance||'Pertinence à vérifier')+
-     (item.domaine?' · '+String(item.domaine):'');
+     ' · Fournisseur masqué avant paiement';
    textCol.append(title,meta);
    if(Array.isArray(item.points_a_verifier)&&item.points_a_verifier.length){
     const caveat=document.createElement('small');caveat.textContent='À vérifier : '+item.points_a_verifier.slice(0,2).join(' · ');
@@ -472,12 +534,18 @@
   lastSearchId=newResearchId;
   claims.hidden=!(data.paiement_confirme===true||data.paiement_rembourse===true);
   if(!claims.hidden)refreshClaims(newResearchId).catch(()=>{});
+  renderMaskedProspects(data);
   renderRanked(data);
-  humanSection.hidden=!(data.statut==='terminee'&&!data.selection_complete&&!data.paiement_confirme);
-  if(!humanSection.hidden)refreshHumanChoice(newResearchId).catch(()=>{});
-  pay.hidden=!data.paiement_disponible||data.paiement_confirme===true;
+  if(humanCta)humanCta.hidden=false;
+  // Le client choisit librement de voir les prestations humaines.
+  humanSection.hidden=true;
+  if(data.statut==='terminee')refreshHumanChoice(newResearchId).catch(()=>{});
+  const planMatches=(!selectedAutoPlan||Math.round(Number(data.prix_prestation_eur||0)*100)===Number(selectedAutoPlan));
+  pay.hidden=!data.paiement_disponible||data.paiement_confirme===true||!planMatches;
   pay.textContent='Payer '+(data.prix_prestation_eur||'')+' € et débloquer les résultats';
-  paymentStatus.textContent=data.paiement_confirme===true
+  paymentStatus.textContent=data.paiement_disponible===true&&!planMatches
+   ?'Cette recherche n’est pas encore éligible à la formule que vous avez choisie. Aucun paiement d’un autre montant ne sera proposé. Vous pouvez demander une investigation humaine.'
+   :data.paiement_confirme===true
    ?'Votre paiement est confirmé. Vous pouvez consulter les liens des offres vérifiées ci-dessous.'
    :data.paiement_disponible===true
    ?'Les annonces de votre formule sont vérifiées. Le montant est communiqué avant paiement, puis les liens seront débloqués.'
@@ -513,13 +581,16 @@
   if(!r.ok){const e=new Error(data.message||'Recherche indisponible');e.status=r.status;throw e}
   return data;
  }
- form.addEventListener('submit',async e=>{
-  e.preventDefault();
+ async function launchSelectedPlan(){
   if(busy||!form.reportValidity())return;
+  if(!selectedAutoPlan){planStatus.textContent='Sélectionnez d’abord une formule.';return}
   busy=true;button.disabled=true;results.hidden=true;markStep('search');
+  if(planStatus)planStatus.textContent='Recherche en cours : classement des annonces pour la formule sélectionnée…';
+  showDashboard();
   message('Recherche en cours. Analyse des sites de pièces et vérification des correspondances…');
   const payload=Object.fromEntries(new FormData(form));
   payload.action='search';
+  payload.formule_voulue=selectedAutoPlan;
   try{
    await initiateGuestSearch();
    const response=await request(payload);
@@ -527,18 +598,35 @@
     try{sessionStorage.removeItem('meca2_home_prefill_v1')}catch{}
     show(response.apercu);
     lastSearchId=response.apercu.id||'';
-    if(response.apercu.statut==='en_cours')message('Recherche en cours : consultez le bilan dans votre historique après la fin du traitement.');
+    if(planStatus)planStatus.textContent='Analyse effectuée pour la formule '+(selectedAutoPlan==='990'?'9,90 €':'19,90 €')+'. Les liens fournisseurs restent masqués avant un paiement validé.';
     loadHistory().catch(()=>{});
-    message(response.cache?'Résultat déjà disponible : aucune nouvelle recherche facturée par le moteur.':'Recherche terminée. Aucun paiement demandé.');
-   }else message('La recherche a été enregistrée. Consultez à nouveau vos résultats.');
+    message(response.cache?'Résultat déjà disponible.':'Recherche terminée. Aucun paiement demandé pour analyser les pistes.');
+   }else{message('Recherche enregistrée : consultez votre historique.');}
   }catch(error){
    markStep('vehicle');
-   if(error.status===401){
-    status.replaceChildren(document.createTextNode('La session visiteur n’est pas disponible. Vérifiez vos coordonnées ou réessayez. '));
-    const a=document.createElement('a');a.textContent='Revenir au formulaire';a.href='#meca-auto-search';a.style.color='#ffca8e';status.append(a);
-   }else message(error.message);
+   if(planStatus)planStatus.textContent='La recherche n’a pas pu être lancée : '+error.message;
+   message(error.message);
   }finally{busy=false;button.disabled=false}
+ }
+ planButtons.forEach(btn=>btn.addEventListener('click',()=>{
+  if(busy)return;
+  selectedAutoPlan=btn.dataset.mecaPlan;
+  planButtons.forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));
+  launchSelectedPlan().catch(e=>{if(planStatus)planStatus.textContent=e.message});
+ }));
+ humanOpen?.addEventListener('click',()=>{
+  if(!humanSection)return;
+  humanSection.hidden=false;
+  humanSection.scrollIntoView({behavior:'smooth',block:'start'});
  });
+ form.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!form.reportValidity())return;
+  showDashboard();
+  dashboard?.scrollIntoView({behavior:'smooth',block:'start'});
+  if(planStatus)planStatus.textContent='Vérifiez votre résumé, puis choisissez la formule à 9,90 € ou 19,90 € pour lancer la recherche.';
+ });
+ /* ancien parcours à deux formulaires supprimé */
 async function checkUnlocked(id){
  if(!id){unlocked.textContent='Lancez ou rouvrez une recherche pour vérifier vos résultats.';return}
  try{
