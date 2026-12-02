@@ -276,10 +276,14 @@ export default async function handler(req,res){
  if(operation==='human-select'){
   const id=text(req.body?.id,40),formule=text(req.body?.formule,20),express=text(req.body?.express||'aucune',12);
   const reservation=req.body?.reservation===true;
+  const telephone=text(req.body?.telephone,22);
+  const digits=telephone.replace(/\D/g,'');
   if(!validUUID.test(id)||!['ciblee','expert'].includes(formule)||!['aucune','24h','48h'].includes(express)||req.body?.acceptConditions!==true)
    return reply(res,400,'Sélectionnez une formule et acceptez les conditions avant de confirmer.');
+  if(!/^[+0-9 ()-]{9,22}$/.test(telephone)||digits.length<9||digits.length>15)
+   return reply(res,400,'Votre téléphone est obligatoire pour la recherche humaine. Renseignez un numéro valide pour compléter le dossier.');
   try{
-   const choix=await rpc('meca_auto_choisir_recherche_humaine_options',{p_recherche:id,p_formule:formule,p_consentement:true,p_express:express,p_reservation:reservation});
+   const choix=await rpc('meca_auto_choisir_recherche_humaine_avec_telephone',{p_recherche:id,p_formule:formule,p_consentement:true,p_express:express,p_reservation:reservation,p_telephone:telephone});
    return res.json({choix,paiement_demande:false});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
