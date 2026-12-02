@@ -42,6 +42,7 @@
  const results=document.getElementById('meca-auto-results'),summary=document.getElementById('meca-auto-summary');
  const count=document.getElementById('meca-auto-count'),targeted=document.getElementById('meca-auto-targeted');
  const warn=document.getElementById('meca-auto-warning'),sources=document.getElementById('meca-auto-sources');
+ const evidenceBox=document.getElementById('meca-auto-evidence');
  const paymentStatus=document.getElementById('meca-auto-payment-status'),pay=document.getElementById('meca-auto-pay'),checkUnlock=document.getElementById('meca-auto-unlock-check'),unlocked=document.getElementById('meca-auto-unlocked');
  const historyList=document.getElementById('meca-auto-history-list');
  const historyRefresh=document.getElementById('meca-auto-history-refresh');
@@ -88,6 +89,20 @@
    :'Résultats indicatifs : la référence OEM, la compatibilité exacte, le stock et le prix doivent encore être vérifiés.';
   warn.classList.toggle('meca-auto-safe',!data.variantes_a_confirmer);
   sources.textContent=Array.isArray(data.sources)?'Moteurs consultés : '+data.sources.map(x=>String(x.nom||'Source')+' ('+(x.nombre||0)+' piste(s))').join(' · '):'';
+  const ev=data.preuves_synthese||{};
+  if(evidenceBox){
+   evidenceBox.replaceChildren();
+   const title=document.createElement('strong');title.textContent='Vérification documentaire automatique :';
+   const details=document.createElement('p');details.style.cssText='margin:5px 0';
+   details.textContent=(ev.pages_fournisseurs_consultees||0)+' page(s) fournisseur examinée(s) · '+
+    (ev.references_mentionnees||0)+' référence(s) potentielle(s) · '+
+    (ev.prix_releves_a_confirmer||0)+' prix trouvé(s) · '+
+    (ev.stock_declare||0)+' disponibilité(s) déclarée(s) par les annonces.';
+   const caveat=document.createElement('p');caveat.style.cssText='margin:5px 0;color:#ffdbab';
+   caveat.textContent='Ces éléments ne prouvent pas la compatibilité ni un stock disponible au moment de votre commande. Aucun lien fournisseur ni paiement sans validation supplémentaire.';
+   evidenceBox.append(title,details,caveat);
+  }
+
   lastSearchId=data.id||'';
   pay.hidden=!data.paiement_disponible||data.paiement_confirme===true;
   pay.textContent='Payer '+(data.prix_prestation_eur||'')+' € et débloquer les résultats';
