@@ -25,7 +25,7 @@ export default async function handleHumanPayment(event,res,{key,url,admin}){
    const cmd=String(intent.metadata.commande_id||'');
    if(!uuid.test(cmd)||intent.livemode!==true||intent.currency!=='eur')throw Error('Remboursement non conforme');
    const paid=Number(intent.amount_received),refunded=Number(intent.latest_charge?.amount_refunded||0);
-   if(![3990,4490,6990,7490].includes(paid)||refunded<paid){
+   if(![2000,2500,3000,3500,3990,4490,5000,5500,6000,6500,6990,7490].includes(paid)||refunded<paid){
     res.status(200).json({ignored:true,partial_refund:refunded<paid});return true;
    }
    await rpc('meca_human_marquer_remboursement',{p_commande:cmd,p_intent:intentId,p_montant:paid,p_rembourse:refunded});
@@ -52,7 +52,7 @@ export default async function handleHumanPayment(event,res,{key,url,admin}){
   if(!stripeResp.ok||session?.livemode!==true||session.id!==raw.id
    ||session.mode!=='payment'||session.status!=='complete'||session.payment_status!=='paid'
    ||session.currency!=='eur'||m.service!=='mecascope_human_2'
-   ||![3990,4490,6990,7490].includes(session.amount_total)
+   ||![2000,2500,3000,3500,3990,4490,5000,5500,6000,6500,6990,7490].includes(session.amount_total)
    ||!uuid.test(m.commande_id)||!uuid.test(m.recherche_humaine_id)||!uuid.test(m.utilisateur)
    ||Number(m.montant_centimes)!==session.amount_total){
     throw Error('Paiement humain incorrect ou incomplet');
