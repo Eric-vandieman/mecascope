@@ -1,3 +1,5 @@
+// Tarifs directs en cours, plus l'ancien paiement à 19,90 € pour traiter les commandes historiques.
+const montantsDirectsConfirmables=new Set([490,990,1990]);
 // Activated only after Stripe live webhooks and the business workflow are validated.
 // Recheck the session directly at Stripe; never unlock on browser success redirects.
 export default async function handleAutoPayment(event,res,{key,url,admin}){
@@ -42,7 +44,7 @@ export default async function handleAutoPayment(event,res,{key,url,admin}){
    const refunded=typeof charge==='object'?Number(charge.amount_refunded||0):0;
    const paid=Number(intent.amount_received||0);
    if(intent.livemode!==true||intent.id!==intentId||intent.currency!=='eur'
-      ||![990,1990].includes(paid)||refunded<paid){
+      ||!montantsDirectsConfirmables.has(paid)||refunded<paid){
     res.status(200).json({ignored:true,partial_refund:refunded<paid});return true;
    }
    const cmd=String(intent.metadata.commande_id||'');
@@ -125,7 +127,7 @@ export default async function handleAutoPayment(event,res,{key,url,admin}){
     ||!/^[a-f0-9-]{36}$/i.test(md.recherche_id||'')
     ||!/^[a-f0-9-]{36}$/i.test(md.utilisateur||'')
     ||!/^[a-f0-9-]{36}$/i.test(md.commande_id||'')
-    ||![990,1990].includes(Number(md.montant_centimes))
+    ||!montantsDirectsConfirmables.has(Number(md.montant_centimes))
     ||session.amount_total!==Number(md.montant_centimes)){
      throw Error('Paiement non conforme');
   }

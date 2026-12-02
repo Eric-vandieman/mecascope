@@ -1,3 +1,4 @@
+import {montantAutorisationDevis} from './empreinte-montant.mjs';
 // Called ONLY after the outer Stripe signature and livemode verification.
 // Stripe remains source of truth; client redirect is never proof of authorization.
 export default async function handleEmpreinte(event,res,{key,url,admin}){
@@ -12,14 +13,13 @@ export default async function handleEmpreinte(event,res,{key,url,admin}){
   const sr=await fetch('https://api.stripe.com/v1/payment_intents/'+encodeURIComponent(piId),{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(12000)});
   if(!sr.ok)return res.status(500).json({message:'Stripe indisponible'}),true;
   const pi=await sr.json();
-  if(pi.status!=='requires_capture'||pi.capture_method!=='manual'||pi.metadata?.dossier_id!==dossier||pi.metadata?.service!=='mecascope_unitaire_empreinte'||!pi.livemode)return res.status(409).json({message:'Autorisation non confirmée'}),true;
+  if(pi.id!==piId||pi.currency!=='eur'||pi.status!=='requires_capture'||pi.capture_method!=='manual'||pi.metadata?.dossier_id!==dossier||pi.metadata?.service!=='mecascope_unitaire_empreinte'||!pi.livemode)return res.status(409).json({message:'Autorisation non confirmée'}),true;
   const headers={apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json'};
-  const dr=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&select=id,mode_paiement,empreinte_payment_intent,empreinte_montant_centimes,devis_decision,offre,devis_total_personnalise_centimes,express_option,initial_paid_at,solde_paid_at&limit=1',{headers,signal:AbortSignal.timeout(12000)});
+  const dr=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&select=id,mode_paiement,empreinte_payment_intent,empreinte_montant_centimes,devis_decision,offre,devis_total_personnalise_centimes,express_option,reservation_option,initial_paid_at,solde_paid_at&limit=1',{headers,signal:AbortSignal.timeout(12000)});
   if(!dr.ok)return res.status(500).json({message:'Dossier inaccessible'}),true;
   const d=(await dr.json())[0];
-  const base=d?.devis_total_personnalise_centimes||({ciblee:3900,approfondie:7900,expert:14900,web_mondiale:1900})[d?.offre];
-  const amount=base+(d?.express_option==='24h'?5000:d?.express_option==='48h'?2000:0);
-  if(!d||d.mode_paiement!=='empreinte'||d.devis_decision!=='accepte'||d.initial_paid_at||d.solde_paid_at||amount!==pi.amount||d.empreinte_payment_intent&&d.empreinte_payment_intent!==piId)return res.status(409).json({message:'Autorisation non concordante'}),true;
+  const amount=montantAutorisationDevis(d);
+  if(!d||d.mode_paiement!=='empreinte'||d.devis_decision!=='accepte'||d.initial_paid_at||d.solde_paid_at||amount===null||amount!==pi.amount||d.empreinte_payment_intent&&d.empreinte_payment_intent!==piId)return res.status(409).json({message:'Autorisation non concordante'}),true;
   const patch=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&mode_paiement=eq.empreinte&empreinte_payment_intent=is.null',{method:'PATCH',headers:{...headers,Prefer:'return=representation'},body:JSON.stringify({empreinte_payment_intent:piId,empreinte_montant_centimes:pi.amount,empreinte_statut:'autorisee',empreinte_autorisee_le:new Date().toISOString(),recherche_debut_le:new Date().toISOString(),recherche_fin_max_le:new Date(Date.now()+7*86400000).toISOString(),modifie_le:new Date().toISOString()}),signal:AbortSignal.timeout(12000)});
   if(!patch.ok)return res.status(500).json({message:'Enregistrement indisponible'}),true;
   const rows=await patch.json();
