@@ -59,6 +59,47 @@ async function load(){
    const params=label('p','Motorisation : '+(d.engine||'à confirmer')+' · Zone souhaitée : '+(d.zone||'France'));
    params.className='muted';
    el.append(heading,form,options,state,params);
+   if(['a_traiter','en_cours','resultat_a_verifier','piece_trouvee'].includes(h.statut)){
+    const proof=document.createElement('form');
+    proof.style.cssText='padding:13px;border:1px solid #6b8aa4;border-radius:10px;margin-top:12px';
+    const subhead=label('strong','Confirmer une pièce trouvée · aucun prélèvement immédiat');proof.append(subhead);
+    const field=(name,element)=>{const labelField=label('label',name);labelField.append(element);proof.append(labelField);return element};
+    const title=field('Titre de la pièce chez le fournisseur *',document.createElement('input'));title.required=true;title.minLength=8;title.maxLength=180;
+    const url=field('Lien direct de l’offre vérifiée *',document.createElement('input'));url.required=true;url.type='url';url.placeholder='https://...';
+    const oem=field('Référence OEM si attestée',document.createElement('input'));oem.maxLength=75;
+    const price=field('Prix de la pièce chez le fournisseur en € *',document.createElement('input'));price.type='number';price.required=true;price.min=1;price.max=1000000;price.step='.01';
+    const compat=field('Justificatif détaillé de compatibilité *',document.createElement('textarea'));compat.required=true;compat.minLength=35;compat.maxLength=2500;
+    const availability=field('Confirmation récente de stock / disponibilité *',document.createElement('textarea'));availability.required=true;availability.minLength=25;availability.maxLength=2000;
+    const reservationLabel=document.createElement('label');reservationLabel.style.cssText='display:flex;align-items:center;gap:8px;margin:12px 0';
+    const reservation=document.createElement('input');reservation.type='checkbox';reservation.style.width='auto';
+    reservation.disabled=!h.reservation_24h;
+    reservationLabel.append(reservation,document.createTextNode('Réservation fournisseur 24 h effectivement confirmée (+5 € si demandée)'));proof.append(reservationLabel);
+    const reservationProof=field('Preuve de réservation (obligatoire si cochée)',document.createElement('input'));reservationProof.disabled=!h.reservation_24h;
+    reservation.addEventListener('change',()=>{reservationProof.required=reservation.checked;reservationProof.minLength=reservation.checked?12:0});
+    const note=label('p','Contrôlez directement le fournisseur, le stock et la compatibilité. L’Express est une option séparée non prélevée ici.');
+    note.className='muted';proof.append(note);
+    const send=label('button','Enregistrer la pièce trouvée');send.type='submit';proof.append(send);
+    const state=label('p','');state.setAttribute('role','status');state.className='muted';proof.append(state);
+    proof.onsubmit=async event=>{
+     event.preventDefault();
+     if(!proof.reportValidity())return;
+     send.disabled=true;
+     try{
+      const answer=await call('auto-human-confirm',{
+       human_id:h.id,titre:title.value.trim(),url:url.value.trim(),oem:oem.value.trim(),
+       prix_piece_centimes:Math.round(Number(price.value)*100),
+       compatibilite:compat.value.trim(),disponibilite:availability.value.trim(),
+       reservation_confirmee:reservation.checked,preuve_reservation:reservationProof.value.trim()
+      });
+      state.textContent='Pièce enregistrée. Prestation due après confirmation du paiement par le client : '+
+       (Number(answer.validation?.montant_conditionnel_centimes||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})+
+       '. Aucun débit déclenché. Le règlement reste soumis à l’ouverture du nouveau parcours Stripe.';
+     }catch(e){state.textContent=e.message}
+     finally{send.disabled=false}
+    };
+    el.append(proof);
+   }
+
    humanRequestsList.append(el);
   }
 
