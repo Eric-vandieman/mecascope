@@ -719,7 +719,23 @@
  historyRefresh?.addEventListener('click',loadHistory);
 
  function message(value){status.textContent=value}
+ const recambioBox=document.getElementById('meca-auto-recambiofacil');
+ const recambioLink=document.getElementById('meca-auto-recambiofacil-link');
+ function showExternalCatalogue(entry){
+  if(!recambioBox||!recambioLink)return;
+  recambioBox.hidden=true;
+  recambioLink.removeAttribute('href');
+  try{
+   const url=new URL(entry?.url);
+   if(url.origin!=='https://www.recambiofacil.com'||url.pathname!=='/fr-fr/buscador'
+    ||!(/^[A-Z0-9]{5,20}$/.test(entry.reference))||url.searchParams.get('ref')!==entry.reference)return;
+   recambioLink.href=url.href;
+   recambioLink.textContent='Vérifier '+entry.reference+' sur Recambiofacil';
+   recambioBox.hidden=false;
+  }catch{}
+ }
  function show(data){
+  showExternalCatalogue(data.catalogue_externe);
   results.hidden=false;
   markStep(data.paiement_confirme===true?'pay':'verify');
   count.textContent=String(data.nombre_pistes||0);
@@ -822,6 +838,7 @@
   if(missing.length){planStatus.textContent='Informations manquantes : '+missing.join(', ')+'. Cliquez sur « Modifier mes critères ».';return}
   // L’e-mail de contact n’est jamais un prérequis technique pour démarrer l’analyse.
   busy=true;button.disabled=true;results.hidden=false;markStep('search');
+  showExternalCatalogue(null);
   if(dashboard&&prospects&&!dashboard.contains(results)){
    const plans=dashboard.querySelector('.meca-auto-plan-grid');
    if(plans)plans.after(results);else dashboard.append(results);
