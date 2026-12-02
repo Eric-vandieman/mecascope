@@ -6,6 +6,7 @@ const directParams=new URLSearchParams(location.search);
 let humanDirect=directParams.get('humain')==='direct';
 let humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
 const phoneInput=form.querySelector('[name="phone"]');
+const emailInput=form.querySelector('[name="email"]');
 const yearInput=form.querySelector('[name="year"]');
 if(yearInput){
  yearInput.max=String(new Date().getFullYear());
@@ -63,6 +64,13 @@ function syncMode(){
  humanNote.hidden=!humanDirect;
  humanNote.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
   ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. Aucune recherche automatique ni aucun paiement au dépôt du dossier.';
+ if(emailInput){
+  emailInput.type='email';
+  emailInput.required=humanDirect;
+  emailInput.setAttribute('aria-required',humanDirect?'true':'false');
+  const label=emailInput.closest('.field')?.querySelector('label');
+  if(label)label.textContent=humanDirect?'Adresse e-mail obligatoire pour recevoir votre dossier *':'Adresse e-mail (facultative pour la recherche web)';
+ }
  if(phoneInput){
   phoneInput.required=humanDirect;phoneInput.minLength=humanDirect?9:0;
   phoneInput.setAttribute('aria-required',humanDirect?'true':'false');
