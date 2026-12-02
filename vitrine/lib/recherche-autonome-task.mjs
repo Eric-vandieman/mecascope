@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {evaluateAutoOffer,autoPricingFromConfirmedPiecePrice,HUMAN_PRICE_PLANS} from './auto-eligibility.mjs';
 import {collectAutoEvidence,summarizeAutoEvidence} from './auto-evidence.mjs';
 import {scoreAutoResult} from './auto-ranking.mjs';
+import {isRecambiofacilDomain,recambiofacilCatalogue} from './auto-recambiofacil.mjs';
 import {isMotuvoDomain,matchesMotuvoRequest,motuvoListing,motuvoQuery,shouldSearchMotuvo} from './auto-motuvo.mjs';
 import {partIntent,partRelationship,listingPartDesignation,listingCountry} from './auto-part-terms.mjs';
 export const config={maxDuration:60};
@@ -74,7 +75,7 @@ export async function searchTavily(criteria){
  for(const batch of successful.sort((a,b)=>Number(b.value.targeted)-Number(a.value.targeted))){
   for(const entry of batch.value.results){
    let x=entry;
-   let u=secureURL(x.url);if(!u)continue;
+   let u=secureURL(x.url);if(!u||isRecambiofacilDomain(u))continue;
    const isMotuvo=isMotuvoDomain(u);
    if(batch.value.targeted&&!isMotuvo)continue;
    if(isMotuvo){
@@ -247,7 +248,7 @@ export default async function handler(req,res){
   if(!response.ok)throw Object.assign(Error(body?.message||'Recherche indisponible'),{status:response.status});
   return body;
  };
- const publicPreview=async p=>{
+ const publicPreview=async (p,criteria)=>{
   let pistes=[];
   try{const data=await rpc('meca_auto_apercu_pistes',{p_id:p.id});pistes=Array.isArray(data)?data:[];}catch{}
   const eligible=Array.isArray(p?.annonces_eligibles)?p.annonces_eligibles.map((x,i)=>({
@@ -255,7 +256,7 @@ export default async function handler(req,res){
     etoiles:x.etoiles,correspondance:x.correspondance,
     points_a_verifier:x.points_a_verifier,stock_verifie_le:x.stock_verifie_le
    })):[];
-   return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,paiement_disponible:!!(p?.paiement_documentaire&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
+   return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,catalogue_externe:p?.statut==='terminee'?recambiofacilCatalogue(criteria):null,paiement_disponible:!!(p?.paiement_documentaire&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
  };
  const vehicleTypes=['automobile','moto','scooter','quad','agricole','collection'];
  const currentYear=new Date().getUTCFullYear();
@@ -726,6 +727,7 @@ export default async function handler(req,res){
  criteria.formule_voulue=input.formule_voulue==='1990'?'1990':'990';
  criteria.zone=criteria.formule_voulue==='990'?'france':'monde'; // Enforced server-side, not controlled by caller.
  criteria.moteur_version=shouldSearchMotuvo(criteria)?'motuvo-20261202':'alias-piece-pays-20261202';
+ if(recambiofacilCatalogue(criteria))criteria.moteur_version+='-catalogue-externe-v1';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
@@ -733,7 +735,7 @@ export default async function handler(req,res){
  catch(e){return reply(res,e.status===400?429:e.status===403?403:429,String(e.message).slice(0,160))}
  if(reserved.cache||reserved.statut==='terminee'){
   const preview=await rpc('meca_auto_recherche_apercu',{p_id:reserved.id});
-  return res.json({apercu:await publicPreview(preview),cache:true});
+  return res.json({apercu:await publicPreview(preview,criteria),cache:true});
  }
  // Supabase service API keys are not JWTs; persisting with the verified user's
  // JWT prevents a 403 and guarantees the dossier belongs to that session.
@@ -788,7 +790,7 @@ export default async function handler(req,res){
     ?(hasVariantRisk?'Des pistes existent et des références possibles ont été relevées. La motorisation/OEM doit être confirmée avant une proposition.':'Des prix ou disponibilités peuvent apparaître dans les annonces. Compatibilité, prix et stock restent à confirmer avant paiement.')
     :'Aucune offre suffisamment pertinente détectée dans cette recherche. Une investigation humaine peut être nécessaire.'};
   await save('terminee',report);
-  return res.json({apercu:await publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id})),cache:false});
+  return res.json({apercu:await publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id}),criteria),cache:false});
  }catch(e){
   await save('erreur',{pistes:[],nombre_cibles:0,variantes_a_confirmer:true,message:'Recherche momentanément indisponible, aucune facturation effectuée.'}).catch(()=>{});
   return reply(res,503,String(e.message||'Recherche indisponible').slice(0,150));
