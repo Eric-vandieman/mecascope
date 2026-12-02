@@ -195,6 +195,40 @@
  const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
  const expressRadios=[...document.querySelectorAll('input[name="humanExpress"]')];
  const humanReservation=document.getElementById('meca-auto-human-reservation');
+ const expressPanel=document.getElementById('meca-auto-express-payment');
+ const expressStatus=document.getElementById('meca-auto-express-status');
+ const expressPay=document.getElementById('meca-auto-express-pay');
+ async function refreshExpress(id){
+  if(!id)return;
+  try{
+   const r=await request({action:'human-express-status',id});
+   if(lastSearchId!==id)return;
+   const ex=r.express;
+   expressPanel.hidden=!ex||ex.express_option==='aucune';
+   if(expressPanel.hidden)return;
+   expressPay.hidden=!ex.paiement_disponible||ex.statut!=='non_souscrite';
+   expressPay.textContent='Payer mon Express '+ex.express_option+' — '+euro(ex.montant_centimes);
+   expressStatus.textContent=ex.statut==='payee'
+    ?'Option Express payée. Échéance : '+new Date(ex.echeance_le).toLocaleString('fr-FR')+'. Le délai court depuis le paiement confirmé.'
+    :ex.statut==='remboursee'?'Supplément Express remboursé.'
+    :ex.remboursement_a_examiner?'Délai Express dépassé : remboursement à vérifier auprès de Mécascope.'
+    :ex.paiement_disponible?'Option Express choisie. Le supplément est prépayé et séparé du prix de la recherche.'
+    :'Option Express enregistrée. Le paiement sécurisé sera disponible après activation de Stripe 2.0.';
+  }catch{expressPanel.hidden=false;expressStatus.textContent='Suivi Express momentanément indisponible.'}
+ }
+ expressPay?.addEventListener('click',async()=>{
+  if(!lastSearchId)return;
+  expressPay.disabled=true;
+  try{
+   const r=await request({action:'human-express-checkout',id:lastSearchId});
+   if(r.deja_paye){await refreshExpress(lastSearchId);return}
+   const u=new URL(String(r.checkout_url||''));
+   if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Lien de paiement Express non valide');
+   location.assign(u.href);
+  }catch(e){expressStatus.textContent=e.message}
+  finally{expressPay.disabled=false}
+ });
+
  const humanPayment=document.getElementById('meca-auto-human-payment');
  const humanPay=document.getElementById('meca-auto-human-pay');
  const humanPayStatus=document.getElementById('meca-auto-human-pay-status');
@@ -270,6 +304,7 @@
    const data=await request({action:'human-status',id});
    if(lastSearchId!==id)return;
    humanChoice=data.choix||null;
+   if(humanChoice)refreshExpress(id).catch(()=>{});else expressPanel.hidden=true;
    humanPayment.hidden=!humanChoice?.resultat_valide;
    humanPay.hidden=!humanChoice?.paiement_disponible||humanChoice?.paiement_confirme===true;
    if(humanChoice?.resultat_valide){
@@ -303,6 +338,7 @@
    humanChoice=data.choix;
    humanStatus.textContent='Choix enregistré : '+(selected==='expert'?'Investigation Expert':'Recherche humaine ciblée')+' · '+euro(options.serviceCents)+(options.expressCents?' · Express '+options.express+' : '+euro(options.expressCents)+' (prépayé séparément après autorisation)':'')+(options.reservation?' · Réservation fournisseur 24 h : +5 € si confirmée':'')+'. Aucun débit effectué maintenant.';
    humanConsent.checked=false;
+   await refreshExpress(lastSearchId);
    loadHistory().catch(()=>{});
   }catch(e){humanStatus.textContent=e.message}
   finally{humanRequestBusy=false;updateHumanButton()}
@@ -471,6 +507,10 @@ pay?.addEventListener('click',async()=>{
 });
 checkUnlock?.addEventListener('click',()=>checkUnlocked(lastSearchId));
 const params=new URLSearchParams(location.search);
+if(params.get('paiement')==='express-annule')message('Le paiement Express a été annulé. Le délai prioritaire ne commence pas sans paiement confirmé.');
+if(params.get('paiement')==='express-retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
+ lastSearchId=params.get('id');request({action:'status',id:lastSearchId}).then(r=>r.apercu&&show(r.apercu)).catch(e=>message(e.message));
+}
 if(params.get('paiement')==='humain-annule')message('Le paiement de la recherche humaine a été annulé. Aucun résultat n’est débloqué.');
 if(params.get('paiement')==='humain-retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
  lastSearchId=params.get('id');
