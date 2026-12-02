@@ -26,6 +26,8 @@ window.mecaAdminClients=async function(main){
  `;
  root.append(css);
  const intro=document.createElement('p');intro.className='muted';intro.textContent='Fichier client Mécascope — comptes enregistrés, demandes et recherches reliées à la base. Les montants correspondent uniquement aux règlements à l’unité confirmés.';root.append(intro);
+ // Registre séparé des recherches 2.0 : conserve l'accès aux anciens dossiers et aux visiteurs sans compte.
+ window.mecaAdminClientsV2?.(root).catch(error=>console.error('Registre Mécascope 2.0',error));
  const controls=document.createElement('div');controls.className='mc-toolbar';
  const search=make('input',{type:'search',placeholder:'Nom, e-mail, téléphone, référence…'});
  const from=make('input',{type:'date'}),to=make('input',{type:'date'});
