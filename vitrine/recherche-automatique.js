@@ -838,6 +838,19 @@
   showDashboard();
   message('Recherche en cours. Analyse des sites de pièces et vérification des correspondances…');
   const payload=Object.fromEntries(new FormData(form));
+  // Conserver les informations initialement renseignées sur l'accueil pour
+  // l'historique administrateur et la résolution de contestations.
+  let initialFields={};
+  try{
+   const original=JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||sessionStorage.getItem('meca2_home_prefill_v1')||'null');
+   if(original?.fields&&Date.now()-Number(original.createdAt)<2*60*60*1000)initialFields=original.fields;
+  }catch{}
+  const preservedKeys=['vehicleType','brand','model','year','engine','trim','vin','registration',
+   'fuel','gearbox','gearbox_ref','ref','part','colourType','colourCode','notes','acceptCompatible','photoCount'];
+  payload.saisie_formulaire=Object.fromEntries(preservedKeys.map(key=>[key,
+   key==='notes'?String(payload.description_precise||initialFields.notes||'').slice(0,1800):
+   key==='photoCount'?Number(initialFields.photoCount||0):
+   String(payload[key]||initialFields[key]||'').slice(0,180)]));
   payload.action='search';
   payload.formule_voulue=selectedAutoPlan;
   payload.zone=selectedAutoPlan==='990'?'france':'monde'; // Prix = périmètre de recherche, même si zone d'accueil différente.
