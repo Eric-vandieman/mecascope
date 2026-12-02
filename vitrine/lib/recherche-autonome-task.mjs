@@ -105,8 +105,23 @@ async function enrichSupplierEvidence(offers,criteria){
     confirmation_stock_reel:false,
     confirmation_oem_constructeur:false
    };
-   // Store documentary observations without replacing the original snippets.
-   // Preserve the fact that price/stock observed in page body may be stale.
+   // Keep provenance and conflicting observations for the reviewer.
+   if(item.preuves.prix_annonce_eur===null&&pageEvidence.prix_annonce_eur!==null){
+     item.prix_eur=pageEvidence.prix_annonce_eur;
+     item.prix_statut='prix_page_fournisseur_a_reconfirmer';
+   }else if(item.preuves.prix_annonce_eur!==null&&pageEvidence.prix_annonce_eur!==null
+     &&item.preuves.prix_annonce_eur!==pageEvidence.prix_annonce_eur){
+     item.prix_eur=null;
+     item.prix_statut='prix_contradictoires';
+     item.risques.push('Prix différent entre extrait de recherche et page fournisseur');
+   }
+   if(pageEvidence.disponibilite==='annonce_indisponible'){
+     item.stock_declare='annonce_indisponible';
+     item.risques.push('Page fournisseur : produit indisponible');
+   }else if(pageEvidence.disponibilite==='stock_declare_par_la_page'){
+     item.stock_declare='stock_declare_par_page_fournisseur';
+   }
+   // Documentary signals do not authorize billing or confirm physical inventory.
    extracts++;
   }
   return {pistes:offers,extractions:extracts,statut:extracts?'pages_consultees':'aucune_page_exploitable'};
@@ -233,7 +248,7 @@ export default async function handler(req,res){
   const result=await searchTavily(criteria);
   if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
   const pageReview=await enrichSupplierEvidence(result.pistes,criteria);
-  const relevant=result.pistes.filter(x=>x.annee_coherente&&x.preuves?.disponibilite!=='annonce_indisponible');
+  const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible');
   const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
   preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
   preuveBilan.extraction_fournisseurs_statut=pageReview.statut;
