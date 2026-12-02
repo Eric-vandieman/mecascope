@@ -2,6 +2,7 @@
 import {createHash} from 'node:crypto';
 import {evaluateAutoOffer,autoPricingFromConfirmedPiecePrice,HUMAN_PRICE_PLANS} from './auto-eligibility.mjs';
 import {collectAutoEvidence,summarizeAutoEvidence} from './auto-evidence.mjs';
+import {scoreAutoResult} from './auto-ranking.mjs';
 export const config={maxDuration:45};
 const validUUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -20,8 +21,8 @@ const secureURL=value=>{
  }catch{return null}
 };
 const partOk=(query,title)=>{
- if(/\b(moteur|motor|engine|motore)\b/.test(query))return /\b(moteur|motor|engine|motore|komplettmotor)\b/.test(title)&&!/\b(huile|oil filter|support moteur|volant moteur|moteur hs)\b/.test(title);
  if(/\b(bloc moteur|bloc nu|engine block)\b/.test(query))return /\b(bloc moteur|bloc nu|engine block|motorblock)\b/.test(title);
+ if(/\b(moteur|motor|engine|motore)\b/.test(query))return /\b(moteur|motor|engine|motore|komplettmotor)\b/.test(title)&&!/\b(huile|oil filter|support moteur|volant moteur|moteur hs)\b/.test(title);
  const synonyms=[[/boite de vitesses?/,/boite|transmission|gearbox|getriebe/],[/culasse/,/culasse|cylinder head|zylinderkopf/],[/phare/,/phare|headlight|scheinwerfer/],[/alternateur/,/alternateur|alternator|lichtmaschine/],[/radiateur/,/radiateur|radiator|kuhler/],[/pompe a eau/,/pompe a eau|water pump|wasserpumpe/]];
  const synonym=synonyms.find(([rx])=>rx.test(query));
  if(synonym)return synonym[1].test(title);
@@ -190,8 +191,17 @@ export default async function handler(req,res){
   if(!response.ok)throw Object.assign(Error(body?.message||'Recherche indisponible'),{status:response.status});
   return body;
  };
- const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
+ const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
  const operation=text(req.body?.action||'search',20);
+ if(operation==='auto-select-links'){
+  const id=text(req.body?.id,40),ids=req.body?.ids;
+  if(!validUUID.test(id)||!Array.isArray(ids)||ids.length<1||ids.length>3||!ids.every(x=>typeof x==='string'&&validUUID.test(x)))
+    return reply(res,400,'Choisissez jusqu’à 3 annonces vérifiées.');
+  try{
+   const selection=await rpc('meca_auto_choisir_liens',{p_recherche:id,p_ids:ids});
+   return res.json({selection});
+  }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
+ }
  if(operation==='human-select'){
   const id=text(req.body?.id,40),formule=text(req.body?.formule,20),express=text(req.body?.express||'aucune',12);
   const reservation=req.body?.reservation===true;
@@ -391,6 +401,14 @@ export default async function handler(req,res){
   if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
   const pageReview=await enrichSupplierEvidence(result.pistes,criteria);
   const oemDocument=await searchOemDocumentation(criteria,result.pistes);
+  for(const candidate of result.pistes){
+   const rating=scoreAutoResult(criteria,candidate);
+   candidate.pertinence_etoiles=rating.etoiles;
+   candidate.pertinence_label=rating.raison;
+   candidate.points_a_verifier=rating.points_a_verifier||[];
+  }
+  result.pistes.sort((a,b)=>(b.pertinence_etoiles||0)-(a.pertinence_etoiles||0));
+
   const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible');
   const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
   preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
