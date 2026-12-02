@@ -214,6 +214,28 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 @media(max-width:680px){.meca-auto-result-table{min-width:990px}.meca-auto-prospects{padding:12px!important}.meca-auto-result-table td{padding:9px 8px}}
 </style>
 <style id="meca-country-table-20261202">.meca-result-country{display:grid;gap:4px;min-width:120px}.meca-result-country strong{color:#ffdcaa;font-size:13px}.meca-result-country small{font-size:11px;color:#c5d8e7}.meca-result-similarity{color:#cdeccf!important}.meca-auto-result-table{min-width:1290px}</style>
+<style id="meca-payment-bright-v20261202">
+.meca-auto-payment-tile{position:relative;isolation:isolate;overflow:hidden;border:2px solid #ffd391;border-radius:20px;margin:21px 0 16px;box-shadow:0 0 0 1px rgba(255,215,146,.18),0 0 32px rgba(249,152,45,.28),0 16px 35px rgba(0,0,0,.35);background:linear-gradient(125deg,#2c1f19 0%,#694124 45%,#30291f 100%);color:#fff;padding:0;text-align:center}
+.meca-auto-payment-glow{position:absolute;inset:-90px -50%;background:linear-gradient(115deg,transparent 36%,rgba(255,231,173,.14) 47%,rgba(255,237,196,.32) 50%,rgba(255,231,173,.1) 53%,transparent 65%);transform:translateX(-90%);animation:meca-pay-shimmer 5s ease-in-out infinite;z-index:-1;pointer-events:none}
+.meca-auto-payment-inner{padding:25px 22px 23px;position:relative;z-index:1}
+.meca-auto-payment-kicker{font-size:12px;letter-spacing:2.1px;font-weight:900;color:#ffdd9e;margin:0 0 6px}
+.meca-auto-payment-tile h3{margin:0 0 9px;font-size:clamp(23px,3vw,34px);line-height:1.2;color:#fff4d9;text-shadow:0 2px 15px rgba(255,193,100,.32)}
+.meca-auto-payment-tile #meca-auto-payment-description{margin:8px auto 16px;max-width:740px;font-size:15px;line-height:1.6;color:#ffeed3}
+.meca-auto-payment-button{display:block;width:min(100%,690px);margin:14px auto;padding:18px 22px;border-radius:13px;border:2px solid #fff0bc;background:linear-gradient(105deg,#ffb744,#ffe69f 48%,#ffb53b);color:#25190b;font-size:clamp(15px,2.4vw,20px);font-weight:900;line-height:1.4;cursor:pointer;box-shadow:0 5px 0 #975b15,0 0 26px rgba(255,199,89,.54);transition:transform .18s ease,filter .18s ease}
+.meca-auto-payment-button:hover:not(:disabled){filter:brightness(1.09);transform:translateY(-2px)}
+.meca-auto-payment-button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.meca-auto-payment-button:disabled{opacity:.62;cursor:progress}
+.meca-auto-payment-button[hidden],.meca-auto-payment-tile[hidden]{display:none!important}
+.meca-auto-payment-subtext{margin:8px auto;max-width:740px;font-size:13px;line-height:1.45;color:#ffe0b6}
+.meca-auto-payment-disclaimer{margin:11px auto 0;max-width:740px;font-size:11px;color:#f4dfc7}
+.meca-auto-unlocked-details{margin-top:16px;text-align:left;overflow-wrap:anywhere}
+.meca-auto-human-cta{margin-top:15px!important;text-align:center!important;border:1px solid #779fc3!important;border-radius:15px!important;padding:21px!important;background:linear-gradient(120deg,#1d3043,#243b50)!important}
+.meca-auto-human-cta h3{font-size:clamp(19px,2.5vw,25px)!important;margin:0 0 8px!important;color:#fff!important}
+.meca-auto-human-cta p{max-width:720px;margin:7px auto 13px!important}
+@keyframes meca-pay-shimmer{0%,14%{transform:translateX(-90%)}48%,100%{transform:translateX(90%)}}
+@media(prefers-reduced-motion:reduce){.meca-auto-payment-glow{animation:none}}
+@media(max-width:600px){.meca-auto-payment-inner{padding:23px 13px}.meca-auto-payment-button{padding:17px 12px}}
+</style>
 </head>
 <body>
 <header class="top meca-top v15-top meca-new-top"><a class="brand meca-brand-horizontal" href="/" aria-label="Mécascope — accueil"><img class="meca-brand-full-logo" src="/logo-horizontal-metallic.webp" alt="Mécascope"></a><nav class="nav" aria-label="Navigation principale"><a href="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-8h6v8"/></svg><span>Accueil</span></a><a href="/tarifs.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="8" cy="8" r="1"/></svg><span>Tarifs</span></a><a class="current" href="/#demande"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Rechercher une pièce</span></a><a href="/historique-pieces-rares.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v15H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Historique des pièces rares</span></a><a href="/compte.html#professionnel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg><span>Espace pro</span></a></nav><div class="topright"><a class="btn dark meca-login" href="/connexion.html"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Connexion</span></a><a class="btn orange meca-register" href="/inscription.html"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Créer un compte</span></a></div></header><main class="meca-auto-shell">
@@ -361,12 +383,18 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </div>
 <p class="meca-auto-small" style="color:#ffdcaa;margin:12px 0 0">Une note de 3 étoiles signale une correspondance proche pouvant nécessiter une vérification complémentaire. Les URL restent confidentielles avant paiement.</p>
 </section>
-<div id="meca-auto-payment" style="border-top:1px solid #53677d;margin-top:13px;padding-top:12px">
-<p id="meca-auto-payment-status" class="meca-auto-small">La recherche démarre sans paiement. Vous voyez d’abord le tableau des pièces et des notes. Le bouton Stripe apparaît dès que des liens conformes ont été vérifiés et sont disponibles pour votre formule.</p>
-<button type="button" class="meca-auto-button" id="meca-auto-pay" hidden>Payer et débloquer</button>
-<button type="button" class="meca-auto-button" id="meca-auto-unlock-check" style="margin-top:8px;background:#a5c4db">Vérifier mes résultats débloqués</button>
-<div id="meca-auto-unlocked" aria-live="polite" class="meca-auto-small"></div>
+<section id="meca-auto-payment" class="meca-auto-payment-tile" hidden aria-labelledby="meca-auto-payment-title">
+<div class="meca-auto-payment-glow" aria-hidden="true"></div>
+<div class="meca-auto-payment-inner">
+<p class="meca-auto-payment-kicker">🔓 ACCÈS AUX ANNONCES</p>
+<h3 id="meca-auto-payment-title">Vos résultats sont prêts !</h3>
+<p id="meca-auto-payment-description">Débloquez les liens, les noms des fournisseurs et leurs coordonnées lorsqu’elles sont indiquées.</p>
+<button type="button" class="meca-auto-payment-button" id="meca-auto-pay" hidden>Payer pour débloquer mes annonces</button>
+<p id="meca-auto-payment-status" class="meca-auto-payment-subtext" role="status" aria-live="polite"></p>
+<p class="meca-auto-payment-disclaimer">Paiement sécurisé par Stripe · Les prix, disponibilités et compatibilités des pièces restent à confirmer auprès des vendeurs.</p>
+<div id="meca-auto-unlocked" aria-live="polite" class="meca-auto-unlocked-details"></div>
 </div>
+</section>
 <section id="meca-auto-claims" hidden style="margin-top:20px;padding:18px;border:1px solid #d5ab73;border-radius:13px;background:#1f3042">
 <h3 style="margin:0 0 8px">Un problème avec les résultats de votre recherche payée ?</h3>
 <p class="meca-auto-small">Vous pouvez demander un examen humain. Votre demande sera étudiée personnellement, sans remboursement ou crédit automatique.</p>
@@ -393,8 +421,8 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </form>
 </section>
 <div class="meca-auto-human-cta" id="meca-auto-human-cta" hidden>
-<h3>Ces résultats ne répondent pas à votre besoin ?</h3>
-<p>Confiez votre recherche à un spécialiste Mécascope. Recherche ciblée : <strong>39,90 €</strong> ; Investigation Expert : <strong>69,90 €</strong>. Un compte est nécessaire pour le suivi d’une intervention humaine.</p>
+<h3>Le résultat ne correspond pas à votre besoin ?</h3>
+<p>Demandez une recherche personnalisée à Mécascope. Un spécialiste peut approfondir les pistes et contacter des fournisseurs. Un compte est nécessaire pour le suivi.</p>
 <button type="button" class="meca-auto-button" id="meca-auto-open-human">Demander une recherche personnalisée</button>
 <p class="meca-auto-small">Si vous avez déjà payé une recherche automatique, vous pouvez demander que ce montant soit pris en compte après examen : la déduction n’est pas automatique.</p>
 </div>
@@ -462,5 +490,5 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 
 </main><footer class="footer meca-footer v15-footer"><div class="footer-ray" aria-hidden="true"></div><div class="footer-inner"><div class="footer-brand"><img src="/logo-mecascope-corrige.webp" alt="Mécascope"><div><strong>Mécascope</strong><p>La recherche de pièces auto introuvables, pour passionnés et professionnels.</p></div></div><div class="footer-contact"><a href="mailto:contact@m%C3%A9cascope.fr"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m3 6 9 7 9-7"></path></svg>   contact@mécascope.fr</a><a href="tel:+33769531685"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 4 5c-2 3 5 13 10 16 2 1 5-1 7-4l-5-4-3 3c-3-2-5-4-6-7l3-2z"></path></svg>   07 69 53 16 85</a></div><div class="footer-legal" aria-label="Informations légales"><a href="/legal.html#mentions">Mentions légales</a><a href="/legal.html#cgu">CGU</a><a href="/legal.html#cgv">CGV</a><a href="/legal.html#confidentialite">Confidentialité</a><a href="/legal.html#cookies">Cookies</a><a href="/legal.html#retractation">Rétractation</a><a href="/legal.html#mediation">Médiation</a></div></div><p class="footer-demo">Mécascope 2.0 · Résultats accessibles après paiement sécurisé du forfait indiqué.</p><a href="/faq.html">Questions fréquentes</a> · <a href="/conseils-solutions.html">Conseils &amp; solutions</a><p style="font-size:12px;opacity:.78;margin:12px 0"><a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Vehicle data by VehiclesDB</a> (CC BY 4.0) · Catalogue enrichi Mécascope</p></footer>
-<script src="/recherche-automatique.js?v=20261202-synonyms-countries-v4" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
+<script src="/recherche-automatique.js?v=20261202-stripe-unlock-v5" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
 </body></html>
