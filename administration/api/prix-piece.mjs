@@ -133,7 +133,7 @@ export default async function handler(req,res){
    return res.status(200).json({estimation:{...saved,offres_archive},enregistre:true});
   }
   try{
-   const origin=String(process.env.MECASCOPE_PUBLIC_ORIGIN||'https://mecascope.fr').replace(/\\/$/,'');
+   const origin=String(process.env.MECASCOPE_PUBLIC_ORIGIN||'https://mecascope.fr').replace(/\/$/,'');
    const engine=await fetch(origin+'/api/particulier-auth?action=recherche-auto',{
     method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+decodeURIComponent(token)},
     body:JSON.stringify({action:'admin-engine-search',id}),signal:AbortSignal.timeout(55000),cache:'no-store'
