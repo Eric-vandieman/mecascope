@@ -95,7 +95,13 @@
   if(fuel?.parentElement)fuel.parentElement.before(gearboxField);
  }
  if(gearboxField){
-  const initGearbox=originalGearbox?.value?.trim()||'';
+  let initGearbox=originalGearbox?.value?.trim()||'';
+  if(!initGearbox&&!isHome){
+   try{
+    const carried=JSON.parse(sessionStorage.getItem('meca2_home_prefill_v1')||'null');
+    if(carried?.fields?.gearbox)initGearbox=String(carried.fields.gearbox).slice(0,100);
+   }catch{}
+  }
   if(originalGearbox)originalGearbox.remove();
   const gearboxType=document.createElement('select');gearboxType.name='gearboxType';
   gearboxType.append(option('','Je ne sais pas'),option('Manuelle','Manuelle'),option('Automatique','Automatique'),option('Robotisée','Robotisée / semi-automatique'),option('CVT','Variateur / CVT'),option('Autre','Autre'));
