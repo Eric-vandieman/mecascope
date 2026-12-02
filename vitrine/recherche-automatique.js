@@ -125,7 +125,7 @@
  function renderMaskedProspects(data){
   if(!prospects||!prospectsList)return;
   const raw=Array.isArray(data.pistes_masquees)?data.pistes_masquees:[];
-  const france=selectedAutoPlan==='990';
+  const france=Number(data.prix_prestation_eur||0)===9.9 || (!data.prix_prestation_eur&&selectedAutoPlan==='990');
   const limit=france?3:10,minimumStars=france?4:3;
   const offers=raw.filter(p=>Number(p.qualite_etoiles??p.etoiles??0)>=minimumStars).slice(0,limit);
   const title=document.getElementById('meca-auto-prospects-title');
