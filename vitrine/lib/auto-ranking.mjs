@@ -34,6 +34,12 @@ export function scoreAutoResult(criteria,offer){
  else if(((oemExact&&(!engine.length||engineDocumented))||(engineDocumented&&yearDocumented))&&!oemConflict)stars=4;
  if(!oemConflict&&offer.composant_seul!==true&&/\b(?:circuit|durite|tuyau|conduite|kit|assembly|fuel line|fuel supply)\b/i.test(String(offer.intitule_piece||''))
    &&(engineDocumented||yearDocumented)&&stars===3)stars=4;
+ // A bounded exact reference on an individually identified French product,
+ // with its vehicle and no published contradiction, is strong documentary
+ // evidence even when its seller does not repeat the engine. Never 5 stars
+ // for this reason alone, and never an inventory/fitment certification.
+ if(stars===3&&criteria.zone==='france'&&offer.fiche_fr_identifiee===true&&offer.oem_exact_annonce?.reference===requested
+   &&!!requested&&!oemConflict&&!reasons.some(x=>/contradictoire|différente/.test(x))&&offer.composant_seul!==true)stars=4;
  if(oemConflict||offer.composant_seul===true)stars=3;
  if(offer.stock_confirme!==true)reasons.push('Stock à confirmer auprès du vendeur');
  return {etoiles:stars,raison:stars===5?'Référence et configuration documentées':stars===4?'Correspondance forte selon les documents':'Correspondance proche, contrôle nécessaire',classe:stars>=4?'pertinente':'proche',points_a_verifier:reasons.slice(0,6),compatibilite_certifiee:false};

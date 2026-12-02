@@ -48,7 +48,8 @@ test('appel ciblé, dédoublonnage, mode France et repli',async t=>{
  assert.doesNotMatch(motuvo.titre,/Motuvo/i);
  calls.length=0;
  const fr=await searchTavily({...criteria,zone:'france',formule_voulue:'990'});
- assert.equal(calls.every(c=>c.country==='france'&&!c.include_domains),true);
+ assert.equal(calls.every(c=>c.country==='france'&&!c.include_domains?.includes('motuvo.eu')),true);
+ assert.equal(calls.filter(c=>c.include_domains?.includes('opisto.fr')).length,1);
  assert.equal(fr.pistes.length,1);
  assert.equal(fr.pistes[0].source,'Tavily');
  targetedError=true;

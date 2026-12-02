@@ -11,6 +11,7 @@ import {scoreAutoResult} from './auto-ranking.mjs';
 import {isRecambiofacilDomain,recambiofacilCatalogue} from './auto-recambiofacil.mjs';
 import {isMotuvoDomain,matchesMotuvoRequest,motuvoListing,motuvoQuery,shouldSearchMotuvo} from './auto-motuvo.mjs';
 import {partIntent,partRelationship,listingPartDesignation,listingCountry} from './auto-part-terms.mjs';
+import {isFranceQuery,franceTargetedRequest,frenchResultSource,frenchSearchIndexOnly,frenchSupplierName,searchTerms,searchReference,frenchListingOppositeSide} from './auto-france-sources.mjs';
 export const config={maxDuration:60};
 const validUUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -39,63 +40,69 @@ const partOk=(query,title)=>{
 export async function searchTavily(criteria){
  if(!process.env.TAVILY_API_KEY)return {pistes:[],statut:'non_configure'};
  // Ne transmettre ni VIN ni nom/contact ni immatriculation aux moteurs publics.
- const french=criteria.formule_voulue==='990';
- const geo=french?'pièce automobile en vente France fournisseur français':'auto spare part for sale worldwide Europe USA';
+ const french=isFranceQuery(criteria);
+ const frFamily={automobile:'auto',moto:'moto',scooter:'scooter',quad:'quad SSV',agricole:'tracteur agricole',collection:'voiture ancienne'}[criteria.vehicleType]||'pièce détachée';
+ const geo=french?'pièce détachée '+frFamily+' en vente France':'auto spare part for sale worldwide Europe USA';
  const intent=partIntent(criteria.part);
- const vehicle=[criteria.brand,criteria.model,criteria.year,criteria.engine].filter(Boolean).join(' ');
+ const vehicle=[criteria.brand,criteria.model,criteria.year,criteria.engine].map(searchTerms).filter(Boolean).join(' ');
  // Plusieurs recherches avec des désignations alternatives, au lieu de répéter
  // textuellement la description client pour toutes les annonces.
- const technical=criteria.ref?'"'+criteria.ref.replace(/"/g,'')+'"':criteria.gearbox_ref?'"'+criteria.gearbox_ref.replace(/"/g,'')+'"':'';
+ const reference=searchReference(criteria);
+ const technical=reference?'"'+reference+'"':'';
  const queries=[];
- const add=(partTerm)=>{const q=[technical,vehicle,partTerm,geo].filter(Boolean).join(' ').slice(0,320);if(!queries.includes(q))queries.push(q)};
+ const add=(partTerm)=>{const q=[technical,vehicle,searchTerms(partTerm),geo].filter(Boolean).join(' ').slice(0,320);if(!queries.includes(q))queries.push(q)};
  if(intent.kind==='diesel-low-pressure'){
   add(intent.variants[0]+' '+intent.variants[1]);
   add(intent.variants[2]+' '+intent.variants[3]);
   add(intent.variants[4]+' '+intent.variants[5]);
  }else{
   add(criteria.part);
-  const simplified=normalize(criteria.part).replace(/\b(?:complet|complete|ensemble|kit|avec|pour|origine|basse|haute)\b/g,' ').replace(/\s+/g,' ').trim();
-  if(simplified&&simplified!==normalize(criteria.part))add(simplified);
+  const simplified=normalize(searchTerms(criteria.part)).replace(/\b(?:complet|complete|ensemble|kit|avec|pour|origine|basse|haute)\b/g,' ').replace(/\s+/g,' ').trim();
+  if(simplified&&simplified!==normalize(searchTerms(criteria.part)))add(simplified);
  }
  const motuvo=shouldSearchMotuvo(criteria);
- const requests=queries.slice(0,3).map(query=>({query,targeted:false}));
- if(motuvo)requests.push({query:motuvoQuery(criteria),targeted:true});
- const searches=await Promise.allSettled(requests.map(async ({query,targeted})=>{
+ const requests=queries.slice(0,3).map(query=>({query,kind:'generic'}));
+ const targetedFrance=franceTargetedRequest(criteria);
+ if(targetedFrance)requests.push(targetedFrance); // At most one extra search, in parallel.
+ if(motuvo)requests.push({query:motuvoQuery(criteria),kind:'motuvo',domains:['motuvo.eu']});
+ const searches=await Promise.allSettled(requests.map(async ({query,kind,domains})=>{
   const response=await fetch('https://api.tavily.com/search',{method:'POST',
    headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',
     ...(french?{country:'france'}:{}),
-    ...(targeted?{include_domains:['motuvo.eu']}:{}),max_results:targeted?8:15,include_answer:false,
+    ...(domains?{include_domains:domains}:{}),max_results:kind==='motuvo'?8:kind==='france'?18:15,include_answer:false,
     include_raw_content:false,include_images:false}),
-   signal:AbortSignal.timeout(targeted?10000:17500)});
+   signal:AbortSignal.timeout(kind==='generic'?17500:10500)});
   if(!response.ok)throw Error('Recherche Tavily '+response.status);
   const data=await parse(response);
   if(!Array.isArray(data?.results))throw Error('Réponse Tavily invalide');
-  return {results:data.results,targeted};
+  return {results:data.results,kind,domains};
  }));
  const successful=searches.filter(x=>x.status==='fulfilled');
  if(!successful.length)throw Error('Les recherches de pièces sont momentanément indisponibles');
  const byLink=new Map(),make=normalize(criteria.brand),model=normalize(criteria.model);
  // Process dedicated results first so a generic result cannot mask their provenance.
- for(const batch of successful.sort((a,b)=>Number(b.value.targeted)-Number(a.value.targeted))){
+ for(const batch of successful.sort((a,b)=>Number(b.value.kind!=='generic')-Number(a.value.kind!=='generic'))){
   for(const entry of batch.value.results){
    let x=entry;
    let u=secureURL(x.url);if(!u||isRecambiofacilDomain(u))continue;
    const isMotuvo=isMotuvoDomain(u);
-   if(batch.value.targeted&&!isMotuvo)continue;
+   if(batch.value.kind==='motuvo'&&!isMotuvo)continue;
+   if(batch.value.kind==='france'&&!batch.value.domains.includes(u.hostname.toLowerCase().replace(/^www\./,'')))continue;
    if(isMotuvo){
     if(!motuvo)continue;
     u=motuvoListing(u);
     if(!u||!matchesMotuvoRequest(criteria,x.title,x.content,u))continue;
     x={...x,title:String(x.title||'').replace(/\s*[|–—-]?\s*\bMotuvo(?:\.eu)?\b\s*$/i,'').trim()};
    }
+   const observedCountry=listingCountry(u.href,x.title,x.content);
+   let fromFrance=null;
    if(french){
     const host=u.hostname.toLowerCase(),path=u.pathname.toLowerCase();
     if(/\.(?:de|it|es|be|nl|uk|co\.uk|us|ca|ch|at|pl|pt|cz|jp|cn|au)$/.test(host))continue;
     if(/\/(?:de-de|en-us|en-gb|it-it|es-es|nl-nl)\//.test(path))continue;
-    const source=String(x.content||'');
-    const frenchSource=host.endsWith('.fr')||/\b(?:vendeur français|vendeur en france|entreprise française|implanté en france|établi en france|basé en france)\b/i.test(source);
-    if(!frenchSource)continue;
+    fromFrance=frenchResultSource(u,x.title,x.content,observedCountry);
+    if(!fromFrance||frenchListingOppositeSide(criteria.part,x.title))continue;
    }
    const title=normalize(x.title),snippet=normalize(x.content),combined=title+' '+snippet;
    const brandMatch=make.split(' ').filter(z=>z.length>=3).every(z=>combined.includes(z));
@@ -112,18 +119,21 @@ export async function searchTavily(criteria){
    const evaluated=evaluateAutoOffer(criteria,{titre:x.title,extrait:x.content,url:u.href});
    if(!evaluated.plausible)continue;
    const preuves=collectAutoEvidence({titre:x.title,extrait:x.content},criteria);
-   const country=isMotuvo?{pays:'Lituanie',origine:'Fournisseur basé en Lituanie, lieu de la pièce à confirmer'}:listingCountry(u.href,x.title,x.content);
+   const country=isMotuvo?{pays:'Lituanie',origine:'Fournisseur basé en Lituanie, lieu de la pièce à confirmer'}:(fromFrance||observedCountry);
    byLink.set(key,{titre:text(x.title,180),intitule_piece:listingPartDesignation(x.title,criteria),
     pays_annonce:country.pays,pays_source:country.origine,composant_seul:relationship.componentOnly,
     equivalence_documentaire:relationship.reason,url:u.href,extrait:text(x.content,350),
     domaine:u.hostname.replace(/^www\./,''),annee_coherente:yearMatch,correspondance:'a_verifier',
     variantes_a_confirmer:evaluated.variante||preuves.erreurs.length>0,risques:[...evaluated.raisons,...preuves.erreurs],
     preuves,prix_eur:preuves.prix_annonce_eur,prix_statut:preuves.prix_statut,
-    stock_declare:preuves.disponibilite,stock_confirme:false,oem_verifie:false,source:isMotuvo?'Motuvo':'Tavily'});
+    stock_declare:preuves.disponibilite,stock_confirme:false,oem_verifie:false,source:isMotuvo?'Motuvo':fromFrance?.source?'Tavily / '+fromFrance.source:'Tavily',
+    ...(fromFrance?{fiche_fr_identifiee:fromFrance.fiche}:{} )});
   }
  }
- if(!byLink.size&&!successful.some(batch=>!batch.value.targeted))throw Error('Les recherches de pièces sont momentanément indisponibles');
- return {pistes:[...byLink.values()],statut:'ok',requêtes:requests.length};
+ if(!byLink.size&&!successful.some(batch=>batch.value.kind==='generic'))throw Error('Les recherches de pièces sont momentanément indisponibles');
+ return {pistes:[...byLink.values()],statut:'ok',requêtes:requests.length,
+  recherche_france_ciblée:!!targetedFrance,
+  fournisseurs_fr_interroges:targetedFrance?.domains.length||0};
 }
 // Optional separate OEM documentary search, only when the buyer supplied no
 // reference and neither the listing nor extracted source pages mentions any.
@@ -136,7 +146,7 @@ async function searchOemDocumentation(criteria,offers){
  ]);
  if(sources.length)return {statut:'references_deja_citees',references:[],recherches:0};
  const q=['référence OEM constructeur catalogue pièce',criteria.brand,criteria.model,
-  criteria.year,criteria.engine,criteria.part,'reference origine numéro pièce'].filter(Boolean).join(' ').slice(0,320);
+  criteria.year,criteria.engine,criteria.part,'reference origine numéro pièce'].map(searchTerms).filter(Boolean).join(' ').slice(0,320);
  try{
   const response=await fetch('https://api.tavily.com/search',{
    method:'POST',headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
@@ -149,7 +159,7 @@ async function searchOemDocumentation(criteria,offers){
   const refs=new Map();
   for(const entry of result.results){
    const url=secureURL(entry.url);
-   if(!url)continue;
+   if(!url||isFranceQuery(criteria)&&frenchSearchIndexOnly(url)&&!frenchSupplierName(url))continue;
    const page=normalize(String(entry.title||'')+' '+String(entry.content||''));
    const vehicleOk=[criteria.brand,criteria.model].every(v=>normalize(v).split(' ').filter(x=>x.length>=2).every(w=>page.includes(w)));
    const partWords=normalize(criteria.part).split(' ').filter(w=>w.length>=4);
@@ -172,7 +182,8 @@ async function searchOemDocumentation(criteria,offers){
 // Direct page text is stronger evidence than a search snippet, but not a live
 // inventory confirmation or a manufacturer-approved fitment decision.
 async function enrichSupplierEvidence(offers,criteria){
- const targets=offers.filter(o=>o.annee_coherente&&o.preuves?.disponibilite!=='annonce_indisponible').slice(0,3);
+ const targets=offers.filter(o=>o.annee_coherente&&o.preuves?.disponibilite!=='annonce_indisponible'
+  &&!frenchSearchIndexOnly(secureURL(o.url))).slice(0,3);
  if(!targets.length||!process.env.TAVILY_API_KEY)return {pistes:offers,extractions:0,statut:'aucune_offre'};
  try{
   const response=await fetch('https://api.tavily.com/extract',{
@@ -263,8 +274,11 @@ export async function computeAutoReport(criteria){
  const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1||new Set(oemDocument.references.map(x=>x.reference)).size>1;
  const matches=relevant.length;
  const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
-  appels_api:{tavily_recherche:result.requêtes,tavily_extraction:pageReview.statut==='aucune_offre'?0:1,tavily_oem:oemDocument.recherches||0},
+  appels_api:{tavily_recherche:result.requêtes,tavily_extraction:pageReview.statut==='aucune_offre'?0:1,tavily_oem:oemDocument.recherches||0,
+   tavily_france_ciblee:result.recherche_france_ciblée?1:0},
+  // Ce marqueur active le garde-fou SQL OEM à l'aperçu et au paiement.
   moteur_revision:'auto2-oem-exact-v1',
+  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1'}:{}),
   variantes_a_confirmer:hasVariantRisk,
   prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
   offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
@@ -824,6 +838,7 @@ export default async function handler(req,res){
  criteria.moteur_version=shouldSearchMotuvo(criteria)?'motuvo-20261202':'alias-piece-pays-20261202';
  if(recambiofacilCatalogue(criteria))criteria.moteur_version+='-catalogue-externe-v1';
  criteria.moteur_version+='-reference-exacte-v1';
+ if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-v1';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;

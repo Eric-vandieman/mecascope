@@ -54,7 +54,8 @@ export function collectAutoEvidence(offer,criteria){
  const prices=[...new Set(priceCandidates.map(p=>p.price))];
  const price=prices.length===1?prices[0]:null;
  const priceEvidence=price!==null?priceCandidates.find(p=>p.price===price):null;
- const negative=stockNo.test(text),positive=!negative&&stockYes.test(text);
+ const stockText=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const negative=stockNo.test(stockText),positive=!negative&&stockYes.test(stockText);
  const refs=candidatesFromText(text,'annonce');
  const target=norm(criteria?.ref);
  const matchRef=!!target&&refs.some(r=>norm(r.reference)===target);
