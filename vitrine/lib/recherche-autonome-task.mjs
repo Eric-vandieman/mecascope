@@ -248,8 +248,9 @@ export default async function handler(req,res){
   if(!c.brand||c.brand.length<2)return 'Renseignez la marque du véhicule (au moins 2 caractères).';
   if(!c.model)return 'Renseignez le modèle du véhicule.';
   if(!c.part||c.part.length<3)return 'Décrivez la pièce recherchée (au moins 3 caractères).';
-  if(c.year&&(!/^(19|20)\d{2}$/.test(c.year)||Number(c.year)>currentYear))
-   return 'Année incorrecte : indiquez une année entre 1900 et '+currentYear+', ou laissez ce champ vide.';
+  const minimumYear=c.vehicleType==='collection'?1886:1900;
+  if(c.year&&(!/^\d{4}$/.test(c.year)||Number(c.year)<minimumYear||Number(c.year)>currentYear))
+   return 'Année incorrecte : indiquez une année entre '+minimumYear+' et '+currentYear+', ou laissez ce champ vide.';
   if(c.vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(c.vin.toUpperCase()))
    return 'Le VIN doit comporter exactement 17 caractères valides (sans I, O ni Q).';
   if(zoneRequired&&!['france','europe','monde'].includes(c.zone))
