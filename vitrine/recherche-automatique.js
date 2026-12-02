@@ -108,11 +108,11 @@
     if(consentField)consentField.checked=h.marketingConsent===true||h.marketingConsent==='oui';
     const note=document.createElement('p');
     note.className='meca-auto-warning';
-    note.textContent='Vos informations véhicule et pièce saisies sur l’accueil ont été reprises. Vérifiez-les puis lancez la recherche. Un compte particulier connecté est nécessaire. Vos coordonnées serviront au suivi et seront enregistrées dans la fiche contact lors du lancement, sans création de compte.'
+    note.textContent='Vos informations véhicule et pièce saisies sur l’accueil ont été reprises. Vérifiez-les puis lancez la recherche. Une session visiteur sécurisée suffit. Vos coordonnées serviront au suivi et seront enregistrées dans la fiche contact lors du lancement, sans création de compte.'
       +(h.photoCount>0?' Les photos sélectionnées sur l’accueil ne sont pas analysées par le moteur automatique.':'');
     form.insertBefore(note,form.querySelector('.meca-auto-fields'));
    }
-   // Conserver les critères dans cet onglet si une connexion est encore nécessaire.
+   // Conserver les critères dans cet onglet pendant la session visiteur.
    // Ils seront effacés seulement après l'enregistrement de la recherche.
   }
  }catch{ /* Une recherche manuelle doit rester accessible si le stockage est bloqué. */ }
@@ -417,7 +417,7 @@
    const data=await request({action:'history'});
    const previous=Array.isArray(data.recherches)?data.recherches:[];
    historyList.replaceChildren();
-   if(!previous.length){historyList.textContent='Aucune recherche enregistrée pour ce compte.';return}
+   if(!previous.length){historyList.textContent='Aucune recherche enregistrée dans cette session.';return}
    for(const item of previous){
     const row=document.createElement('article');
     row.style.cssText='margin-top:9px;padding:12px;border-radius:9px;border:1px solid #53667c;background:#233446;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap';
