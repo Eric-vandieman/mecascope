@@ -738,6 +738,56 @@ window.mecaAdminLive=async function(main,path){
      if(!estimate){estimateText.textContent='Cliquez sur Lancer la recherche multisources.';return}
      const dossier=dossiers.find(x=>x.id===select.value)||{};
      const details=dossier.details||{};
+     // References observed in seller titles are suggestions, never verified OEM fitment.
+     const ident=estimate.identification_automatique;
+     if(!details.ref&&!details.vin&&!details.VIN){
+       const identification=document.createElement('section');
+       identification.style.cssText='padding:14px 16px;margin:12px 0;border-radius:12px;border:1px solid #6f8db4;background:#192a3f;line-height:1.55';
+       const heading=document.createElement('h4');heading.textContent='Identification automatique — OEM et codes moteur possibles';
+       heading.style.cssText='font-size:16px;margin:0 0 7px;color:#e5f2ff';
+       identification.append(heading);
+       const candidates=Array.isArray(ident?.candidats)?ident.candidats:[];
+       const notice=document.createElement('p');notice.style.cssText='margin:5px 0 12px;color:#d9e8f7;font-size:13px';
+       notice.textContent=candidates.length>1
+         ?'⚠️ '+candidates.length+' références ou codes potentiels repérés : plusieurs variantes à faire confirmer au client. Aucune compatibilité n’est certifiée.'
+         :candidates.length===1
+         ?'1 référence ou code potentiel repéré : vérifier la motorisation et la référence exacte auprès du client.'
+         :'Aucune référence constructeur fiable à déduire des annonces enregistrées. Demander VIN ou motorisation précise au client.';
+       identification.append(notice);
+       if(candidates.length){
+         const list=document.createElement('div');list.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px;margin:8px 0 12px';
+         for(const candidate of candidates){
+           const entry=document.createElement('div');entry.style.cssText='padding:10px;border:1px solid #55718b;border-radius:9px;background:#23374c;min-width:0';
+           const ref=document.createElement('strong');ref.textContent=candidate.reference;ref.style.cssText='display:block;color:#a6e3ff;font-size:16px;word-break:break-word';
+           const meta=document.createElement('div');meta.textContent=(candidate.type||'Référence possible')+' · '+(candidate.nb_sources||0)+' annonce(s)';meta.style.cssText='font-size:12px;margin:4px 0 7px;color:#e2ebf5';
+           entry.append(ref,meta);
+           for(const proof of (candidate.sources||[]).slice(0,3)){
+             try{
+               const u=new URL(proof.url);if(!['http:','https:'].includes(u.protocol))continue;
+               const link=document.createElement('a');link.textContent=(proof.titre||u.hostname).slice(0,85);
+               link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';
+               link.style.cssText='display:block;font-size:12px;color:#bddcff;margin-top:4px;overflow-wrap:anywhere';
+               entry.append(link);
+             }catch{}
+           }
+           list.append(entry);
+         }
+         identification.append(list);
+       }
+       if(ident?.question_client){
+         const copy=document.createElement('button');copy.type='button';copy.className='btn dark';copy.textContent='Copier la question à envoyer au client';
+         copy.style.cssText='white-space:normal;max-width:100%;margin-top:5px';
+         copy.onclick=async()=>{
+           try{await navigator.clipboard.writeText(ident.question_client);copy.textContent='Question copiée ✓';setTimeout(()=>{copy.textContent='Copier la question à envoyer au client'},1800)}
+           catch{const box=document.createElement('textarea');box.value=ident.question_client;box.readOnly=true;box.rows=5;box.style.cssText='width:100%;margin-top:8px';identification.append(box);box.select();}
+         };
+         identification.append(copy);
+       }
+       const caveat=document.createElement('p');caveat.textContent='Un VIN est propre à chaque véhicule : impossible de le reconstituer à partir de la marque, du modèle et de l’année. Les numéros extraits d’annonces ne sont pas automatiquement des OEM vérifiés.';
+       caveat.style.cssText='font-size:12px;color:#c5d5e6;margin:11px 0 0';
+       identification.append(caveat);
+       estimateSources.append(identification);
+     }
      const normalize=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
      const wanted=normalize(details.part);
      const brand=normalize(details.brand),model=normalize(details.model);
