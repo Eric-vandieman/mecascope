@@ -133,6 +133,31 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <button type="button" class="meca-auto-button" id="meca-auto-unlock-check" style="margin-top:8px;background:#a5c4db">Vérifier mes résultats débloqués</button>
 <div id="meca-auto-unlocked" aria-live="polite" class="meca-auto-small"></div>
 </div>
+<section id="meca-auto-claims" hidden style="margin-top:20px;padding:18px;border:1px solid #d5ab73;border-radius:13px;background:#1f3042">
+<h3 style="margin:0 0 8px">Un problème avec les résultats de votre recherche payée ?</h3>
+<p class="meca-auto-small">Vous pouvez demander un examen humain. Votre demande sera étudiée personnellement, sans remboursement ou crédit automatique.</p>
+<div id="meca-auto-claims-status" class="meca-auto-small" aria-live="polite"></div>
+<form id="meca-auto-claims-form" style="display:grid;gap:12px">
+<label style="display:grid;gap:5px">Nature de la demande
+<select id="meca-auto-claim-type" required style="padding:11px;background:#101823;color:white;border:1px solid #8296ab;border-radius:8px">
+<option value="remboursement_commercial">Demander un remboursement commercial — résultats inutilisables</option>
+<option value="credit_humain">Demander à déduire mon achat d'une recherche humaine</option>
+<option value="droit_consommateur">Exercer un droit légal / rétractation / réclamation</option>
+</select></label>
+<p id="meca-auto-claim-conditions" class="meca-auto-small" style="color:#ffdcac">Garantie commerciale : votre recherche initiale doit comprendre un VIN ou une référence OEM ainsi qu'une description technique précise d'au moins 80 caractères. Les autres droits du consommateur restent accessibles sans ces conditions.</p>
+<label style="display:grid;gap:5px">Pourquoi les résultats ne correspondent-ils pas à votre pièce ? *
+<textarea id="meca-auto-claim-reason" required minlength="35" maxlength="3000" rows="4" placeholder="Indiquez les annonces consultées, les différences de référence, de dimensions, de motorisation et les vérifications déjà faites..." style="padding:11px;background:#101823;color:white;border:1px solid #8296ab;border-radius:8px"></textarea></label>
+<label style="display:grid;gap:5px">Informations techniques complémentaires
+<textarea id="meca-auto-claim-details" maxlength="3000" rows="3" placeholder="Dimensions, numéros, année, variante exacte, raisons de la non-conformité..." style="padding:11px;background:#101823;color:white;border:1px solid #8296ab;border-radius:8px"></textarea></label>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+<label style="display:grid;gap:5px">Référence OEM complémentaire<input id="meca-auto-claim-oem" maxlength="75" placeholder="Si disponible" style="padding:11px;background:#101823;color:white;border:1px solid #8296ab;border-radius:8px"></label>
+<label style="display:grid;gap:5px">VIN complémentaire<input id="meca-auto-claim-vin" maxlength="17" placeholder="17 caractères" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" style="padding:11px;background:#101823;color:white;border:1px solid #8296ab;border-radius:8px"></label>
+</div>
+<p class="meca-auto-small" style="margin:0">Les informations complémentaires nous aident à examiner votre demande, mais ne modifient pas les informations de votre recherche initiale. Vous n'êtes jamais obligé de renoncer à un droit légal pour déposer une réclamation.</p>
+<button class="meca-auto-button" id="meca-auto-claim-send" type="submit">Envoyer ma demande pour vérification</button>
+<p id="meca-auto-claim-feedback" class="meca-auto-small" role="status" aria-live="polite"></p>
+</form>
+</section>
 <section class="meca-auto-human" id="meca-auto-human" hidden aria-labelledby="meca-auto-human-title">
 <h3 id="meca-auto-human-title">Poursuivre avec une recherche humaine</h3>
 <p>Votre recherche automatique n'a pas permis de confirmer une pièce disponible et compatible ? <strong>Choisissez librement votre niveau d'investigation.</strong></p>
@@ -187,5 +212,5 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 <footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
 </main>
-<script src="/recherche-automatique.js?v=20261202-ranked-v1" defer></script>
+<script src="/recherche-automatique.js?v=20261202-claims-v1" defer></script>
 </body></html>
