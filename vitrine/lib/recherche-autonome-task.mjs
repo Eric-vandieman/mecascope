@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {evaluateAutoOffer,autoPricingFromConfirmedPiecePrice,HUMAN_PRICE_PLANS} from './auto-eligibility.mjs';
 import {collectAutoEvidence,summarizeAutoEvidence} from './auto-evidence.mjs';
 import {scoreAutoResult} from './auto-ranking.mjs';
-export const config={maxDuration:45};
+export const config={maxDuration:60};
 const validUUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 const normalize=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -527,7 +527,7 @@ export default async function handler(req,res){
   const preview=await rpc('meca_auto_recherche_apercu',{p_id:reserved.id});
   return res.json({apercu:await publicPreview(preview),cache:true});
  }
- const adminHeaders={apikey:admin,'Content-Type':'application/json',Prefer:'return=minimal',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
+ const adminHeaders={apikey:admin,'Content-Type':'application/json',Prefer:'return=representation',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
  const save=async(statut,resultats)=>{
   const response=await fetch(base+'/rest/v1/rpc/meca_auto_recherche_finaliser',{
    method:'POST',headers:adminHeaders,
@@ -535,13 +535,20 @@ export default async function handler(req,res){
    signal:AbortSignal.timeout(9000)
   });
   const result=await parse(response);
-  if(!response.ok||result!==true)throw Error('Sauvegarde serveur de la recherche indisponible');
+  if(!response.ok||result!==true){
+   console.error('meca-auto-persistence',{httpStatus:response.status,rpcResult:result===true?'true':result===false?'false':result===null?'null':'unexpected',state:statut});
+   throw Error('Enregistrement de la recherche non confirmé (serveur '+response.status+'). Aucun paiement effectué.');
+  }
  };
  try{
   const result=await searchTavily(criteria);
   if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
-  const pageReview=await enrichSupplierEvidence(result.pistes,criteria);
-  const oemDocument=await searchOemDocumentation(criteria,result.pistes);
+  // Les vérifications sont indépendantes : leur parallélisation évite un timeout Vercel
+  // avant la sauvegarde de la recherche.
+  const [pageReview,oemDocument]=await Promise.all([
+   enrichSupplierEvidence(result.pistes,criteria),
+   searchOemDocumentation(criteria,result.pistes)
+  ]);
   for(const candidate of result.pistes){
    const rating=scoreAutoResult(criteria,candidate);
    candidate.pertinence_etoiles=rating.etoiles;
