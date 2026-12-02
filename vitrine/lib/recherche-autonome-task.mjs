@@ -321,6 +321,7 @@ export default async function handler(req,res){
   if(humanValidation)return reply(res,400,humanValidation);
   if(!['ciblee','expert'].includes(formule))return reply(res,400,'Choisissez Recherche humaine ciblée ou Investigation Expert.');
   if(criteres.contact.length<2)return reply(res,400,'Renseignez le nom du demandeur.');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(criteres.email))return reply(res,400,'Renseignez une adresse e-mail valide pour recevoir le suivi de votre recherche humaine.');
   if(input.acceptConditions!==true)return reply(res,400,'Veuillez accepter les conditions de la recherche humaine.');
   if(!['aucune','24h','48h'].includes(input.express||'aucune'))return reply(res,400,'Option Express non reconnue.');
   if(!/^\+?[0-9 ()-]{9,22}$/.test(tel)||digits.length<9||digits.length>15)
