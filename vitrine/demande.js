@@ -3,58 +3,94 @@
 const form=document.querySelector('#demande');
 if(!form)return;
 const directParams=new URLSearchParams(location.search);
-const humanDirect=directParams.get('humain')==='direct';
-const humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
+let humanDirect=directParams.get('humain')==='direct';
+let humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
 const phoneInput=form.querySelector('[name="phone"]');
 const submitButton=document.getElementById('meca-home-v2-submit');
 let sendingHuman=false;
-if(humanDirect){
- const submitLabel=submitButton?.querySelector('span');
- if(submitLabel)submitLabel.textContent='Faire ma demande humaine avec Mécascope';
- const summary=form.querySelector('.meca-home-send-note .meca-home-v2-note');
- if(summary)summary.textContent='Votre demande est envoyée directement à Mécascope pour une recherche humaine. Aucun moteur automatique et aucun paiement au dépôt du dossier.';
- const bottom=form.querySelector('.meca-home-bottom-note');
- if(bottom)bottom.textContent='Après validation, votre demande humaine est enregistrée auprès de Mécascope. Le traitement dépend de la formule choisie ; vous ne payez la prestation que si la pièce est trouvée conformément aux conditions annoncées.';
- const refund=form.querySelector('.meca-home-refund-warning');
- if(refund){
-  refund.innerHTML='<strong>Conditions de la recherche humaine</strong><p>Si la pièce recherchée n’est pas trouvée dans le délai imparti de votre formule, aucun paiement de la prestation de recherche humaine n’est dû. Tout montant déjà encaissé au titre de cette prestation est remboursé en cas de recherche infructueuse dans ce délai. Les droits légaux du consommateur restent applicables.</p>';
- }
- const equivalence=form.querySelector('.meca-compatible-details');
- if(equivalence)equivalence.hidden=true;
- const vinLabel=form.querySelector('[name="vin"]')?.closest('.field')?.querySelector('label');
- if(vinLabel)vinLabel.textContent='VIN du véhicule (facultatif)';
- const refundSection=document.querySelector('.meca-home-v2-refund');
- if(refundSection)refundSection.hidden=true;
-}
-if(humanDirect&&phoneInput){
- phoneInput.required=true;
- phoneInput.minLength=9;
- phoneInput.setAttribute('aria-required','true');
- phoneInput.setAttribute('title','Téléphone obligatoire pour toute recherche humaine');
- phoneInput.setAttribute('placeholder','Obligatoire · Ex. 06 12 34 56 78');
- const label=phoneInput.closest('.field')?.querySelector('label');
- if(label)label.textContent='Téléphone obligatoire pour la recherche humaine *';
- const digits=()=>String(phoneInput.value||'').replace(/\D/g,'');
- const validate=()=>{
-  const number=String(phoneInput.value||'').trim();
-  phoneInput.setCustomValidity(!/^[+0-9 ()-]{9,22}$/.test(number)||digits().length<9||digits().length>15
-   ?'Renseignez un numéro de téléphone valide pour la recherche humaine.':'');
- };
- phoneInput.addEventListener('input',validate);
- phoneInput.addEventListener('blur',validate);
- const title=document.querySelector('#demande legend, #demande .form-title, #demande h2');
- if(title)title.textContent='Demande de recherche humaine '+(humanFormula==='expert'?'Investigation Expert':'ciblée');
- const note=document.createElement('p');
- note.setAttribute('role','note');
- note.style.cssText='padding:12px 14px;border:1px solid #d5a064;border-radius:10px;color:#ffe0b9;background:#30251f;margin:10px 0';
- note.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
-  ' : utilisez le formulaire habituel. Seul le numéro de téléphone devient obligatoire. Aucune recherche automatique ne sera effectuée.';
- form.prepend(note);
-}
 const status=document.getElementById('meca-request-save-status');
+const humanChoice=document.getElementById('meca-home-human-choice');
+const humanPrices=document.getElementById('meca-home-human-prices');
+const formSummary=form.querySelector('.meca-home-send-note .meca-home-v2-note');
+const formBottom=form.querySelector('.meca-home-bottom-note');
+const refund=form.querySelector('.meca-home-refund-warning');
+const equivalence=form.querySelector('.meca-compatible-details');
+const vinLabel=form.querySelector('[name="vin"]')?.closest('.field')?.querySelector('label');
+const submitLabel=submitButton?.querySelector('span');
+const homeTitle=document.querySelector('#demande legend, #demande .form-title, #demande h2');
+const originalDisplay={
+ summary:formSummary?.textContent||'',bottom:formBottom?.textContent||'',
+ refund:refund?.innerHTML||'',vin:vinLabel?.textContent||'',title:homeTitle?.textContent||''
+};
+const humanNote=document.createElement('p');
+humanNote.setAttribute('role','note');
+humanNote.style.cssText='padding:12px 14px;border:1px solid #d5a064;border-radius:10px;color:#ffe0b9;background:#30251f;margin:10px 0';
+humanNote.hidden=true;form.prepend(humanNote);
+function phoneValid(){
+ const n=String(phoneInput?.value||'').trim();
+ const digits=n.replace(/\D/g,'');
+ return /^[+0-9 ()-]{9,22}$/.test(n)&&digits.length>=9&&digits.length<=15;
+}
+function setStatus(text,ok=false){if(status){status.textContent=text;status.dataset.ok=ok?'true':'false'}}
+function syncMode(){
+ if(humanPrices)humanPrices.hidden=!humanDirect;
+ if(humanChoice){
+  humanChoice.dataset.selected=humanDirect?'true':'false';
+  const label=humanChoice.querySelector('span');
+  if(label)label.textContent=humanDirect?'Confirmer ma demande humaine avec Mécascope':'Demander une recherche humaine avec Mécascope';
+ }
+ if(submitLabel)submitLabel.textContent='Faire ma recherche rapide web avec Mécascope 2.0';
+ if(formSummary)formSummary.textContent=humanDirect
+  ?'Choisissez une prestation humaine ci-dessous. Le dossier sera transmis directement à Mécascope sans lancer de recherche web automatique.'
+  :originalDisplay.summary;
+ if(formBottom)formBottom.textContent=humanDirect
+  ?'La prestation humaine est due uniquement si la pièce est trouvée selon la formule choisie ; en cas de recherche infructueuse dans le délai imparti, aucun montant de cette prestation n’est dû.'
+  :originalDisplay.bottom;
+ if(refund)refund.innerHTML=humanDirect
+  ?'<strong>Conditions de la recherche humaine</strong><p>Si la pièce recherchée n’est pas trouvée dans le délai imparti de votre formule, aucun paiement de la prestation de recherche humaine n’est dû. Tout montant déjà encaissé au titre de cette prestation est remboursé en cas de recherche infructueuse dans ce délai. Les droits légaux du consommateur restent applicables.</p>'
+  :originalDisplay.refund;
+ if(equivalence)equivalence.hidden=humanDirect;
+ if(vinLabel)vinLabel.textContent=humanDirect?'VIN du véhicule (facultatif)':originalDisplay.vin;
+ if(homeTitle)homeTitle.textContent=humanDirect?'Demande de recherche humaine '+(humanFormula==='expert'?'Investigation Expert':'ciblée'):originalDisplay.title;
+ humanNote.hidden=!humanDirect;
+ humanNote.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
+  ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. Aucune recherche automatique ni aucun paiement au dépôt du dossier.';
+ if(phoneInput){
+  phoneInput.required=humanDirect;phoneInput.minLength=humanDirect?9:0;
+  phoneInput.setAttribute('aria-required',humanDirect?'true':'false');
+  phoneInput.setAttribute('placeholder',humanDirect?'Obligatoire · Ex. 06 12 34 56 78':'Facultatif · Ex. 06 12 34 56 78');
+  phoneInput.setCustomValidity('');
+  const label=phoneInput.closest('.field')?.querySelector('label');
+  if(label)label.textContent=humanDirect?'Téléphone obligatoire pour la recherche humaine *':'Téléphone (facultatif pour la recherche automatique)';
+ }
+}
+humanChoice?.addEventListener('click',()=>{
+ if(!humanDirect){
+  humanDirect=true;
+  humanFormula=form.querySelector('input[name="homeHumanPlan"]:checked')?.value==='expert'?'expert':'ciblee';
+  syncMode();
+  setStatus('Choisissez votre formule, puis renseignez votre téléphone avant de confirmer votre demande humaine.');
+  phoneInput?.scrollIntoView({behavior:'smooth',block:'center'});
+  phoneInput?.focus({preventScroll:true});
+  return;
+ }
+ humanFormula=form.querySelector('input[name="homeHumanPlan"]:checked')?.value==='expert'?'expert':'ciblee';
+ syncMode();
+ form.requestSubmit(submitButton);
+});
+form.querySelectorAll('input[name="homeHumanPlan"]').forEach(radio=>{
+ radio.addEventListener('change',()=>{humanFormula=radio.value;syncMode()});
+ if(humanDirect)radio.checked=radio.value===humanFormula;
+});
+submitButton?.addEventListener('click',()=>{
+ if(humanDirect){humanDirect=false;syncMode();}
+});
+phoneInput?.addEventListener('input',()=>{
+ if(humanDirect)phoneInput.setCustomValidity(phoneValid()?'':'Renseignez un numéro de téléphone valide pour la recherche humaine.');
+});
+syncMode();
 const files=document.getElementById('meca-file-upload'),count=document.getElementById('meca-photo-count'),preview=document.getElementById('meca-photo-preview');
 const allowed=new Set(['image/jpeg','image/png','image/webp']);
-function setStatus(text,ok=false){if(status){status.textContent=text;status.dataset.ok=ok?'true':'false'}}
 function checkFiles(){
  const selected=[...(files?.files||[])];
  const total=selected.reduce((sum,f)=>sum+f.size,0);
@@ -114,10 +150,7 @@ function readPhoto(file){return new Promise((resolve,reject)=>{
 form.addEventListener('submit',async event=>{
  event.preventDefault();
  updateIdentification();
- if(humanDirect&&phoneInput){
-  const v=String(phoneInput.value||'').trim(),n=v.replace(/\D/g,'');
-  phoneInput.setCustomValidity(/^[+0-9 ()-]{9,22}$/.test(v)&&n.length>=9&&n.length<=15?'':'Téléphone obligatoire et valide pour une recherche humaine.');
- }
+ if(humanDirect&&phoneInput)phoneInput.setCustomValidity(phoneValid()?'':'Téléphone obligatoire et valide pour une recherche humaine.');
  if(!form.reportValidity()||!checkFiles()){form.reportValidity();return;}
  const data=new FormData(form);
  const brandSelect=form.querySelector('select[name="brand"]');
