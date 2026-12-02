@@ -307,7 +307,7 @@
     if(consentField)consentField.checked=h.marketingConsent===true||h.marketingConsent==='oui';
     const note=document.createElement('p');
     note.className='meca-auto-warning';
-    note.textContent='Vos informations véhicule et pièce saisies sur l’accueil ont été reprises. Vérifiez-les puis lancez la recherche. Une session visiteur sécurisée suffit. Vos coordonnées serviront au suivi et seront enregistrées dans la fiche contact lors du lancement, sans création de compte.'
+    note.textContent=directHumanMode?'Votre formulaire de recherche de pièce a été repris sans nouvelle saisie. Vous accédez directement à la demande humaine ; un compte particulier est nécessaire pour confirmer le dossier.':'Vos informations véhicule et pièce saisies sur l’accueil ont été reprises. Vérifiez-les puis lancez la recherche. Une session visiteur sécurisée suffit. Vos coordonnées serviront au suivi et seront enregistrées dans la fiche contact lors du lancement, sans création de compte.'
       +(h.photoCount>0?' Les photos sélectionnées sur l’accueil ne sont pas analysées par le moteur automatique.':'');
     form.insertBefore(note,form.querySelector('.meca-auto-fields'));
    }
@@ -985,6 +985,19 @@ if(params.get('paiement')==='retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||
  })().catch(e=>message(e.message));
 }
 if(directHumanMode){
+  // Les critères ont déjà été remplis et validés sur le formulaire habituel d'accueil.
+  // Montrer directement le récapitulatif et les options humaines, sans seconde saisie.
+  const chosen=document.getElementById('meca-auto-human-'+directHumanFormula);
+  if(chosen){chosen.checked=true;chosen.dispatchEvent(new Event('change',{bubbles:true}));}
+  if(directParams.get('origine')==='accueil'){
+   showDashboard();
+   if(humanDirect)humanDirect.click();
+   const planGrid=dashboard?.querySelector('.meca-auto-plan-grid');
+   if(planGrid)planGrid.hidden=true;
+   const automaticButtons=dashboard?.querySelectorAll('[data-meca-plan]');
+   automaticButtons?.forEach(b=>b.hidden=true);
+   if(planStatus)planStatus.textContent='Votre demande humaine est prête : vérifiez la formule et les options, puis confirmez. Aucune recherche automatique n’est nécessaire.';
+  }
   const hero=document.querySelector('.meca-auto-hero');
   if(hero){
    const notice=document.createElement('p');notice.className='meca-auto-small';
