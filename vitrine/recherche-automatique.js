@@ -82,10 +82,10 @@
   rankList.replaceChildren();
   if(!limit)return;
   rankTitle.textContent=selectable?'Votre sélection : jusqu’à 3 annonces ★★★★ et ★★★★★':
-    'Vos résultats : jusqu’à 10 annonces notées 3 à 5 étoiles';
+    'Vos 10 résultats : annonces notées de 3 à 5 étoiles';
   rankExplainer.textContent=selectable
    ?'Choisissez les annonces qui vous intéressent : 1, 2 ou 3 liens maximum, uniquement à 4 ou 5 étoiles. Les liens seront révélés après le paiement sécurisé.'
-   :'Jusqu’à 10 résultats proches ou pertinents classés de 3 à 5 étoiles, selon les offres disponibles et contrôlées. Les liens seront accessibles après paiement.';
+   :'Dix résultats classés de 3 à 5 étoiles, avec identification des correspondances proches. Le paiement ne sera proposé que lorsque les 10 résultats auront été contrôlés.';
   if(!offers.length){
    const empty=document.createElement('p');empty.className='meca-auto-small';
    empty.textContent='Aucune annonce contrôlée n’est actuellement disponible pour cette formule. Aucun paiement ne vous sera demandé.';
