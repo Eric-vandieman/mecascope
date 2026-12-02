@@ -93,7 +93,7 @@ async function ensureGuestToken(req,res,allowCreate){
  const call=await fetch(base+'/auth/v1/signup',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(12000)}).catch(()=>null);
  const created=call?await call.json().catch(()=>({})):{};
  if(!call?.ok||!created.access_token||!created.refresh_token||!created.user?.is_anonymous)
-  throw Object.assign(Error('Le mode recherche sans compte n’est pas encore activé sur Supabase. Vérifiez le paramètre Anonymous sign-ins dans Authentication > Providers.'),{status:503});
+  throw Object.assign(Error('La recherche sans inscription est momentanément indisponible. Aucun paiement n’a été effectué.'),{status:503});
  res.setHeader('Set-Cookie',[cookie(created.access_token,Math.max(300,Number(created.expires_in||3600))),guestRefreshCookie(created.refresh_token,60*60*24*30)]);
  return {user:created.user,token:created.access_token};
 }
