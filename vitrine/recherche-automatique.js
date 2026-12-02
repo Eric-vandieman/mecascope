@@ -67,6 +67,18 @@
  brandInput.addEventListener('change',()=>{modelInput.value='';loadModels().catch(()=>{})});
  brandInput.addEventListener('blur',()=>loadModels().catch(()=>{}));
  loadBrands().catch(()=>{});
+ // Lien de simulation du dossier Battik : seulement les critères techniques non personnels.
+ // La recherche n'est lancée que par un clic explicite sur le bouton.
+ const queryParams=new URLSearchParams(location.search);
+ if(queryParams.get('preremplir')==='battik-20261201'){
+  const battik={
+   vehicleType:'automobile',brand:'Alfa Romeo',model:'Giulietta',year:'2011',
+   part:'Moteur',engine:'',ref:'',gearbox_ref:'',vin:'',fuel:'',
+   searchZone:'france',acceptCompatible:'non',notes:'',trim:'',gearbox:'',
+   colourCode:'',photoCount:0
+  };
+  try{sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify({createdAt:Date.now(),fields:battik}));}catch{}
+ }
  // Prefill from the homepage without sending contact data through the URL.
  // The client reviews and confirms the criteria before the real search begins.
  try{
