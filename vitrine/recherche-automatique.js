@@ -21,11 +21,7 @@
  function updateDescriptionRequirement(){
   const hasIdentifier=identifiants.some(x=>String(x?.value||'').trim());
   identifiants.forEach(x=>x?.closest('label')?.classList.toggle('meca-id-optional',hasIdentifier));
-  if(description){
-   description.required=!hasIdentifier;
-   description.minLength=hasIdentifier?0:80;
-   description.setCustomValidity(!hasIdentifier&&description.value.trim().length<80?'Renseignez au moins 80 caractères de description si aucun VIN, OEM ou numéro de boîte n’est fourni.':'');
-  }
+  if(description){description.required=false;description.minLength=0;description.setCustomValidity('');}
  }
  identifiants.forEach(x=>x?.addEventListener('input',updateDescriptionRequirement));
  description?.addEventListener('input',updateDescriptionRequirement);
@@ -83,7 +79,7 @@
     const values={
      vehicleType:h.vehicleType||'automobile',brand:h.brand||'',model:h.model||'',
      year:h.year||'',engine:h.engine||'',part:h.part||'',ref:h.ref||'',gearbox_ref:h.gearbox_ref||'',
-     vin:h.vin||'',fuel:h.fuel||'',zone:h.searchZone||'france',
+     vin:h.vin||'',fuel:h.fuel||'',zone:h.searchZone||'france',acceptCompatible:h.acceptCompatible==='oui'?'oui':'non',
      description_precise:[
       h.notes,h.trim?'Version / finition : '+h.trim:'',
       h.gearbox?'Boîte : '+h.gearbox:'',
