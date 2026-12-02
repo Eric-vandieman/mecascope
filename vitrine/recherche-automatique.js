@@ -316,6 +316,8 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
     if(humanPhoneField)humanPhoneField.value=h.phone||'';
     const consentField=form.elements.namedItem('marketingConsent');
     if(consentField)consentField.checked=h.marketingConsent===true||h.marketingConsent==='oui';
+    const humanMarketingInput=document.getElementById('meca-auto-human-marketing');
+    if(humanMarketingInput)humanMarketingInput.checked=h.marketingConsent===true||h.marketingConsent==='oui';
     const note=document.createElement('p');
     note.className='meca-auto-warning';
     note.textContent=directHumanMode?'Votre formulaire de recherche de pièce a été repris sans nouvelle saisie. Vous accédez directement à la demande humaine ; vous pouvez confirmer le dossier sans créer de compte.':'Vos critères ont été repris. Choisissez France ou Monde pour lancer l’aperçu gratuit.'
@@ -1159,6 +1161,7 @@ checkoutContact?.addEventListener('submit',async e=>{
  coordonnees.acceptLegal=checkoutContact.elements.acceptLegal?.checked===true;
  coordonnees.marketingConsent=checkoutContact.elements.marketingConsent?.checked===true;
  if(!coordonnees.acceptLegal){paymentStatus.textContent='Acceptez les CGU et CGV avant de poursuivre.';checkoutContact.elements.acceptLegal?.focus();return}
+ if(coordonnees.marketingConsent&&!String(coordonnees.email||'').trim()){paymentStatus.textContent='Pour recevoir les e-mails Mécascope, renseignez votre e-mail ou décochez la case marketing.';checkoutEmail?.focus();return}
  if(!String(coordonnees.email||'').trim()&&!String(coordonnees.telephone||'').trim()){
   checkoutPhone.setCustomValidity('Indiquez un e-mail ou un téléphone.');
   checkoutPhone.reportValidity();checkoutPhone.focus();return;
