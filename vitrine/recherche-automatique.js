@@ -92,6 +92,7 @@
      vehicleType:h.vehicleType||'automobile',brand:h.brand||'',model:h.model||'',
      year:h.year||'',engine:h.engine||'',part:h.part||'',ref:h.ref||'',gearbox_ref:h.gearbox_ref||'',
      vin:h.vin||'',fuel:h.fuel||'',zone:h.searchZone||'france',acceptCompatible:h.acceptCompatible==='oui'?'oui':'non',
+     contact:h.contact||'',email:h.email||'',phone:h.phone||'',
      description_precise:[
       h.notes,h.trim?'Version / finition : '+h.trim:'',
       h.gearbox?'Boîte : '+h.gearbox:'',
@@ -103,9 +104,11 @@
      const input=form.elements.namedItem(name);
      if(input&&typeof value==='string')input.value=value;
     }
+    const consentField=form.elements.namedItem('marketingConsent');
+    if(consentField)consentField.checked=h.marketingConsent===true||h.marketingConsent==='oui';
     const note=document.createElement('p');
     note.className='meca-auto-warning';
-    note.textContent='Vos informations véhicule et pièce saisies sur l’accueil ont été reprises. Vérifiez-les puis lancez la recherche. Un compte particulier connecté est nécessaire. Le nom, l’e-mail et le téléphone saisis sur l’accueil ne sont pas enregistrés comme nouvelle fiche client par cette étape : gérez vos coordonnées dans votre espace compte.'
+    note.textContent='Vos informations véhicule et pièce saisies sur l’accueil ont été reprises. Vérifiez-les puis lancez la recherche. Un compte particulier connecté est nécessaire. Vos coordonnées serviront au suivi et seront enregistrées dans la fiche contact lors du lancement, sans création de compte.'
       +(h.photoCount>0?' Les photos sélectionnées sur l’accueil ne sont pas analysées par le moteur automatique.':'');
     form.insertBefore(note,form.querySelector('.meca-auto-fields'));
    }
@@ -433,7 +436,7 @@
     };
     row.append(info,open);historyList.append(row);
    }
-  }catch(e){historyList.textContent=e.status===401?'Connectez-vous pour retrouver votre historique.':e.message}
+  }catch(e){historyList.textContent=e.status===401?'Vos recherches précédentes ne sont pas accessibles avec cette session.':e.message}
  }
  historyRefresh?.addEventListener('click',loadHistory);
 
@@ -488,6 +491,21 @@
 
   results.scrollIntoView({behavior:'smooth',block:'start'});
  }
+ async function initiateGuestSearch(){
+  const data=new FormData(form);
+  const contact=String(data.get('contact')||'').trim();
+  const email=String(data.get('email')||'').trim();
+  const phone=String(data.get('phone')||'').trim();
+  const response=await fetch('/api/particulier-auth?action=invite-auto',{
+   method:'POST',credentials:'same-origin',cache:'no-store',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({contact,email,phone,marketingConsent:data.get('marketingConsent')==='oui'})
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){const e=new Error(result.message||'Impossible de préparer la session visiteur');e.status=response.status;throw e}
+  if(!result.coordonnees_enregistrees)throw Error('Enregistrement des coordonnées non confirmé');
+  return result;
+ }
  async function request(payload){
   const r=await fetch('/api/particulier-auth?action=recherche-auto',{method:'POST',credentials:'same-origin',cache:'no-store',
    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -503,6 +521,7 @@
   const payload=Object.fromEntries(new FormData(form));
   payload.action='search';
   try{
+   await initiateGuestSearch();
    const response=await request(payload);
    if(response.apercu){
     try{sessionStorage.removeItem('meca2_home_prefill_v1')}catch{}
@@ -515,8 +534,8 @@
   }catch(error){
    markStep('vehicle');
    if(error.status===401){
-    status.replaceChildren(document.createTextNode('Connectez-vous à votre compte particulier pour rechercher une pièce. '));
-    const a=document.createElement('a');a.textContent='Se connecter';a.href='/connexion.html';a.style.color='#ffca8e';status.append(a);
+    status.replaceChildren(document.createTextNode('La session visiteur n’est pas disponible. Vérifiez vos coordonnées ou réessayez. '));
+    const a=document.createElement('a');a.textContent='Revenir au formulaire';a.href='#meca-auto-search';a.style.color='#ffca8e';status.append(a);
    }else message(error.message);
   }finally{busy=false;button.disabled=false}
  });
