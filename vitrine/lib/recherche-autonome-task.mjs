@@ -32,7 +32,7 @@ async function searchTavily(criteria){
  if(!process.env.TAVILY_API_KEY)return {pistes:[],statut:'non_configure'};
  // No customer plate, VIN, phone or email is sent to search engines.
  const geo=criteria.zone==='france'?'France vente occasion':criteria.zone==='europe'?'Europe pièces occasion':'international spare parts for sale';
- const query=[criteria.ref?'"'+criteria.ref.replace(/"/g,'')+'"':'',criteria.gearbox_ref?'"'+criteria.gearbox_ref.replace(/"/g,'')+'"':'',criteria.vehicleType,criteria.brand,criteria.model,criteria.year,criteria.engine,criteria.part,criteria.acceptCompatible==='oui'?'compatible interchangeable équivalent montage autres modèles':'référence exacte',geo].filter(Boolean).join(' ').slice(0,320);
+ const query=[criteria.ref?'"'+criteria.ref.replace(/"/g,'')+'"':'',criteria.gearbox_ref?'"'+criteria.gearbox_ref.replace(/"/g,'')+'"':'',criteria.vehicleType,criteria.brand,criteria.model,criteria.year,criteria.engine,criteria.gearbox,criteria.part,criteria.acceptCompatible==='oui'?'compatible interchangeable équivalent montage autres modèles':'référence exacte',geo].filter(Boolean).join(' ').slice(0,320);
  const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
  body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',max_results:20,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(19000)});
  if(!r.ok)throw Error('Moteur de recherche indisponible ('+r.status+')');
@@ -479,7 +479,7 @@ export default async function handler(req,res){
  const criteria={
   vehicleType:text(input.vehicleType||'automobile',20),
   brand:text(input.brand,75),model:text(input.model,90),year:text(input.year,4),
-  part:text(input.part,140),engine:text(input.engine,90),fuel:text(input.fuel,40),
+  part:text(input.part,140),engine:text(input.engine,120),gearbox:text(input.gearbox,100),fuel:text(input.fuel,40),
   ref:text(input.ref,75),gearbox_ref:text(input.gearbox_ref,100),vin:text(input.vin,17).toUpperCase(),description_precise:text(input.description_precise,1800),zone:text(input.zone||'france',10),acceptCompatible:input.acceptCompatible==='oui'?'oui':'non'
  };
  if(!['automobile','moto','scooter','quad','agricole','collection'].includes(criteria.vehicleType)
