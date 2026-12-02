@@ -288,6 +288,17 @@ export default async function handler(req,res){
    return res.json({selection});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
+ // Panier web : recherches complémentaires sur le même véhicule, +3 € seulement si un lien admissible existe.
+ if(['cart-add','cart-remove','cart-status'].includes(operation)){
+  const parent=text(req.body?.parent,40),extra=text(req.body?.extra,40);
+  if(!validUUID.test(parent))return reply(res,400,'Recherche principale invalide.');
+  if(operation!=='cart-status'&&!validUUID.test(extra))return reply(res,400,'Recherche complémentaire invalide.');
+  try{
+   const method=operation==='cart-add'?'meca_auto_panier_ajouter':operation==='cart-remove'?'meca_auto_panier_supprimer':'meca_auto_panier_etat';
+   const args=operation==='cart-status'?{p_parent:parent}:{p_parent:parent,p_complement:extra};
+   return res.json({panier:await rpc(method,args)});
+  }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Panier momentanément indisponible').slice(0,200))}
+ }
  if(operation==='human-direct'){
   const input=req.body||{};
   const formule=text(input.formule,16);
@@ -533,6 +544,63 @@ export default async function handler(req,res){
   }catch(e){return reply(res,409,String(e.message||'La recherche ne dispose pas de liens à débloquer.').slice(0,160))}
   if(prepared.deja_paye)return res.json({deja_paye:true,id});
   if(![490,990].includes(prepared.montant_centimes))return reply(res,409,'Montant non conforme');
+  let cart=null;
+  try{
+   cart=await rpc('meca_auto_panier_etat',{p_parent:id});
+  }catch(e){return reply(res,e.status===403?403:409,'Impossible de vérifier le panier complémentaire. Aucun paiement lancé.')}
+  if(Number(cart?.nombre_complements||0)>0){
+   let basket;
+   try{basket=await rpc('meca_auto_panier_preparer',{p_parent:id,p_user:user.id});}
+   catch(e){return reply(res,e.status===403?403:409,String(e.message||'Panier non prêt').slice(0,180))}
+   const expected=prepared.montant_centimes+300*Number(basket.complements||0);
+   if(expected!==basket.total_centimes||basket.base_centimes!==prepared.montant_centimes
+    ||Number(basket.complements)<1||Number(basket.complements)>8)
+    return reply(res,409,'Total du panier incohérent. Aucun paiement lancé.');
+   let customerEmail='';
+   if(guestSession){
+    const lookup=await fetch(base+'/rest/v1/meca_auto_visiteurs?utilisateur=eq.'+encodeURIComponent(user.id)+'&select=email&limit=1',{
+     headers:{apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+     signal:AbortSignal.timeout(8000)}).catch(()=>null);
+    if(lookup?.ok){const rows=await parse(lookup);customerEmail=String(rows?.[0]?.email||'');}
+   }
+   const data=new URLSearchParams({
+    mode:'payment','allowed_payment_method_types[0]':'card',
+    'line_items[0][price_data][currency]':'eur',
+    'line_items[0][price_data][unit_amount]':String(prepared.montant_centimes),
+    'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — recherche web principale',
+    'line_items[0][quantity]':'1',
+    'line_items[1][price_data][currency]':'eur',
+    'line_items[1][price_data][unit_amount]':'300',
+    'line_items[1][price_data][product_data][name]':'Mécascope 2.0 — pièces supplémentaires avec résultats',
+    'line_items[1][quantity]':String(basket.complements),
+    'metadata[service]':'mecascope_auto_panier',
+    'metadata[panier_id]':basket.panier_id,
+    'metadata[recherche_id]':id,'metadata[utilisateur]':user.id,
+    'metadata[commande_id]':prepared.commande_id,
+    'metadata[montant_centimes]':String(basket.total_centimes),
+    'payment_intent_data[metadata][service]':'mecascope_auto_panier',
+    'payment_intent_data[metadata][panier_id]':basket.panier_id,
+    'payment_intent_data[metadata][commande_id]':prepared.commande_id,
+    'payment_intent_data[metadata][montant_centimes]':String(basket.total_centimes),
+    ...( /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)?{customer_email:customerEmail}:{} ),
+    success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
+    cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
+   });
+   const paid=await fetch('https://api.stripe.com/v1/checkout/sessions',{
+    method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,
+     'Content-Type':'application/x-www-form-urlencoded',
+     'Idempotency-Key':'meca-panier-'+basket.panier_id+'-'+basket.total_centimes},
+    body:data,signal:AbortSignal.timeout(18000)
+   }).catch(()=>null);
+   const session=paid?await parse(paid):null;
+   if(!paid?.ok||!session?.id||!/^cs_live_/.test(session.id)||!session.url)
+    return reply(res,503,'Paiement groupé momentanément indisponible. Aucun débit effectué.');
+   const attached=await rpc('meca_auto_panier_attacher',{
+    p_panier:basket.panier_id,p_utilisateur:user.id,p_session:session.id
+   }).catch(()=>false);
+   if(attached!==true)return reply(res,503,'Panier non confirmé en base : aucun accès débloqué.');
+   return res.json({checkout_url:session.url,panier:true,total_centimes:basket.total_centimes});
+  }
   // Le contact d'un visiteur est enregistré côté serveur, pas en paramètres d'URL.
   let visitorEmail='';
   if(guestSession){
