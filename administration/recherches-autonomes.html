@@ -19,6 +19,13 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 <div class="intro"><strong>Contrôle de sécurité</strong><p>Une annonce issue d'un moteur de recherche n'est pas une preuve de compatibilité ni de stock. Pour autoriser sa vente, vérifiez directement l'OEM, la configuration, le prix affiché et la disponibilité auprès du fournisseur. Cette validation ne déclenche aucun paiement. Les paiements automatiques restent désactivés tant que leur activation n'a pas été vérifiée.</p>
 <button id="reload" type="button">Actualiser les recherches</button><div id="status" role="status" aria-live="polite"></div></div>
 <div id="metrics" class="cards" style="margin-bottom:20px"></div>
+<section class="intro" id="customer-complaints-panel">
+<h2 style="margin:0 0 8px">Remboursements, crédits et réclamations clients</h2>
+<p class="muted">Dossiers privés. Vérifiez la demande initiale, les annonces débloquées et les échanges fournisseurs avant toute décision. Une acceptation de remboursement ne déclenche pas automatiquement de virement Stripe.</p>
+<button type="button" id="meca-claims-refresh">Actualiser les réclamations</button>
+<p id="meca-claims-status" class="muted" role="status" aria-live="polite"></p>
+<div id="meca-claims-list" class="cards"></div>
+</section>
 <section class="intro" id="human-requests-panel">
 <h2 style="margin:0 0 8px">Demandes de recherches humaines — Mécascope 2.0</h2>
 <p class="muted">Choix libre du client ; facturation conditionnée à une offre de pièce conforme, actuelle et disponible. Aucun encaissement automatique à ce stade.</p>
@@ -30,6 +37,91 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 const entries=document.getElementById('entries'),status=document.getElementById('status'),reload=document.getElementById('reload');
 const metrics=document.getElementById('metrics');
 const humanRequestsList=document.getElementById('human-requests-list');
+const claimsList=document.getElementById('meca-claims-list'),claimsStatus=document.getElementById('meca-claims-status');
+const claimsRefresh=document.getElementById('meca-claims-refresh');
+async function loadClaims(){
+ claimsRefresh.disabled=true;claimsStatus.textContent='Chargement des demandes de remboursement et de crédit…';
+ try{
+  const result=await call('auto-claim-list');
+  const claims=Array.isArray(result.reclamations)?result.reclamations:[];
+  claimsList.replaceChildren();
+  claimsStatus.textContent=claims.length+' réclamation(s) enregistrée(s).';
+  if(!claims.length){claimsList.textContent='Aucune demande en attente.';return}
+  for(const entry of claims){
+   const el=document.createElement('article');
+   const original=entry.criteres_initiaux||{},extra=entry.informations_complementaires||{};
+   el.append(label('h2',entry.type_demande==='remboursement_commercial'?'Demande de remboursement commercial':
+      entry.type_demande==='credit_humain'?'Demande de crédit pour recherche humaine':'Droit du consommateur / réclamation'));
+   el.append(label('p','Statut : '+entry.statut+' · Montant payé : '+
+     (Number(entry.montant_paye_centimes||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})));
+   const initial=label('p','Informations originales du client : '+[
+    'Type : '+(original.vehicleType||'non indiqué'),'Marque : '+(original.brand||'non indiquée'),
+    'Modèle : '+(original.model||'non indiqué'),'Année : '+(original.year||'non indiquée'),
+    'Motorisation : '+(original.engine||'non indiquée'),'Pièce : '+(original.part||'non indiquée'),
+    'Carburant : '+(original.fuel||'non indiqué'),'Zone : '+(original.zone||'non indiquée'),
+    'VIN initial : '+(original.vin||'NON FOURNI'),'OEM initial : '+(original.ref||'NON FOURNI'),
+    'Description initiale : '+(original.description_precise||'NON FOURNIE')
+   ].join(' · '));initial.style.whiteSpace='pre-wrap';el.append(initial);
+   const entered=label('p','Compléments ultérieurs (distincts de la demande d’origine) : '+
+    [extra.vin_complementaire&&'VIN : '+extra.vin_complementaire,
+     extra.oem_complementaire&&'OEM : '+extra.oem_complementaire,
+     extra.description&&'Détails : '+extra.description].filter(Boolean).join(' · '));el.append(entered);
+   const eligibility=label('p','Garantie commerciale : '+(entry.conditions_commerciales_verifiees?'VIN/OEM + description initiale présents':'critères initiaux incomplets ou non vérifiés'));
+   eligibility.className='notice';el.append(eligibility);
+   el.append(label('p','Motif du client : '+entry.explication_client));
+   const vendor=document.createElement('details');
+   vendor.append(label('summary','Examiner les annonces proposées ('+(entry.nombre_pistes||0)+')'));
+   for(const offer of (Array.isArray(entry.pistes_initiales)?entry.pistes_initiales:[]).slice(0,20)){
+    const row=document.createElement('p');row.className='muted';
+    row.textContent='★ '+String(offer.pertinence_etoiles||'?')+'/5 · '+String(offer.titre||'Annonce')+' · '+String(offer.url||'');
+    vendor.append(row);
+   }
+   el.append(vendor);
+   if(entry.motif_decision)el.append(label('p','Décision précédente : '+entry.motif_decision));
+   if(['remboursee','remboursement_en_cours','remboursement_a_effectuer','cloturee'].includes(entry.statut)){
+    const locked=label('p','Décision enregistrée. Le remboursement financier doit être suivi séparément dans Stripe.');locked.className='notice';el.append(locked);
+   }else{
+    const frm=document.createElement('form');
+    const make=(title,tag)=>{const l=label('label',title),node=document.createElement(tag);l.append(node);frm.append(l);return node};
+    const notes=make('Notes privées / vérification des références et du VIN','textarea');notes.maxLength=4000;notes.value=entry.notes_internes||'';
+    const contacts=make('Contacts fournisseurs : une ligne par fournisseur (date | nom | interlocuteur | vérification | résultat)','textarea');
+    contacts.placeholder='02/12/2026 | Fournisseur X | Service pièces | OEM 123456 | Aucune commande identifiée';
+    contacts.value=(entry.contacts_fournisseurs||[]).map(x=>x.note||'').join('\n');
+    const decision=make('Décision administrative','select');
+    for(const [v,t] of [
+      ['en_verification','En vérification — fournisseur à contacter'],
+      ['complements_demandes','Demander des précisions au client'],
+      ['acceptee',entry.type_demande==='credit_humain'?'Accorder le crédit après contrôle':'Accepter la demande de remboursement'],
+      ['refusee','Refuser avec explication détaillée']
+    ])decision.append(new Option(t,v));
+    const motif=make('Motivation à transmettre au client (au moins 40 caractères)','textarea');
+    motif.required=true;motif.minLength=40;motif.maxLength=3000;
+    motif.value=entry.motif_decision||'';
+    const save=label('button','Enregistrer la décision et le contrôle');save.type='submit';frm.append(save);
+    const feedback=label('p','');feedback.className='muted';feedback.setAttribute('role','status');frm.append(feedback);
+    frm.onsubmit=async e=>{
+     e.preventDefault();if(!frm.reportValidity())return;
+     save.disabled=true;
+     try{
+      const lines=contacts.value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+      if(lines.length>30)throw Error('Au maximum 30 contacts fournisseurs par dossier');
+      const payload={reclamation_id:entry.id,decision:decision.value,motif:motif.value.trim(),
+       notes:notes.value.trim(),contacts_fournisseurs:lines.map(note=>({note:note.slice(0,700)}))};
+      const response=await call('auto-claim-decision',payload);
+      feedback.textContent='Décision enregistrée : '+response.decision.statut+'. Aucun remboursement Stripe n’a été déclenché automatiquement.';
+      loadClaims().catch(()=>{});
+     }catch(error){feedback.textContent=error.message}
+     finally{save.disabled=false}
+    };
+    el.append(frm);
+   }
+   claimsList.append(el);
+  }
+ }catch(e){claimsStatus.textContent=e.message}
+ finally{claimsRefresh.disabled=false}
+}
+claimsRefresh.onclick=loadClaims;
+
 const label=(t,v)=>{const el=document.createElement(t);el.textContent=v;return el};
 async function call(action,fields={}){
  const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action,...fields})});
@@ -216,5 +308,5 @@ async function load(){
  }catch(e){status.textContent=e.message+' — reconnectez-vous à l’administration si nécessaire.'}
  finally{reload.disabled=false}
 }
-reload.onclick=load;load();
+reload.onclick=()=>{load();loadClaims()};load();loadClaims();
 </script></main></html>
