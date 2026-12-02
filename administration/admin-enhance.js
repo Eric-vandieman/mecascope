@@ -177,6 +177,7 @@ window.mecaEnhanceAdminLayout=layout=>{
     const desc=document.createElement('p');desc.className='meca-stats-section-intro';desc.textContent='Nombre d’abonnements professionnels actifs, par formule.';h?.after(desc);
    }
    if(singles){
+    singles.id='meca-stats-volumes';
     singles.classList.add('meca-stats-module','meca-stats-volumes');
     const h=singles.querySelector('h2');if(h)h.textContent='Volume des prestations ponctuelles';
    }
