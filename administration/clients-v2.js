@@ -34,10 +34,13 @@ window.mecaAdminClientsV2=async function(root){
    const history=Array.isArray(dossier.preuves)?dossier.preuves:[];
    const first=history.find(x=>x.phase==='depot')||history[0];
    panel.append(el('h3','Coordonnées et formulaire au lancement'));
+   if(first?.phase==='reprise_historique')panel.append(el('p','Attention : ancien dossier repris depuis la base. Les coordonnées correspondent à la fiche actuelle et ne constituent pas une photographie certifiée du jour du dépôt.'));
    json(panel,'Saisie et coordonnées archivées',first?{
      phase:first.phase,enregistre_le:first.enregistre_le,coordonnees:first.coordonnees,criteres:first.criteres
    }:{note:'Historique non disponible pour ce dossier'});
    json(panel,'Critères complets actuels',dossier.criteres);
+   if(Number(dossier.criteres?.saisie_formulaire?.photoCount)>0)
+    panel.append(el('p','Le formulaire indique '+dossier.criteres.saisie_formulaire.photoCount+' photo(s) sélectionnée(s). Les fichiers image ne sont pas encore archivés par le parcours web automatique.'));
    const p=Array.isArray(dossier.resultats?.pistes)?dossier.resultats.pistes:[];
    panel.append(el('h3','Résultats sauvegardés : '+p.length+' piste(s)'));
    if(!p.length)panel.append(el('p','Aucune piste enregistrée pour cette recherche.'));
@@ -53,6 +56,9 @@ window.mecaAdminClientsV2=async function(root){
    json(panel,'Résultats complets et preuves des fournisseurs',dossier.resultats);
    json(panel,'Paiements web',dossier.commandes);
    json(panel,'Paiement groupé et pièces supplémentaires',dossier.paniers);
+   json(panel,'Chaque pièce complémentaire et ses résultats',dossier.complements);
+   json(panel,'Liens fournisseurs validés manuellement',dossier.liens_verifies);
+   json(panel,'Offres des recherches humaines',dossier.offres_humaines);
    json(panel,'Suivi recherche humaine',dossier.recherches_humaines);
    json(panel,'Journal chronologique des preuves',history);
   }catch(e){panel.append(el('p','Dossier non chargé : '+e.message))}
