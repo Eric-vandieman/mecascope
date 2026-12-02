@@ -86,6 +86,7 @@ async function ouvrir(payload){
         p.textContent=name+' : '+String(e?.message||e||'indisponible');
         main.append(p);
       };
+      if(path==='/admin/statistiques')tasks.push(Promise.resolve().then(()=>window.mecaAdminCharts?.(main)).catch(e=>showError('Graphiques',e)));
       if(path==='/admin/marketing'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminMarketing?.(main))
           .catch(e=>showError('Marketing',e)));
