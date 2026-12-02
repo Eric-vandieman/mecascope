@@ -740,7 +740,7 @@ window.mecaAdminLive=async function(main,path){
      const details=dossier.details||{};
      // References observed in seller titles are suggestions, never verified OEM fitment.
      const ident=estimate.identification_automatique;
-     if(!details.ref&&!details.vin&&!details.VIN){
+     if(!details.ref){
        const identification=document.createElement('section');
        identification.style.cssText='padding:14px 16px;margin:12px 0;border-radius:12px;border:1px solid #6f8db4;background:#192a3f;line-height:1.55';
        const heading=document.createElement('h4');heading.textContent='Identification automatique — OEM et codes moteur possibles';
