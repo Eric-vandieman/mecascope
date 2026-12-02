@@ -389,10 +389,24 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <p class="meca-auto-payment-kicker">🔓 ACCÈS AUX ANNONCES</p>
 <h3 id="meca-auto-payment-title">Vos résultats sont prêts !</h3>
 <p id="meca-auto-payment-description">Débloquez les liens, les noms des fournisseurs et leurs coordonnées lorsqu’elles sont indiquées.</p>
+<section id="meca-auto-complement-section" class="meca-auto-complement-section" hidden aria-labelledby="meca-auto-complement-title">
+<h4 id="meca-auto-complement-title">Vous cherchez une autre pièce pour ce véhicule ?</h4>
+<p>Ajoutez une recherche complémentaire <strong>avant de payer</strong>. Si au moins une annonce admissible est trouvée pour cette pièce, <strong>3,00 € seulement</strong> sont ajoutés au panier. Sinon, <strong>0 €</strong> de supplément. Vous réglez toutes vos recherches en <strong>un seul paiement sécurisé</strong>.</p>
+<form id="meca-auto-complement-form" class="meca-auto-complement-form">
+<label>Nom de l’autre pièce *<input id="meca-auto-complement-part" name="part" required maxlength="140" minlength="3" placeholder="Ex. Alternateur, phare arrière droit…"></label>
+<label>Référence OEM ou boîte (facultative)<input name="ref" maxlength="75" placeholder="Référence exacte si connue"></label>
+<label class="meca-auto-complement-description">Précisions utiles (facultatives)<textarea name="description_precise" maxlength="800" rows="2" placeholder="Côté gauche/droit, dimensions, moteur, différences entre versions…"></textarea></label>
+<button type="submit" class="meca-auto-button" id="meca-auto-complement-add">Rechercher cette pièce et l’ajouter si elle est trouvée</button>
+</form>
+<p id="meca-auto-complement-status" role="status" aria-live="polite"></p>
+<div id="meca-auto-complement-list"></div>
+<p id="meca-auto-complement-total" class="meca-auto-complement-total"></p>
+<p class="meca-auto-small">Même véhicule et même zone de recherche que la formule principale. Maximum 8 pièces supplémentaires. Une piste documentaire ne garantit pas la disponibilité réelle ni la compatibilité : contactez le fournisseur avant achat.</p>
+</section>
 <button type="button" class="meca-auto-payment-button" id="meca-auto-pay" hidden>Payer pour débloquer mes annonces</button>
 <p id="meca-auto-payment-status" class="meca-auto-payment-subtext" role="status" aria-live="polite"></p>
 <p class="meca-auto-payment-disclaimer">Paiement sécurisé par Stripe · Les prix, disponibilités et compatibilités des pièces restent à confirmer auprès des vendeurs.</p>
-<div id="meca-auto-unlocked" aria-live="polite" class="meca-auto-unlocked-details"></div>
+<div id="meca-auto-unlocked" aria-live="polite" class="meca-auto-unlocked-details"></div><div id="meca-auto-complement-unlocked" class="meca-auto-unlocked-details" aria-live="polite"></div>
 </div>
 </section>
 <section id="meca-auto-claims" hidden style="margin-top:20px;padding:18px;border:1px solid #d5ab73;border-radius:13px;background:#1f3042">
@@ -495,5 +509,20 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 
 </main><footer class="footer meca-footer v15-footer"><div class="footer-ray" aria-hidden="true"></div><div class="footer-inner"><div class="footer-brand"><img src="/logo-mecascope-corrige.webp" alt="Mécascope"><div><strong>Mécascope</strong><p>La recherche de pièces auto introuvables, pour passionnés et professionnels.</p></div></div><div class="footer-contact"><a href="mailto:contact@m%C3%A9cascope.fr"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m3 6 9 7 9-7"></path></svg>   contact@mécascope.fr</a><a href="tel:+33769531685"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 4 5c-2 3 5 13 10 16 2 1 5-1 7-4l-5-4-3 3c-3-2-5-4-6-7l3-2z"></path></svg>   07 69 53 16 85</a></div><div class="footer-legal" aria-label="Informations légales"><a href="/legal.html#mentions">Mentions légales</a><a href="/legal.html#cgu">CGU</a><a href="/legal.html#cgv">CGV</a><a href="/legal.html#confidentialite">Confidentialité</a><a href="/legal.html#cookies">Cookies</a><a href="/legal.html#retractation">Rétractation</a><a href="/legal.html#mediation">Médiation</a></div></div><p class="footer-demo">Mécascope 2.0 · Résultats accessibles après paiement sécurisé du forfait indiqué.</p><a href="/faq.html">Questions fréquentes</a> · <a href="/conseils-solutions.html">Conseils &amp; solutions</a><p style="font-size:12px;opacity:.78;margin:12px 0"><a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Vehicle data by VehiclesDB</a> (CC BY 4.0) · Catalogue enrichi Mécascope</p></footer>
-<script src="/recherche-automatique.js?v=20261202-credit-web-auto-v9" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
-</body></html>
+<script src="/recherche-automatique.js?v=20261202-panier-supplements-v10" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
+<style id="meca-auto-complements-v1">
+.meca-auto-complement-section{margin:19px auto;padding:18px;border:2px solid #85b8c2;border-radius:15px;background:linear-gradient(125deg,#203a46,#233343);text-align:left;color:#f0f7fb}
+.meca-auto-complement-section[hidden]{display:none!important}
+.meca-auto-complement-section h4{margin:0 0 7px;font-size:19px;color:#ffe0a8}
+.meca-auto-complement-section p{font-size:13px;line-height:1.55}
+.meca-auto-complement-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:13px 0}
+.meca-auto-complement-form label{display:grid;gap:6px;color:#e3eff7;font-size:13px;font-weight:700}
+.meca-auto-complement-form :is(input,textarea){background:#111e2c;color:#fff;border:1px solid #98afc4;border-radius:8px;min-width:0;width:100%;padding:11px;box-sizing:border-box}
+.meca-auto-complement-description,.meca-auto-complement-form .meca-auto-button{grid-column:1/-1}
+.meca-auto-complement-form .meca-auto-button{white-space:normal;line-height:1.4;padding:13px}
+.meca-auto-complement-total{font-weight:850;font-size:16px!important;color:#ffdeaa;border-top:1px solid #69859b;padding-top:12px}
+.meca-auto-complement-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid #829fb1;border-radius:9px;margin:6px 0;background:#1a2c39}
+.meca-auto-complement-row button{background:#622b2d;color:white;border:1px solid #e8a9ab;border-radius:8px;padding:8px;cursor:pointer}
+.meca-auto-complement-results{border-top:1px solid #859eae;margin-top:18px;padding-top:14px}
+@media(max-width:600px){.meca-auto-complement-form{grid-template-columns:1fr}.meca-auto-complement-section{padding:12px}.meca-auto-complement-row{align-items:flex-start;flex-direction:column}}
+</style></body></html>
