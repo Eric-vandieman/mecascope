@@ -361,7 +361,7 @@
   claimConditions.textContent=claimType.value==='remboursement_commercial'
    ?'Pour la garantie commerciale, les informations initialement transmises doivent inclure un VIN, une référence OEM ou une référence de boîte. Une description seule ne suffit pas. Les droits légaux restent accessibles séparément.'
    :claimType.value==='credit_humain'
-    ?'La déduction de votre paiement sur une recherche humaine est soumise à une décision individuelle de Mécascope. Aucun crédit automatique.'
+    ?'Si la pièce est trouvée dans le cadre d’une recherche humaine sur le même dossier, le prix de votre recherche web payée (4,90 € ou 9,90 €) est automatiquement déduit du solde humain. En cas d’échec de la recherche humaine, la recherche web reste facturée, sous réserve de vos droits légaux et des conditions de remboursement web.'
     :'Vos droits légaux peuvent être exercés sans VIN ni référence OEM. Décrivez le droit exercé ou la difficulté rencontrée.';
  });
  async function refreshClaims(id){
@@ -619,7 +619,7 @@
     humanPayStatus.textContent=humanChoice.paiement_confirme===true
       ?'Paiement confirmé. Votre offre vérifiée est disponible.'
       :humanChoice.paiement_disponible===true
-        ?'Pièce trouvée ! La recherche humaine est payable maintenant : '+euro(humanChoice.montant_a_payer_centimes||0)+(Number(humanChoice.credit_approuve_centimes||0)>0?' · Crédit validé et déduit : '+euro(humanChoice.credit_approuve_centimes):'')+' (réservation incluse seulement si confirmée).'
+        ?'Pièce trouvée ! La recherche humaine est payable maintenant : '+euro(humanChoice.montant_a_payer_centimes||0)+(Number(humanChoice.credit_approuve_centimes||0)>0?' · Recherche web automatiquement déduite : '+euro(humanChoice.credit_approuve_centimes):'')+' (réservation incluse seulement si confirmée).'
         :'Une pièce a été confirmée par Mécascope. Le règlement sécurisé de cette prestation sera disponible après activation de Stripe 2.0.';
     humanPay.textContent='Payer '+euro(humanChoice.montant_a_payer_centimes||0)+' via Stripe';
     if(humanChoice.paiement_confirme===true)checkHumanUnlocked().catch(()=>{});
