@@ -13,6 +13,17 @@ window.mecaEnhanceAdminLayout=layout=>{
  }
  layout.pages[piecesPath]='<main class="main"><div class="pagehead"><div><h1>Statistiques pièces</h1><div class="muted">Les pièces les plus recherchées, les demandes et les pistes trouvées par le moteur</div></div></div><section id="meca-pieces-stats-root" aria-label="Statistiques des pièces" style="margin-top:20px"><p>Chargement des statistiques…</p></section></main>';
 
+ const marketingPath='/admin/marketing';
+ const marketingNav='<a href="#/admin/marketing" aria-label="Marketing"><span class="mark" style="font-size:20px">✉</span><span class="side-label">Marketing</span></a>';
+ if(!layout.shell.includes('href="#/admin/marketing"')){
+  const index=layout.shell.indexOf('href="#/admin/statistiques"');
+  if(index>=0){
+    const end=layout.shell.indexOf('</a>',index);
+    layout.shell=layout.shell.slice(0,end+4)+marketingNav+layout.shell.slice(end+4);
+  }else layout.shell=layout.shell.replace('</aside>',marketingNav+'</aside>');
+ }
+ layout.pages[marketingPath]='<main class="main"><div class="pagehead"><div><h1>Marketing</h1><div class="muted">Contacts clients, consentements, modèles et campagnes d’e-mailing Mécascope</div></div></div><section id="meca-marketing-root" aria-label="Marketing Mécascope"></section></main>';
+
  const smsPath='/admin/sms';
  const autoNav='<a href="/recherches-autonomes.html" aria-label="Opérations Mécascope 2.0"><span class="mark" style="font-size:20px">⚙</span><span class="side-label">Mécascope 2.0</span></a>';
  if(!layout.shell.includes('href="/recherches-autonomes.html"'))layout.shell=layout.shell.replace('</aside>',autoNav+'</aside>');
