@@ -108,35 +108,78 @@
  function renderMaskedProspects(data){
   if(!prospects||!prospectsList)return;
   const raw=Array.isArray(data.pistes_masquees)?data.pistes_masquees:[];
-  const limit=selectedAutoPlan==='990'?3:10;
-  const qualifying=raw.filter(p=>Number(p.etoiles||0)>=(selectedAutoPlan==='990'?4:3)).slice(0,limit);
-  prospects.hidden=false;prospectsList.replaceChildren();
-  if(!qualifying.length){
-   const empty=document.createElement('p');empty.className='meca-auto-small';
-   empty.textContent=raw.length?'Des pistes ont été analysées, mais aucune ne satisfait pour l’instant les critères d’étoiles de la formule choisie. Aucun paiement ne sera proposé.':'Aucune piste exploitable dans cette recherche. Vous pouvez choisir une recherche humaine personnalisée.';
+  const france=selectedAutoPlan==='990';
+  const limit=france?3:10,minimumStars=france?4:3;
+  const offers=raw.filter(p=>Number(p.qualite_etoiles??p.etoiles??0)>=minimumStars).slice(0,limit);
+  const title=document.getElementById('meca-auto-prospects-title');
+  if(title)title.textContent='Résultats de la recherche '+(france?'en France':'mondiale')+' · '+offers.length+' piste(s) affichée(s)';
+  prospects.hidden=false;
+  prospectsList.replaceChildren();
+  if(!offers.length){
+   const empty=document.createElement('p');empty.className='meca-auto-empty-results';
+   empty.textContent=raw.length?'Des pistes ont été analysées, mais aucune ne satisfait la qualité de recherche requise pour cette formule. Aucun paiement ne vous est proposé.':'Aucune annonce suffisamment pertinente n’a été retrouvée. Aucun paiement n’est demandé. Vous pouvez solliciter une recherche humaine.';
    prospectsList.append(empty);return;
   }
-  for(const [index,p] of qualifying.entries()){
-   const row=document.createElement('article');row.className='meca-auto-prospect-card';
-   const title=document.createElement('div');title.className='meca-auto-prospect-title';title.textContent=String(p.titre||'Piste de pièce n°'+(index+1));
-   const stars=Math.max(1,Math.min(5,Number(p.etoiles)||1));
-   const grade=document.createElement('div');grade.className='meca-auto-prospect-stars';
-   grade.textContent='★'.repeat(stars)+'☆'.repeat(5-stars)+' · '+String(p.pertinence||'À vérifier');
-   row.append(title,grade);
+  const wrap=document.createElement('div');wrap.className='meca-auto-table-scroll';wrap.tabIndex=0;
+  wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tableau des annonces trouvées, défilement horizontal possible');
+  const table=document.createElement('table');table.className='meca-auto-result-table';
+  const caption=document.createElement('caption');caption.textContent='Annonces identifiées : détails documentaires disponibles avant paiement. Liens et contacts masqués.';
+  table.append(caption);
+  const thead=document.createElement('thead'),header=document.createElement('tr');
+  for(const name of ['N°','Pièce / caractéristiques','Référence OEM annoncée','Qualité de recherche','Prix de la pièce','Disponibilité','Téléphone','E-mail','Fournisseur / annonce']){
+   const cell=document.createElement('th');cell.scope='col';cell.textContent=name;header.append(cell);
+  }
+  thead.append(header);table.append(thead);
+  const tbody=document.createElement('tbody');
+  const missing='Non indiqué';
+  for(const [index,p] of offers.entries()){
+   const row=document.createElement('tr');
+   const stars=Math.max(1,Math.min(5,Number(p.qualite_etoiles??p.etoiles)||1));
+   const refs=Array.isArray(p.references_annonce)?p.references_annonce.filter(Boolean).join(', '):'';
+   const price=p.prix_indicatif_eur!==null&&p.prix_indicatif_eur!==undefined&&Number.isFinite(Number(p.prix_indicatif_eur))?Number(p.prix_indicatif_eur).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}):missing;
+   const stock={stock_declare_par_la_page:'Stock annoncé (à confirmer)',annonce_indisponible:'Annonce indiquée indisponible',inconnue:'Non indiqué'};
+   const add=(value,kind='')=>{
+    const td=document.createElement('td');if(kind)td.className=kind;
+    if(value instanceof Node)td.append(value);else td.textContent=String(value??missing);
+    row.append(td);return td;
+   };
+   add(index+1,'meca-result-number');
+   const vehicle=document.createElement('div');vehicle.className='meca-result-part';
+   const name=document.createElement('strong');name.textContent=String(p.piece||'Pièce recherchée');
+   const model=document.createElement('small');model.textContent=String(p.vehicule||'Véhicule non indiqué');
+   const engine=document.createElement('small');engine.textContent='Motorisation : '+String(p.motorisation||'Non précisée')+(p.transmission&&p.transmission!=='Non précisée'?' · Boîte : '+p.transmission:'');
+   vehicle.append(name,model,engine);
    if(Array.isArray(p.points_a_verifier)&&p.points_a_verifier.length){
-    const caution=document.createElement('p');caution.className='meca-auto-small';caution.textContent='Points à vérifier : '+p.points_a_verifier.slice(0,3).join(' · ');
-    row.append(caution);
+    const caveat=document.createElement('small');caveat.className='meca-result-caveat';caveat.textContent='À vérifier : '+p.points_a_verifier.slice(0,2).join(' · ');
+    vehicle.append(caveat);
    }
-   const locked=document.createElement('div');locked.className='meca-auto-prospect-lock';
-   const lock=document.createElement('span');lock.textContent='🔒 Fournisseur et lien :';
-   const placeholder=document.createElement('strong');placeholder.textContent='Accès réservé après paiement';
-   locked.append(lock,placeholder);row.append(locked);prospectsList.append(row);
+   add(vehicle);
+   add(refs||missing);
+   const rating=document.createElement('div');rating.className='meca-result-rating';
+   const grade=document.createElement('strong');grade.textContent='★'.repeat(stars)+'☆'.repeat(5-stars);
+   const sub=document.createElement('small');sub.textContent=stars+'/5 · '+String(p.qualite_description||'Correspondance à confirmer');
+   rating.append(grade,sub);add(rating);
+   add(price);
+   add(stock[String(p.disponibilite||'inconnue')]||missing);
+   const lockField=(present)=>{
+    const holder=document.createElement('div');holder.className='meca-result-lock';
+    const lock=document.createElement('span');lock.textContent='🔒';
+    const value=document.createElement('span');value.textContent=present?'Masqué avant paiement':'Non indiqué dans l’extrait';
+    holder.append(lock,value);return holder;
+   };
+   add(lockField(p.telephone_repere===true));
+   add(lockField(p.email_repere===true));
+   const supplier=document.createElement('div');supplier.className='meca-result-lock';
+   const lock=document.createElement('span');lock.textContent='🔒';
+   const description=document.createElement('span');description.textContent='Nom et lien accessibles après paiement confirmé';
+   supplier.append(lock,description);add(supplier);
+   tbody.append(row);
   }
-  if(raw.length>qualifying.length){
-   const more=document.createElement('p');more.className='meca-auto-small';more.textContent=raw.length+' pistes documentaires analysées ; seules les '+qualifying.length+' premières respectant le seuil de la formule sont affichées.';prospectsList.append(more);
-  }
+  table.append(tbody);wrap.append(table);prospectsList.append(wrap);
+  const foot=document.createElement('p');foot.className='meca-auto-small';
+  foot.textContent='Qualité de recherche : '+(france?'4 à 5':'3 à 5')+' étoiles sur 5. Prix et disponibilité issus d’annonces, à recontrôler. '+raw.length+' piste(s) analysée(s). Aucun nom, téléphone, e-mail ou lien fournisseur ne figure dans les données transmises avant paiement.';
+  prospectsList.append(foot);
  }
-
 
  const vehicleType=form.elements.vehicleType,brandInput=form.elements.brand,modelInput=form.elements.model;
  const identifiants=['vin','ref','gearbox_ref'].map(name=>form.elements.namedItem(name));
@@ -671,9 +714,30 @@
   return data;
  }
  async function launchSelectedPlan(){
-  if(busy||!form.reportValidity())return;
+  if(busy)return;
   if(!selectedAutoPlan){planStatus.textContent='Sélectionnez d’abord une formule.';return}
-  busy=true;button.disabled=true;results.hidden=true;markStep('search');
+  // Le formulaire source est masqué dans le tableau de bord. reportValidity() y
+  // bloque silencieusement le clic sur les cartes : validation visible ici.
+  const snapshot=Object.fromEntries(new FormData(form));
+  const required=[['contact','nom / prénom'],['email','adresse e-mail'],['phone','téléphone'],['brand','marque'],['model','modèle'],['part','pièce recherchée']];
+  const missing=required.filter(([field])=>!String(snapshot[field]||'').trim()).map(([,label])=>label);
+  if(missing.length){planStatus.textContent='Impossible de lancer : informations manquantes ('+missing.join(', ')+'). Cliquez sur « Modifier mes critères » pour les renseigner.';return}
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(snapshot.email||''))){
+   planStatus.textContent='Adresse e-mail invalide. Corrigez-la dans « Modifier mes critères ».';return;
+  }
+  busy=true;button.disabled=true;results.hidden=false;markStep('search');
+  if(dashboard&&prospects&&!dashboard.contains(results)){
+   const plans=dashboard.querySelector('.meca-auto-plan-grid');
+   if(plans)plans.after(results);else dashboard.append(results);
+  }
+  if(prospects&&prospectsList){
+   prospects.hidden=false;prospectsList.replaceChildren();
+   const loading=document.createElement('div');loading.className='meca-auto-progress';
+   loading.setAttribute('role','status');
+   loading.textContent='Recherche en cours : interrogation des annonces '+(selectedAutoPlan==='990'?'en France':'dans le monde entier')+', analyse des correspondances et classement des pièces…';
+   prospectsList.append(loading);
+  }
+  results.scrollIntoView({behavior:'smooth',block:'start'});
   if(planStatus)planStatus.textContent='Recherche en cours : classement des annonces pour la formule sélectionnée…';
   showDashboard();
   message('Recherche en cours. Analyse des sites de pièces et vérification des correspondances…');
@@ -703,13 +767,18 @@
    markStep('vehicle');
    if(planStatus)planStatus.textContent='La recherche n’a pas pu être lancée : '+error.message;
    message(error.message);
+   if(prospectsList){const errorBox=document.createElement('p');errorBox.className='meca-auto-search-error';errorBox.textContent='Recherche interrompue : '+error.message+' — aucune somme débitée.';prospectsList.replaceChildren(errorBox)}
   }finally{busy=false;button.disabled=false}
  }
  planButtons.forEach(btn=>btn.addEventListener('click',()=>{
   if(busy)return;
   selectedAutoPlan=btn.dataset.mecaPlan;
   planButtons.forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));
-  launchSelectedPlan().catch(e=>{if(planStatus)planStatus.textContent=e.message});
+  launchSelectedPlan().catch(e=>{
+   if(planStatus)planStatus.textContent='Erreur de lancement : '+e.message;
+   if(prospectsList)prospectsList.textContent='Erreur de recherche : '+e.message;
+   busy=false;button.disabled=false;
+  });
  }));
  humanDirect?.addEventListener('click',()=>{
   if(!humanSection)return;
