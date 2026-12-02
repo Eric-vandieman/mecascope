@@ -25,11 +25,11 @@ export function scoreAutoResult(criteria,offer){
  const yearDocumented=!!year&&years.includes(year);
  if(oemConflict)reasons.push('Référence OEM différente de la référence demandée');
  if(!engineDocumented)reasons.push('Motorisation exacte non démontrée');
- if(!yearDocumented)reasons.push('Année exacte absente du titre');
+ if(year&&!yearDocumented)reasons.push('Année exacte absente du titre');
  if(offer.variantes_a_confirmer)reasons.push('Variantes possibles');
  if((offer.risques||[]).some(x=>/différent|contradictoire|indisponible/i.test(x)))reasons.push('Indices contradictoires');
  let stars=3;
- if(oemExact&&engineDocumented&&yearDocumented&&!reasons.some(x=>/contradictoire|différente/.test(x)))stars=5;
+ if(oemExact&&engineDocumented&&(!year||yearDocumented)&&!reasons.some(x=>/contradictoire|différente/.test(x)))stars=5;
  else if(((oemExact&&(!engine.length||engineDocumented))||(engineDocumented&&yearDocumented))&&!oemConflict)stars=4;
  if(oemConflict)stars=3;
  if(offer.stock_confirme!==true)reasons.push('Stock à confirmer auprès du vendeur');
