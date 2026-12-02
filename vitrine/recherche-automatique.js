@@ -143,7 +143,7 @@
   const caption=document.createElement('caption');caption.textContent='Annonces identifiées : détails documentaires disponibles avant paiement. Liens et contacts masqués.';
   table.append(caption);
   const thead=document.createElement('thead'),header=document.createElement('tr');
-  for(const name of ['N°','Pièce / caractéristiques','Référence OEM annoncée','Qualité de recherche','Prix de la pièce','Disponibilité','Téléphone','E-mail','Fournisseur / annonce']){
+  for(const name of ['N°','Désignation de la pièce dans l’annonce','Référence OEM annoncée','Pays de l’annonce','Qualité de recherche','Prix de la pièce','Disponibilité','Téléphone','E-mail','Fournisseur','Lien de l’annonce']){
    const cell=document.createElement('th');cell.scope='col';cell.textContent=name;header.append(cell);
   }
   thead.append(header);table.append(thead);
@@ -162,16 +162,25 @@
    };
    add(index+1,'meca-result-number');
    const vehicle=document.createElement('div');vehicle.className='meca-result-part';
-   const name=document.createElement('strong');name.textContent=String(p.piece||'Pièce recherchée');
+   const name=document.createElement('strong');name.textContent=String(p.designation_annonce||p.piece||'Désignation non indiquée');
    const model=document.createElement('small');model.textContent=String(p.vehicule||'Véhicule non indiqué');
    const engine=document.createElement('small');engine.textContent='Motorisation : '+String(p.motorisation||'Non précisée')+(p.transmission&&p.transmission!=='Non précisée'?' · Boîte : '+p.transmission:'');
    vehicle.append(name,model,engine);
+   if(p.equivalence_documentaire){
+    const type=document.createElement('small');type.textContent=String(p.equivalence_documentaire);
+    type.className=p.composant_seul?'meca-result-caveat':'meca-result-similarity';
+    vehicle.append(type);
+   }
    if(Array.isArray(p.points_a_verifier)&&p.points_a_verifier.length){
     const caveat=document.createElement('small');caveat.className='meca-result-caveat';caveat.textContent='À vérifier : '+p.points_a_verifier.slice(0,2).join(' · ');
     vehicle.append(caveat);
    }
    add(vehicle);
    add(refs||missing);
+   const country=document.createElement('div');country.className='meca-result-country';
+   const countryName=document.createElement('strong');countryName.textContent=String(p.pays_annonce||'Non indiqué');
+   const countryProof=document.createElement('small');countryProof.textContent=String(p.pays_source||'Localisation non vérifiée');
+   country.append(countryName,countryProof);add(country);
    const rating=document.createElement('div');rating.className='meca-result-rating';
    const grade=document.createElement('strong');grade.textContent='★'.repeat(stars)+'☆'.repeat(5-stars);
    const sub=document.createElement('small');sub.textContent=stars+'/5 · '+String(p.qualite_description||'Correspondance à confirmer');
@@ -188,8 +197,12 @@
    add(lockField(p.email_repere===true));
    const supplier=document.createElement('div');supplier.className='meca-result-lock';
    const lock=document.createElement('span');lock.textContent='🔒';
-   const description=document.createElement('span');description.textContent='Nom et lien accessibles après paiement confirmé';
+   const description=document.createElement('span');description.textContent='Nom masqué jusqu’au paiement';
    supplier.append(lock,description);add(supplier);
+   const link=document.createElement('div');link.className='meca-result-lock';
+   const linkIcon=document.createElement('span');linkIcon.textContent='🔒';
+   const linkInfo=document.createElement('span');linkInfo.textContent='Lien de l’annonce masqué — débloquer après paiement';
+   link.append(linkIcon,linkInfo);add(link);
    tbody.append(row);
   }
   table.append(tbody);wrap.append(table);prospectsList.append(wrap);
