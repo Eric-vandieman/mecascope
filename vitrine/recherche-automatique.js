@@ -322,7 +322,7 @@
   if(newResearchId!==lastSearchId){humanPayment.hidden=true;humanUnlocked.replaceChildren();humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
   lastSearchId=newResearchId;
   renderRanked(data);
-  humanSection.hidden=!(data.statut==='terminee'&&!data.offre_verifiee&&!data.paiement_confirme);
+  humanSection.hidden=!(data.statut==='terminee'&&!data.selection_complete&&!data.paiement_confirme);
   if(!humanSection.hidden)refreshHumanChoice(newResearchId).catch(()=>{});
   pay.hidden=!data.paiement_disponible||data.paiement_confirme===true;
   pay.textContent='Payer '+(data.prix_prestation_eur||'')+' € et débloquer les résultats';
@@ -378,12 +378,21 @@ async function checkUnlocked(id){
   if(!data.debloque){unlocked.textContent=data.message||'Aucun paiement confirmé pour cette recherche.';return}
   const head=document.createElement('p');head.textContent='Résultats débloqués après paiement confirmé :';head.style.fontWeight='700';
   unlocked.append(head);
+  if(data.avertissement){
+   const note=document.createElement('p');note.className='meca-auto-small';note.textContent=data.avertissement;
+   note.style.color='#ffdfb8';unlocked.append(note);
+  }
   for(const offer of (data.offres||[])){
    const box=document.createElement('article');box.style.cssText='padding:12px;border:1px solid #6c8499;border-radius:9px;margin:9px 0';
    const label=document.createElement('strong');label.textContent=String(offer.titre||'Pièce vérifiée');
    box.append(label);
    const detail=document.createElement('p');
-   detail.textContent='Prix de la pièce chez le fournisseur : '+(offer.prix_piece_eur==null?'à confirmer':Number(offer.prix_piece_eur).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}))+(offer.reference_oem?' · OEM '+offer.reference_oem:'');
+   const stars=Number(offer.etoiles||0);
+   detail.textContent=(stars>=3?'Pertinence : '+'★'.repeat(Math.min(5,stars))+'☆'.repeat(5-Math.min(5,stars))+' · ':'')+
+    'Prix de la pièce chez le fournisseur : '+(offer.prix_piece_eur==null?'à confirmer':Number(offer.prix_piece_eur).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}))+
+    (offer.reference_oem?' · OEM '+offer.reference_oem:'')+
+    (offer.correspondance?' · '+offer.correspondance:'');
+   if(stars===3)detail.textContent+=' · Attention : correspondance proche, compatibilité à vérifier';
    box.append(detail);
    try{const u=new URL(String(offer.url||''));if(['https:','http:'].includes(u.protocol)){
     const a=document.createElement('a');a.textContent='Consulter l’offre du fournisseur';a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';
