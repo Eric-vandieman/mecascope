@@ -1,3 +1,4 @@
+import {montantAutorisationDevis} from '../lib/empreinte-montant.mjs';
 import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
 import empreinteRelancesTask from '../lib/empreinte-relances-task.mjs';
 import {measureSms,DEFAULT_SMS} from '../lib/sms-text.mjs';
@@ -730,11 +731,8 @@ export default async function handler(req,res){
   if(d.mode_paiement==='empreinte'){
    if(b.stage!=='initial'||d.statut!=='devis_envoye'||d.devis_decision!=='accepte'||d.revision_demandee_le||d.initial_paid_at||d.solde_paid_at||d.empreinte_statut==='capturee')return res.status(409).json({message:'Empreinte indisponible pour ce dossier'});
    if(d.empreinte_payment_intent)return res.status(409).json({message:'Une empreinte existe déjà. Consultez son statut avant de réessayer.'});
-   const total=Number.isSafeInteger(d.devis_total_personnalise_centimes)&&d.devis_total_personnalise_centimes>0?d.devis_total_personnalise_centimes:({ciblee:3900,approfondie:7900,expert:14900,web_mondiale:1900})[d.offre];
-   const extra=d.express_option==='24h'?5000:d.express_option==='48h'?2000:0;
-   const reservationHold=d.reservation_option?1000:0;
-   const amount=total+extra+reservationHold;
-   if(!Number.isSafeInteger(amount)||amount<100||amount>200000||(d.offre==='web_mondiale'&&d.reservation_option))return res.status(409).json({message:'Montant du devis incohérent'});
+   const amount=montantAutorisationDevis(d);
+   if(amount===null)return res.status(409).json({message:'Montant du devis incohérent'});
    const params=new URLSearchParams();
    params.set('mode','payment');params.set('allowed_payment_method_types[0]','card');
    params.set('line_items[0][price_data][currency]','eur');
