@@ -17,12 +17,18 @@ window.mecaAdminStatsV2=async function(main,path){
   ['Recherches web cumulées',stat.recherches_total,'#234765'],
   ['Recherches web aujourd’hui',stat.recherches_aujourdhui_paris,'#234765'],
   ['Recherches web 30 jours',stat.recherches_30j,'#234765'],
+  ['France 4,90 € · recherches 30 j',stat.recherches_france_30j,'#28556a'],
+  ['France 4,90 € · avec liens 30 j',stat.avec_liens_france_30j,'#2d655e'],
+  ['Monde 9,90 € · recherches 30 j',stat.recherches_monde_30j,'#31536d'],
+  ['Monde 9,90 € · avec liens 30 j',stat.avec_liens_monde_30j,'#28644d'],
   ['Recherches web terminées 30 j',stat.terminees_30j,'#24445c'],
   ['Avec au moins une piste 30 j',stat.avec_pistes_30j,'#285849'],
   ['Avec au moins un lien 30 j',stat.avec_liens_30j,'#376354'],
   ['Taux pistes 30 j',pct(stat.avec_pistes_30j,stat.recherches_30j),'#315b53'],
   ['Taux liens 30 j',pct(stat.avec_liens_30j,stat.recherches_30j),'#3c6555'],
   ['Recherches humaines cumulées',stat.recherches_humaines_total,'#59466b'],
+  ['Dossiers humains en traitement',stat.humaines_en_attente,'#654667'],
+  ['Pièces trouvées par investigation humaine',stat.humaines_piece_trouvee,'#35614a'],
   ['Paniers multi-pièces 30 j',stat.paniers_30j,'#59466b'],
   ['Pièces supplémentaires 30 j',stat.pieces_complementaires_30j,'#654563'],
   ['Paniers payés 30 j',stat.paniers_payes_30j,'#3b5a48'],
@@ -39,7 +45,7 @@ window.mecaAdminStatsV2=async function(main,path){
   if(!container){container=document.createElement('div');container.id='meca-v2-dashboard-metrics';container.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:18px';target.append(container)}
  }else container=target;
  container.replaceChildren();
- const visible=path==='/admin'?lines.slice(0,16):lines;
+ const visible=path==='/admin'?lines.filter((_,i)=>![7,8,9,10,14,15,16,17,18,19,20,21,22].includes(i)):lines;
  for(const [label,val,bg] of visible){
   const box=document.createElement('div');box.style.cssText='padding:13px;border:1px solid #718a9f;border-radius:10px;background:'+bg;
   const name=document.createElement('div');name.style.cssText='font-size:12px;line-height:1.45;color:#dce7ed';name.textContent=label;
