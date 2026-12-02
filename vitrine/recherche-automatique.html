@@ -61,6 +61,30 @@
 .meca-auto-stats{grid-template-columns:1fr}.meca-auto-top img{max-width:170px}.meca-auto-top nav{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 .meca-auto-fields label:has(input[name="brand"]),.meca-auto-fields label:has(input[name="model"]),.meca-auto-fields label:has(input[name="part"]),.meca-auto-fields label:has(input[name="ref"]),.meca-auto-fields label:has(input[name="gearbox_ref"]),.meca-auto-fields label:has(input[name="vin"]),.meca-auto-fields label:has(input[name="description_precise"]){padding:9px;border-radius:10px;background:linear-gradient(115deg,#181c21,#3b291c,#181c21);color:#ffcb86}.meca-auto-fields .meca-auto-compatible small{font-weight:400;color:#e7ddd0;line-height:1.55}.meca-auto-fields label:has(input[name="brand"]) input,.meca-auto-fields label:has(input[name="model"]) input{border-color:#d59a50}</style>
+<style id="meca-auto-site-vitrine-20261202">
+html{background:#071017}
+body{background:linear-gradient(180deg,rgba(5,12,17,.83),rgba(7,14,20,.89)),url('/fond-accueil-original.webp') center top/cover fixed!important;color:#f8f6f1}
+.meca-auto-shell{max-width:1060px;margin:0 auto;padding:24px 20px 70px}
+.meca-auto-top{background:linear-gradient(180deg,#041119,#061016);border:1px solid #836343;border-radius:15px;padding:13px 20px;margin-bottom:20px;box-shadow:0 10px 24px #0005}
+.meca-auto-top img{max-width:255px}
+.meca-auto-top nav a{color:#ffcb91;font-weight:700}
+.meca-auto-hero{background:linear-gradient(113deg,rgba(12,21,30,.97),rgba(61,41,26,.96),rgba(12,21,30,.98));border:1px solid #ad7943;box-shadow:0 12px 32px #0005}
+.meca-auto-badge{background:#59402b;color:#ffe1b9}
+.meca-auto-form,.meca-auto-results{background:linear-gradient(135deg,rgba(20,30,39,.98),rgba(23,30,36,.98));border:1px solid #ac804f;box-shadow:0 9px 25px #0005}
+.meca-auto-fields input,.meca-auto-fields select{background:#111b26}
+.meca-auto-steps{gap:11px}
+.meca-auto-step{background:linear-gradient(125deg,#172536,#342719);border-color:#9c7245;min-height:62px}
+.meca-auto-guest-contact{border:1px solid #66a8c7;border-radius:13px;padding:16px;margin:0 0 22px;background:linear-gradient(145deg,#233645,#15232d);min-width:0}
+.meca-auto-guest-contact legend{font-weight:850;font-size:19px;color:#bce9ff;padding:0 9px}
+.meca-auto-contact-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.meca-auto-contact-fields label{font-size:13px;font-weight:700;color:#e8f4ff;display:grid;gap:6px;min-width:0}
+.meca-auto-contact-fields input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid #7897ae;background:#101823;color:white;border-radius:8px;font:inherit}
+.meca-auto-marketing{display:flex;align-items:flex-start;gap:9px;margin:14px 0 6px;font-size:13px;line-height:1.55;cursor:pointer}
+.meca-auto-marketing input{width:18px;height:18px;flex-shrink:0;margin-top:3px;accent-color:#edab61}
+.meca-auto-guest-contact .meca-auto-small{margin:8px 0;color:#d0dfed}
+.meca-auto-guest-contact a{color:#ffca91}
+@media(max-width:680px){.meca-auto-contact-fields{grid-template-columns:1fr}.meca-auto-shell{padding:10px 12px 45px}.meca-auto-top{padding:12px}.meca-auto-hero,.meca-auto-form,.meca-auto-results{padding:17px}}
+</style>
 </head>
 <body>
 <main class="meca-auto-shell">
@@ -82,8 +106,19 @@
 </nav>
 <section class="meca-auto-form">
 <h2>Votre véhicule et votre pièce</h2>
-<p class="meca-auto-small">Connectez-vous à votre compte particulier pour lancer une recherche. Limite de 3 recherches par 24 h par compte.</p>
+<p class="meca-auto-small">Aucun compte à créer pour la recherche automatique. Vos coordonnées sont utilisées pour le suivi de la recherche et de son paiement. Limite de 3 recherches par 24 h et par session visiteur.</p>
 <form id="meca-auto-search">
+<fieldset class="meca-auto-guest-contact" aria-labelledby="meca-auto-contact-title">
+<legend id="meca-auto-contact-title">Vos coordonnées de suivi</legend>
+<p class="meca-auto-small">Aucune inscription nécessaire. Ces informations seront enregistrées dans la fiche contact Mécascope pour le suivi de cette recherche.</p>
+<div class="meca-auto-contact-fields">
+<label>Nom / contact *<input name="contact" required minlength="2" maxlength="120" autocomplete="name" placeholder="Nom ou garage"></label>
+<label>Adresse e-mail *<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="vous@exemple.fr"></label>
+<label>Téléphone *<input name="phone" type="tel" required minlength="9" maxlength="22" autocomplete="tel" placeholder="06 12 34 56 78"></label>
+</div>
+<label class="meca-auto-marketing"><input type="checkbox" name="marketingConsent" value="oui"> Je souhaite recevoir des nouveautés et offres de Mécascope par e-mail ou SMS (facultatif, désinscription possible).</label>
+<p class="meca-auto-small">Sans cette case, vos coordonnées servent uniquement à la gestion et au suivi de votre demande. <a href="/legal.html#confidentialite">Confidentialité</a></p>
+</fieldset>
 <div class="meca-auto-fields">
 <label class="span-2">Type de véhicule *<select name="vehicleType" id="meca-auto-vehicle-type" required>
 <option value="automobile">Automobile</option><option value="moto">Moto</option><option value="scooter">Scooter</option>
@@ -213,8 +248,8 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 <section class="meca-auto-results" id="meca-auto-history" style="margin-top:22px">
 <h2>Mes recherches précédentes</h2>
-<p class="meca-auto-small">Cet historique est privé et lié à votre compte particulier. Les coordonnées des vendeurs restent protégées tant que la procédure de déblocage n’est pas opérationnelle.</p>
-<div id="meca-auto-history-list" aria-live="polite">Connectez-vous pour consulter vos recherches.</div>
+<p class="meca-auto-small">Cet historique est privé et lié à votre session de recherche. Les coordonnées des vendeurs restent protégées tant que la procédure de déblocage n’est pas opérationnelle.</p>
+<div id="meca-auto-history-list" aria-live="polite">Votre historique apparaît ici après la première recherche.</div>
 <button id="meca-auto-history-refresh" class="meca-auto-button" type="button" style="margin-top:12px;width:auto">Actualiser mon historique</button>
 </section>
 <footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
