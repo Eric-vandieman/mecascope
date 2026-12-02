@@ -54,8 +54,12 @@
 <p class="meca-auto-small">Connectez-vous à votre compte particulier pour lancer une recherche. Limite de 3 recherches par 24 h par compte.</p>
 <form id="meca-auto-search">
 <div class="meca-auto-fields">
-<label>Marque du véhicule *<input name="brand" maxlength="75" placeholder="Ex. Alfa Romeo" required autocomplete="off"></label>
-<label>Modèle *<input name="model" maxlength="90" placeholder="Ex. Giulietta" required autocomplete="off"></label>
+<label class="span-2">Type de véhicule *<select name="vehicleType" id="meca-auto-vehicle-type" required>
+<option value="automobile">Automobile</option><option value="moto">Moto</option><option value="scooter">Scooter</option>
+<option value="quad">Quad / SSV</option><option value="agricole">Véhicule agricole</option><option value="collection">Véhicule ancien / collection</option>
+</select></label>
+<label>Marque du véhicule *<input name="brand" maxlength="75" placeholder="Ex. Alfa Romeo" list="meca-auto-brand-list" required autocomplete="off"><datalist id="meca-auto-brand-list"></datalist></label>
+<label>Modèle *<input name="model" maxlength="90" placeholder="Ex. Giulietta" list="meca-auto-model-list" required autocomplete="off"><datalist id="meca-auto-model-list"></datalist></label>
 <label>Année *<input name="year" type="number" min="1900" max="2030" placeholder="2011" required></label>
 <label>Motorisation / code moteur<input name="engine" maxlength="90" placeholder="Ex. 1.6 JTDM 105"></label>
 <label class="span-2">Pièce recherchée *<input name="part" maxlength="140" placeholder="Ex. moteur complet, boîte de vitesses, radiateur…" required></label>
@@ -96,5 +100,5 @@
 </section>
 <footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
 </main>
-<script src="/recherche-automatique.js?v=20261202c" defer></script>
+<script src="/recherche-automatique.js?v=20261202d" defer></script>
 </body></html>
