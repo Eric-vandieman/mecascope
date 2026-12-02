@@ -1,4 +1,5 @@
 import {createHash,createHmac} from 'node:crypto';
+import rechercheAutonomeHandler from '../lib/recherche-autonome-task.mjs';
 // API d'authentification pour les comptes particuliers Mécascope.
 // Utilise uniquement la clé publiable Supabase côté serveur ; aucun secret n'est exposé.
 const cookieName='__Host-mecascope-particulier';
@@ -66,6 +67,7 @@ export default async function handler(req,res){
     try{if(new URL(origin).host!==host)return res.status(403).json({message:'Origine non autorisée.'})}
     catch{return res.status(403).json({message:'Origine non autorisée.'})}
   }
+  if(req.method==='POST'&&req.query?.action==='recherche-auto')return rechercheAutonomeHandler(req,res);
   if((req.method==='GET'&&req.query?.action==='push-config')||(req.method==='POST'&&['push-subscribe','push-unsubscribe'].includes(req.body?.action)))return clientPush(req,res);
   const url=process.env.SUPABASE_URL, key=process.env.SUPABASE_PUBLISHABLE_KEY;
   if(!url||!key)return res.status(503).json({message:'Le service de comptes est momentanément indisponible.'});
