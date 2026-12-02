@@ -13,6 +13,24 @@ export default async function handleAutoPayment(event,res,{key,url,admin}){
    });
    if(!r.ok)throw Error('PaymentIntent Stripe indisponible');
    const intent=await r.json();
+   if(intent.metadata?.service==='mecascope_auto_panier'){
+    const charge=intent.latest_charge;
+    const refunded=typeof charge==='object'?Number(charge.amount_refunded||0):0;
+    const paid=Number(intent.amount_received||0);
+    const basket=String(intent.metadata.panier_id||'');
+    if(!/^[a-f0-9-]{36}$/i.test(basket)||intent.livemode!==true||intent.currency!=='eur'
+      ||paid<790||refunded<paid){
+     res.status(200).json({ignored:true,partial_refund:refunded<paid});return true;
+    }
+    const saved=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/meca_auto_panier_rembourser',{
+     method:'POST',headers:{apikey:admin,'Content-Type':'application/json',
+      ...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+     body:JSON.stringify({p_panier:basket,p_intent:intentId,p_total:paid}),
+     signal:AbortSignal.timeout(12000)
+    });
+    if(!saved.ok||await saved.json().catch(()=>false)!==true)throw Error('Remboursement groupé non synchronisé');
+    res.status(200).json({received:true,refund:true,panier:true});return true;
+   }
    if(intent.metadata?.service!=='mecascope_auto')return false;
    const charge=intent.latest_charge;
    const refunded=typeof charge==='object'?Number(charge.amount_refunded||0):0;
@@ -37,6 +55,43 @@ export default async function handleAutoPayment(event,res,{key,url,admin}){
 
    res.status(200).json({received:true,refund:true});return true;
   }catch(e){console.error('meca-auto-refund',{message:String(e.message||e).slice(0,120)});res.status(503).json({message:'Remboursement en attente de synchronisation'});return true;}
+ }
+ if(raw.metadata?.service==='mecascope_auto_panier'){
+  if(process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED!=='true'){
+   res.status(503).json({message:'Paiement groupé non activé'});return true;
+  }
+  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)){
+   res.status(200).json({ignored:true});return true;
+  }
+  if(raw.payment_status==='unpaid'){
+   res.status(200).json({received:true,pending:true});return true;
+  }
+  try{
+   if(raw.mode!=='payment'||!/^cs_live_[A-Za-z0-9_]+$/.test(String(raw.id||'')))throw Error('Session Stripe invalide');
+   const ss=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(raw.id),{
+    headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(12000)});
+   const session=await ss.json().catch(()=>({})),md=session.metadata||{};
+   const uuid=/^[a-f0-9-]{36}$/i,amount=Number(md.montant_centimes);
+   if(!ss.ok||session.livemode!==true||session.id!==raw.id||session.status!=='complete'
+    ||session.payment_status!=='paid'||session.mode!=='payment'||session.currency!=='eur'
+    ||md.service!=='mecascope_auto_panier'||!uuid.test(md.panier_id||'')
+    ||!uuid.test(md.recherche_id||'')||!uuid.test(md.utilisateur||'')
+    ||!uuid.test(md.commande_id||'')||amount<790||amount>3390
+    ||(amount-490)%300!==0&&(amount-990)%300!==0
+    ||session.amount_total!==amount)throw Error('Paiement panier non conforme');
+   const intentId=typeof session.payment_intent==='string'?session.payment_intent:session.payment_intent?.id;
+   if(!/^pi_[A-Za-z0-9_]+$/.test(String(intentId||'')))throw Error('PaymentIntent absent');
+   const response=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/meca_auto_panier_confirmer',{
+    method:'POST',headers:{apikey:admin,'Content-Type':'application/json',
+     ...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+    body:JSON.stringify({p_panier:md.panier_id,p_commande:md.commande_id,
+     p_recherche:md.recherche_id,p_utilisateur:md.utilisateur,
+     p_session:session.id,p_intent:intentId,p_total:amount}),
+    signal:AbortSignal.timeout(12000)});
+   if(!response.ok||await response.json().catch(()=>false)!==true)throw Error('Enregistrement panier refusé');
+   res.status(200).json({received:true,auto:true,panier:true});
+  }catch(e){console.error('meca-auto-panier-webhook',{message:String(e.message||e).slice(0,160)});res.status(503).json({message:'Confirmation du panier indisponible'});}
+  return true;
  }
  if(raw.metadata?.service!=='mecascope_auto')return false;
  if(process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED!=='true'){
