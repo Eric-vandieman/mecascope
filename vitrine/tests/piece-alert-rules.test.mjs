@@ -1,0 +1,22 @@
+import {alertCandidate,createLinkToken,criteriaFrom,shipsFromFrance,verifyLinkToken} from '../lib/piece-alert-rules.mjs';
+
+import assert from 'node:assert/strict';
+const id='bb999444-1234-5678-ab90-1234567890ab',key='test-key-at-least-thirty-two-characters';
+const token=createLinkToken(key,'reprendre',id);
+assert.equal(verifyLinkToken(key,'reprendre',token),id);
+assert.equal(verifyLinkToken(key,'arreter',token),null);
+assert.equal(verifyLinkToken(key,'reprendre',token.slice(0,-1)+'x'),null);
+assert.equal(verifyLinkToken(key,'reprendre','x'.repeat(101)),null);
+const fixture={vehicleType:'automobile',brand:'Seat',model:'Leon',part:'Aile avant droite',ref:'1P0821022A',zone:'france',description_precise:'Un détail sans mon mail x@y.org et sans plaque AA-001-AA'};
+const c=criteriaFrom(fixture);
+assert.ok(c);
+assert.ok(!/x@y.org|AA-001-AA/.test(c.notes));
+assert.equal(criteriaFrom({...fixture,zone:'monde'}),null);
+assert.equal(criteriaFrom({...fixture,acceptCompatible:'oui'}),null);
+assert.equal(criteriaFrom({...fixture,ref:''}),null);
+for(const str of ['Produit en stock, expédié depuis la France.','Envoi depuis France.','Shipped from France.'])assert.equal(shipsFromFrance(str),true,str);
+for(const str of ['Vendeur basé en France, livraison en France','Expédié depuis la Belgique, livraison en France.','Pas expédié depuis la France.','Expédition depuis la France ou la Belgique.','Expédition depuis la France. Expédition depuis la Belgique.','Expéditon en France.'])assert.equal(shipsFromFrance(str),false,str);
+const offer={pays_annonce:'France',url:'https://example.fr/piece/223',pertinence_etoiles:4,annee_coherente:true,stock_declare:'stock_declare_par_la_page',titre:'Aile Seat Leon 1P0821022A',extrait:'Produit en stock, expédié depuis la France.'};
+assert.equal(alertCandidate({pistes:[offer]},c),offer);
+for(const patch of [{titre:'Aile Seat Leon 1P0821022AB'},{stock_declare:'inconnue'},{stock_declare:'annonce_indisponible'},{extrait:'Livraison en France'},{pays_annonce:'Belgique'},{variantes_a_confirmer:true},{composant_seul:true}])assert.equal(alertCandidate({pistes:[{...offer,...patch}]},c),undefined);
+console.log('18+ vérifications métier pour les alertes réussies');

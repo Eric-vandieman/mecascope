@@ -7,6 +7,10 @@
     {
       "path": "/api/unitaire?action=empreinte-relances",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/particulier-auth?action=piece-alert-cron",
+      "schedule": "0 8 * * *"
     }
   ],
   "functions": {

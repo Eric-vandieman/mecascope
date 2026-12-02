@@ -43,7 +43,7 @@ test('fiche exacte et distincte admissible, référence légèrement différente
  t.mock.method(globalThis,'fetch',async (url,option)=>{
   const b=JSON.parse(option.body);calls.push([url,b]);assert.match(url,/\/search$/);
   return Response.json({results:b.include_domains?[
-   actual,
+   {...actual,content:actual.content+' Expédition depuis la France.'},
    {...actual,url:actual.url.replace('130093564','130093563'),content:actual.content.replace('1P0821022A','1P0821022AB')},
    {...actual,url:actual.url.replace('130093564','130093565'),title:actual.title.replace('droit','gauche')},
    {...actual,url:actual.url.replace('130093564','130093566'),content:actual.content+' Épuisé.'},

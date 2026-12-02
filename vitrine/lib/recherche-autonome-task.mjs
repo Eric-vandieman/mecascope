@@ -1,3 +1,4 @@
+import {mergeDeliveryEvidence} from './auto-delivery-evidence.mjs';
 import {holdToken,holdTokenHash,humanDossierId,normalizeHumanHold,validHoldId} from './human-hold-intake.mjs';
 import { autoCheckoutKey, checkoutUrl, classifyAutoCheckout, classifyConditionalCheckout } from './auto-checkout-resume.mjs';
 import { validateCheckoutContact } from './auto-contact.mjs';
@@ -221,6 +222,7 @@ async function enrichSupplierEvidence(offers,criteria){
     confirmation_stock_reel:false,
     confirmation_oem_constructeur:false
    };
+   item.preuves.port=mergeDeliveryEvidence(item.preuves.port,pageEvidence.port);
    // Keep provenance and conflicting observations for the reviewer.
    if(item.preuves.prix_annonce_eur===null&&pageEvidence.prix_annonce_eur!==null){
      item.prix_eur=pageEvidence.prix_annonce_eur;
@@ -261,10 +263,16 @@ export async function computeAutoReport(criteria){
   candidate.pertinence_etoiles=rating.etoiles;
   candidate.pertinence_label=rating.raison;
   candidate.points_a_verifier=rating.points_a_verifier||[];
+  // A French seller or delivery TO France does not prove dispatch FROM France.
+  if(isFranceQuery(criteria)&&!candidate.preuves?.port?.dispatchFrance){
+   candidate.pertinence_etoiles=Math.min(candidate.pertinence_etoiles,3);
+   candidate.pertinence_label='Lieu d’expédition non confirmé en France';
+   candidate.points_a_verifier.unshift('Départ de France non établi : piste non facturable en formule France');
+  }
  }
  result.pistes.sort((a,b)=>(b.pertinence_etoiles||0)-(a.pertinence_etoiles||0));
 
- const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!strictOem||x.oem_exact_annonce));
+ const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!isFranceQuery(criteria)||x.preuves?.port?.dispatchFrance)&&(!strictOem||x.oem_exact_annonce));
  const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
  preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
  preuveBilan.extraction_fournisseurs_statut=pageReview.statut;
@@ -278,7 +286,7 @@ export async function computeAutoReport(criteria){
    tavily_france_ciblee:result.recherche_france_ciblée?1:0},
   // Ce marqueur active le garde-fou SQL OEM à l'aperçu et au paiement.
   moteur_revision:'auto2-oem-exact-v1',
-  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1'}:{}),
+  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1',expedition_france_revision:'port-fr-v1'}:{}),
   variantes_a_confirmer:hasVariantRisk,
   prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
   offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
@@ -806,6 +814,16 @@ export default async function handler(req,res){
   if(attached!==true)return reply(res,503,'Impossible de sécuriser la session de paiement. Aucun accès débloqué.');
   return res.json({checkout_url:session.url});
  }
+ if(['edit-criteria','human-contact-prefill'].includes(operation)){
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
+  const contact=operation==='human-contact-prefill';
+  try{
+   const value=await rpc('meca_auto_reprendre_dossier',{p_id:id,p_usage:contact?'contact':'criteres'});
+   res.setHeader('Cache-Control','private, no-store');
+   return res.json(contact?{coordonnees:value}:{criteres:value});
+  }catch(e){return reply(res,e.status===403?403:503,'Impossible de reprendre ce dossier pour le moment.');}
+ }
  if(operation==='status'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
@@ -838,6 +856,7 @@ export default async function handler(req,res){
  criteria.moteur_version=shouldSearchMotuvo(criteria)?'motuvo-20261202':'alias-piece-pays-20261202';
  if(recambiofacilCatalogue(criteria))criteria.moteur_version+='-catalogue-externe-v1';
  criteria.moteur_version+='-reference-exacte-v1';
+ criteria.moteur_version+='-port-v1';
  if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-v1';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');

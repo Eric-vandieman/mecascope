@@ -36,21 +36,37 @@
 
  const planStatus=document.getElementById('meca-auto-plan-status');
  const reviseLink=document.getElementById('meca-auto-revise-search');
- reviseLink?.addEventListener('click',event=>{
+ const editResult=document.getElementById('meca-auto-revise-result');
+ async function reviseSearch(event){
   event.preventDefault();
-  let original={};
+  const control=event.currentTarget;
+  const feedback=control===editResult?document.getElementById('meca-auto-edit-status'):planStatus;
+  if(control.dataset.busy==='1')return;
+  control.dataset.busy='1';control.setAttribute('aria-disabled','true');
   try{
-   const cached=JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||sessionStorage.getItem('meca2_home_prefill_v1')||'null');
-   if(cached?.fields)original=cached.fields;
-  }catch{}
-  const fields=Object.fromEntries(new FormData(form));
-  const keys=['vehicleType','brand','model','year','engine','vin','ref','gearbox_ref','fuel','gearbox','part','contact','email','phone','acceptCompatible','marketingConsent'];
-  for(const name of keys)if(fields[name]!==undefined&&fields[name]!==null)original[name]=String(fields[name]);
-  original.searchZone=fields.zone||original.searchZone||'france';
-  original.marketingConsent=form.elements.namedItem('marketingConsent')?.checked===true;
-  try{sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));}catch{}
-  location.assign('/?modifier=1#demande');
- });
+   let original={};
+   if(lastSearchId){
+    const fromServer=await request({action:'edit-criteria',id:lastSearchId});
+    if(!fromServer.criteres)throw Error('Les critères de ce dossier ne sont pas accessibles.');
+    original=fromServer.criteres;
+   }else{
+    try{const prefill=JSON.parse(sessionStorage.getItem('meca2_home_prefill_v1')||sessionStorage.getItem('meca2_home_edit_backup_v1')||'null');
+     if(prefill?.fields&&Date.now()-Number(prefill.createdAt)<2*60*60*1000)original=prefill.fields;
+    }catch{}
+    const fields=Object.fromEntries(new FormData(form));
+    for(const name of ['vehicleType','brand','model','year','engine','vin','ref','gearbox_ref','fuel','gearbox','part','acceptCompatible']){
+     if(fields[name]!==undefined&&fields[name]!==null)original[name]=String(fields[name]);
+    }
+    original.notes=original.notes||fields.description_precise||'';
+    original.searchZone=fields.zone||original.searchZone||'france';
+   }
+   sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
+   location.assign('/?modifier=1#demande');
+  }catch(error){if(feedback)feedback.textContent=error.message||'Impossible de reprendre cette recherche.';}
+  finally{delete control.dataset.busy;control.removeAttribute('aria-disabled')}
+ }
+ reviseLink?.addEventListener('click',reviseSearch);
+ editResult?.addEventListener('click',reviseSearch);
 
  const planButtons=[...document.querySelectorAll('[data-meca-plan]')];
  const prospects=document.getElementById('meca-auto-prospects');
@@ -129,6 +145,12 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    ['Photos jointes',Number(carried.photoCount||0)>0?carried.photoCount+' photo(s) sélectionnée(s) — non analysées par le moteur':'Aucune photo transmise au moteur']
   ]);
  }
+ const portAnnounce=(item)=>{
+  const raw=item?.port_annonce_eur;
+  const amount=raw==null||raw===''?NaN:Number(raw);
+  if(!Number.isFinite(amount)||amount<0)return 'Non indiqué';
+  return amount===0?'Gratuit selon l’annonce, à vérifier':amount.toLocaleString('fr-FR',{style:'currency',currency:'EUR'})+' (à vérifier)';
+ };
  function renderMaskedProspects(data){
   if(!prospects||!prospectsList)return;
   const raw=Array.isArray(data.pistes_masquees)?data.pistes_masquees:[];
@@ -151,7 +173,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const caption=document.createElement('caption');caption.textContent='Annonces identifiées : détails documentaires disponibles avant paiement. Liens et contacts masqués.';
   table.append(caption);
   const thead=document.createElement('thead'),header=document.createElement('tr');
-  for(const name of ['N°','Désignation de la pièce dans l’annonce','Référence OEM annoncée','Pays de l’annonce','Qualité de recherche','Prix de la pièce','Disponibilité','Téléphone','E-mail','Fournisseur','Lien de l’annonce']){
+  for(const name of ['N°','Désignation de la pièce dans l’annonce','Référence OEM annoncée','Pays de l’annonce','Qualité de recherche','Prix de la pièce','Port annoncé','Disponibilité','Téléphone','E-mail','Fournisseur','Lien de l’annonce']){
    const cell=document.createElement('th');cell.scope='col';cell.textContent=name;header.append(cell);
   }
   thead.append(header);table.append(thead);
@@ -188,12 +210,15 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    const country=document.createElement('div');country.className='meca-result-country';
    const countryName=document.createElement('strong');countryName.textContent=String(p.pays_annonce||'Non indiqué');
    const countryProof=document.createElement('small');countryProof.textContent=String(p.pays_source||'Localisation non vérifiée');
-   country.append(countryName,countryProof);add(country);
+   country.append(countryName,countryProof);
+   if(p.expedition_france_annoncee===true){const from=document.createElement('small');from.textContent='Départ de France indiqué par l’annonce';country.append(from);}
+   add(country);
    const rating=document.createElement('div');rating.className='meca-result-rating';
    const grade=document.createElement('strong');grade.textContent='★'.repeat(stars)+'☆'.repeat(5-stars);
    const sub=document.createElement('small');sub.textContent=stars+'/5 · '+String(p.qualite_description||'Correspondance à confirmer');
    rating.append(grade,sub);add(rating);
    add(price);
+   add(portAnnounce(p));
    add(stock[String(p.disponibilite||'inconnue')]||missing);
    const lockField=(present)=>{
     const holder=document.createElement('div');holder.className='meca-result-lock';
@@ -779,6 +804,8 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const newResearchId=data.id||'';
   if(newResearchId!==lastSearchId){creditForSearch=null;webHumanCredit=0;creditPending=false;humanHoldNonce=null;humanPayment.hidden=true;humanUnlocked.replaceChildren();humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
   lastSearchId=newResearchId;
+  if(editResult)editResult.hidden=!(newResearchId&&completed);
+  const editStatus=document.getElementById('meca-auto-edit-status');if(editStatus)editStatus.textContent='';
   claims.hidden=!(data.paiement_confirme===true||data.paiement_rembourse===true);
   if(!claims.hidden)refreshClaims(newResearchId).catch(()=>{});
   renderMaskedProspects(data);
@@ -790,6 +817,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const foundCount=Math.max(0,Number(data.liens_disponibles||0));
   const servicePrice=Number(data.prix_prestation_eur||0);
   const frenchPlan=servicePrice===4.9 || (!servicePrice&&selectedAutoPlan==='990');
+  showAlertOption(newResearchId,completed&&frenchPlan&&foundCount===0).catch(()=>{});
   const label=frenchPlan?'Recherche ciblée':'Recherche approfondie';
   const displayPrice=frenchPlan?'4,90 €':'9,90 €';
   const billable=foundCount>0&&data.statut==='terminee'&&data.paiement_disponible===true;
@@ -799,7 +827,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    :'Vos résultats sont prêts !';
   if(paymentDescription)paymentDescription.textContent=data.paiement_confirme===true
    ?'Retrouvez les liens et coordonnées disponibles ci-dessous.'
-   :foundCount+' annonce'+(foundCount>1?'s':'')+' correspondant au niveau de votre formule '+label+
+   :foundCount+' piste'+(foundCount>1?'s':'')+' documentaire'+(foundCount>1?'s':'')+' correspondant au niveau de votre formule '+label+
     ' '+displayPrice+' '+(foundCount>1?'ont été trouvées.':'a été trouvée.')+
     ' Débloquez les liens, les noms des fournisseurs et leurs coordonnées lorsqu’elles sont présentes.';
   const editingContact=!!(checkoutContact&&!checkoutContact.hidden&&checkoutContact.dataset.recherche===data.id&&billable&&!data.paiement_confirme);
@@ -840,6 +868,40 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   if(!r.ok){const e=new Error(data.message||'Recherche indisponible');e.status=r.status;throw e}
   return data;
  }
+ const alertPanel=document.getElementById('meca-auto-alert');
+ const alertForm=document.getElementById('meca-auto-alert-form');
+ const alertStatus=document.getElementById('meca-auto-alert-status');
+ const alertPath='/api/particulier-auth?action=piece-alert';
+ let alertAvailability=null,alertContext=null;
+ async function showAlertOption(id,eligible){
+  if(!alertPanel||!alertForm)return;
+  alertPanel.hidden=true;alertContext=null;alertStatus.textContent='';alertForm.reset();
+  if(!id||!eligible)return;
+  try{
+   if(!alertAvailability)alertAvailability=fetch(alertPath+'&lien=statut',{cache:'no-store'}).then(async response=>response.ok&&(await response.json()).enabled===true).catch(()=>false);
+   if(!await alertAvailability||lastSearchId!==id)return;
+   const data=await request({action:'edit-criteria',id});
+   const c=data.criteres;
+   const code=String(c?.ref||c?.gearbox_ref||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+   if(lastSearchId!==id||!c||c.searchZone!=='france'||c.acceptCompatible==='oui'||!/^.{5,24}$/.test(code)||!/[0-9]/.test(code)||(!c.ref&&!/\bbo[iî]te\b/i.test(c.part)))return;
+   alertContext={id,c};alertPanel.hidden=false;
+  }catch{/* La veille ne modifie pas les résultats ni le paiement. */}
+ }
+ alertForm?.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!alertContext||alertContext.id!==lastSearchId||!alertForm.reportValidity())return;
+  const {id,c}=alertContext,submit=alertForm.querySelector('button');
+  submit.disabled=true;
+  const technical=Object.fromEntries(['vehicleType','brand','model','year','engine','ref','gearbox_ref','fuel','gearbox','trim','colourCode','part','notes','acceptCompatible'].map(k=>[k,c[k]]));
+  try{
+   const r=await fetch(alertPath,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({
+    action:'inscription',email:alertForm.elements.email.value,consent:alertForm.elements.consent.checked,criteres:{...technical,zone:'france'}
+   })});
+   const out=await r.json().catch(()=>({}));
+   if(lastSearchId===id){alertStatus.textContent=out.message||'La veille est momentanément indisponible.';if(r.ok)alertForm.reset();}
+  }catch{if(lastSearchId===id)alertStatus.textContent='Impossible de joindre le service d’alertes. Réessayez plus tard.';}
+  finally{submit.disabled=false;}
+ });
  async function launchSelectedPlan(){
   if(busy)return;
   if(!selectedAutoPlan){planStatus.textContent='Sélectionnez d’abord une formule.';return}
@@ -850,6 +912,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const missing=required.filter(([field])=>!String(snapshot[field]||'').trim()).map(([,label])=>label);
   if(missing.length){planStatus.textContent='Informations manquantes : '+missing.join(', ')+'. Cliquez sur « Modifier mes critères ».';return}
   busy=true;button.disabled=true;results.hidden=false;markStep('search');
+  if(alertPanel){alertPanel.hidden=true;alertContext=null;}
   showExternalCatalogue(null);
   if(dashboard&&prospects&&!dashboard.contains(results)){
    const plans=dashboard.querySelector('.meca-auto-plan-grid');
@@ -938,11 +1001,23 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    humanStatus.append(note);
   }
  });
+ const humanReuseNote=document.getElementById('meca-auto-human-reuse-note');
+ async function prefillHumanContact(id){
+  if(!id)return;
+  try{
+   const data=await request({action:'human-contact-prefill',id});
+   if(lastSearchId!==id||!data.coordonnees)return;
+   for(const [field,key] of [[humanName,'nom'],[humanEmail,'email'],[humanPhone,'telephone']]){
+    if(field&&!field.value.trim()&&document.activeElement!==field)field.value=String(data.coordonnees[key]||'');
+   }
+  }catch{/* La reprise des critères et l'accès au formulaire ne dépendent pas du préremplissage. */}
+ }
  humanOpen?.addEventListener('click',()=>{
   prepareHumanPhone();
   if(!humanSection)return;
   humanSection.hidden=false;
-  if(lastSearchId)refreshCredit(lastSearchId).catch(()=>{});
+  if(humanReuseNote)humanReuseNote.hidden=!lastSearchId;
+  if(lastSearchId){refreshCredit(lastSearchId).catch(()=>{});prefillHumanContact(lastSearchId);}
   humanSection.scrollIntoView({behavior:'smooth',block:'start'});
  });
  form.addEventListener('invalid',event=>{
@@ -984,6 +1059,7 @@ async function checkUnlocked(id){
    const stars=Number(offer.etoiles||0);
    detail.textContent=(stars>=3?'Pertinence : '+'★'.repeat(Math.min(5,stars))+'☆'.repeat(5-Math.min(5,stars))+' · ':'')+
     'Prix de la pièce chez le fournisseur : '+(offer.prix_piece_eur==null?'à confirmer':Number(offer.prix_piece_eur).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}))+
+    ' · Port : '+portAnnounce(offer)+(offer.expedition_france_annoncee===true?' · Départ de France indiqué par l’annonce':'')+
     (offer.reference_oem?' · OEM '+offer.reference_oem:'')+
     (offer.correspondance?' · '+offer.correspondance:'');
    if(stars===3)detail.textContent+=' · Attention : correspondance proche, compatibilité à vérifier';

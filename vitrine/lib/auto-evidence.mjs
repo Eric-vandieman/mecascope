@@ -1,3 +1,4 @@
+import {readDeliveryEvidence} from './auto-delivery-evidence.mjs';
 // Documentary evidence extraction from seller/search excerpts. A snippet is not
 // authoritative proof of OEM fitment or live inventory. Keep provenance + limits.
 const norm=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -68,6 +69,7 @@ export function collectAutoEvidence(offer,criteria){
   reference_client_vue:matchRef,
   references_oem:refs.slice(0,6),
   prix_annonce_eur:price,
+  port:readDeliveryEvidence(text),
   prix_preuve:priceEvidence?{extrait:priceEvidence.trace,emplacement:priceEvidence.where}:null,
   prix_statut:price===null?'non_verifiable_depuis_extrait':'prix_affiche_a_reconfirmer',
   disponibilite:negative?'annonce_indisponible':positive?'stock_declare_par_la_page':'inconnue',

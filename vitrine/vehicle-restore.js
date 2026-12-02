@@ -8,7 +8,7 @@
  let fields;
  try{
   const cache=JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||sessionStorage.getItem('meca2_home_prefill_v1')||'null');
-  if(!cache?.fields||typeof cache.fields!=='object')return;
+  if(!cache?.fields||typeof cache.fields!=='object'||!Number.isFinite(cache.createdAt)||Date.now()-cache.createdAt>2*60*60*1000)return;
   fields=cache.fields;
  }catch{return}
  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -108,7 +108,7 @@
    }
   }
   const status=document.getElementById('meca-request-save-status');
-  if(status){status.textContent='Vos informations ont été retrouvées. Modifiez uniquement les champs souhaités, puis validez à nouveau votre recherche.';status.dataset.ok='true'}
+  if(status){status.textContent='Vos critères ont été repris. Modifiez les champs souhaités, puis lancez un nouvel aperçu gratuit. La recherche d’origine reste dans votre historique.';status.dataset.ok='true'}
   form.scrollIntoView({block:'start',behavior:'smooth'});
  }
  restore().catch(()=>{
