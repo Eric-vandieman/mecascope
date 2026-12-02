@@ -2,6 +2,42 @@
 (()=>{
  const form=document.getElementById('meca-auto-search');
  if(!form)return;
+ const vehicleType=form.elements.vehicleType,brandInput=form.elements.brand,modelInput=form.elements.model;
+ const brandOptions=document.getElementById('meca-auto-brand-list'),modelOptions=document.getElementById('meca-auto-model-list');
+ let cachedBrands=[],catalogSequence=0;
+ const normalized=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ async function catalogue(action,type,make){
+  const u=new URLSearchParams({action,type});
+  if(make)u.set('make',make);
+  const r=await fetch('/api/vehicle-catalog?'+u,{credentials:'same-origin',cache:'default'});
+  if(!r.ok)throw Error('Catalogue non disponible');
+  const data=await r.json();return Array.isArray(data.items)?data.items:[];
+ }
+ function fillDatalist(list,items){
+  if(!list)return;list.replaceChildren();
+  for(const item of items.slice(0,600)){const option=document.createElement('option');option.value=String(item.name||'').slice(0,90);list.append(option)}
+ }
+ async function loadBrands(){
+  const n=++catalogSequence;
+  cachedBrands=[];fillDatalist(brandOptions,[]);fillDatalist(modelOptions,[]);
+  try{const items=await catalogue('makes',vehicleType.value);if(n!==catalogSequence)return;cachedBrands=items;fillDatalist(brandOptions,items)}
+  catch{ /* Champs libres disponibles si catalogue temporairement inaccessible. */ }
+ }
+ async function loadModels(){
+  const n=++catalogSequence;
+  fillDatalist(modelOptions,[]);
+  const selected=cachedBrands.find(x=>normalized(x.name)===normalized(brandInput.value));
+  if(!selected)return;
+  try{const items=await catalogue('models',vehicleType.value,selected.id);if(n!==catalogSequence)return;fillDatalist(modelOptions,items)}
+  catch{ /* Permettre de saisir les modèles rares même sans catalogue. */ }
+ }
+ vehicleType.addEventListener('change',()=>{
+  brandInput.value='';modelInput.value='';loadBrands().catch(()=>{});
+ });
+ brandInput.addEventListener('change',()=>{modelInput.value='';loadModels().catch(()=>{})});
+ brandInput.addEventListener('blur',()=>loadModels().catch(()=>{}));
+ loadBrands().catch(()=>{});
+
  const status=document.getElementById('meca-auto-status'),button=document.getElementById('meca-auto-submit');
  const results=document.getElementById('meca-auto-results'),summary=document.getElementById('meca-auto-summary');
  const count=document.getElementById('meca-auto-count'),targeted=document.getElementById('meca-auto-targeted');
