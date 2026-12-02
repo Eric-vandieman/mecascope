@@ -242,7 +242,7 @@ export default async function handler(req,res){
    return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,paiement_disponible:!!(p?.paiement_documentaire&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
  };
  const operation=text(req.body?.action||'search',20);
- if(guestSession&&(/^human-/.test(operation)))return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
+ if(guestSession&&(/^human-/.test(operation))&&operation!=='human-direct')return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
  if(operation==='claim-submit'){
   const id=text(req.body?.id,40),type=text(req.body?.type_demande,35),
     reason=text(req.body?.explication,3000),details=text(req.body?.details,3000),
@@ -282,10 +282,15 @@ export default async function handler(req,res){
    brand:text(input.brand,75),model:text(input.model,90),year:text(input.year,4),
    part:text(input.part,140),engine:text(input.engine,120),gearbox:text(input.gearbox,100),
    fuel:text(input.fuel,40),ref:text(input.ref,75),gearbox_ref:text(input.gearbox_ref,100),
-   vin:text(input.vin,17),description_precise:text(input.description_precise,1800)
+   vin:text(input.vin,17),description_precise:text(input.description_precise||input.notes,1800),
+   contact:text(input.contact,120),email:text(input.email,254),phone:tel,
+   trim:text(input.trim,100),registration:text(input.registration,22),
+   colourCode:text(input.colourCode,40),colourType:text(input.colourType,30),
+   acceptCompatible:text(input.acceptCompatible||'non',3),
+   photoCount:Math.min(5,Math.max(0,Number(input.photoCount)||0))
   };
   if(guestSession)return reply(res,403,'Un compte particulier est nécessaire pour enregistrer une recherche humaine. Connectez-vous ou créez votre compte.');
-  if(!['ciblee','expert'].includes(formule)||!criteres.brand||!criteres.model||!criteres.part
+  if(!['ciblee','expert'].includes(formule)||!criteres.brand||!criteres.model||!criteres.part||criteres.contact.length<2
     ||input.acceptConditions!==true||!['aucune','24h','48h'].includes(input.express||'aucune')
     ||!/^\+?[0-9 ()-]{9,22}$/.test(tel)||digits.length<9||digits.length>15)
    return reply(res,400,'Renseignez marque, modèle, pièce, téléphone et votre accord pour la prestation humaine.');
