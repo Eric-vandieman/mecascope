@@ -484,7 +484,7 @@ export default async function handler(req,res){
    prepared=response;
   }catch(e){return reply(res,409,String(e.message||'La recherche ne dispose pas de liens à débloquer.').slice(0,160))}
   if(prepared.deja_paye)return res.json({deja_paye:true,id});
-  if(![990,1990].includes(prepared.montant_centimes))return reply(res,409,'Montant non conforme');
+  if(![490,990].includes(prepared.montant_centimes))return reply(res,409,'Montant non conforme');
   // Le contact d'un visiteur est enregistré côté serveur, pas en paramètres d'URL.
   let visitorEmail='';
   if(guestSession){
