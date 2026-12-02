@@ -284,7 +284,7 @@ export default async function handler(req,res){
  if(operation==='human-status'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
-  try{return res.json({choix:await rpc('meca_auto_statut_recherche_humaine',{p_recherche:id})})}
+  try{const choix=await rpc('meca_auto_statut_recherche_humaine',{p_recherche:id});return res.json({choix:choix?{...choix,paiement_disponible:choix.resultat_valide&&choix.paiement_exigible&&process.env.MECASCOPE_HUMAN_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true'}:null})}
   catch(e){return reply(res,e.status===403?403:503,'Impossible de consulter votre formule')}
  }
  if(operation==='history'){
