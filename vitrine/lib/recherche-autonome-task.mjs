@@ -233,6 +233,10 @@ export default async function handler(req,res){
     'metadata[utilisateur]':user.id,
     'metadata[commande_id]':prepared.commande_id,
     'metadata[montant_centimes]':String(prepared.montant_centimes),
+    'payment_intent_data[metadata][service]':'mecascope_auto',
+    'payment_intent_data[metadata][recherche_id]':id,
+    'payment_intent_data[metadata][commande_id]':prepared.commande_id,
+    'payment_intent_data[metadata][montant_centimes]':String(prepared.montant_centimes),
     customer_email:String(user.email||''),
     success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
     cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
