@@ -150,3 +150,15 @@
     fetch('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit',visitor,path:location.pathname}),keepalive:true}).catch(()=>{});
   }catch{}
 })();
+
+// Suivi de présence distinct des pages vues : un seul identifiant par navigateur.
+(function(){
+ try{
+  if(document.querySelector('script[data-meca-presence-live]'))return;
+  const script=document.createElement('script');
+  script.dataset.mecaPresenceLive='1';
+  script.src='/presence-live.js?v=20261202-presence-90s-v1';
+  script.defer=true;
+  document.head.append(script);
+ }catch{}
+})();
