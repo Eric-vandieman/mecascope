@@ -83,10 +83,11 @@ form.addEventListener('submit',async event=>{
   const fields=new FormData(form);
   const brandSelect=form.querySelector('select[name="brand"]');
   if(brandSelect&&!brandSelect.hidden&&brandSelect.value)fields.set('brand',brandSelect.selectedOptions[0]?.textContent||'');
-  const names=['vehicleType','brand','model','year','engine','trim','vin','fuel','gearbox','ref','part','budget','colourType','colourCode','notes','searchZone','contact','email','phone','website'];
+  const names=['vehicleType','brand','model','year','engine','trim','vin','registration','fuel','gearbox','ref','part','budget','colourType','colourCode','notes','searchZone','contact','email','phone','website'];
   const payload=Object.fromEntries(names.map(name=>[name,String(fields.get(name)||'').trim()]));
   payload.urgent=fields.get('urgent')==='oui';
   payload.vin=payload.vin.replace(/\s+/g,'').toUpperCase();
+  payload.registration=payload.registration.toUpperCase().replace(/\s+/g,'').replace(/[^A-Z0-9-]/g,'');
   payload.photos=await Promise.all([...(files?.files||[])].map(readPhoto));
   const response=await fetch('/api/demande-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const result=await response.json().catch(()=>({}));
