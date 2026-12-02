@@ -1,4 +1,4 @@
-import {createHash,createHmac} from 'node:crypto';
+import {createHash,createHmac,randomBytes} from 'node:crypto';
 import rechercheAutonomeHandler from '../lib/recherche-autonome-task.mjs';
 // API d'authentification pour les comptes particuliers Mécascope.
 // Utilise uniquement la clé publiable Supabase côté serveur ; aucun secret n'est exposé.
@@ -92,10 +92,35 @@ async function ensureGuestToken(req,res,allowCreate){
  if(rec.count>8)throw Object.assign(Error('Trop de sessions de recherche créées depuis cette connexion. Réessayez ultérieurement.'),{status:429});
  const call=await fetch(base+'/auth/v1/signup',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(12000)}).catch(()=>null);
  const created=call?await call.json().catch(()=>({})):{};
- if(!call?.ok||!created.access_token||!created.refresh_token||!created.user?.is_anonymous)
-  throw Object.assign(Error('La recherche sans inscription est momentanément indisponible. Aucun paiement n’a été effectué.'),{status:503});
- res.setHeader('Set-Cookie',[cookie(created.access_token,Math.max(300,Number(created.expires_in||3600))),guestRefreshCookie(created.refresh_token,60*60*24*30)]);
- return {user:created.user,token:created.access_token};
+ let signed=(call?.ok&&created.access_token&&created.refresh_token&&created.user?.is_anonymous)?created:null;
+ // Repli sécurisé si Anonymous sign-ins n'est pas activé dans Supabase :
+ // identité purement technique côté serveur, jamais de compte client public, pas d'e-mail envoyé.
+ if(!signed){
+  const admin=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!admin)throw Object.assign(Error('Session visiteur indisponible. Aucun paiement effectué.'),{status:503});
+  const email='visiteur-'+randomBytes(18).toString('hex')+'@sessions.mecascope.fr';
+  const password=randomBytes(48).toString('base64url');
+  const adminHeaders={apikey:admin,Authorization:'Bearer '+admin,'Content-Type':'application/json'};
+  const create=await fetch(base+'/auth/v1/admin/users',{
+    method:'POST',headers:adminHeaders,
+    body:JSON.stringify({email,password,email_confirm:true,app_metadata:{meca_auto_guest:true}}),
+    signal:AbortSignal.timeout(11000)
+  }).catch(()=>null);
+  const technical=create?.ok?await create.json().catch(()=>null):null;
+  if(!technical?.id)throw Object.assign(Error('Session visiteur indisponible. Aucun paiement effectué.'),{status:503});
+  const login=await fetch(base+'/auth/v1/token?grant_type=password',{
+   method:'POST',headers,
+   body:JSON.stringify({email,password}),signal:AbortSignal.timeout(11000)
+  }).catch(()=>null);
+  const authenticated=login?.ok?await login.json().catch(()=>null):null;
+  if(!authenticated?.access_token||!authenticated?.refresh_token){
+   await fetch(base+'/auth/v1/admin/users/'+encodeURIComponent(technical.id),{method:'DELETE',headers:adminHeaders,signal:AbortSignal.timeout(5000)}).catch(()=>null);
+   throw Object.assign(Error('Session visiteur indisponible. Aucun paiement effectué.'),{status:503});
+  }
+  signed=authenticated;
+ }
+ res.setHeader('Set-Cookie',[cookie(signed.access_token,Math.max(300,Number(signed.expires_in||3600))),guestRefreshCookie(signed.refresh_token,60*60*24*30)]);
+ return {user:signed.user,token:signed.access_token};
 }
 async function guestAutoInit(req,res){
  const name=typeof req.body?.contact==='string'?req.body.contact.trim().slice(0,120):'';
