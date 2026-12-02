@@ -766,8 +766,10 @@ window.mecaAdminLive=async function(main,path){
    // Conversation = historique + une proposition prête à envoyer, sans plusieurs formulaires redondants.
    const assessmentPanel=document.createElement('section');assessmentPanel.className='panel';assessmentPanel.style.cssText='border:1px solid #be945a;padding:17px;margin:10px 0 14px';
    if(path==='/admin/messages')assessmentPanel.hidden=true;
-   const assessmentTitle=document.createElement('h3');assessmentTitle.textContent='Bilan IA — formule définitive du dossier';
+   const assessmentTitle=document.createElement('h3');assessmentTitle.textContent='Recherche et vérification technique de la pièce';
    const assessmentBody=document.createElement('div');assessmentBody.style.cssText='white-space:pre-wrap;line-height:1.65';
+   // La formule est maintenant choisie par le client : ne plus présenter la recommandation commerciale.
+   assessmentBody.hidden=path==='/admin/demandes';
    assessmentPanel.append(assessmentTitle,assessmentBody);
    const estimateBox=document.createElement('section');estimateBox.className='meca-estimation-prix-piece';
    estimateBox.style.cssText='margin-top:18px;padding:15px;border:2px solid #ea5151;background:rgba(135,28,28,.14);border-radius:11px;overflow-wrap:anywhere;width:100%;box-sizing:border-box;min-width:0';
@@ -1705,7 +1707,8 @@ window.mecaAdminLive=async function(main,path){
        firstOfferNotice.textContent='📌 MÉMO INTERNE — Première offre réellement envoyée le '+date+' : '+previousName+' à '+formatted+' (tarif de base, hors options éventuelles). Pensez à conserver ce montant lors du nouveau devis. Cette indication n’est pas envoyée au client et ne change pas les conditions actuelles d’empreinte bancaire.';
      }
 
-     quotePanel.hidden=path==='/admin/messages'||!row||!['deposee','devis_envoye','acompte_paye','refuse'].includes(row.statut);
+     // Plus aucune proposition de formule depuis la fiche de demande humaine : les choix se font côté client.
+     quotePanel.hidden=true;
      revisionMode=false;revisionPanel.hidden=true;
      personalLabel.hidden=false;aiPanel.hidden=false;optionPreview.hidden=false;priceInfo.hidden=false;
      reviseButton.hidden=!row||!!row.initial_paid_at||!['devis_envoye','refuse'].includes(row.statut)||row.devis_decision==='accepte';
