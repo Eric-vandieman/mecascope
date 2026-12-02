@@ -1,5 +1,16 @@
 'use strict';
 window.mecaEnhanceAdminLayout=layout=>{
+ // Tableau stratégique séparé des contacts : besoins réels de pièces et taux de pistes.
+ const piecesPath='/admin/statistiques-pieces';
+ const piecesNav='<a href="#/admin/statistiques-pieces" aria-label="Statistiques pièces"><span class="mark" style="font-size:20px">⚙</span><span class="side-label">Statistiques pièces</span></a>';
+ if(!layout.shell.includes('href="#/admin/statistiques-pieces"')){
+   const after='href="#/admin/statistiques"';
+   const index=layout.shell.indexOf('<a '+after);
+   if(index>=0)layout.shell=layout.shell.slice(0,index)+piecesNav+layout.shell.slice(index);
+   else layout.shell=layout.shell.replace('</aside>',piecesNav+'</aside>');
+ }
+ layout.pages[piecesPath]='<main class="main"><div class="pagehead"><div><h1>Statistiques pièces</h1><div class="muted">Les pièces les plus recherchées, les demandes et les pistes trouvées par le moteur</div></div></div><section id="meca-pieces-stats-root" aria-label="Statistiques des pièces" style="margin-top:20px"><p>Chargement des statistiques…</p></section></main>';
+
  const smsPath='/admin/sms';
  const autoNav='<a href="/recherches-autonomes.html" aria-label="Opérations Mécascope 2.0"><span class="mark" style="font-size:20px">⚙</span><span class="side-label">Mécascope 2.0</span></a>';
  if(!layout.shell.includes('href="/recherches-autonomes.html"'))layout.shell=layout.shell.replace('</aside>',autoNav+'</aside>');
