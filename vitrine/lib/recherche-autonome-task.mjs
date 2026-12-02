@@ -30,7 +30,7 @@ async function searchTavily(criteria){
  if(!process.env.TAVILY_API_KEY)return {pistes:[],statut:'non_configure'};
  // No customer plate, VIN, phone or email is sent to search engines.
  const geo=criteria.zone==='france'?'France vente occasion':criteria.zone==='europe'?'Europe pièces occasion':'international spare parts for sale';
- const query=[criteria.ref?'"'+criteria.ref.replace(/"/g,'')+'"':'',criteria.brand,criteria.model,criteria.year,criteria.engine,criteria.part,geo].filter(Boolean).join(' ').slice(0,320);
+ const query=[criteria.ref?'"'+criteria.ref.replace(/"/g,'')+'"':'',criteria.vehicleType,criteria.brand,criteria.model,criteria.year,criteria.engine,criteria.part,geo].filter(Boolean).join(' ').slice(0,320);
  const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
  body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',max_results:20,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(19000)});
  if(!r.ok)throw Error('Moteur de recherche indisponible ('+r.status+')');
@@ -150,11 +150,13 @@ export default async function handler(req,res){
  if(operation!=='search')return reply(res,400,'Action inconnue');
  const input=req.body||{};
  const criteria={
+  vehicleType:text(input.vehicleType||'automobile',20),
   brand:text(input.brand,75),model:text(input.model,90),year:text(input.year,4),
   part:text(input.part,140),engine:text(input.engine,90),fuel:text(input.fuel,40),
   ref:text(input.ref,75),zone:text(input.zone||'france',10)
  };
- if(!criteria.brand||!criteria.model||!criteria.part||!/^(19|20)\d{2}$/.test(criteria.year)
+ if(!['automobile','moto','scooter','quad','agricole','collection'].includes(criteria.vehicleType)
+   ||!criteria.brand||!criteria.model||!criteria.part||!/^(19|20)\d{2}$/.test(criteria.year)
    ||!['france','europe','monde'].includes(criteria.zone))
    return reply(res,400,'Renseignez marque, modèle, année, pièce et zone de recherche');
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
