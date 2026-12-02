@@ -49,7 +49,7 @@ async function searchTavily(criteria){
   const isVehicle=/moteur hs|voiture complete|vehicule complet|voiture occasion|vehicle for sale|car for sale/.test(title)
     ||/\b(?:auto|vehicules?|voitures?)\b/.test(title)&&!partMatch;
   const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(m=>m[0]);
-  const yearMatch=!years.length||years.includes(criteria.year);
+  const yearMatch=!criteria.year||!years.length||years.includes(criteria.year);
   if(!brandMatch||!modelMatch||!partMatch||isVehicle)continue;
   const key=u.hostname.toLowerCase().replace(/^www\./,'')+u.pathname.replace(/\/$/,'');
   if(byLink.has(key))continue;
