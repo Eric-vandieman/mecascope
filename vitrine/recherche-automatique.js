@@ -64,6 +64,78 @@
  const warn=document.getElementById('meca-auto-warning'),sources=document.getElementById('meca-auto-sources');
  const evidenceBox=document.getElementById('meca-auto-evidence');
  const paymentStatus=document.getElementById('meca-auto-payment-status'),pay=document.getElementById('meca-auto-pay'),checkUnlock=document.getElementById('meca-auto-unlock-check'),unlocked=document.getElementById('meca-auto-unlocked');
+ const rankBox=document.getElementById('meca-auto-ranked-results');
+ const rankTitle=document.getElementById('meca-auto-ranked-title');
+ const rankExplainer=document.getElementById('meca-auto-ranked-explainer');
+ const rankList=document.getElementById('meca-auto-ranked-list');
+ const rankChoices=document.getElementById('meca-auto-ranked-selection');
+ const rankCounter=document.getElementById('meca-auto-ranked-counter');
+ const rankSave=document.getElementById('meca-auto-ranked-save');
+ const rankStatus=document.getElementById('meca-auto-ranked-save-status');
+ let lastRankPreview=null;
+ function renderRanked(preview){
+  lastRankPreview=preview;
+  const offers=Array.isArray(preview.annonces_eligibles)?preview.annonces_eligibles:[];
+  const limit=Number(preview.limite_liens||0),selectable=preview.selection_requise===true;
+  rankBox.hidden=!limit;
+  rankChoices.hidden=!selectable||!offers.length||preview.paiement_confirme===true;
+  rankList.replaceChildren();
+  if(!limit)return;
+  rankTitle.textContent=selectable?'Votre sélection : jusqu’à 3 annonces ★★★★ et ★★★★★':
+    'Vos résultats : jusqu’à 10 annonces notées 3 à 5 étoiles';
+  rankExplainer.textContent=selectable
+   ?'Choisissez les annonces qui vous intéressent : 1, 2 ou 3 liens maximum, uniquement à 4 ou 5 étoiles. Les liens seront révélés après le paiement sécurisé.'
+   :'Jusqu’à 10 résultats proches ou pertinents classés de 3 à 5 étoiles, selon les offres disponibles et contrôlées. Les liens seront accessibles après paiement.';
+  if(!offers.length){
+   const empty=document.createElement('p');empty.className='meca-auto-small';
+   empty.textContent='Aucune annonce contrôlée n’est actuellement disponible pour cette formule. Aucun paiement ne vous sera demandé.';
+   rankList.append(empty);return;
+  }
+  const already=new Set(Array.isArray(preview.liens_selectionnes)?preview.liens_selectionnes:[]);
+  const refreshCounter=()=>{
+   if(!selectable)return;
+   const checked=rankList.querySelectorAll('input[type="checkbox"]:checked').length;
+   rankCounter.textContent=checked+' / 3 lien(s) sélectionné(s)';
+   rankSave.disabled=checked<1||checked>3||preview.paiement_confirme===true;
+   for(const inp of rankList.querySelectorAll('input[type="checkbox"]:not(:checked)'))inp.disabled=checked>=3;
+  };
+  for(const item of offers.slice(0,limit)){
+   const row=document.createElement('div');row.style.cssText='padding:12px;border:1px solid #6b819a;border-radius:10px;background:#17283a';
+   const header=document.createElement('div');header.style.cssText='display:flex;align-items:flex-start;gap:12px';
+   if(selectable&&!preview.paiement_confirme){
+    const cb=document.createElement('input');cb.type='checkbox';cb.value=String(item.id||'');
+    cb.checked=already.has(cb.value);cb.style.cssText='width:19px;height:19px;margin-top:3px;accent-color:#ffc17e;flex-shrink:0';
+    cb.addEventListener('change',()=>{rankStatus.textContent='';refreshCounter()});header.append(cb);
+   }
+   const textCol=document.createElement('div');textCol.style.flex='1';
+   const title=document.createElement('strong');title.textContent=String(item.titre||'Annonce').slice(0,180);
+   const meta=document.createElement('p');meta.className='meca-auto-small';meta.style.margin='4px 0';
+   const stars=Math.max(3,Math.min(5,Number(item.etoiles)||3));
+   meta.textContent='★'.repeat(stars)+'☆'.repeat(5-stars)+' · '+String(item.correspondance||'Pertinence à vérifier')+
+     (item.domaine?' · '+String(item.domaine):'');
+   textCol.append(title,meta);
+   if(Array.isArray(item.points_a_verifier)&&item.points_a_verifier.length){
+    const caveat=document.createElement('small');caveat.textContent='À vérifier : '+item.points_a_verifier.slice(0,2).join(' · ');
+    caveat.style.color='#f5c99f';textCol.append(caveat);
+   }
+   header.append(textCol);row.append(header);rankList.append(row);
+  }
+  refreshCounter();
+ }
+ rankSave?.addEventListener('click',async()=>{
+  if(!lastRankPreview?.id)return;
+  const ids=[...rankList.querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value);
+  if(ids.length<1||ids.length>3)return;
+  rankSave.disabled=true;rankStatus.textContent='Enregistrement de votre choix…';
+  try{
+   await request({action:'auto-select-links',id:lastRankPreview.id,ids});
+   rankStatus.textContent=ids.length+' lien(s) enregistré(s). Les adresses des vendeurs restent protégées avant paiement.';
+   const response=await request({action:'status',id:lastRankPreview.id});
+   if(response.apercu)show(response.apercu);
+  }catch(e){rankStatus.textContent=e.message}
+  finally{rankSave.disabled=false}
+ });
+
  const humanSection=document.getElementById('meca-auto-human'),
    humanSubmit=document.getElementById('meca-auto-human-submit'),
    humanConsent=document.getElementById('meca-auto-human-consent'),
@@ -249,6 +321,7 @@
   const newResearchId=data.id||'';
   if(newResearchId!==lastSearchId){humanPayment.hidden=true;humanUnlocked.replaceChildren();humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
   lastSearchId=newResearchId;
+  renderRanked(data);
   humanSection.hidden=!(data.statut==='terminee'&&!data.offre_verifiee&&!data.paiement_confirme);
   if(!humanSection.hidden)refreshHumanChoice(newResearchId).catch(()=>{});
   pay.hidden=!data.paiement_disponible||data.paiement_confirme===true;
