@@ -23,7 +23,11 @@ export default async function handler(req,res){
    ]);
    if(!priceCheck.ok||!subscriptionsCheck.ok||!databaseCheck.ok)return false;
    const p=await priceCheck.json();
-   return p.active===true&&p.livemode===true&&p.unit_amount===34900&&p.recurring?.interval==='month';
+   const other=await fetch('https://api.stripe.com/v1/prices/'+encodeURIComponent(process.env.STRIPE_PRICE_PRO10),{headers:stripeHeaders,signal:AbortSignal.timeout(7000)});
+   if(!other.ok)return false;
+   const p10=await other.json();
+   return p.active===true&&p.livemode===true&&p.currency==='eur'&&p.unit_amount===19900&&p.recurring?.interval==='month'&&
+    p10.active===true&&p10.livemode===true&&p10.currency==='eur'&&p10.unit_amount===39900&&p10.recurring?.interval==='month';
   }catch{return false}
  }
  if(req.method==='GET')return res.status(200).json({available:await liveAccess()});
