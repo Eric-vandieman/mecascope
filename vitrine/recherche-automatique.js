@@ -6,7 +6,39 @@
  const results=document.getElementById('meca-auto-results'),summary=document.getElementById('meca-auto-summary');
  const count=document.getElementById('meca-auto-count'),targeted=document.getElementById('meca-auto-targeted');
  const warn=document.getElementById('meca-auto-warning'),sources=document.getElementById('meca-auto-sources');
+ const historyList=document.getElementById('meca-auto-history-list');
+ const historyRefresh=document.getElementById('meca-auto-history-refresh');
  let busy=false;
+ let lastSearchId='';
+ async function loadHistory(){
+  if(!historyList)return;
+  historyList.textContent='Chargement de vos recherches…';
+  try{
+   const data=await request({action:'history'});
+   const previous=Array.isArray(data.recherches)?data.recherches:[];
+   historyList.replaceChildren();
+   if(!previous.length){historyList.textContent='Aucune recherche enregistrée pour ce compte.';return}
+   for(const item of previous){
+    const row=document.createElement('article');
+    row.style.cssText='margin-top:9px;padding:12px;border-radius:9px;border:1px solid #53667c;background:#233446;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap';
+    const info=document.createElement('div');
+    const heading=document.createElement('strong');heading.textContent=[item.vehicule,item.piece].filter(Boolean).join(' · ');
+    const detail=document.createElement('div');detail.className='meca-auto-small';
+    detail.textContent=(item.statut||'À consulter')+' · '+(item.nombre_pistes||0)+' piste(s) · '+new Date(item.date_recherche).toLocaleDateString('fr-FR')+(item.variantes_a_confirmer?' · Compatibilité à confirmer':'');
+    info.append(heading,detail);
+    const open=document.createElement('button');open.type='button';open.textContent='Voir le bilan';open.style.cssText='padding:8px 12px;border-radius:7px;cursor:pointer;background:#ffb664;color:#25190e;border:0;font-weight:700';
+    open.onclick=async()=>{
+      open.disabled=true;
+      try{const response=await request({action:'status',id:item.id});if(response.apercu)show(response.apercu)}
+      catch(e){message(e.message)}
+      finally{open.disabled=false}
+    };
+    row.append(info,open);historyList.append(row);
+   }
+  }catch(e){historyList.textContent=e.status===401?'Connectez-vous pour retrouver votre historique.':e.message}
+ }
+ historyRefresh?.addEventListener('click',loadHistory);
+
  function message(value){status.textContent=value}
  function show(data){
   results.hidden=false;
@@ -39,6 +71,9 @@
    const response=await request(payload);
    if(response.apercu){
     show(response.apercu);
+    lastSearchId=response.apercu.id||'';
+    if(response.apercu.statut==='en_cours')message('Recherche en cours : consultez le bilan dans votre historique après la fin du traitement.');
+    loadHistory().catch(()=>{});
     message(response.cache?'Résultat déjà disponible : aucune nouvelle recherche facturée par le moteur.':'Recherche terminée. Aucun paiement demandé.');
    }else message('La recherche a été enregistrée. Consultez à nouveau vos résultats.');
   }catch(error){
@@ -48,4 +83,5 @@
    }else message(error.message);
   }finally{busy=false;button.disabled=false}
  });
+loadHistory().catch(()=>{});
 })();
