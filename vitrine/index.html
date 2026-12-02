@@ -122,8 +122,38 @@
 </style><style id="meca-home-dual-20261202">
 .meca-search-stack #demande .meca-home-dual-choices{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:1fr;gap:12px;padding:12px 0;margin:0}
 .meca-search-stack #demande .meca-home-dual-choices>.btn{width:100%;max-width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;padding:16px 13px;font-size:clamp(14px,2.4vw,18px);font-weight:850;line-height:1.35;white-space:normal;overflow-wrap:anywhere;min-height:56px}
-.meca-search-stack #demande #meca-home-human-choice{border:2px solid #ffbc73!important;background:linear-gradient(115deg,#283f53,#263342)!important;color:#ffdcab!important;box-shadow:0 0 14px rgba(238,164,88,.19)}
-.meca-search-stack #demande #meca-home-human-choice[data-selected="true"]{background:linear-gradient(105deg,#ff9a35,#ed791c)!important;color:#201407!important}
+/* Bordure lumineuse en rotation, sans élément dépassant du cadre */
+@property --meca-human-border-angle{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes meca-human-border-spin{to{--meca-human-border-angle:360deg}}
+.meca-search-stack #demande #meca-home-human-choice{
+ --meca-human-border-angle:0deg;
+ position:relative;isolation:isolate;min-width:0;max-width:100%;
+ border:3px solid transparent!important;border-radius:14px!important;
+ background:linear-gradient(112deg,#0b1019 0%,#26303b 19%,#a84710 44%,#edaa32 65%,#205c97 83%,#101723 100%) padding-box,
+ conic-gradient(from var(--meca-human-border-angle),#ffb140,#fff1a7,#277dcc,#0b1425,#f47618,#ffe07b,#ffb140) border-box!important;
+ color:#fff9e9!important;text-align:center!important;
+ text-shadow:0 1px 3px #201309;
+ box-shadow:0 0 0 1px rgba(255,195,103,.18),0 0 18px rgba(238,164,88,.28),0 4px 16px rgba(0,0,0,.24);
+ animation:meca-human-border-spin 3.2s linear infinite;
+ transition:box-shadow .2s ease,filter .2s ease;
+}
+.meca-search-stack #demande #meca-home-human-choice:is(:hover,:focus-visible){
+ box-shadow:0 0 0 2px rgba(255,214,119,.44),0 0 27px rgba(255,171,56,.48),0 5px 16px rgba(0,0,0,.3);
+}
+.meca-search-stack #demande #meca-home-human-choice[data-selected="true"]{
+ background:linear-gradient(112deg,#111723 0%,#74370e 36%,#f2a42c 63%,#225a93 88%,#0a111c 100%) padding-box,
+ conic-gradient(from var(--meca-human-border-angle),#ffb140,#fff1a7,#277dcc,#0b1425,#f47618,#ffe07b,#ffb140) border-box!important;
+ color:#fff!important;
+}
+.meca-search-stack #demande .meca-home-dual-choices>.meca-home-choice-info{
+ width:100%;max-width:790px;text-align:center!important;margin-inline:auto!important;
+}
+.meca-search-stack #demande .meca-home-dual-choices #meca-home-human-choice span{
+ display:block;width:100%;max-width:100%;text-align:center;overflow-wrap:break-word;
+}
+@media(prefers-reduced-motion:reduce){
+ .meca-search-stack #demande #meca-home-human-choice{animation:none}
+}
 .meca-home-choice-info{margin:0 auto 5px;text-align:center;max-width:770px;color:#d9e3ed;font-size:13px;line-height:1.5}
 .meca-home-choice-info strong{color:#ffd69d}
 .meca-search-stack #demande .meca-home-human-prices{display:grid;grid-template-columns:1fr;gap:10px;padding:16px;border:1px solid #e6ad65;border-radius:13px;background:linear-gradient(130deg,#2c261e,#182633);margin:0;box-sizing:border-box;min-width:0}
