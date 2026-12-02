@@ -41,6 +41,25 @@ export async function processExpressOverdueRefunds(){
      ||Number(intent.amount_received)!==amount
      ||intent.metadata?.service!=='mecascope_express_2'
      ||intent.metadata?.commande_id!==cmd)throw Error('Paiement Stripe Express non conforme');
+   const existingRefund=String(job.refund_id||'');
+   if(existingRefund){
+    if(!/^re_[A-Za-z0-9_]+$/.test(existingRefund))throw Error('Identifiant de remboursement précédent incorrect');
+    const r=await fetch('https://api.stripe.com/v1/refunds/'+encodeURIComponent(existingRefund),{
+     headers:{Authorization:'Bearer '+stripeKey},signal:AbortSignal.timeout(12000)});
+    const refund=await r.json().catch(()=>({}));
+    if(!r.ok||refund.id!==existingRefund||refund.payment_intent!==intentId
+     ||Number(refund.amount)!==amount)throw Error('Remboursement précédent impossible à réconcilier');
+    if(refund.status==='succeeded'){
+     const confirmed=await rpc('meca_express_marquer_remboursement',{
+      p_commande:cmd,p_intent:intentId,p_montant:amount,p_rembourse:amount
+     });
+     if(confirmed!==true)throw Error('Statut de remboursement non confirmé');
+     state.refunds_requested++;
+    }else if(refund.status==='failed'){
+     throw Error('Remboursement précédent échoué, résolution manuelle requise');
+    }
+    continue;
+   }
    const body=new URLSearchParams({
     payment_intent:intentId,amount:String(amount),reason:'requested_by_customer',
     'metadata[service]':'mecascope_express_2',
@@ -60,6 +79,12 @@ export async function processExpressOverdueRefunds(){
     p_commande:cmd,p_intent:intentId,p_montant:amount,p_refund:refund.id
    });
    if(saved!==true)throw Error('Remboursement Stripe non synchronisé');
+   if(refund.status==='succeeded'){
+    const confirmed=await rpc('meca_express_marquer_remboursement',{
+     p_commande:cmd,p_intent:intentId,p_montant:amount,p_rembourse:amount
+    });
+    if(confirmed!==true)throw Error('Remboursement réussi mais statut interne non confirmé');
+   }
    state.refunds_requested++;
   }catch(e){
    state.errors++;
