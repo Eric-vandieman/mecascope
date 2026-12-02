@@ -7,7 +7,11 @@ let humanDirect=directParams.get('humain')==='direct';
 let humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
 const phoneInput=form.querySelector('[name="phone"]');
 const yearInput=form.querySelector('[name="year"]');
-if(yearInput){yearInput.max=String(new Date().getFullYear());}
+if(yearInput){
+ yearInput.max=String(new Date().getFullYear());
+ const setMin=()=>{yearInput.min=new FormData(form).get('vehicleType')==='collection'?'1886':'1900'};
+ form.addEventListener('change',setMin);setMin();
+}
 const submitButton=document.getElementById('meca-home-v2-submit');
 let sendingHuman=false;
 const status=document.getElementById('meca-request-save-status');
