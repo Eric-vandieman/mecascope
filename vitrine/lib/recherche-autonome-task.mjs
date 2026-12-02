@@ -239,7 +239,7 @@ export default async function handler(req,res){
     etoiles:x.etoiles,correspondance:x.correspondance,
     points_a_verifier:x.points_a_verifier,stock_verifie_le:x.stock_verifie_le
    })):[];
-   return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
+   return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,paiement_disponible:!!(p?.paiement_documentaire&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
  };
  const operation=text(req.body?.action||'search',20);
  if(guestSession&&(/^human-/.test(operation)))return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
@@ -473,12 +473,12 @@ export default async function handler(req,res){
   let prepared;
   try{
    const r=await fetch(base+'/rest/v1/rpc/meca_auto_preparer_commande',{method:'POST',
-    headers:{apikey:admin,'Content-Type':'application/json',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+    headers,
     body:JSON.stringify({p_recherche:id,p_utilisateur:user.id}),signal:AbortSignal.timeout(10000)});
    const response=await parse(r);
-   if(!r.ok||!response||(!response.deja_paye&&!response.commande_id))throw Error('Aucune offre vérifiée disponible pour un paiement');
+   if(!r.ok||!response||(!response.deja_paye&&!response.commande_id))throw Error(String(response?.message||'Aucune annonce documentaire disponible pour cette formule'));
    prepared=response;
-  }catch{return reply(res,409,'La pièce, sa référence et sa disponibilité doivent être vérifiées avant paiement.')}
+  }catch(e){return reply(res,409,String(e.message||'La recherche ne dispose pas de liens à débloquer.').slice(0,160))}
   if(prepared.deja_paye)return res.json({deja_paye:true,id});
   if(![990,1990].includes(prepared.montant_centimes))return reply(res,409,'Montant non conforme');
   // Le contact d'un visiteur est enregistré côté serveur, pas en paramètres d'URL.
@@ -497,7 +497,7 @@ export default async function handler(req,res){
     mode:'payment','allowed_payment_method_types[0]':'card',
     'line_items[0][price_data][currency]':'eur',
     'line_items[0][price_data][unit_amount]':String(prepared.montant_centimes),
-    'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — déblocage de recherche de pièce',
+    'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — accès aux liens d’annonces documentaires',
     'line_items[0][quantity]':'1',
     'metadata[service]':'mecascope_auto',
     'metadata[recherche_id]':id,
@@ -520,7 +520,7 @@ export default async function handler(req,res){
   const session=sessionResp?await parse(sessionResp):null;
   if(!sessionResp?.ok||!session?.id||!/^cs_live_/.test(session.id)||!session.url)return reply(res,503,'Paiement momentanément indisponible. Aucun résultat débloqué.');
   const attached=await fetch(base+'/rest/v1/rpc/meca_auto_attacher_session',{method:'POST',
-   headers:{apikey:admin,'Content-Type':'application/json',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+   headers,
    body:JSON.stringify({p_commande:prepared.commande_id,p_utilisateur:user.id,p_session:session.id}),
    signal:AbortSignal.timeout(10000)
   }).catch(()=>null);
