@@ -859,8 +859,13 @@
   // l'historique administrateur et la résolution de contestations.
   let initialFields={};
   try{
-   const original=JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||sessionStorage.getItem('meca2_home_prefill_v1')||'null');
-   if(original?.fields&&Date.now()-Number(original.createdAt)<2*60*60*1000)initialFields=original.fields;
+   const isFromHome=new URLSearchParams(location.search).get('origine')==='accueil';
+   if(isFromHome){
+    const prefill=JSON.parse(sessionStorage.getItem('meca2_home_prefill_v1')||'null');
+    const backup=JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||'null');
+    const original=prefill?.fields?prefill:backup;
+    if(original?.fields&&Date.now()-Number(original.createdAt)<30*60*1000)initialFields=original.fields;
+   }
   }catch{}
   const preservedKeys=['vehicleType','brand','model','year','engine','trim','vin','registration',
    'fuel','gearbox','gearbox_ref','ref','part','colourType','colourCode','notes','acceptCompatible','photoCount'];
