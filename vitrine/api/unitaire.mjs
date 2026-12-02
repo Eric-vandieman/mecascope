@@ -338,7 +338,7 @@ export default async function handler(req,res){
     const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=questions_envoyees_le,questions_resend_id,questions_email_accepte_le,questions_email_delivre_le,questions_email_ouverture_detectee_le,questions_email_erreur,questions_lien_consulte_le,questions_reponse_client_le&limit=1');
     const d=rows?.[0];if(!d)return res.status(404).json({message:'Dossier introuvable'});
     const out={enregistreLe:d.questions_envoyees_le,accepteLe:d.questions_email_accepte_le,livreLe:d.questions_email_delivre_le,ouvertLe:d.questions_email_ouverture_detectee_le,lienConsulteLe:d.questions_lien_consulte_le,reponseLe:d.questions_reponse_client_le,erreur:d.questions_email_erreur,etatResend:null,livraisonConfirmee:!!d.questions_email_delivre_le,ouvertureDetectee:!!d.questions_email_ouverture_detectee_le,trackingDisponible:!!d.questions_email_delivre_le||!!d.questions_email_ouverture_detectee_le};
-    if(d.questions_resend_id&&process.env.RESEND_API_KEY){
+    if(d.questions_resend_id&&process.env.RESEND_API_KEY&&process.env.RESEND_TRACKING_READ_API==='true'){
      try{
       const response=await fetch('https://api.resend.com/emails/'+encodeURIComponent(d.questions_resend_id),{headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY},signal:AbortSignal.timeout(7000)});
       if(response.ok){
@@ -436,10 +436,10 @@ export default async function handler(req,res){
    const records=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=id,devis_email_resend_id,devis_email_envoye_le,devis_email_delivre_le,devis_email_delivre_confirme,devis_email_delivre_verifie_le,devis_email_ouverture_detectee_le,devis_page_consultee_le,devis_page_consultations,devis_decision,initial_paid_at,devis_version&limit=1');
    const item=records?.[0];if(!item)return res.status(404).json({message:'Dossier non trouvé'});
    const id=String(item.devis_email_resend_id||'');
-   let source='base_de_donnees',trackingWarning=null;
-   if(/^[0-9a-f-]{36}$/i.test(id)){
+   let source='webhook_resend',trackingWarning=null; // Événements signés : livraison et ouverture stockées en base.
+   if(/^[0-9a-f-]{36}$/i.test(id)&&process.env.RESEND_TRACKING_READ_API==='true'){
     if(!process.env.RESEND_API_KEY){
-      trackingWarning='Clé Resend manquante sur le site : impossible de vérifier le statut en direct.';
+      trackingWarning='Lecture de statut Resend non configurée ; suivi assuré par les événements webhook signés.';
     }else try{
      const response=await fetch('https://api.resend.com/emails/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY},signal:AbortSignal.timeout(7000)});
      if(!response.ok)throw new Error('Resend HTTP '+response.status);
