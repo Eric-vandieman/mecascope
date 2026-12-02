@@ -276,7 +276,7 @@
     humanPayStatus.textContent=humanChoice.paiement_confirme===true
       ?'Paiement confirmé. Votre offre vérifiée est disponible.'
       :humanChoice.paiement_disponible===true
-        ?'Pièce trouvée ! La recherche humaine est payable maintenant : '+euro(humanChoice.montant_a_payer_centimes||0)+' (réservation incluse seulement si confirmée).'
+        ?'Pièce trouvée ! La recherche humaine est payable maintenant : '+euro(humanChoice.montant_a_payer_centimes||0)+(Number(humanChoice.credit_approuve_centimes||0)>0?' · Crédit validé et déduit : '+euro(humanChoice.credit_approuve_centimes):'')+' (réservation incluse seulement si confirmée).'
         :'Une pièce a été confirmée par Mécascope. Le règlement sécurisé de cette prestation sera disponible après activation de Stripe 2.0.';
     humanPay.textContent='Payer '+euro(humanChoice.montant_a_payer_centimes||0)+' via Stripe';
     if(humanChoice.paiement_confirme===true)checkHumanUnlocked().catch(()=>{});
