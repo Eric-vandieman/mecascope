@@ -6,6 +6,7 @@
  const results=document.getElementById('meca-auto-results'),summary=document.getElementById('meca-auto-summary');
  const count=document.getElementById('meca-auto-count'),targeted=document.getElementById('meca-auto-targeted');
  const warn=document.getElementById('meca-auto-warning'),sources=document.getElementById('meca-auto-sources');
+ const paymentStatus=document.getElementById('meca-auto-payment-status'),pay=document.getElementById('meca-auto-pay'),checkUnlock=document.getElementById('meca-auto-unlock-check'),unlocked=document.getElementById('meca-auto-unlocked');
  const historyList=document.getElementById('meca-auto-history-list');
  const historyRefresh=document.getElementById('meca-auto-history-refresh');
  let busy=false;
@@ -51,6 +52,19 @@
    :'Résultats indicatifs : la référence OEM, la compatibilité exacte, le stock et le prix doivent encore être vérifiés.';
   warn.classList.toggle('meca-auto-safe',!data.variantes_a_confirmer);
   sources.textContent=Array.isArray(data.sources)?'Moteurs consultés : '+data.sources.map(x=>String(x.nom||'Source')+' ('+(x.nombre||0)+' piste(s))').join(' · '):'';
+  lastSearchId=data.id||'';
+  pay.hidden=!data.paiement_disponible||data.paiement_confirme===true;
+  pay.textContent='Payer '+(data.prix_prestation_eur||'')+' € et débloquer les résultats';
+  paymentStatus.textContent=data.paiement_confirme===true
+   ?'Votre paiement est confirmé. Vous pouvez consulter les liens des offres vérifiées ci-dessous.'
+   :data.paiement_disponible===true
+   ?'Une offre a été vérifiée. Le prix de la prestation est calculé par Mécascope, sans frais cachés.'
+   :data.offre_verifiee===true
+   ?'Offre vérifiée. Le paiement automatique n’est pas encore ouvert.'
+   :'Aucune offre n’est encore validée pour le paiement. La recherche initiale reste gratuite ; vous pouvez demander une investigation humaine.';
+  unlocked.replaceChildren();
+  if(data.paiement_confirme===true)checkUnlocked(data.id).catch(()=>{});
+
   results.scrollIntoView({behavior:'smooth',block:'start'});
  }
  async function request(payload){
@@ -83,5 +97,47 @@
    }else message(error.message);
   }finally{busy=false;button.disabled=false}
  });
+async function checkUnlocked(id){
+ if(!id){unlocked.textContent='Lancez ou rouvrez une recherche pour vérifier vos résultats.';return}
+ try{
+  const response=await request({action:'unlock',id});
+  const data=response.resultats||{};
+  unlocked.replaceChildren();
+  if(!data.debloque){unlocked.textContent=data.message||'Aucun paiement confirmé pour cette recherche.';return}
+  const head=document.createElement('p');head.textContent='Résultats débloqués après paiement confirmé :';head.style.fontWeight='700';
+  unlocked.append(head);
+  for(const offer of (data.offres||[])){
+   const box=document.createElement('article');box.style.cssText='padding:12px;border:1px solid #6c8499;border-radius:9px;margin:9px 0';
+   const label=document.createElement('strong');label.textContent=String(offer.titre||'Pièce vérifiée');
+   box.append(label);
+   const detail=document.createElement('p');
+   detail.textContent='Prix de la pièce chez le fournisseur : '+(offer.prix_piece_eur==null?'à confirmer':Number(offer.prix_piece_eur).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}))+(offer.reference_oem?' · OEM '+offer.reference_oem:'');
+   box.append(detail);
+   try{const u=new URL(String(offer.url||''));if(['https:','http:'].includes(u.protocol)){
+    const a=document.createElement('a');a.textContent='Consulter l’offre du fournisseur';a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';
+    a.style.color='#ffc68b';box.append(a)
+   }}catch{}
+   unlocked.append(box);
+  }
+ }catch(e){unlocked.textContent=e.message}
+}
+pay?.addEventListener('click',async()=>{
+ if(!lastSearchId)return;
+ pay.disabled=true;
+ try{
+  const data=await request({action:'checkout',id:lastSearchId});
+  if(data.deja_paye){await checkUnlocked(lastSearchId);return}
+  const u=new URL(String(data.checkout_url||''));
+  if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Page de paiement non vérifiée');
+  location.assign(u.href);
+ }catch(e){paymentStatus.textContent=e.message}
+ finally{pay.disabled=false}
+});
+checkUnlock?.addEventListener('click',()=>checkUnlocked(lastSearchId));
+const params=new URLSearchParams(location.search);
+if(params.get('paiement')==='retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
+ lastSearchId=params.get('id');
+ request({action:'status',id:lastSearchId}).then(result=>result.apercu&&show(result.apercu)).catch(e=>message(e.message));
+}
 loadHistory().catch(()=>{});
 })();
