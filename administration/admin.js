@@ -86,7 +86,10 @@ async function ouvrir(payload){
         p.textContent=name+' : '+String(e?.message||e||'indisponible');
         main.append(p);
       };
-      if(path==='/admin/sms'){
+      if(path==='/admin/statistiques-pieces'){
+        tasks.push(Promise.resolve().then(()=>window.mecaAdminStatistiquesPieces?.(main))
+          .catch(e=>showError('Statistiques pièces',e)));
+      }else if(path==='/admin/sms'){
         tasks.push(Promise.resolve().then(()=>window.mecaSmsModels?.(main)).catch(e=>showError('Messages SMS',e)));
       }else if(path==='/admin/clients'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminClients?.(main)).catch(e=>showError('Fichier clients',e)));
