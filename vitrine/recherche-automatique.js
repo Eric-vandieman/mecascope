@@ -16,6 +16,20 @@
  markStep('vehicle');
 
  const vehicleType=form.elements.vehicleType,brandInput=form.elements.brand,modelInput=form.elements.model;
+ const identifiants=['vin','ref','gearbox_ref'].map(name=>form.elements.namedItem(name));
+ const description=form.elements.namedItem('description_precise');
+ function updateDescriptionRequirement(){
+  const hasIdentifier=identifiants.some(x=>String(x?.value||'').trim());
+  identifiants.forEach(x=>x?.closest('label')?.classList.toggle('meca-id-optional',hasIdentifier));
+  if(description){
+   description.required=!hasIdentifier;
+   description.minLength=hasIdentifier?0:80;
+   description.setCustomValidity(!hasIdentifier&&description.value.trim().length<80?'Renseignez au moins 80 caractères de description si aucun VIN, OEM ou numéro de boîte n’est fourni.':'');
+  }
+ }
+ identifiants.forEach(x=>x?.addEventListener('input',updateDescriptionRequirement));
+ description?.addEventListener('input',updateDescriptionRequirement);
+ updateDescriptionRequirement();
  const yearInput=form.elements.year;
  if(yearInput)yearInput.max=String(new Date().getFullYear()+1);
  for(const field of form.querySelectorAll('input[required],select[required]')){
@@ -109,7 +123,7 @@
  claimType?.addEventListener('change',()=>{
   document.getElementById('meca-auto-claim-reason').minLength=claimType.value==='droit_consommateur'?8:35;
   claimConditions.textContent=claimType.value==='remboursement_commercial'
-   ?'Pour la garantie commerciale, les informations initialement transmises doivent inclure un VIN ou un OEM et une description technique précise (80 caractères). Les droits légaux restent accessibles séparément.'
+   ?'Pour la garantie commerciale, les informations initialement transmises doivent inclure un VIN, une référence OEM ou une référence de boîte. Une description seule ne suffit pas. Les droits légaux restent accessibles séparément.'
    :claimType.value==='credit_humain'
     ?'La déduction de votre paiement sur une recherche humaine est soumise à une décision individuelle de Mécascope. Aucun crédit automatique.'
     :'Vos droits légaux peuvent être exercés sans VIN ni référence OEM. Décrivez le droit exercé ou la difficulté rencontrée.';
