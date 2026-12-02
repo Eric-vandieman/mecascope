@@ -6,7 +6,7 @@ window.mecaAdminLive=async function(main,path){
  const eur=x=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(x)||0)/100);
  const label=(name,value)=>{for(const m of main.querySelectorAll('.metric')){if(m.querySelector('.label')?.textContent.includes(name)){const v=m.querySelector('.value');if(v)v.textContent=String(value);break}}};
  if(path==='/admin'||path==='/admin/statistiques')window.mecaAdminStatsV2?.(main,path).catch(error=>console.warn('Indicateurs Mécascope 2.0',error));
- // Présence active réelle (et non total des visites) : actualisation toutes les 15 secondes.
+ // Présence active réelle (et non total des visites) : actualisation toutes les 10 secondes.
  if(path==='/admin'&&main.querySelector('#meca-live-users')){
   const counter=main.querySelector('#meca-live-users');
   const label=main.querySelector('#meca-live-users-status');
@@ -35,7 +35,7 @@ window.mecaAdminLive=async function(main,path){
   const interval=setInterval(()=>{
    if(!main.isConnected){clearInterval(interval);return}
    refreshPresence();
-  },15000);
+  },10000);
   const onVisible=()=>{if(document.visibilityState==='visible'&&main.isConnected)refreshPresence()};
   document.addEventListener('visibilitychange',onVisible);
   // L'écouteur devient inerte après navigation, l'intervalle s'arrête dès le changement de page.
