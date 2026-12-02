@@ -49,11 +49,16 @@ async function load(){
    heading.style.margin='0 0 5px';
    const form=label('p',h.formule==='expert'?'Investigation Expert — 69,90 €':'Recherche humaine ciblée — 39,90 €');
    form.style.cssText='color:#ffca88;font-size:17px;font-weight:750;margin:4px 0';
+   const options=label('p',
+     'Express : '+(h.express_option==='24h'?'24 h (+50 €)':h.express_option==='48h'?'48 h (+20 €)':'non demandé')+
+     ' · Réservation fournisseur 24 h : '+(h.reservation_24h?'demandée (+5 € si confirmée)':'non demandée')+
+     ' · Total maximal sélectionné : '+((Number(h.montant_centimes||0)+Number(h.express_centimes||0)+Number(h.reservation_centimes||0))/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}));
+   options.className='muted';
    const state=label('p','Statut : '+(h.statut||'À traiter')+' · '+new Date(h.cree_le).toLocaleString('fr-FR')+' · Aucun débit');
    state.className='muted';
    const params=label('p','Motorisation : '+(d.engine||'à confirmer')+' · Zone souhaitée : '+(d.zone||'France'));
    params.className='muted';
-   el.append(heading,form,state,params);
+   el.append(heading,form,options,state,params);
    humanRequestsList.append(el);
   }
 
