@@ -3,6 +3,7 @@ import {searchEbay} from '../lib/ebay-browse.mjs';
 import {searchTavily} from '../lib/tavily-search.mjs';
 import {searchSerpApi} from '../lib/serpapi-search.mjs';
 import {categorizePieceOffer} from '../lib/piece-match.mjs';
+import {identifyPieceReferences} from '../lib/piece-identification.mjs';
 import {createHash} from 'node:crypto';
 export const config={maxDuration:60};
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -28,10 +29,10 @@ export default async function handler(req,res){
   // Vérification des droits admin effectuée dans ces fonctions SQL SECURITY DEFINER.
   const context=await rpc('meca_admin_contexte_piece',{p_type:'particulier',p_dossier:id});
   const saved=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null});
-  if(req.body?.archive_only){const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id});return res.status(200).json({estimation:saved?{...saved,offres_archive}:{statut:'indisponible',sources:[],offres_archive},enregistre:!!saved});}
+  if(req.body?.archive_only){const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id});const baseEstimate=saved?{...saved,offres_archive}:{statut:'indisponible',sources:[],offres_archive};const d=context?.details||{};const pieceInfo={marque:d.brand,modele:d.model,annee:d.year,piece:d.part,reference_constructeur:d.ref,motorisation:d.engine,energie:d.fuel,vin:d.vin||d.VIN||d.vehicleVin||d.numero_chassis};return res.status(200).json({estimation:{...baseEstimate,identification_automatique:identifyPieceReferences(pieceInfo,baseEstimate)},enregistre:!!saved});}
   if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===4&&saved.api_fournisseurs?.serpapi==='ok'&&saved.date_recherche===new Date().toISOString().slice(0,10)){
     const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]);
-    return res.status(200).json({estimation:{...saved,offres_archive},enregistre:true});
+    const d=context?.details||{};return res.status(200).json({estimation:{...saved,offres_archive,identification_automatique:identifyPieceReferences({marque:d.brand,modele:d.model,annee:d.year,piece:d.part,reference_constructeur:d.ref,motorisation:d.engine,energie:d.fuel,vin:d.vin||d.VIN||d.vehicleVin}, {...saved,offres_archive})},enregistre:true});
   }
   if(!process.env.OPENAI_API_KEY)return respond(res,503,'Recherche de prix indisponible : clé IA absente');
   const details=context?.details||{};
@@ -45,6 +46,7 @@ export default async function handler(req,res){
    motorisation:String(details.engine||'').slice(0,120),
    version:String(details.trim||'').slice(0,120),
    energie:String(details.fuel||'').slice(0,60),
+   vin:String(details.vin||details.VIN||details.vehicleVin||details.numero_chassis||'').slice(0,40),
    notes:''
   };
   if(!piece.piece||!piece.marque)return res.status(200).json({estimation:{statut:'indisponible',motif:'Pièce ou marque non précisée',sources:[]},enregistre:false});
@@ -222,7 +224,9 @@ export default async function handler(req,res){
   };
   const persisted=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimate});
   const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(err=>{console.warn('meca-offres-archive',{message:String(err.message||err).slice(0,120)});return []});
-  return res.status(200).json({estimation:{...estimate,...(persisted||{}),historique_annonces:persisted?.historique_annonces||estimate.historique_annonces,tavily_resultats:estimate.tavily_resultats,serpapi_resultats:estimate.serpapi_resultats,offres_archive},enregistre:true});
+  const finalEstimate={...estimate,...(persisted||{}),historique_annonces:persisted?.historique_annonces||estimate.historique_annonces,tavily_resultats:estimate.tavily_resultats,serpapi_resultats:estimate.serpapi_resultats,offres_archive};
+  finalEstimate.identification_automatique=identifyPieceReferences(piece,finalEstimate);
+  return res.status(200).json({estimation:finalEstimate,enregistre:true});
  }catch(e){
   if(e.status===401||e.status===403)return respond(res,e.status,'Accès administrateur refusé');
   console.error('meca-piece-price',{message:String(e.message||e).slice(0,170)});
