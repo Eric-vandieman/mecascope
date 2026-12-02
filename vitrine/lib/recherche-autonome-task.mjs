@@ -273,7 +273,11 @@ export default async function handler(req,res){
    return 'La zone de recherche est déterminée par votre formule : France ou Monde.';
   return '';
  };
- const operation=text(req.body?.action||'search',20);
+ const rawAction=text(req.body?.action||'search',40);
+ const operation=rawAction==='human-delivery-option'?rawAction:text(rawAction,20);
+ const deliveryWish=req.body?.livraison;
+ if((operation==='human-direct'||operation==='human-select')&&deliveryWish!==undefined&&typeof deliveryWish!=='boolean')
+  return reply(res,400,'Choix de livraison invalide');
  // Les visiteurs avec session authentifiée peuvent déposer les recherches humaines et réclamations.
  if(operation==='claim-submit'){
   const id=text(req.body?.id,40),type=text(req.body?.type_demande,35),
@@ -343,11 +347,12 @@ export default async function handler(req,res){
   if(!/^\+?[0-9 ()-]{9,22}$/.test(tel)||digits.length<9||digits.length>15)
    return reply(res,400,'Numéro de téléphone invalide : indiquez 9 à 15 chiffres pour une recherche humaine.');
   try{
-   const created=await rpc('meca_human_creer_sans_recherche_auto',{
-    p_criteres:criteres,p_formule:formule,p_telephone:tel,
-    p_consentement:true,p_express:input.express||'aucune',p_reservation:input.reservation===true
+   const created=await rpc('meca_auto_demande_humaine_livraison',{
+    p_recherche:null,p_criteres:criteres,p_formule:formule,p_telephone:tel,
+    p_consentement:true,p_express:input.express||'aucune',p_reservation:input.reservation===true,
+    p_livraison:deliveryWish??null
    });
-   return res.json({id:created.recherche_id,choix:created.choix,recherche_automatique_effectuee:false});
+   return res.json({id:created.recherche_id,choix:created.choix,livraison:created.livraison,recherche_automatique_effectuee:false});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Demande directe impossible').slice(0,200))}
  }
  if(operation==='human-select'){
@@ -360,8 +365,9 @@ export default async function handler(req,res){
   if(!/^[+0-9 ()-]{9,22}$/.test(telephone)||digits.length<9||digits.length>15)
    return reply(res,400,'Votre téléphone est obligatoire pour la recherche humaine. Renseignez un numéro valide pour compléter le dossier.');
   try{
-   const choix=await rpc('meca_auto_choisir_recherche_humaine_avec_telephone',{p_recherche:id,p_formule:formule,p_consentement:true,p_express:express,p_reservation:reservation,p_telephone:telephone});
-   return res.json({choix,paiement_demande:false});
+   const result=await rpc('meca_auto_demande_humaine_livraison',{p_recherche:id,p_criteres:null,p_formule:formule,
+    p_consentement:true,p_express:express,p_reservation:reservation,p_telephone:telephone,p_livraison:deliveryWish??null});
+   return res.json({choix:result.choix,livraison:result.livraison,paiement_demande:false});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
  if(operation==='human-delivery-option'){

@@ -573,6 +573,18 @@ window.mecaAdminLive=async function(main,path){
      info.textContent='Dossier '+record.reference+' · '+state+' · '+eur(record.empreinte_montant_centimes||0)+' · Fin de recherche : '+(record.recherche_fin_max_le?new Date(record.recherche_fin_max_le).toLocaleString('fr-FR'):'non démarrée');
      const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
      bankPanel.append(heading,info,actions);
+     let confirmationReservation=null;
+     if(record.reservation_option===true){
+       if(!record.resultat_verifie_le&&record.empreinte_statut==='autorisee'){
+         const label=document.createElement('label');
+         confirmationReservation=document.createElement('input');confirmationReservation.type='checkbox';
+         label.append(confirmationReservation,document.createTextNode(' Réservation effectivement confirmée par le fournisseur (décocher si non confirmée ou incertaine).'));
+         bankPanel.insertBefore(label,actions);
+       }else{
+         const note=document.createElement('p');note.textContent=record.reservation_validee===true?'Réservation fournisseur confirmée.':'Réservation fournisseur non confirmée : supplément non dû.';
+         bankPanel.insertBefore(note,actions);
+       }
+     }
      const notice=message=>{const p=document.createElement('p');p.textContent=message;p.style.color='#ffd7a0';bankPanel.append(p)};
      const button=(label,payload,question,prepare)=>{
        const btn=document.createElement('button');btn.type='button';btn.className='btn dark small';btn.textContent=label;
@@ -597,7 +609,7 @@ window.mecaAdminLive=async function(main,path){
          if(!verificationNote||verificationNote.trim().length<15)return null;
          const clientSummary=prompt('Résumé pour le client (minimum 35 caractères) : référence, compatibilité, état, prix et disponibilité, sans coordonnées fournisseur :');
          if(!clientSummary||clientSummary.trim().length<35)return null;
-         return {verificationNote,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true};
+         return {verificationNote,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true,...(confirmationReservation?{reservationConfirmed:confirmationReservation.checked}:{})};
        });
      }
      if(record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&!record.resultat_accepte_client_le&&!record.resultat_refuse_client_le){
@@ -1140,7 +1152,7 @@ window.mecaAdminLive=async function(main,path){
    const firstOfferNotice=document.createElement('div');firstOfferNotice.hidden=true;
    firstOfferNotice.style.cssText='padding:13px 16px;margin:10px 0 15px;border:1px solid #d4a45c;border-radius:9px;background:#2d251c;color:#ffe1aa;line-height:1.6';
    quotePanel.append(firstOfferNotice);
-   const quoteHelp=document.createElement('p');quoteHelp.className='muted';quoteHelp.textContent='Paiement par empreinte bancaire : aucun débit à l’acceptation ; débit uniquement si une pièce conforme est trouvée et vérifiée. L’IA prépare un message à partir du dossier. Relisez-le, adaptez-le avec vos mots, puis envoyez. Votre client choisira lui-même les options Express 48 h (+20 €), Express 24 h (+50 €) et demande de réservation 24 h (+10 €) au moment d’accepter le devis.';quotePanel.append(quoteHelp);
+   const quoteHelp=document.createElement('p');quoteHelp.className='muted';quoteHelp.textContent='Paiement par empreinte bancaire : aucun débit à l’acceptation ; débit uniquement si une pièce conforme est trouvée et vérifiée. L’IA prépare un message à partir du dossier. Relisez-le, adaptez-le avec vos mots, puis envoyez. Votre client choisira lui-même les options Express 48 h (+20 €), Express 24 h (+50 €) et demande de réservation 24 h (+5 €) au moment d’accepter le devis.';quotePanel.append(quoteHelp);
    const planLabel=document.createElement('label');planLabel.textContent='Formule proposée';
    const planSelect=document.createElement('select');planSelect.id='meca-quote-plan';const pendingOption=document.createElement('option');pendingOption.value='';pendingOption.textContent='Analyse du dossier en cours…';planSelect.append(pendingOption);
    for(const [key,name] of [['web_mondiale','Recherche Web uniquement — 19 € · sans contact fournisseur'],['ciblee','Recherche ciblée — 39 € · 3 jours ouvrés'],['approfondie','Recherche approfondie — 79 € · 5 jours ouvrés'],['expert','Investigation Expert — 149 € · 7 jours ouvrés']]){const option=document.createElement('option');option.value=key;option.textContent=name;planSelect.append(option)}
@@ -1161,7 +1173,7 @@ window.mecaAdminLive=async function(main,path){
    personalLabel.append(personal);quotePanel.append(personalLabel);
    const priceInfo=document.createElement('p');priceInfo.className='muted';quotePanel.append(priceInfo);
    const optionPreview=document.createElement('section');optionPreview.style.cssText='padding:12px 15px;border:1px solid #555;border-radius:9px;margin:12px 0';
-   optionPreview.innerHTML='<h4>Formulaire que le client verra SOUS votre signature</h4><p>Choix obligatoire du délai : ◯ Sans Express (0 €) &nbsp; ◯ 48 h (+20 €) &nbsp; ◯ 24 h (+50 €)</p><p>Réservation fournisseur 24 h : ◯ Oui (10 € au solde uniquement si réservation confirmée) &nbsp; ◯ Non (0 €)</p><p>☐ Conditions générales acceptées</p><p><b>Boutons :</b> Confirmer mon devis et payer / Refuser le devis</p><p class="muted">Aucune option n’est précochée. Aucun paiement au démarrage : seule une empreinte bancaire est demandée. Les options choisies figurent dans le montant autorisé et ne sont capturées que selon les conditions du devis. Cette partie n’est pas à rédiger dans votre message.</p>';
+   optionPreview.innerHTML='<h4>Formulaire que le client verra SOUS votre signature</h4><p>Choix obligatoire du délai : ◯ Sans Express (0 €) &nbsp; ◯ 48 h (+20 €) &nbsp; ◯ 24 h (+50 €)</p><p>Réservation fournisseur 24 h : ◯ Oui (5 € au solde uniquement si réservation confirmée) &nbsp; ◯ Non (0 €)</p><p>☐ Conditions générales acceptées</p><p><b>Boutons :</b> Confirmer mon devis et payer / Refuser le devis</p><p class="muted">Aucune option n’est précochée. Aucun paiement au démarrage : seule une empreinte bancaire est demandée. Les options choisies figurent dans le montant autorisé et ne sont capturées que selon les conditions du devis. Cette partie n’est pas à rédiger dans votre message.</p>';
    quotePanel.append(optionPreview);
    // Aperçu réel du même HTML que l'e-mail envoyé : logo, photo, prix, contacts et boutons.
    const mailPreviewPanel=document.createElement('section');
@@ -1221,7 +1233,7 @@ window.mecaAdminLive=async function(main,path){
    revisionFields.append(revisionTotalLabel);revisionDeposit.value='0';revisionDeposit.disabled=true;
    const revisionBalance=document.createElement('p');revisionBalance.style.cssText='font-weight:700;color:#ffcb86;margin:13px 0';
    const revisionOptions=document.createElement('p');revisionOptions.className='muted';
-   revisionOptions.textContent='Options facultatives inchangées : Express 48 h (+20 €) ou Express 24 h (+50 €), sans débit au démarrage ; réservation fournisseur 24 h (+10 €) seulement si la réservation est effectivement confirmée. Aucune réservation fournisseur pour la formule Web.';
+   revisionOptions.textContent='Options facultatives inchangées : Express 48 h (+20 €) ou Express 24 h (+50 €), sans débit au démarrage ; réservation fournisseur 24 h (+5 €) seulement si la réservation est effectivement confirmée. Aucune réservation fournisseur pour la formule Web.';
    const revisionMessageLabel=document.createElement('label');revisionMessageLabel.textContent='Message complet envoyé au client — modifiable avant envoi';
    revisionMessageLabel.style.cssText='display:block;font-weight:bold;margin:16px 0 6px';
    const revisionMessage=document.createElement('textarea');revisionMessage.rows=19;revisionMessage.maxLength=2800;
@@ -1230,7 +1242,7 @@ window.mecaAdminLive=async function(main,path){
    const previewHeading=document.createElement('h4');previewHeading.textContent='Texte de la proposition (modifiable ci-dessus)';previewHeading.hidden=true;
    const revisionPreview=document.createElement('div');revisionPreview.hidden=true;revisionPreview.style.cssText='background:#fff;color:#222;padding:18px;border-radius:10px;border-left:4px solid #eda04b;white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;margin-bottom:12px';
    const formPreview=document.createElement('div');formPreview.hidden=true;formPreview.style.cssText='background:#202a32;color:#e9edf0;padding:14px;border-radius:9px;line-height:1.8';
-   formPreview.textContent='Sous ce message, le client choisit : délai normal (0 €), Express 48 h (+20 €), Express 24 h (+50 €) ; réservation fournisseur 24 h : oui (+10 € si confirmée) / non. Puis il accepte ou refuse le devis. Ces options ne sont pas précochées.';
+   formPreview.textContent='Sous ce message, le client choisit : délai normal (0 €), Express 48 h (+20 €), Express 24 h (+50 €) ; réservation fournisseur 24 h : oui (+5 € si confirmée) / non. Puis il accepte ou refuse le devis. Ces options ne sont pas précochées.';
    const regenerate=document.createElement('button');regenerate.type='button';regenerate.className='btn dark';regenerate.textContent='↻ Recréer le message type';regenerate.style.marginBottom='14px';
    const sendRevision=document.createElement('button');sendRevision.type='button';sendRevision.className='btn orange';sendRevision.textContent='Envoyer cette nouvelle proposition';
    const cancelRevision=document.createElement('button');cancelRevision.type='button';cancelRevision.className='btn dark';cancelRevision.textContent='Annuler';cancelRevision.style.marginLeft='10px';
@@ -1283,7 +1295,7 @@ window.mecaAdminLive=async function(main,path){
        'Les options facultatives restent inchangées et sont à votre choix :',
        '• Express 48 h : +20 €, uniquement selon les conditions du devis accepté ;',
        '• Express 24 h : +50 €, uniquement selon les conditions du devis accepté ;',
-       '• Réservation 24 h auprès du fournisseur : +10 € si elle est effectivement confirmée (exclue de la formule Web).',
+       '• Réservation 24 h auprès du fournisseur : +5 € si elle est effectivement confirmée (exclue de la formule Web).',
        '',
        'Ces options ne sont pas précochées : vous choisissez vous-même celles que vous souhaitez avant d’accepter le devis. Aucun débit n’est effectué avant la découverte et votre validation du résultat.',
        ...(!String(dt.budget??'').trim()?['','Sans budget maximal déclaré pour l’achat de la pièce, une offre compatible, disponible et à prix fournisseur vérifié pourra valider la mission de recherche ; l’achat de la pièce restera entièrement facultatif. Cette condition doit être expressément acceptée.']:[]),
@@ -1338,7 +1350,7 @@ window.mecaAdminLive=async function(main,path){
      const total=euroCents(revisionTotal.value),deposit=0;
      if(!Number.isSafeInteger(total)||total<1900||total>200000){revisionStatus.textContent='Montant invalide : entre 19 et 2 000 €.';return}
      const message=revisionMessage.value.trim();
-     for(const required of [d.reference,fmtEuro(total),'48 h','24 h','10 €']){
+     for(const required of [d.reference,fmtEuro(total),'48 h','24 h','5 €']){
        if(!message.includes(required)){revisionStatus.textContent='Le message doit conserver les informations essentielles : '+required;return}
      }
      if(message.length<80||message.length>2800){revisionStatus.textContent='Le message doit faire entre 80 et 2 800 caractères.';return}

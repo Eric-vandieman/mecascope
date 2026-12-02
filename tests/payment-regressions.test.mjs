@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import handleAuto from '../vitrine/lib/auto-payment-webhook.mjs';
 import handleEmpreinte from '../vitrine/lib/empreinte-webhook-handler.mjs';
-import {montantAutorisationDevis} from '../vitrine/lib/empreinte-montant.mjs';
+import {CLE_RESERVATION_DEVIS,montantAutorisationDevis,montantCaptureDevis,tarifReservationDevis} from '../vitrine/lib/empreinte-montant.mjs';
 
 const user='ca440a79-13dc-4b89-a37d-e66e2d9bf5ef';
 const quote='93c828c5-ec9b-438e-8e71-405cfdb9fbc7';
@@ -59,16 +59,18 @@ test('la création et la validation de l’empreinte partagent le montant devis 
  t.mock.method(globalThis,'fetch',async (url,options)=>{
   if(url.includes('/payment_intents/'))return Response.json(pi);
   if(options.method==='PATCH'){writes.push(JSON.parse(options.body));return Response.json([{id:quote}]);}
-  assert.match(url,/reservation_option/);
+  assert.match(url,/reservation_option,details/);
   return Response.json([row]);
  });
  const e={type:'checkout.session.completed',data:{object:{mode:'payment',payment_status:'unpaid',payment_intent:'pi_meca',metadata:{service:'mecascope_unitaire_empreinte',dossier_id:quote}}}};
- for(const [offre,express_option,reservation_option,devis_total_personnalise_centimes,expected] of [
+ for(const [offre,express_option,reservation_option,devis_total_personnalise_centimes,expected,tarif] of [
   ['ciblee',null,false,null,3900],['ciblee',null,true,null,4900],['ciblee','48h',false,null,5900],
   ['ciblee','48h',true,null,6900],['ciblee','24h',true,null,9900],
-  ['expert','24h',true,20150,26150],['web_mondiale',null,false,null,1900]
+  ['expert','24h',true,20150,26150],['web_mondiale',null,false,null,1900],
+  ['ciblee',null,true,null,4400,500],['ciblee','48h',true,null,6400,500],
+  ['ciblee','24h',true,null,9400,500],['expert','24h',true,20150,25650,500]
  ]){
-  row={id:quote,mode_paiement:'empreinte',devis_decision:'accepte',offre,express_option,reservation_option,devis_total_personnalise_centimes};
+  row={details:tarif?{[CLE_RESERVATION_DEVIS]:tarif}:{},id:quote,mode_paiement:'empreinte',devis_decision:'accepte',offre,express_option,reservation_option,devis_total_personnalise_centimes};
   assert.equal(montantAutorisationDevis(row),expected);
   pi={id:'pi_meca',currency:'eur',status:'requires_capture',capture_method:'manual',livemode:true,metadata:{service:'mecascope_unitaire_empreinte',dossier_id:quote},amount:expected};
   const res=response();await handleEmpreinte(e,res,cfg);
@@ -76,11 +78,27 @@ test('la création et la validation de l’empreinte partagent le montant devis 
   assert.equal(writes.at(-1).empreinte_montant_centimes,expected);
   assert.equal(writes.at(-1).empreinte_statut,'autorisee');
  }
- assert.equal(montantAutorisationDevis({...row,reservation_option:true}),null);
+ assert.equal(montantAutorisationDevis({...row,offre:'web_mondiale',reservation_option:true}),null);
  const before=writes.length;
  row={...row,offre:'ciblee',reservation_option:true,devis_total_personnalise_centimes:null};
  pi={...pi,amount:3900};
  const res=response();await handleEmpreinte(e,res,cfg);
  assert.equal(res.code,409);
  assert.equal(writes.length,before);
+});
+
+
+test('nouveaux devis à 5 €, anciens à 10 €, capture sans supplément non acquis',()=>{
+ const pending={mode_paiement:'empreinte',offre:'ciblee',devis_decision:'en_attente'};
+ assert.equal(tarifReservationDevis(pending),500);
+ assert.equal(tarifReservationDevis({...pending,details:{[CLE_RESERVATION_DEVIS]:1000}}),500);
+ const legacy={...pending,devis_decision:'accepte',reservation_option:true,empreinte_montant_centimes:4900};
+ const recent={...legacy,details:{[CLE_RESERVATION_DEVIS]:500},empreinte_montant_centimes:4400};
+ for(const [d,hold] of [[legacy,4900],[recent,4400]]){
+  assert.equal(montantAutorisationDevis(d),hold);
+  assert.equal(montantCaptureDevis(d),3900);
+  assert.equal(montantCaptureDevis({...d,reservation_validee:true}),hold);
+ }
+ assert.equal(montantCaptureDevis({...recent,empreinte_montant_centimes:4900}),null);
+ assert.equal(montantCaptureDevis({...legacy,empreinte_montant_centimes:4400}),null);
 });

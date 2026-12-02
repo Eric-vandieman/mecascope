@@ -15,7 +15,7 @@ export default async function handleEmpreinte(event,res,{key,url,admin}){
   const pi=await sr.json();
   if(pi.id!==piId||pi.currency!=='eur'||pi.status!=='requires_capture'||pi.capture_method!=='manual'||pi.metadata?.dossier_id!==dossier||pi.metadata?.service!=='mecascope_unitaire_empreinte'||!pi.livemode)return res.status(409).json({message:'Autorisation non confirmée'}),true;
   const headers={apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json'};
-  const dr=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&select=id,mode_paiement,empreinte_payment_intent,empreinte_montant_centimes,devis_decision,offre,devis_total_personnalise_centimes,express_option,reservation_option,initial_paid_at,solde_paid_at&limit=1',{headers,signal:AbortSignal.timeout(12000)});
+  const dr=await fetch(url+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(dossier)+'&select=id,mode_paiement,empreinte_payment_intent,empreinte_montant_centimes,devis_decision,offre,devis_total_personnalise_centimes,express_option,reservation_option,details,initial_paid_at,solde_paid_at&limit=1',{headers,signal:AbortSignal.timeout(12000)});
   if(!dr.ok)return res.status(500).json({message:'Dossier inaccessible'}),true;
   const d=(await dr.json())[0];
   const amount=montantAutorisationDevis(d);

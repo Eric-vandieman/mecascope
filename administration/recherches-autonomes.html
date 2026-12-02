@@ -194,6 +194,14 @@ async function load(){
    const params=label('p','Motorisation : '+(d.engine||'à confirmer')+' · Zone souhaitée : '+(d.zone||'France'));
    params.className='muted';
    el.append(heading,form,options,state,params);
+   if(h.livraison_gestion_souhaitee===true){
+    const montant=Number.isSafeInteger(h.livraison_gestion_prix_centimes)&&h.livraison_gestion_prix_centimes>0
+     ?h.livraison_gestion_prix_centimes:2000;
+    const tarif=(montant/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}).replace(/,00(?= €$)/,'');
+    const delivery=label('p','Gestion de livraison demandée : +'+tarif+' · Devis distinct à préparer. Aucun encaissement à ce stade ; les frais de transport et de douane restent séparés.');
+    delivery.className='notice';
+    el.append(delivery);
+   }
    if(['a_traiter','en_cours','resultat_a_verifier','piece_trouvee'].includes(h.statut)){
     const proof=document.createElement('form');
     proof.style.cssText='padding:13px;border:1px solid #6b8aa4;border-radius:10px;margin-top:12px';

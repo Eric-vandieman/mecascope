@@ -31,7 +31,7 @@ async function load(){
     express.value=d.express_option||'';div.append(express);
     const reservation=document.createElement('label'),reserve=document.createElement('input');reserve.type='checkbox';
     reserve.checked=d.reservation_option===true;
-    reservation.append(reserve,document.createTextNode(' Réservation fournisseur (+10 € uniquement si confirmée)'));div.append(reservation);
+    reservation.append(reserve,document.createTextNode(' Réservation fournisseur (+5 € sur un nouveau devis, uniquement si confirmée)'));div.append(reservation);
     const b=document.createElement('button');b.textContent='Accepter et envoyer le devis';
     b.onclick=()=>send(d.id,'admin-quote',s.value,{express:express.value,reservation:reserve.checked});div.append(b);
    }
