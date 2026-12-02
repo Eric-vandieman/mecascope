@@ -41,6 +41,20 @@
 .meca-auto-form input:focus-visible,.meca-auto-form select:focus-visible,.meca-auto-button:focus-visible{outline:2px solid #ffcb91;outline-offset:3px}
 .meca-auto-form :is(input,select)[aria-invalid="true"]{border-color:#ff8181;box-shadow:0 0 0 1px #ff8181}
 .meca-auto-results[hidden],.meca-auto-form[hidden]{display:none}
+.meca-auto-human{margin-top:20px;padding:18px;border:1px solid #d6aa79;border-radius:13px;background:#253142}
+.meca-auto-human[hidden]{display:none}
+.meca-auto-human h3{margin-top:0;font-size:20px}
+.meca-auto-human-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:17px 0}
+.meca-auto-human-card{display:flex;align-items:flex-start;gap:12px;border:2px solid #6f8395;border-radius:12px;padding:14px;background:#172534;cursor:pointer}
+.meca-auto-human-card:has(input:checked){border-color:#ffba72;background:#314055}
+.meca-auto-human-card input{margin-top:5px;accent-color:#ffc083;flex-shrink:0}
+.meca-auto-human-card span{flex:1;min-width:0}
+.meca-auto-human-card small{display:block;color:#cad9e9;line-height:1.55;margin-top:8px}
+.meca-auto-human-price{white-space:nowrap;color:#ffca91;font-size:20px}
+.meca-auto-human-note{font-size:13px;line-height:1.6}
+.meca-auto-human-consent{display:flex;gap:10px;font-size:13px;line-height:1.6;margin:13px 0}
+.meca-auto-human-consent input{width:20px;height:20px;flex-shrink:0;accent-color:#ffba72}
+@media(max-width:680px){.meca-auto-human-options{grid-template-columns:1fr}.meca-auto-human-card{flex-wrap:wrap}.meca-auto-human-price{margin-left:auto}}
 @media(max-width:600px){.meca-auto-fields{grid-template-columns:1fr}.meca-auto-fields label.span-2{grid-column:span 1}
 .meca-auto-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.meca-auto-step{padding:9px;font-size:12px}
 .meca-auto-shell{padding:14px 12px 50px}.meca-auto-hero{padding:20px}.meca-auto-form,.meca-auto-results{padding:16px}
@@ -106,10 +120,28 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <button type="button" class="meca-auto-button" id="meca-auto-unlock-check" style="margin-top:8px;background:#a5c4db">Vérifier mes résultats débloqués</button>
 <div id="meca-auto-unlocked" aria-live="polite" class="meca-auto-small"></div>
 </div>
-<div class="meca-auto-cta">
-<p><strong>Pièce introuvable ou compatibilité incertaine ?</strong> Déposez une demande pour une recherche approfondie.</p>
-<a href="/#demande">Demander une recherche à Mécascope</a>
+<section class="meca-auto-human" id="meca-auto-human" hidden aria-labelledby="meca-auto-human-title">
+<h3 id="meca-auto-human-title">Poursuivre avec une recherche humaine</h3>
+<p>Votre recherche automatique n'a pas permis de confirmer une pièce disponible et compatible ? <strong>Choisissez librement votre niveau d'investigation.</strong></p>
+<div class="meca-auto-human-options">
+<label class="meca-auto-human-card" for="meca-auto-human-ciblee">
+<input type="radio" name="humanPlan" id="meca-auto-human-ciblee" value="ciblee" checked>
+<span><strong>Recherche humaine ciblée</strong><small>France · Recherche approfondie, appels et e-mails · Jusqu'à 5 fournisseurs · Investigation sur 5 jours ouvrés</small></span>
+<strong class="meca-auto-human-price">39,90 €</strong>
+</label>
+<label class="meca-auto-human-card" for="meca-auto-human-expert">
+<input type="radio" name="humanPlan" id="meca-auto-human-expert" value="expert">
+<span><strong>Investigation Expert</strong><small>France et international · Réseaux spécialisés et collection · Équivalences OEM complexes · Jusqu'à 15 fournisseurs · Investigation sur 7 jours ouvrés</small></span>
+<strong class="meca-auto-human-price">69,90 €</strong>
+</label>
 </div>
+<p class="meca-auto-human-note"><strong>Vous ne payez que si nous trouvons une pièce conforme, actuelle et disponible.</strong> Le prix de la pièce et les éventuels frais de livraison restent distincts. Les délais et nombres de fournisseurs sont des limites d'investigation, pas des garanties de résultat ni un minimum de contacts.</p>
+<label class="meca-auto-human-consent"><input type="checkbox" id="meca-auto-human-consent"><span>Je choisis cette formule et accepte de devoir le tarif indiqué <strong>uniquement si une offre conforme et disponible est trouvée et vérifiée</strong>. Aucun débit maintenant. Je comprends que le paiement devra être autorisé séparément lorsque la prestation sera éligible.</span></label>
+<button class="meca-auto-button" id="meca-auto-human-submit" type="button">Demander la recherche ciblée à 39,90 €</button>
+<p id="meca-auto-human-status" role="status" aria-live="polite"></p>
+</section>
+<div class="meca-auto-cta"><p>Vous préférez déposer une demande traditionnelle ?</p>
+<a href="/#demande">Contacter Mécascope</a></div>
 </section>
 <section class="meca-auto-results" id="meca-auto-history" style="margin-top:22px">
 <h2>Mes recherches précédentes</h2>
@@ -119,5 +151,5 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 <footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
 </main>
-<script src="/recherche-automatique.js?v=20261202-ux-v2" defer></script>
+<script src="/recherche-automatique.js?v=20261202-humain-v1" defer></script>
 </body></html>
