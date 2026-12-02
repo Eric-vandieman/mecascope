@@ -2,7 +2,27 @@
 (()=>{
  const form=document.getElementById('meca-auto-search');
  if(!form)return;
+ const steps=['vehicle','search','verify','pay'];
+ function markStep(value){
+  const n=steps.indexOf(value);
+  for(const [index,name] of steps.entries()){
+   const el=document.getElementById('meca-step-'+name);
+   if(!el)continue;
+   if(index===n)el.setAttribute('aria-current','step');
+   else el.removeAttribute('aria-current');
+   el.style.opacity=index<=n?'1':'.7';
+  }
+ }
+ markStep('vehicle');
+
  const vehicleType=form.elements.vehicleType,brandInput=form.elements.brand,modelInput=form.elements.model;
+ const yearInput=form.elements.year;
+ if(yearInput)yearInput.max=String(new Date().getFullYear()+1);
+ for(const field of form.querySelectorAll('input[required],select[required]')){
+  field.addEventListener('invalid',()=>field.setAttribute('aria-invalid','true'));
+  field.addEventListener('input',()=>{if(field.checkValidity())field.removeAttribute('aria-invalid')});
+ }
+
  const brandOptions=document.getElementById('meca-auto-brand-list'),modelOptions=document.getElementById('meca-auto-model-list');
  let cachedBrands=[],catalogSequence=0;
  const normalized=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
@@ -80,6 +100,7 @@
  function message(value){status.textContent=value}
  function show(data){
   results.hidden=false;
+  markStep(data.paiement_confirme===true?'pay':'verify');
   count.textContent=String(data.nombre_pistes||0);
   targeted.textContent=String(data.nombre_cibles||0);
   const completed=data.statut==='terminee';
@@ -128,7 +149,7 @@
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(busy||!form.reportValidity())return;
-  busy=true;button.disabled=true;results.hidden=true;
+  busy=true;button.disabled=true;results.hidden=true;markStep('search');
   message('Recherche en cours. Analyse des sites de pièces et vérification des correspondances…');
   const payload=Object.fromEntries(new FormData(form));
   payload.action='search';
@@ -142,6 +163,7 @@
     message(response.cache?'Résultat déjà disponible : aucune nouvelle recherche facturée par le moteur.':'Recherche terminée. Aucun paiement demandé.');
    }else message('La recherche a été enregistrée. Consultez à nouveau vos résultats.');
   }catch(error){
+   markStep('vehicle');
    if(error.status===401){
     status.replaceChildren(document.createTextNode('Connectez-vous à votre compte particulier pour rechercher une pièce. '));
     const a=document.createElement('a');a.textContent='Se connecter';a.href='/connexion.html';a.style.color='#ffca8e';status.append(a);
