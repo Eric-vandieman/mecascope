@@ -141,7 +141,7 @@ export default async function handler(req,res){
    try{
     const session=await ensureGuestToken(req,res,false);
     if(session?.token&&session.token!==readCookie(req.headers.cookie)){
-      req.headers.cookie=(req.headers.cookie||'')+'; '+cookieName+'='+encodeURIComponent(session.token);
+      req.headers.cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>!x.startsWith(cookieName+'=')).join('; ')+'; '+cookieName+'='+encodeURIComponent(session.token);
     }
    }catch{}
    return rechercheAutonomeHandler(req,res);
