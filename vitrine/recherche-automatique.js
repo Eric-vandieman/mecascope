@@ -84,13 +84,13 @@
     wrapper.append(dt,dd);target.append(wrapper);
    }
   }
-  const userName=values.contact||carried.contact||'';
+  const userName=values.contact??carried.contact??'';
   const title=[values.brand,values.model,values.year].filter(Boolean).join(' · ');
   dashboardSummary.textContent=title+' — '+(values.part||'Pièce à préciser');
   addFields(customer,[
    ['Nom / prénom',userName],
-   ['Adresse e-mail',values.email||carried.email],
-   ['Téléphone',values.phone||carried.phone]
+   ['Adresse e-mail',values.email??carried.email],
+   ['Téléphone',values.phone??carried.phone]
   ]);
   addFields(vehicle,[
    ['Catégorie',displayType[values.vehicleType]||values.vehicleType],
@@ -671,6 +671,7 @@
       express:options.express,reservation:options.reservation,livraison,acceptConditions:true,telephone:humanPhone.value.trim()}
     :{action:'human-select',id:lastSearchId,formule:selected,express:options.express,
       reservation:options.reservation,livraison,acceptConditions:true,telephone:humanPhone.value.trim()};
+   if(isDirect)await initiateGuestSearch(humanPhone.value.trim());
    const data=await request(payload);
    if(isDirect)lastSearchId=data.id;
    humanChoice=data.choix;
@@ -809,11 +810,11 @@
 
   results.scrollIntoView({behavior:'smooth',block:'start'});
  }
- async function initiateGuestSearch(){
+ async function initiateGuestSearch(telephone){
   const data=new FormData(form);
   const contact=String(data.get('contact')||'').trim();
   const email=String(data.get('email')||'').trim();
-  const phone=String(data.get('phone')||'').trim();
+  const phone=String(telephone??data.get('phone')??'').trim();
   const response=await fetch('/api/particulier-auth?action=invite-auto',{
    method:'POST',credentials:'same-origin',cache:'no-store',
    headers:{'Content-Type':'application/json'},
@@ -840,7 +841,16 @@
   const required=[['brand','marque'],['model','modèle'],['part','pièce recherchée']];
   const missing=required.filter(([field])=>!String(snapshot[field]||'').trim()).map(([,label])=>label);
   if(missing.length){planStatus.textContent='Informations manquantes : '+missing.join(', ')+'. Cliquez sur « Modifier mes critères ».';return}
-  // L’e-mail de contact n’est jamais un prérequis technique pour démarrer l’analyse.
+  const name=String(snapshot.contact||'').trim();
+  const email=String(snapshot.email||'').trim();
+  if(name.length<2||!form.elements.email.checkValidity()||!email){
+   document.body.classList.remove('meca-result-flow');
+   if(dashboard)dashboard.hidden=true;
+   form.reportValidity();
+   (name.length<2?form.elements.contact:form.elements.email)?.focus();
+   message('Indiquez votre nom et une adresse e-mail valide pour lancer l’aperçu gratuit.');
+   return;
+  }
   busy=true;button.disabled=true;results.hidden=false;markStep('search');
   showExternalCatalogue(null);
   if(dashboard&&prospects&&!dashboard.contains(results)){
@@ -876,7 +886,7 @@
   payload.saisie_formulaire=Object.fromEntries(preservedKeys.map(key=>[key,
    key==='notes'?String(payload.description_precise||initialFields.notes||'').slice(0,1800):
    key==='photoCount'?Number(initialFields.photoCount||0):
-   String(payload[key]||initialFields[key]||'').slice(0,180)]));
+   String(payload[key]??initialFields[key]??'').slice(0,180)]));
   payload.action='search';
   payload.formule_voulue=selectedAutoPlan;
   payload.zone=selectedAutoPlan==='990'?'france':'monde'; // Prix = périmètre de recherche, même si zone d'accueil différente.

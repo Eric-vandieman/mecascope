@@ -5,10 +5,7 @@ if(!form)return;
 const directParams=new URLSearchParams(location.search);
 let humanDirect=directParams.get('humain')==='direct';
 let humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
-const contactInput=form.querySelector('[name="contact"]');
-const contactDetails=form.querySelector('.meca-home-contact-details');
 const phoneInput=form.querySelector('[name="phone"]');
-const emailInput=form.querySelector('[name="email"]');
 const yearInput=form.querySelector('[name="year"]');
 if(yearInput){
  yearInput.max=String(new Date().getFullYear());
@@ -38,7 +35,7 @@ humanNote.hidden=true;form.prepend(humanNote);
 function phoneValid(){
  const n=String(phoneInput?.value||'').trim();
  const digits=n.replace(/\D/g,'');
- return /^[+0-9 ()-]{9,22}$/.test(n)&&digits.length>=9&&digits.length<=15;
+ return /^\+?[0-9 ().-]{9,22}$/.test(n)&&digits.length>=9&&digits.length<=15;
 }
 function setStatus(text,ok=false){if(status){status.textContent=text;status.dataset.ok=ok?'true':'false'}}
 function syncMode(){
@@ -62,28 +59,13 @@ function syncMode(){
  humanNote.hidden=!humanDirect;
  humanNote.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
   ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. Aucune recherche automatique ni aucun paiement au dépôt du dossier.';
- if(contactDetails){
-  if(humanDirect)contactDetails.open=true;
-  contactDetails.querySelector('summary').textContent=humanDirect?'Coordonnées obligatoires pour la recherche humaine':'Ajouter des coordonnées (facultatif pour le web)';
- }
- if(contactInput){
-  contactInput.required=humanDirect;
-  contactInput.closest('.field').querySelector('label').textContent=humanDirect?'Nom / contact *':'Nom / contact (facultatif pour le web)';
- }
- if(emailInput){
-  emailInput.type='email';
-  emailInput.required=humanDirect;
-  emailInput.setAttribute('aria-required',humanDirect?'true':'false');
-  const label=emailInput.closest('.field')?.querySelector('label');
-  if(label)label.textContent=humanDirect?'Adresse e-mail obligatoire pour recevoir votre dossier *':'Adresse e-mail (facultative pour la recherche web)';
- }
  if(phoneInput){
   phoneInput.required=humanDirect;phoneInput.minLength=humanDirect?9:0;
   phoneInput.setAttribute('aria-required',humanDirect?'true':'false');
   phoneInput.setAttribute('placeholder',humanDirect?'Obligatoire · Ex. 06 12 34 56 78':'Facultatif · Ex. 06 12 34 56 78');
   phoneInput.setCustomValidity('');
   const label=phoneInput.closest('.field')?.querySelector('label');
-  if(label)label.textContent=humanDirect?'Téléphone obligatoire pour la recherche humaine *':'Téléphone (facultatif pour la recherche automatique)';
+  if(label)label.textContent=humanDirect?'Téléphone obligatoire pour la recherche humaine *':'Téléphone (facultatif)';
  }
 }
 humanChoice?.addEventListener('click',()=>{
@@ -112,7 +94,7 @@ form.addEventListener('invalid',event=>{
  for(let d=event.target.closest('details');d;d=d.parentElement.closest('details'))d.open=true;
 },true);
 phoneInput?.addEventListener('input',()=>{
- if(humanDirect)phoneInput.setCustomValidity(phoneValid()?'':'Renseignez un numéro de téléphone valide pour la recherche humaine.');
+ phoneInput.setCustomValidity('');
 });
 syncMode();
 const files=document.getElementById('meca-file-upload'),count=document.getElementById('meca-photo-count'),preview=document.getElementById('meca-photo-preview');
@@ -176,7 +158,10 @@ function readPhoto(file){return new Promise((resolve,reject)=>{
 form.addEventListener('submit',async event=>{
  event.preventDefault();
  updateIdentification();
- if(humanDirect&&phoneInput)phoneInput.setCustomValidity(phoneValid()?'':'Téléphone obligatoire et valide pour une recherche humaine.');
+ if(phoneInput){
+  const hasPhone=String(phoneInput.value||'').trim().length>0;
+  phoneInput.setCustomValidity((humanDirect||hasPhone)&&!phoneValid()?'Indiquez un numéro de téléphone valide.':'');
+ }
  if(!form.reportValidity()||!checkFiles()){form.reportValidity();return;}
  const data=new FormData(form);
  const brandSelect=form.querySelector('select[name="brand"]');

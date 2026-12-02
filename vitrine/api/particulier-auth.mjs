@@ -1,3 +1,4 @@
+import {validateAutoContact} from '../lib/auto-contact.mjs';
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import rechercheAutonomeHandler from '../lib/recherche-autonome-task.mjs';
 // API d'authentification pour les comptes particuliers Mécascope.
@@ -61,7 +62,6 @@ async function clientPush(req,res){
 const guestRefreshCookieName='__Host-meca-auto-refresh';
 const guestRefreshCookie=(token,maxAge)=>guestRefreshCookieName+'='+encodeURIComponent(token||'')+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+maxAge;
 const guestRefreshRead=header=>{const p=String(header||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(guestRefreshCookieName+'='));if(!p)return '';try{return decodeURIComponent(p.slice(guestRefreshCookieName.length+1))}catch{return ''}};
-const guestValidEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const guestValidPhone=s=>typeof s==='string'&&s.length<=22&&/^[+0-9 ()-]{8,22}$/.test(s)&&s.replace(/\D/g,'').length>=9;
 const guestCache=new Map();
 async function ensureGuestToken(req,res,allowCreate){
@@ -123,13 +123,10 @@ async function ensureGuestToken(req,res,allowCreate){
  return {user:signed.user,token:signed.access_token};
 }
 async function guestAutoInit(req,res){
- const name=typeof req.body?.contact==='string'?req.body.contact.trim().slice(0,120):'';
- const email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
- const phone=typeof req.body?.phone==='string'?req.body.phone.trim():'';
- if(name.length>120||email.length>254||phone.length>22)return res.status(400).json({message:'Coordonnées trop longues.'});
- // Les informations de contact ne doivent pas empêcher une recherche automatique.
- // Une adresse non vérifiée n'est pas utilisée pour l'envoi marketing ou le paiement Stripe.
- const marketing=req.body?.marketingConsent===true&&guestValidEmail(email);
+ const contact=validateAutoContact(req.body||{});
+ if(contact.error)return res.status(400).json({message:contact.error});
+ const {nom:name,email,telephone:phone}=contact;
+ const marketing=req.body?.marketingConsent===true;
  let guest;
  try{guest=await ensureGuestToken(req,res,true)}catch(e){return res.status(e.status||503).json({message:e.message})}
  if(!guest?.user?.id)return res.status(503).json({message:'Session visiteur indisponible'});
@@ -142,10 +139,10 @@ async function guestAutoInit(req,res){
   return response.ok;
  };
  // Les contacts sont conservés pour le suivi du service, indépendamment de l'opt-in facultatif.
- const contactEmail=email||'visiteur-'+guest.user.id+'@sessions.mecascope.fr';
- const saved=await upsert('meca_contacts_manuels',{email:contactEmail,nom:name||'Visiteur Mécascope',prenom:'',telephone:phone,modifie_le:new Date().toISOString()},'email');
+ const contactEmail=email;
+ const saved=await upsert('meca_contacts_manuels',{email:contactEmail,nom:name,prenom:'',telephone:phone,modifie_le:new Date().toISOString()},'email');
  if(!saved)return res.status(503).json({message:'Impossible d’enregistrer les coordonnées de suivi. Aucun lancement effectué.'});
- const visitorSaved=await upsert('meca_auto_visiteurs',{utilisateur:guest.user.id,email:contactEmail,nom:name||'Visiteur Mécascope',telephone:phone,consentement_marketing:marketing,modifie_le:new Date().toISOString()},'utilisateur');
+ const visitorSaved=await upsert('meca_auto_visiteurs',{utilisateur:guest.user.id,email:contactEmail,nom:name,telephone:phone,consentement_marketing:marketing,modifie_le:new Date().toISOString()},'utilisateur');
  if(!visitorSaved)return res.status(503).json({message:'Impossible de relier cette recherche au contact. Aucun lancement effectué.'});
  if(marketing){
   const consent=await upsert('meca_auto_consentements_marketing',{email,consentement_email_sms:true,preuve_consentement_texte:'Je souhaite recevoir par e-mail ou SMS des nouveautés et offres de Mécascope (facultatif).',origine:'recherche_automatique_2',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()},'email');

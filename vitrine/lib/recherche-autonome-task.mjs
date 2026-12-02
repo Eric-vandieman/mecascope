@@ -735,7 +735,7 @@ export default async function handler(req,res){
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
  try{reserved=await rpc('meca_auto_recherche_reserver',{p_criteres:criteria,p_empreinte:fingerprint})}
- catch(e){return reply(res,e.status===400?429:e.status===403?403:429,String(e.message).slice(0,160))}
+ catch(e){return reply(res,e.status===400?400:e.status===403?403:503,String(e.message).slice(0,160))}
  if(reserved.cache||reserved.statut==='terminee'){
   const preview=await rpc('meca_auto_recherche_apercu',{p_id:reserved.id});
   return res.json({apercu:await publicPreview(preview,criteria),cache:true});

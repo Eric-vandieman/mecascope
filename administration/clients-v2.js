@@ -34,6 +34,18 @@ window.mecaAdminClientsV2=async function(root){
    const history=Array.isArray(dossier.preuves)?dossier.preuves:[];
    const first=history.find(x=>x.phase==='depot')||history[0];
    panel.append(el('h3','Coordonnées et formulaire au lancement'));
+   const details=document.createElement('dl');
+   for(const [label,value] of [
+    ['Nom',first?.coordonnees?.nom??entry.nom],
+    ['E-mail',first?.coordonnees?.email??entry.email],
+    ['Téléphone',first?.coordonnees?.telephone??entry.telephone]
+   ]){
+    const row=document.createElement('div');const dt=el('dt',label+' : ');const dd=el('dd',value||'Non renseigné');
+    dt.style.cssText='display:inline;font-weight:700';dd.style.cssText='display:inline;margin:0;overflow-wrap:anywhere';
+    row.append(dt,dd);details.append(row);
+   }
+   panel.append(details);
+
    if(first?.phase==='reprise_historique')panel.append(el('p','Attention : ancien dossier repris depuis la base. Les coordonnées correspondent à la fiche actuelle et ne constituent pas une photographie certifiée du jour du dépôt.'));
    json(panel,'Saisie et coordonnées archivées',first?{
      phase:first.phase,enregistre_le:first.enregistre_le,coordonnees:first.coordonnees,criteres:first.criteres
