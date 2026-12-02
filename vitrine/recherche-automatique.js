@@ -3,6 +3,9 @@
  const form=document.getElementById('meca-auto-search');
  if(!form)return;
  const directParams=new URLSearchParams(location.search);
+ const currentVehicleYear=new Date().getFullYear();
+ const yearField=document.querySelector('[name="year"]');
+ if(yearField){yearField.max=String(currentVehicleYear);}
  const directHumanMode=directParams.get('humain')==='direct';
  const directHumanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
  const steps=['vehicle','search','verify','pay'];
@@ -878,9 +881,8 @@
   if(!lastSearchId&&humanStatus){
    humanStatus.replaceChildren();
    const note=document.createElement('span');
-   note.textContent='Recherche humaine directe : remplissez le téléphone, choisissez les options et confirmez. Un compte particulier connecté est nécessaire. ';
-   const link=document.createElement('a');link.href='/connexion.html';link.textContent='Se connecter ou créer un compte';link.style.color='#ffca8e';
-   humanStatus.append(note,link);
+   note.textContent='Recherche humaine directe : choisissez votre formule, renseignez votre téléphone et confirmez. Aucun compte particulier à créer et aucun paiement immédiat.';
+   humanStatus.append(note);
   }
  });
  humanOpen?.addEventListener('click',()=>{
@@ -897,7 +899,7 @@
    const selected=document.getElementById('meca-auto-human-'+directHumanFormula);
    if(selected){selected.checked=true;selected.dispatchEvent(new Event('change',{bubbles:true}));}
    humanDirect?.click();
-   if(planStatus)planStatus.textContent='Recherche humaine directe : aucune recherche automatique n’est nécessaire. Compte particulier et téléphone requis pour déposer le dossier.';
+   if(planStatus)planStatus.textContent='Recherche humaine directe : aucune recherche automatique ni aucun compte particulier obligatoire. Un téléphone valide reste requis.';
   }else{
    dashboard?.scrollIntoView({behavior:'smooth',block:'start'});
    if(planStatus)planStatus.textContent='Vérifiez votre résumé, puis choisissez la formule à 4,90 € ou 9,90 € pour lancer la recherche.';
