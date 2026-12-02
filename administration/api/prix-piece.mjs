@@ -30,8 +30,8 @@ export default async function handler(req,res){
   // Les endpoints d'administration autonomes partagent l'authentification,
   // sans ouvrir de nouvelle fonction sur la formule Vercel Hobby.
   if(action==='auto-list'){
-    const recherches=await rpc('meca_admin_auto_recherches',{p_limite:50});
-    return res.status(200).json({recherches});
+    const [recherches,statistiques]=await Promise.all([rpc('meca_admin_auto_recherches',{p_limite:50}),rpc('meca_admin_auto_stats',{})]);
+    return res.status(200).json({recherches,statistiques});
   }
   if(action==='auto-confirm'){
     const r=String(req.body?.recherche_id||'');
