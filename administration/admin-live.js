@@ -6,6 +6,40 @@ window.mecaAdminLive=async function(main,path){
  const eur=x=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(x)||0)/100);
  const label=(name,value)=>{for(const m of main.querySelectorAll('.metric')){if(m.querySelector('.label')?.textContent.includes(name)){const v=m.querySelector('.value');if(v)v.textContent=String(value);break}}};
  if(path==='/admin'||path==='/admin/statistiques')window.mecaAdminStatsV2?.(main,path).catch(error=>console.warn('Indicateurs Mécascope 2.0',error));
+ // Présence active réelle (et non total des visites) : actualisation toutes les 15 secondes.
+ if(path==='/admin'&&main.querySelector('#meca-live-users')){
+  const counter=main.querySelector('#meca-live-users');
+  const label=main.querySelector('#meca-live-users-status');
+  let fetching=false;
+  const refreshPresence=async()=>{
+   if(!main.isConnected)return;
+   if(document.visibilityState==='hidden')return;
+   if(fetching)return;
+   fetching=true;
+   try{
+    await ensureSession();
+    const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',cache:'no-store',
+     headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'auto-presence'})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw Error(result.message||'Présence non disponible');
+    if(!main.isConnected)return;
+    const count=Number(result.utilisateurs_en_direct);
+    if(!Number.isInteger(count)||count<0)throw Error('Réponse de compteur invalide');
+    counter.textContent=new Intl.NumberFormat('fr-FR').format(count);
+    if(label)label.textContent='Actifs dans les 90 dernières secondes · mis à jour à '+new Date().toLocaleTimeString('fr-FR');
+   }catch(error){
+    if(main.isConnected){counter.textContent='—';if(label)label.textContent='Mesure momentanément indisponible : '+String(error.message||error)}
+   }finally{fetching=false}
+  };
+  refreshPresence();
+  const interval=setInterval(()=>{
+   if(!main.isConnected){clearInterval(interval);return}
+   refreshPresence();
+  },15000);
+  const onVisible=()=>{if(document.visibilityState==='visible'&&main.isConnected)refreshPresence()};
+  document.addEventListener('visibilitychange',onVisible);
+  // L'écouteur devient inerte après navigation, l'intervalle s'arrête dès le changement de page.
+ }
  // Mécascope 2.0: independent live data from authenticated administration API.
  // Fail closed on access/session errors: no invented counters and no client details.
  if(path==='/admin'&&main.querySelector('#meca-admin-v2')){
