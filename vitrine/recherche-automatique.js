@@ -87,7 +87,8 @@
       +(h.photoCount>0?' Les photos sélectionnées sur l’accueil ne sont pas analysées par le moteur automatique.':'');
     form.insertBefore(note,form.querySelector('.meca-auto-fields'));
    }
-   sessionStorage.removeItem('meca2_home_prefill_v1');
+   // Conserver les critères dans cet onglet si une connexion est encore nécessaire.
+   // Ils seront effacés seulement après l'enregistrement de la recherche.
   }
  }catch{ /* Une recherche manuelle doit rester accessible si le stockage est bloqué. */ }
 
@@ -482,6 +483,7 @@
   try{
    const response=await request(payload);
    if(response.apercu){
+    try{sessionStorage.removeItem('meca2_home_prefill_v1')}catch{}
     show(response.apercu);
     lastSearchId=response.apercu.id||'';
     if(response.apercu.statut==='en_cours')message('Recherche en cours : consultez le bilan dans votre historique après la fin du traitement.');
