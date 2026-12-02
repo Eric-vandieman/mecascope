@@ -488,6 +488,8 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
  const humanSection=document.getElementById('meca-auto-human'),
    humanSubmit=document.getElementById('meca-auto-human-submit'),
    humanConsent=document.getElementById('meca-auto-human-consent'),
+   humanLegal=document.getElementById('meca-auto-human-legal'),
+   humanMarketing=document.getElementById('meca-auto-human-marketing'),
    humanStatus=document.getElementById('meca-auto-human-status');
  let humanRequestBusy=false,humanChoice=null;
  const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
@@ -657,6 +659,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    humanPhone?.focus();return;
   }
   if(!humanName?.reportValidity()||!humanEmail?.reportValidity())return;
+  if(!humanLegal?.checked){humanStatus.textContent='Veuillez accepter les CGU et CGV avant de déposer votre demande humaine.';humanLegal?.focus();return}
   if(humanRequestBusy||!humanConsent.checked){
    humanStatus.textContent='Cochez votre accord sur le paiement conditionnel avant de confirmer.';return;
   }
@@ -671,7 +674,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    const isDirect=!lastSearchId&&directHumanMode;
    if(!lastSearchId&&!isDirect)throw Error('Validez d’abord votre recherche pour constituer votre dossier.');
    const livraison=deliveryOption?.checked===true;
-   const contacts={contact:humanName.value.trim(),email:humanEmail.value.trim(),phone:humanPhone.value.trim()};
+   const contacts={contact:humanName.value.trim(),email:humanEmail.value.trim(),phone:humanPhone.value.trim(),marketingConsent:humanMarketing?.checked===true};
    const payload=isDirect
     ?{...Object.fromEntries(new FormData(form)),...contacts,action:'human-direct',formule:selected,
       express:options.express,reservation:options.reservation,livraison,acceptConditions:true,telephone:humanPhone.value.trim()}
@@ -1153,6 +1156,9 @@ checkoutContact?.addEventListener('submit',async e=>{
  e.preventDefault();
  if(!lastSearchId||lastSearchId!==checkoutContact.dataset.recherche||checkoutContinue.disabled)return;
  const coordonnees=Object.fromEntries(new FormData(checkoutContact));
+ coordonnees.acceptLegal=checkoutContact.elements.acceptLegal?.checked===true;
+ coordonnees.marketingConsent=checkoutContact.elements.marketingConsent?.checked===true;
+ if(!coordonnees.acceptLegal){paymentStatus.textContent='Acceptez les CGU et CGV avant de poursuivre.';checkoutContact.elements.acceptLegal?.focus();return}
  if(!String(coordonnees.email||'').trim()&&!String(coordonnees.telephone||'').trim()){
   checkoutPhone.setCustomValidity('Indiquez un e-mail ou un téléphone.');
   checkoutPhone.reportValidity();checkoutPhone.focus();return;
