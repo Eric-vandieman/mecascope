@@ -33,7 +33,7 @@ export function evaluateAutoOffer(criteria,offer){
  const vehicleForSale=vehicle.test(title)||(engine.test(part)&&/\/auto\/annonce|\/voitures?\//.test(String(offer.url||''))&&!/^(moteur|motor|engine)/.test(title));
  const isCatalogue=catalogue.test(title);
  const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>x[0]);
- const yearOk=!years.length||years.includes(String(criteria.year||''));
+ const yearOk=!criteria.year||!years.length||years.includes(String(criteria.year));
  const wantedRef=ref(criteria.ref);
  const explicitRef=!wantedRef||ref(title).includes(wantedRef);
  const engineWanted=normalize(criteria.engine);
