@@ -713,10 +713,17 @@
  }));
  humanDirect?.addEventListener('click',()=>{
   if(!humanSection)return;
+  // Le formulaire humain est initialement imbriqué dans la section de résultats masquée.
+  // Le déplacer dans le tableau de bord le rend utilisable même sans recherche auto préalable.
+  if(dashboard&&!dashboard.contains(humanSection))dashboard.append(humanSection);
   humanSection.hidden=false;
   humanSection.scrollIntoView({behavior:'smooth',block:'start'});
   if(!lastSearchId&&humanStatus){
-   humanStatus.textContent='Choisissez votre offre et vos options. Pour enregistrer une intervention humaine, un compte particulier et un dossier sont nécessaires. Aucun paiement ne sera déclenché depuis ce choix.';
+   humanStatus.replaceChildren();
+   const note=document.createElement('span');
+   note.textContent='Choisissez votre formule et vos options. Pour déposer et suivre votre demande humaine, connectez-vous à votre compte particulier. ';
+   const link=document.createElement('a');link.href='/connexion.html';link.textContent='Se connecter ou créer un compte';link.style.color='#ffca8e';
+   humanStatus.append(note,link);
   }
  });
  humanOpen?.addEventListener('click',()=>{
