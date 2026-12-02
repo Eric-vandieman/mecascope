@@ -19,11 +19,17 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 <div class="intro"><strong>Contrôle de sécurité</strong><p>Une annonce issue d'un moteur de recherche n'est pas une preuve de compatibilité ni de stock. Pour autoriser sa vente, vérifiez directement l'OEM, la configuration, le prix affiché et la disponibilité auprès du fournisseur. Cette validation ne déclenche aucun paiement. Les paiements automatiques restent désactivés tant que leur activation n'a pas été vérifiée.</p>
 <button id="reload" type="button">Actualiser les recherches</button><div id="status" role="status" aria-live="polite"></div></div>
 <div id="metrics" class="cards" style="margin-bottom:20px"></div>
+<section class="intro" id="human-requests-panel">
+<h2 style="margin:0 0 8px">Demandes de recherches humaines — Mécascope 2.0</h2>
+<p class="muted">Choix libre du client ; facturation conditionnée à une offre de pièce conforme, actuelle et disponible. Aucun encaissement automatique à ce stade.</p>
+<div id="human-requests-list" class="cards"></div>
+</section>
 <div class="cards" id="entries"></div>
 <script>
 'use strict';
 const entries=document.getElementById('entries'),status=document.getElementById('status'),reload=document.getElementById('reload');
 const metrics=document.getElementById('metrics');
+const humanRequestsList=document.getElementById('human-requests-list');
 const label=(t,v)=>{const el=document.createElement(t);el.textContent=v;return el};
 async function call(action,fields={}){
  const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action,...fields})});
@@ -33,6 +39,24 @@ async function load(){
  reload.disabled=true;entries.replaceChildren();status.textContent='Chargement des recherches privées…';
  try{
   const result=await call('auto-list'),items=Array.isArray(result.recherches)?result.recherches:[];
+  const humanRequests=Array.isArray(result.recherches_humaines)?result.recherches_humaines:[];
+  humanRequestsList.replaceChildren();
+  if(!humanRequests.length){humanRequestsList.textContent='Aucune recherche humaine 2.0 demandée pour le moment.'}
+  for(const h of humanRequests){
+   const el=document.createElement('article');
+   const d=h.criteres||{};
+   const heading=label('h3',[d.brand,d.model,d.year,d.part].filter(Boolean).join(' · '));
+   heading.style.margin='0 0 5px';
+   const form=label('p',h.formule==='expert'?'Investigation Expert — 69,90 €':'Recherche humaine ciblée — 39,90 €');
+   form.style.cssText='color:#ffca88;font-size:17px;font-weight:750;margin:4px 0';
+   const state=label('p','Statut : '+(h.statut||'À traiter')+' · '+new Date(h.cree_le).toLocaleString('fr-FR')+' · Aucun débit');
+   state.className='muted';
+   const params=label('p','Motorisation : '+(d.engine||'à confirmer')+' · Zone souhaitée : '+(d.zone||'France'));
+   params.className='muted';
+   el.append(heading,form,state,params);
+   humanRequestsList.append(el);
+  }
+
   metrics.replaceChildren();
   const stats=result.statistiques||{};
   const apiStats=result.statistiques_api||{};
