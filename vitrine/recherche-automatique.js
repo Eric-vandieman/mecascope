@@ -329,9 +329,11 @@
   paymentStatus.textContent=data.paiement_confirme===true
    ?'Votre paiement est confirmé. Vous pouvez consulter les liens des offres vérifiées ci-dessous.'
    :data.paiement_disponible===true
-   ?'Une offre a été vérifiée. Le prix de la prestation est calculé par Mécascope, sans frais cachés.'
+   ?'Les annonces de votre formule sont vérifiées. Le montant est communiqué avant paiement, puis les liens seront débloqués.'
+   :data.offre_verifiee===true&&!data.selection_complete
+   ?(data.selection_requise?'Sélectionnez de 1 à 3 annonces notées 4 ou 5 étoiles avant paiement.':'La formule à 19,90 € exige 10 résultats vérifiés. '+Number(data.liens_disponibles||0)+' sur 10 sont disponibles : aucun paiement possible tant que les 10 ne sont pas réunis.')
    :data.offre_verifiee===true
-   ?'Offre vérifiée. Le paiement automatique n’est pas encore ouvert.'
+   ?'Résultats vérifiés. Le paiement automatique n’est pas encore ouvert.'
    :'Aucune offre n’est encore validée pour le paiement. La recherche initiale reste gratuite ; vous pouvez demander une investigation humaine.';
   unlocked.replaceChildren();
   if(data.paiement_confirme===true)checkUnlocked(data.id).catch(()=>{});
