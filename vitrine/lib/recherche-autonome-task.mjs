@@ -48,6 +48,8 @@ async function searchTavily(criteria){
    const host=u.hostname.toLowerCase(),path=u.pathname.toLowerCase();
    if(/\.(?:de|it|es|be|nl|uk|co\.uk|us|ca|ch|at|pl|pt|cz|jp|cn|au)$/.test(host))continue;
    if(/\/(?:de-de|en-us|en-gb|it-it|es-es|nl-nl)\//.test(path))continue;
+   const frenchSource=host.endsWith('.fr')||/\b(?:vendeur français|vendeur en france|entreprise française|implanté en france|établi en france|basé en france)\b/i.test(String(x.content||''));
+   if(!frenchSource)continue;
   }
   const title=normalize(x.title),snippet=normalize(x.content),txt=title+' '+snippet;
   const brandMatch=make.split(' ').filter(z=>z.length>=3).every(z=>txt.includes(z));
