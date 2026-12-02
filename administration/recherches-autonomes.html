@@ -35,6 +35,7 @@ async function load(){
   const result=await call('auto-list'),items=Array.isArray(result.recherches)?result.recherches:[];
   metrics.replaceChildren();
   const stats=result.statistiques||{};
+  const apiStats=result.statistiques_api||{};
   for(const [name,value] of [
    ['Recherches aujourd’hui',stats.recherches_aujourdhui],
    ['Recherches sur 30 jours',stats.recherches_30j],
@@ -42,7 +43,11 @@ async function load(){
    ['À clarifier (variantes)',stats.avec_variantes_30j],
    ['Offres vérifiées',stats.offres_verifiees_30j],
    ['Prestations payées',stats.prestations_payees_30j],
-   ['CA 30 jours',(Number(stats.ca_prestations_centimes||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})]
+   ['CA 30 jours',(Number(stats.ca_prestations_centimes||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})],
+   ['Tavily — recherches',apiStats.tavily_recherches_30j],
+   ['Tavily — pages extraites',apiStats.tavily_extractions_30j],
+   ['Tavily — recherches OEM',apiStats.tavily_oem_30j],
+   ['Coût API en €','À rapprocher']
   ]){
    const tile=document.createElement('article');
    tile.style.cssText='padding:12px 16px';
