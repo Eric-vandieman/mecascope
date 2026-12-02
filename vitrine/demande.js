@@ -15,6 +15,7 @@ const formSummary=form.querySelector('.meca-home-send-note .meca-home-v2-note');
 const formBottom=form.querySelector('.meca-home-bottom-note');
 const refund=form.querySelector('.meca-home-refund-warning');
 const equivalence=form.querySelector('.meca-compatible-details');
+const refundSection=document.querySelector('.meca-home-v2-refund');
 const vinLabel=form.querySelector('[name="vin"]')?.closest('.field')?.querySelector('label');
 const submitLabel=submitButton?.querySelector('span');
 const homeTitle=document.querySelector('#demande legend, #demande .form-title, #demande h2');
@@ -50,6 +51,7 @@ function syncMode(){
   ?'<strong>Conditions de la recherche humaine</strong><p>Si la pièce recherchée n’est pas trouvée dans le délai imparti de votre formule, aucun paiement de la prestation de recherche humaine n’est dû. Tout montant déjà encaissé au titre de cette prestation est remboursé en cas de recherche infructueuse dans ce délai. Les droits légaux du consommateur restent applicables.</p>'
   :originalDisplay.refund;
  if(equivalence)equivalence.hidden=humanDirect;
+ if(refundSection)refundSection.hidden=humanDirect;
  if(vinLabel)vinLabel.textContent=humanDirect?'VIN du véhicule (facultatif)':originalDisplay.vin;
  if(homeTitle)homeTitle.textContent=humanDirect?'Demande de recherche humaine '+(humanFormula==='expert'?'Investigation Expert':'ciblée'):originalDisplay.title;
  humanNote.hidden=!humanDirect;
