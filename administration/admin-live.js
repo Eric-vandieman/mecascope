@@ -5,6 +5,7 @@ window.mecaAdminLive=async function(main,path){
  const set=(id,value)=>{const x=main.querySelector('#'+id);if(x)x.textContent=value};
  const eur=x=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(x)||0)/100);
  const label=(name,value)=>{for(const m of main.querySelectorAll('.metric')){if(m.querySelector('.label')?.textContent.includes(name)){const v=m.querySelector('.value');if(v)v.textContent=String(value);break}}};
+ if(path==='/admin'||path==='/admin/statistiques')window.mecaAdminStatsV2?.(main,path).catch(error=>console.warn('Indicateurs Mécascope 2.0',error));
  // Mécascope 2.0: independent live data from authenticated administration API.
  // Fail closed on access/session errors: no invented counters and no client details.
  if(path==='/admin'&&main.querySelector('#meca-admin-v2')){
@@ -21,7 +22,7 @@ window.mecaAdminLive=async function(main,path){
      if(!response.ok)throw Error(result.message||'Données Mécascope 2.0 indisponibles');
      return result;
     };
-    const [operations,reclamations]=await Promise.all([post('auto-list'),post('auto-claim-list')]);
+    const [operations,reclamations]=await Promise.all([post('auto-list-v2'),post('auto-claim-list')]);
     if(!main.isConnected)return;
     const auto=Array.isArray(operations.recherches)?operations.recherches:[];
     const humans=Array.isArray(operations.recherches_humaines)?operations.recherches_humaines:[];
@@ -29,12 +30,12 @@ window.mecaAdminLive=async function(main,path){
     const claims=Array.isArray(reclamations.reclamations)?reclamations.reclamations:[];
     const activeClaims=claims.filter(x=>['a_examiner','en_verification','complements_demandes','remboursement_a_effectuer'].includes(x.statut)).length;
     const activeHuman=humans.filter(x=>['a_traiter','en_cours','resultat_a_verifier'].includes(x.statut)).length;
-    set('meca-v2-auto-count',auto.length);
+    set('meca-v2-auto-count',operations.statistiques?.recherches_total??auto.length);
     set('meca-v2-human-count',activeHuman);
     set('meca-v2-claims-count',activeClaims);
     set('meca-v2-express-count',express.filter(x=>x.remboursement_necessaire===true).length);
     if(status)status.textContent='Opérations 2.0 synchronisées · '+new Date().toLocaleString('fr-FR')+
-      ' · jusqu’à 50 recherches et 100 dossiers de chaque file affichés';
+      ' · indicateurs globaux ; liste des 100 dernières recherches automatiques';
    }catch(error){
     if(status)status.textContent='Synchronisation Mécascope 2.0 impossible : '+String(error.message||error)+
       '. Accédez au module pour retrouver les dossiers.';
