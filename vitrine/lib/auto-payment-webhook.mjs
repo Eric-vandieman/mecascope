@@ -29,6 +29,12 @@ export default async function handleAutoPayment(event,res,{key,url,admin}){
      signal:AbortSignal.timeout(12000)
     });
     if(!saved.ok||await saved.json().catch(()=>false)!==true)throw Error('Remboursement groupé non synchronisé');
+    const follow=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/meca_auto_synchroniser_remboursement_reclamation',{
+     method:'POST',headers:{apikey:admin,'Content-Type':'application/json',
+      ...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+     body:JSON.stringify({p_intent:intentId}),signal:AbortSignal.timeout(11000)
+    });
+    if(!follow.ok||await follow.json().catch(()=>false)!==true)throw Error('Réclamation du panier non synchronisée');
     res.status(200).json({received:true,refund:true,panier:true});return true;
    }
    if(intent.metadata?.service!=='mecascope_auto')return false;
