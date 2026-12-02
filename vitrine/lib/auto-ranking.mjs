@@ -30,7 +30,7 @@ export function scoreAutoResult(criteria,offer){
  if((offer.risques||[]).some(x=>/différent|contradictoire|indisponible/i.test(x)))reasons.push('Indices contradictoires');
  let stars=3;
  if(oemExact&&engineDocumented&&yearDocumented&&!reasons.some(x=>/contradictoire|différente/.test(x)))stars=5;
- else if((oemExact||(engineDocumented&&yearDocumented))&&!oemConflict)stars=4;
+ else if(((oemExact&&(!engine.length||engineDocumented))||(engineDocumented&&yearDocumented))&&!oemConflict)stars=4;
  if(oemConflict)stars=3;
  if(offer.stock_confirme!==true)reasons.push('Stock à confirmer auprès du vendeur');
  return {etoiles:stars,raison:stars===5?'Référence et configuration documentées':stars===4?'Correspondance forte selon les documents':'Correspondance proche, contrôle nécessaire',classe:stars>=4?'pertinente':'proche',points_a_verifier:reasons.slice(0,6),compatibilite_certifiee:false};
