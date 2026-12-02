@@ -273,6 +273,30 @@ export default async function handler(req,res){
    return res.json({selection});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
+ if(operation==='human-direct'){
+  const input=req.body||{};
+  const formule=text(input.formule,16);
+  const tel=text(input.telephone,22),digits=tel.replace(/\D/g,'');
+  const criteres={
+   vehicleType:text(input.vehicleType||'automobile',20),
+   brand:text(input.brand,75),model:text(input.model,90),year:text(input.year,4),
+   part:text(input.part,140),engine:text(input.engine,120),gearbox:text(input.gearbox,100),
+   fuel:text(input.fuel,40),ref:text(input.ref,75),gearbox_ref:text(input.gearbox_ref,100),
+   vin:text(input.vin,17),description_precise:text(input.description_precise,1800)
+  };
+  if(guestSession)return reply(res,403,'Un compte particulier est nécessaire pour enregistrer une recherche humaine. Connectez-vous ou créez votre compte.');
+  if(!['ciblee','expert'].includes(formule)||!criteres.brand||!criteres.model||!criteres.part
+    ||input.acceptConditions!==true||!['aucune','24h','48h'].includes(input.express||'aucune')
+    ||!/^\+?[0-9 ()-]{9,22}$/.test(tel)||digits.length<9||digits.length>15)
+   return reply(res,400,'Renseignez marque, modèle, pièce, téléphone et votre accord pour la prestation humaine.');
+  try{
+   const created=await rpc('meca_human_creer_sans_recherche_auto',{
+    p_criteres:criteres,p_formule:formule,p_telephone:tel,
+    p_consentement:true,p_express:input.express||'aucune',p_reservation:input.reservation===true
+   });
+   return res.json({id:created.recherche_id,choix:created.choix,recherche_automatique_effectuee:false});
+  }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Demande directe impossible').slice(0,200))}
+ }
  if(operation==='human-select'){
   const id=text(req.body?.id,40),formule=text(req.body?.formule,20),express=text(req.body?.express||'aucune',12);
   const reservation=req.body?.reservation===true;
