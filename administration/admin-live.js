@@ -849,7 +849,7 @@ window.mecaAdminLive=async function(main,path){
    assessmentPanel.append(assessmentTitle,assessmentBody);
    const estimateBox=document.createElement('section');estimateBox.className='meca-estimation-prix-piece';
    estimateBox.style.cssText='margin-top:18px;padding:15px;border:2px solid #ea5151;background:rgba(135,28,28,.14);border-radius:11px;overflow-wrap:anywhere;width:100%;box-sizing:border-box;min-width:0';
-   const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔎 Moteur de recherche Mécascope V8 — annonces et prix';estimateHeader.style.cssText='margin:0 0 8px;color:#ff7272;font-size:17px';
+   const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔎 Mécascope 2.0 — moteur commun au site public et à l’administration';estimateHeader.style.cssText='margin:0 0 8px;color:#ff7272;font-size:17px';
    const estimateText=document.createElement('div');estimateText.setAttribute('role','status');estimateText.textContent='Sélectionnez un dossier puis lancez la recherche multisources.';
    estimateText.style.cssText='white-space:pre-wrap;line-height:1.6;font-size:14px';
    const estimateSources=document.createElement('div');estimateSources.style.cssText='display:block;width:100%;min-width:0;margin-top:10px';
@@ -1101,7 +1101,7 @@ window.mecaAdminLive=async function(main,path){
        return names.find(([k])=>domain.includes(k))?.[1]||(s.fournisseur&&s.fournisseur!=='Recherche web'&&s.fournisseur!=='Tavily'?s.fournisseur:domain);
      };
      const all=[
-       ...(estimate.sources||[]).map(s=>({...s,origine:s.fournisseur==='eBay Browse'?'eBay API':'Web / V8',historique:!!s.historique})),
+       ...(estimate.sources||[]).map(s=>({...s,origine:estimate.moteur_version==='mecascope-auto2-commun'?'Mécascope 2.0 public':s.fournisseur==='eBay Browse'?'eBay API':'Web / V8',historique:!!s.historique})),
        ...(estimate.historique_annonces||[]).map(s=>({...s,origine:'Historique',historique:true})),
        ...(['strict-v1','strict-v2'].includes(estimate.filtrage_tavily)?estimate.tavily_resultats||[]:[]).map(s=>({...s,origine:'Tavily',historique:!!s.historique})),
        ...(estimate.serpapi_resultats||[]).map(s=>({...s,origine:'SerpApi',historique:!!s.historique})),
@@ -1142,6 +1142,11 @@ window.mecaAdminLive=async function(main,path){
        const rawRef=String(s.reference_vue||'').trim();
        const isListingId=/^[0-9]{7,9}$/.test(rawRef)&&String(s.titre||'').indexOf(rawRef)<0;
        const oem=rawRef&&!isListingId?rawRef+(normalize(s.titre).replace(/\s/g,'').includes(normalize(rawRef).replace(/\s/g,''))?'':' (à vérifier)'):'Non confirmé';
+       // Conserver impérativement le classement calculé par le moteur public.
+       if(estimate.moteur_version==='mecascope-auto2-commun'&&Number.isInteger(s.pertinence_etoiles)){
+         stars=Math.max(1,Math.min(5,s.pertinence_etoiles));
+         reason=s.pertinence_label||reason;
+       }
        return {...s,stars,reason,vin,oem,name:sourceName(s),nature:vehicle?'Véhicule complet':partOk?(wantedEngine?'Moteur seul / ensemble':'Pièce demandée'):'Autre / indéterminé',price:s.prix_eur!=null&&Number(s.prix_eur)>0?Number(s.prix_eur):null};
      }
      function requestedPartMatch(title,wanted){
@@ -1159,7 +1164,7 @@ window.mecaAdminLive=async function(main,path){
      expl.textContent='Classement : 5 ★ référence et pièce concordantes ; 4 ★ bonne pièce et véhicule/année ; 3 ★ pièce et modèle concordants sans preuve suffisante ; 1–2 ★ variante ou hors demande. Les étoiles indiquent la pertinence documentaire, jamais une compatibilité ou un stock certifiés. Tri : étoiles décroissantes, puis prix croissants. VIN/OEM absents = non confirmés.';
      estimateSources.append(expl);
      const prices=strong.filter(x=>x.price!==null).map(x=>x.price);
-     estimateText.textContent='Recherche multisources V8 · '+rows.length+' offres regroupées · '+(prices.length?'Prix des offres les mieux ciblées : '+fmt(Math.min(...prices))+' à '+fmt(Math.max(...prices)):'Aucun prix suffisamment ciblé')+'\n'+(details.part?'Demande : '+details.part+' · ':'')+(details.brand||'')+' '+(details.model||'')+' '+(year||'')+'\nMotorisation demandée : '+(details.engine||'non renseignée')+' · OEM client : '+(details.ref||'non renseigné')+'\nStock et compatibilité finale à contrôler avec le vendeur. Les véhicules complets ne rentrent pas dans les prix des moteurs.';
+     estimateText.textContent=(estimate.moteur_version==='mecascope-auto2-commun'?'Moteur Mécascope 2.0 partagé · ':'Recherche multisources historique V8 · ')+rows.length+' offres regroupées · '+(prices.length?'Prix des offres les mieux ciblées : '+fmt(Math.min(...prices))+' à '+fmt(Math.max(...prices)):'Aucun prix suffisamment ciblé')+'\n'+(details.part?'Demande : '+details.part+' · ':'')+(details.brand||'')+' '+(details.model||'')+' '+(year||'')+'\nMotorisation demandée : '+(details.engine||'non renseignée')+' · OEM client : '+(details.ref||'non renseigné')+'\nStock et compatibilité finale à contrôler avec le vendeur. Les véhicules complets ne rentrent pas dans les prix des moteurs.';
      if(estimate.api_fournisseurs)estimateText.textContent+='\nConnecteurs : Tavily '+(estimate.api_fournisseurs.tavily||'—')+' · eBay '+(estimate.api_fournisseurs.ebay||'—')+' · SerpApi '+(estimate.api_fournisseurs.serpapi||'—')+' ('+(estimate.serpapi_resultats?.length||0)+' pistes) · Web '+(estimate.zones_reussies??'?')+'/'+(estimate.zones_total??'?')+' zones.';
      const scrolling=document.createElement('div');scrolling.style.cssText='width:100%;max-width:100%;overflow-x:auto;border:1px solid #53667c;border-radius:12px;background:#111b29';
      const table=document.createElement('table');table.style.cssText='width:100%;min-width:1150px;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.45;text-align:left';
