@@ -62,7 +62,7 @@ form.addEventListener('submit',event=>{
  if(brandSelect&&!brandSelect.hidden&&brandSelect.value)
   data.set('brand',brandSelect.selectedOptions[0]?.textContent||'');
  const keys=['vehicleType','brand','model','year','engine','trim','vin','registration',
-  'fuel','gearbox','ref','part','budget','colourType','colourCode','notes','searchZone',
+  'fuel','gearbox','gearbox_ref','ref','part','colourType','colourCode','notes','searchZone',
   'contact','email','phone'];
  const original=Object.fromEntries(keys.map(k=>[k,String(data.get(k)||'').trim()]));
  original.vin=original.vin.replace(/\s+/g,'').toUpperCase();
