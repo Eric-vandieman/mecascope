@@ -371,7 +371,7 @@
   const newResearchId=data.id||'';
   if(newResearchId!==lastSearchId){humanPayment.hidden=true;humanUnlocked.replaceChildren();humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
   lastSearchId=newResearchId;
-  claims.hidden=data.paiement_confirme!==true;
+  claims.hidden=!(data.paiement_confirme===true||data.paiement_rembourse===true);
   if(!claims.hidden)refreshClaims(newResearchId).catch(()=>{});
   renderRanked(data);
   humanSection.hidden=!(data.statut==='terminee'&&!data.selection_complete&&!data.paiement_confirme);
