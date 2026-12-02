@@ -193,11 +193,12 @@ export default async function handler(req,res){
  const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
  const operation=text(req.body?.action||'search',20);
  if(operation==='human-select'){
-  const id=text(req.body?.id,40),formule=text(req.body?.formule,20);
-  if(!validUUID.test(id)||!['ciblee','expert'].includes(formule)||req.body?.acceptConditions!==true)
+  const id=text(req.body?.id,40),formule=text(req.body?.formule,20),express=text(req.body?.express||'aucune',12);
+  const reservation=req.body?.reservation===true;
+  if(!validUUID.test(id)||!['ciblee','expert'].includes(formule)||!['aucune','24h','48h'].includes(express)||req.body?.acceptConditions!==true)
    return reply(res,400,'Sélectionnez une formule et acceptez les conditions avant de confirmer.');
   try{
-   const choix=await rpc('meca_auto_choisir_recherche_humaine',{p_recherche:id,p_formule:formule,p_consentement:true});
+   const choix=await rpc('meca_auto_choisir_recherche_humaine_options',{p_recherche:id,p_formule:formule,p_consentement:true,p_express:express,p_reservation:reservation});
    return res.json({choix,paiement_demande:false});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
