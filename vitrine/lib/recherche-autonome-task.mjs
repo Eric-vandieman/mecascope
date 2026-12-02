@@ -184,7 +184,7 @@ export default async function handler(req,res){
  const userResponse=await fetch(base+'/auth/v1/user',{headers:{apikey:pub,Authorization:'Bearer '+access},signal:AbortSignal.timeout(8000)}).catch(()=>null);
  if(!userResponse?.ok)return reply(res,401,'Session expirée : reconnectez-vous');
  const user=await parse(userResponse);
- if(!user?.id||!user.email_confirmed_at||user.user_metadata?.profil!=='particulier')return reply(res,403,'Compte particulier avec e-mail vérifié requis');
+ if(!user?.id||(!user.is_anonymous&&(!user.email_confirmed_at||user.user_metadata?.profil!=='particulier')))return reply(res,403,'Session de recherche non valide');
  const rpc=async(name,args)=>{
   const response=await fetch(base+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args),signal:AbortSignal.timeout(10000)});
   const body=await parse(response);
@@ -193,6 +193,7 @@ export default async function handler(req,res){
  };
  const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
  const operation=text(req.body?.action||'search',20);
+ if(user.is_anonymous&&(/^(human-|claim-)/.test(operation)))return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
  if(operation==='claim-submit'){
   const id=text(req.body?.id,40),type=text(req.body?.type_demande,35),
     reason=text(req.body?.explication,3000),details=text(req.body?.details,3000),
@@ -422,6 +423,18 @@ export default async function handler(req,res){
   }catch{return reply(res,409,'La pièce, sa référence et sa disponibilité doivent être vérifiées avant paiement.')}
   if(prepared.deja_paye)return res.json({deja_paye:true,id});
   if(![990,1990].includes(prepared.montant_centimes))return reply(res,409,'Montant non conforme');
+  // Le contact d'un visiteur est enregistré côté serveur, pas en paramètres d'URL.
+  let visitorEmail='';
+  if(user.is_anonymous){
+   const lookup=await fetch(base+'/rest/v1/meca_auto_visiteurs?utilisateur=eq.'+encodeURIComponent(user.id)+'&select=email&limit=1',{
+    headers:{apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+    signal:AbortSignal.timeout(8000)
+   }).catch(()=>null);
+   if(!lookup?.ok)return reply(res,503,'Informations de contact non retrouvées pour ce paiement.');
+   const rows=await parse(lookup);
+   visitorEmail=Array.isArray(rows)?String(rows[0]?.email||''):'';
+   if(!visitorEmail)return reply(res,403,'Renseignez vos coordonnées avant de payer.');
+  }
   const body=new URLSearchParams({
     mode:'payment','allowed_payment_method_types[0]':'card',
     'line_items[0][price_data][currency]':'eur',
@@ -437,7 +450,7 @@ export default async function handler(req,res){
     'payment_intent_data[metadata][recherche_id]':id,
     'payment_intent_data[metadata][commande_id]':prepared.commande_id,
     'payment_intent_data[metadata][montant_centimes]':String(prepared.montant_centimes),
-    customer_email:String(user.email||''),
+    customer_email:visitorEmail||String(user.email||''),
     success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
     cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
   });
