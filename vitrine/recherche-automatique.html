@@ -114,6 +114,17 @@
 <div id="meca-auto-sources" class="meca-auto-small"></div><div id="meca-auto-evidence" class="meca-auto-small" style="border:1px solid #6c8499;border-radius:9px;padding:12px;margin:12px 0" aria-live="polite">
 Les indices de prix, de référence OEM et de disponibilité sont en cours de vérification documentaire. Aucune disponibilité n'est certifiée automatiquement.
 </div>
+<section id="meca-auto-ranked-results" hidden style="margin-top:16px;padding:15px;border-radius:12px;background:#1f3347;border:1px solid #7d9bb6">
+<h3 style="margin:0 0 8px" id="meca-auto-ranked-title">Annonces retenues pour votre formule</h3>
+<p id="meca-auto-ranked-explainer" class="meca-auto-small">Les étoiles évaluent la pertinence documentaire, pas la compatibilité certifiée.</p>
+<div id="meca-auto-ranked-list" style="display:grid;gap:10px"></div>
+<div id="meca-auto-ranked-selection" style="margin-top:12px" hidden>
+<p id="meca-auto-ranked-counter" class="meca-auto-small" aria-live="polite"></p>
+<button type="button" class="meca-auto-button" id="meca-auto-ranked-save">Enregistrer mes liens sélectionnés</button>
+<p id="meca-auto-ranked-save-status" class="meca-auto-small" aria-live="polite"></p>
+</div>
+<p class="meca-auto-small" style="color:#ffdcaa;margin:12px 0 0">Une note de 3 étoiles signale une correspondance proche pouvant nécessiter une vérification complémentaire. Les URL restent confidentielles avant paiement.</p>
+</section>
 <div id="meca-auto-payment" style="border-top:1px solid #53677d;margin-top:13px;padding-top:12px">
 <p id="meca-auto-payment-status" class="meca-auto-small">Le déblocage payant sera disponible après vérification de la compatibilité, du prix et du stock.</p>
 <button type="button" class="meca-auto-button" id="meca-auto-pay" hidden>Payer et débloquer</button>
@@ -174,5 +185,5 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 <footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
 </main>
-<script src="/recherche-automatique.js?v=20261202-human-checkout-v3" defer></script>
+<script src="/recherche-automatique.js?v=20261202-ranked-v1" defer></script>
 </body></html>
