@@ -2,14 +2,14 @@
 // Stripe LIVE, les prix, le webhook et le registre des crédits ne sont pas raccordés.
 const COOKIE='__Host-mecascope-professional';
 const getCookie=h=>{const value=String(h||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(COOKIE+'='));if(!value)return '';try{return decodeURIComponent(value.slice(COOKIE.length+1))}catch{return ''}};
-const plans={priorite:['STRIPE_PRICE_PRIORITE',0],pro5:['STRIPE_PRICE_PRO5',10],pro10:['STRIPE_PRICE_PRO10',20]};
+const plans={pro5:['STRIPE_PRICE_PRO5',10],pro10:['STRIPE_PRICE_PRO10',20]};
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  const configured=process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true'&&
   (/^((sk|rk)_live_)/).test(process.env.STRIPE_SECRET_KEY||'')&&
   !!process.env.STRIPE_WEBHOOK_SECRET&&!!process.env.SUPABASE_SERVICE_ROLE_KEY&&
   !!process.env.SUPABASE_URL&&!!process.env.SUPABASE_PUBLISHABLE_KEY&&
-  !!process.env.STRIPE_PRICE_PRIORITE&&!!process.env.STRIPE_PRICE_PRO5&&!!process.env.STRIPE_PRICE_PRO10;
+  !!process.env.STRIPE_PRICE_PRO5&&!!process.env.STRIPE_PRICE_PRO10;
  async function liveAccess(){
   if(!configured)return false;
   try{
