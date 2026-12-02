@@ -1,5 +1,6 @@
 'use strict';
 import {createHash} from 'node:crypto';
+import {evaluateAutoOffer,autoPricingFromConfirmedPiecePrice,HUMAN_PRICE_PLANS} from './auto-eligibility.mjs';
 export const config={maxDuration:45};
 const validUUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -28,7 +29,8 @@ const partOk=(query,title)=>{
 async function searchTavily(criteria){
  if(!process.env.TAVILY_API_KEY)return {pistes:[],statut:'non_configure'};
  // No customer plate, VIN, phone or email is sent to search engines.
- const query=[criteria.ref?'"'+criteria.ref.replace(/"/g,'')+'"':'',criteria.brand,criteria.model,criteria.year,criteria.engine,criteria.part,'pièce détachée achat occasion vente'].filter(Boolean).join(' ').slice(0,320);
+ const geo=criteria.zone==='france'?'France vente occasion':criteria.zone==='europe'?'Europe pièces occasion':'international spare parts for sale';
+ const query=[criteria.ref?'"'+criteria.ref.replace(/"/g,'')+'"':'',criteria.brand,criteria.model,criteria.year,criteria.engine,criteria.part,geo].filter(Boolean).join(' ').slice(0,320);
  const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
  body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',max_results:20,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(19000)});
  if(!r.ok)throw Error('Moteur de recherche indisponible ('+r.status+')');
@@ -49,8 +51,11 @@ async function searchTavily(criteria){
   if(!brandMatch||!modelMatch||!partMatch||isVehicle)continue;
   const key=u.hostname.toLowerCase().replace(/^www\./,'')+u.pathname.replace(/\/$/,'');
   if(byLink.has(key))continue;
+  const evaluated=evaluateAutoOffer(criteria,{titre:x.title,extrait:x.content,url:u.href});
+  if(!evaluated.plausible)continue;
   byLink.set(key,{titre:text(x.title,180),url:u.href,extrait:text(x.content,350),
     domaine:u.hostname.replace(/^www\./,''),annee_coherente:yearMatch,correspondance:'a_verifier',
+    variantes_a_confirmer:evaluated.variante,risques:evaluated.raisons,
     prix_eur:null,stock_confirme:false,oem_verifie:false,source:'Tavily'});
  }
  return {pistes:[...byLink.values()],statut:'ok'};
@@ -113,11 +118,13 @@ export default async function handler(req,res){
   const result=await searchTavily(criteria);
   if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
   const relevant=result.pistes.filter(x=>x.annee_coherente);
-  const hasVariantRisk=!criteria.ref&&!criteria.engine;
+  const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine;
   const matches=relevant.length;
   const report={pistes:result.pistes,nombre_cibles:matches,
    variantes_a_confirmer:hasVariantRisk,
-   prix_min_eur:null,prix_max_eur:null,
+   prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
+   offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
+   paiement_disponible:false,
    sources:[{nom:'Tavily',nombre:result.pistes.length}],
    message:matches
     ?(hasVariantRisk?'Des pistes existent, mais la motorisation/OEM doit être confirmé avant une proposition.':'Des pistes documentaires existent. Les références, le prix et le stock restent à vérifier.')
