@@ -21,6 +21,22 @@ function checkFiles(){
  return valid;
 }
 files?.addEventListener('change',checkFiles);
+// Les références sont alternatives : un seul identifiant fiable suffit.
+const ids=['ref','vin','gearbox_ref'].map(name=>form.querySelector('[name="'+name+'"]'));
+const desc=form.querySelector('[name="notes"]');
+function updateIdentification(){
+ const any=ids.some(field=>String(field?.value||'').trim().length>0);
+ ids.forEach(field=>{const box=field?.closest('[data-meca-identifier]');box?.classList.toggle('meca-id-optional',any);});
+ if(desc){
+  desc.required=!any;desc.minLength=any?0:80;
+  desc.setCustomValidity(!any&&desc.value.trim().length<80?'Sans VIN, OEM ou référence de boîte, décrivez la pièce avec au moins 80 caractères.':'');
+  desc.setAttribute('aria-required',String(!any));
+ }
+}
+ids.forEach(field=>field?.addEventListener('input',updateIdentification));
+desc?.addEventListener('input',updateIdentification);
+updateIdentification();
+
 function readPhoto(file){return new Promise((resolve,reject)=>{
  const url=URL.createObjectURL(file),image=new Image();
  image.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Photo illisible : choisissez une image JPG, PNG ou WebP.'))};
@@ -56,6 +72,7 @@ form.addEventListener('submit',event=>{
   setStatus('Le numéro de téléphone portable est obligatoire. Pour la France, indiquez un 06 ou 07 valide.');
   form.querySelector('[name="phone"]')?.focus();return;
  }
+ updateIdentification();
  if(!form.reportValidity()||!checkFiles()){form.reportValidity();return;}
  const data=new FormData(form);
  const brandSelect=form.querySelector('select[name="brand"]');
