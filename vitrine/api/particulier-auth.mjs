@@ -57,6 +57,75 @@ async function clientPush(req,res){
  }catch(e){return res.status(503).json({message:'Service de notifications indisponible'})}
 }
 
+
+const guestRefreshCookieName='__Host-meca-auto-refresh';
+const guestRefreshCookie=(token,maxAge)=>guestRefreshCookieName+'='+encodeURIComponent(token||'')+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+maxAge;
+const guestRefreshRead=header=>{const p=String(header||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(guestRefreshCookieName+'='));if(!p)return '';try{return decodeURIComponent(p.slice(guestRefreshCookieName.length+1))}catch{return ''}};
+const guestValidEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+const guestValidPhone=s=>typeof s==='string'&&s.length<=22&&/^[+0-9 ()-]{8,22}$/.test(s)&&s.replace(/\D/g,'').length>=9;
+const guestCache=new Map();
+async function ensureGuestToken(req,res,allowCreate){
+ const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
+ const key=process.env.SUPABASE_PUBLISHABLE_KEY;
+ if(!base||!key)throw Error('Authentification visiteurs momentanément indisponible');
+ const headers={apikey:key,'Content-Type':'application/json'};
+ const token=readCookie(req.headers.cookie);
+ if(token){
+  const check=await fetch(base+'/auth/v1/user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(7000)}).catch(()=>null);
+  if(check?.ok){const user=await check.json();return {user,token};}
+ }
+ const refresh=guestRefreshRead(req.headers.cookie);
+ if(refresh){
+  const call=await fetch(base+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers,body:JSON.stringify({refresh_token:refresh}),signal:AbortSignal.timeout(9000)}).catch(()=>null);
+  const updated=call?.ok?await call.json().catch(()=>null):null;
+  if(updated?.access_token&&updated?.refresh_token){
+   res.setHeader('Set-Cookie',[cookie(updated.access_token,Math.max(300,Number(updated.expires_in||3600))),guestRefreshCookie(updated.refresh_token,60*60*24*30)]);
+   return {user:updated.user,token:updated.access_token};
+  }
+ }
+ if(!allowCreate)return null;
+ const ip=String(req.headers['x-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim();
+ const now=Date.now();const rec=guestCache.get(ip)||{start:now,count:0};
+ if(now-rec.start>3600000){rec.start=now;rec.count=0}
+ rec.count++;guestCache.set(ip,rec);
+ if(guestCache.size>3500)for(const [key,value] of guestCache){if(now-value.start>3600000)guestCache.delete(key)}
+ if(rec.count>8)throw Object.assign(Error('Trop de sessions de recherche créées depuis cette connexion. Réessayez ultérieurement.'),{status:429});
+ const call=await fetch(base+'/auth/v1/signup',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(12000)}).catch(()=>null);
+ const created=call?await call.json().catch(()=>({})):{};
+ if(!call?.ok||!created.access_token||!created.refresh_token||!created.user?.is_anonymous)
+  throw Object.assign(Error('Le mode recherche sans compte n’est pas encore activé sur Supabase. Vérifiez le paramètre Anonymous sign-ins dans Authentication > Providers.'),{status:503});
+ res.setHeader('Set-Cookie',[cookie(created.access_token,Math.max(300,Number(created.expires_in||3600))),guestRefreshCookie(created.refresh_token,60*60*24*30)]);
+ return {user:created.user,token:created.access_token};
+}
+async function guestAutoInit(req,res){
+ const name=typeof req.body?.contact==='string'?req.body.contact.trim().slice(0,120):'';
+ const email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
+ const phone=typeof req.body?.phone==='string'?req.body.phone.trim():'';
+ if(name.length<2||!guestValidEmail(email)||!guestValidPhone(phone))return res.status(400).json({message:'Indiquez votre nom, un e-mail valide et votre téléphone pour recevoir votre suivi sans créer de compte.'});
+ const marketing=req.body?.marketingConsent===true;
+ let guest;
+ try{guest=await ensureGuestToken(req,res,true)}catch(e){return res.status(e.status||503).json({message:e.message})}
+ if(!guest?.user?.id)return res.status(503).json({message:'Session visiteur indisponible'});
+ const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
+ const admin=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!admin)return res.status(503).json({message:'Enregistrement des coordonnées temporairement indisponible'});
+ const headers={apikey:admin,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
+ const upsert=async(table,body,onConflict)=>{
+  const response=await fetch(base+'/rest/v1/'+table+'?on_conflict='+encodeURIComponent(onConflict),{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(9000)});
+  return response.ok;
+ };
+ // Les contacts sont conservés pour le suivi du service, indépendamment de l'opt-in facultatif.
+ const saved=await upsert('meca_contacts_manuels',{email,nom:name,prenom:'',telephone:phone,modifie_le:new Date().toISOString()},'email');
+ if(!saved)return res.status(503).json({message:'Impossible d’enregistrer les coordonnées de suivi. Aucun lancement effectué.'});
+ const visitorSaved=await upsert('meca_auto_visiteurs',{utilisateur:guest.user.id,email,nom:name,telephone:phone,consentement_marketing:marketing,modifie_le:new Date().toISOString()},'utilisateur');
+ if(!visitorSaved)return res.status(503).json({message:'Impossible de relier cette recherche au contact. Aucun lancement effectué.'});
+ if(marketing){
+  const consent=await upsert('meca_auto_consentements_marketing',{email,consentement_email_sms:true,preuve_consentement_texte:'Je souhaite recevoir par e-mail ou SMS des nouveautés et offres de Mécascope (facultatif).',origine:'recherche_automatique_2',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()},'email');
+  if(!consent)return res.status(503).json({message:'Impossible d’enregistrer le choix marketing, veuillez réessayer.'});
+ }
+ return res.status(200).json({session_visiteur:true,compte_requis:false,coordonnees_enregistrees:true});
+}
+
 export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store, max-age=0');
   res.setHeader('Content-Type','application/json; charset=utf-8');
@@ -67,7 +136,16 @@ export default async function handler(req,res){
     try{if(new URL(origin).host!==host)return res.status(403).json({message:'Origine non autorisée.'})}
     catch{return res.status(403).json({message:'Origine non autorisée.'})}
   }
-  if(req.method==='POST'&&req.query?.action==='recherche-auto')return rechercheAutonomeHandler(req,res);
+  if(req.method==='POST'&&req.query?.action==='invite-auto')return guestAutoInit(req,res);
+  if(req.method==='POST'&&req.query?.action==='recherche-auto'){
+   try{
+    const session=await ensureGuestToken(req,res,false);
+    if(session?.token&&session.token!==readCookie(req.headers.cookie)){
+      req.headers.cookie=(req.headers.cookie||'')+'; '+cookieName+'='+encodeURIComponent(session.token);
+    }
+   }catch{}
+   return rechercheAutonomeHandler(req,res);
+  }
   if((req.method==='GET'&&req.query?.action==='push-config')||(req.method==='POST'&&['push-subscribe','push-unsubscribe'].includes(req.body?.action)))return clientPush(req,res);
   const url=process.env.SUPABASE_URL, key=process.env.SUPABASE_PUBLISHABLE_KEY;
   if(!url||!key)return res.status(503).json({message:'Le service de comptes est momentanément indisponible.'});
