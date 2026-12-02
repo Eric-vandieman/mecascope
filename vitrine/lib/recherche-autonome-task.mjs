@@ -191,7 +191,11 @@ export default async function handler(req,res){
   if(!response.ok)throw Object.assign(Error(body?.message||'Recherche indisponible'),{status:response.status});
   return body;
  };
- const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
+ const publicPreview=async p=>{
+  let pistes=[];
+  try{const data=await rpc('meca_auto_apercu_pistes',{p_id:p.id});pistes=Array.isArray(data)?data:[];}catch{}
+  return {...p,pistes_masquees:pistes,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
+ };
  const operation=text(req.body?.action||'search',20);
  if(user.is_anonymous&&(/^human-/.test(operation)))return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
  if(operation==='claim-submit'){
@@ -472,7 +476,7 @@ export default async function handler(req,res){
  if(operation==='status'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
-  try{return res.json({apercu:publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:id}))})}catch(e){return reply(res,e.status===403?403:503,String(e.message).slice(0,160))}
+  try{return res.json({apercu:await publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:id}))})}catch(e){return reply(res,e.status===403?403:503,String(e.message).slice(0,160))}
  }
  if(operation!=='search')return reply(res,400,'Action inconnue');
  const input=req.body||{};
@@ -487,13 +491,15 @@ export default async function handler(req,res){
    ||!criteria.brand||!criteria.model||!criteria.part||(criteria.year&&!/^(19|20)\d{2}$/.test(criteria.year))
    ||!['france','europe','monde'].includes(criteria.zone))
    return reply(res,400,'Renseignez la marque, le modèle, la pièce et la zone de recherche (année facultative)');
+ // La formule est choisie avant le lancement ; les vérifications serveur restent obligatoires.
+ criteria.formule_voulue=input.formule_voulue==='1990'?'1990':'990';
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
  try{reserved=await rpc('meca_auto_recherche_reserver',{p_criteres:criteria,p_empreinte:fingerprint})}
  catch(e){return reply(res,e.status===400?429:e.status===403?403:429,String(e.message).slice(0,160))}
  if(reserved.cache||reserved.statut==='terminee'){
   const preview=await rpc('meca_auto_recherche_apercu',{p_id:reserved.id});
-  return res.json({apercu:publicPreview(preview),cache:true});
+  return res.json({apercu:await publicPreview(preview),cache:true});
  }
  const adminHeaders={apikey:admin,'Content-Type':'application/json',Prefer:'return=minimal',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
  const save=async(statut,resultats)=>{
@@ -539,7 +545,7 @@ export default async function handler(req,res){
     ?(hasVariantRisk?'Des pistes existent et des références possibles ont été relevées. La motorisation/OEM doit être confirmée avant une proposition.':'Des prix ou disponibilités peuvent apparaître dans les annonces. Compatibilité, prix et stock restent à confirmer avant paiement.')
     :'Aucune offre suffisamment pertinente détectée dans cette recherche. Une investigation humaine peut être nécessaire.'};
   await save('terminee',report);
-  return res.json({apercu:publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id})),cache:false});
+  return res.json({apercu:await publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id})),cache:false});
  }catch(e){
   await save('erreur',{pistes:[],nombre_cibles:0,variantes_a_confirmer:true,message:'Recherche momentanément indisponible, aucune facturation effectuée.'}).catch(()=>{});
   return reply(res,503,String(e.message||'Recherche indisponible').slice(0,150));
