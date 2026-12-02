@@ -64,6 +64,56 @@
  const warn=document.getElementById('meca-auto-warning'),sources=document.getElementById('meca-auto-sources');
  const evidenceBox=document.getElementById('meca-auto-evidence');
  const paymentStatus=document.getElementById('meca-auto-payment-status'),pay=document.getElementById('meca-auto-pay'),checkUnlock=document.getElementById('meca-auto-unlock-check'),unlocked=document.getElementById('meca-auto-unlocked');
+ const claims=document.getElementById('meca-auto-claims');
+ const claimStatus=document.getElementById('meca-auto-claims-status');
+ const claimForm=document.getElementById('meca-auto-claims-form');
+ const claimType=document.getElementById('meca-auto-claim-type');
+ const claimConditions=document.getElementById('meca-auto-claim-conditions');
+ const claimFeedback=document.getElementById('meca-auto-claim-feedback');
+ let claimLoading=false;
+ claimType?.addEventListener('change',()=>{
+  claimConditions.textContent=claimType.value==='remboursement_commercial'
+   ?'Pour la garantie commerciale, les informations initialement transmises doivent inclure un VIN ou un OEM et une description technique précise (80 caractères). Les droits légaux restent accessibles séparément.'
+   :claimType.value==='credit_humain'
+    ?'La déduction de votre paiement sur une recherche humaine est soumise à une décision individuelle de Mécascope. Aucun crédit automatique.'
+    :'Vos droits légaux peuvent être exercés sans VIN ni référence OEM. Décrivez le droit exercé ou la difficulté rencontrée.';
+ });
+ async function refreshClaims(id){
+  if(!id)return;
+  try{
+   const r=await request({action:'claim-status',id});
+   if(id!==lastSearchId)return;
+   const items=Array.isArray(r.demandes)?r.demandes:[];
+   claimStatus.replaceChildren();
+   if(!items.length){claimStatus.textContent='Aucune demande déposée pour cette recherche.';return}
+   for(const claim of items){
+    const row=document.createElement('p');row.style.margin='7px 0';
+    const name=claim.type_demande==='credit_humain'?'Crédit recherche humaine':claim.type_demande==='remboursement_commercial'?'Remboursement commercial':'Droits du consommateur';
+    row.textContent=name+' · '+claim.statut+' · '+new Date(claim.cree_le).toLocaleDateString('fr-FR')+
+      (claim.motif_decision?' · Réponse de Mécascope : '+claim.motif_decision:'');
+    claimStatus.append(row);
+   }
+  }catch{claimStatus.textContent='Suivi des demandes temporairement indisponible.'}
+ }
+ claimForm?.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(claimLoading||!lastSearchId||!claimForm.reportValidity())return;
+  claimLoading=true;const button=document.getElementById('meca-auto-claim-send');button.disabled=true;
+  claimFeedback.textContent='Envoi de la demande…';
+  try{
+   const result=await request({action:'claim-submit',id:lastSearchId,
+    type_demande:claimType.value,
+    explication:document.getElementById('meca-auto-claim-reason').value.trim(),
+    details:document.getElementById('meca-auto-claim-details').value.trim(),
+    oem_complementaire:document.getElementById('meca-auto-claim-oem').value.trim(),
+    vin_complementaire:document.getElementById('meca-auto-claim-vin').value.trim().toUpperCase()
+   });
+   claimFeedback.textContent='Votre demande est enregistrée (statut : '+result.demande.statut+'). Mécascope vérifiera le dossier et vous communiquera une décision motivée.';
+   await refreshClaims(lastSearchId);
+  }catch(error){claimFeedback.textContent=error.message}
+  finally{claimLoading=false;button.disabled=false}
+ });
+
  const rankBox=document.getElementById('meca-auto-ranked-results');
  const rankTitle=document.getElementById('meca-auto-ranked-title');
  const rankExplainer=document.getElementById('meca-auto-ranked-explainer');
@@ -321,6 +371,8 @@
   const newResearchId=data.id||'';
   if(newResearchId!==lastSearchId){humanPayment.hidden=true;humanUnlocked.replaceChildren();humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
   lastSearchId=newResearchId;
+  claims.hidden=data.paiement_confirme!==true;
+  if(!claims.hidden)refreshClaims(newResearchId).catch(()=>{});
   renderRanked(data);
   humanSection.hidden=!(data.statut==='terminee'&&!data.selection_complete&&!data.paiement_confirme);
   if(!humanSection.hidden)refreshHumanChoice(newResearchId).catch(()=>{});
