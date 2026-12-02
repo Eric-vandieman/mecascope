@@ -208,10 +208,12 @@
    if(expressPanel.hidden)return;
    expressPay.hidden=!ex.paiement_disponible||ex.statut!=='non_souscrite';
    expressPay.textContent='Payer mon Express '+ex.express_option+' — '+euro(ex.montant_centimes);
-   expressStatus.textContent=ex.statut==='payee'
-    ?'Option Express payée. Échéance : '+new Date(ex.echeance_le).toLocaleString('fr-FR')+'. Le délai court depuis le paiement confirmé.'
-    :ex.statut==='remboursee'?'Supplément Express remboursé.'
-    :ex.remboursement_a_examiner?'Délai Express dépassé : remboursement à vérifier auprès de Mécascope.'
+   expressStatus.textContent=ex.statut==='remboursee'?'Supplément Express remboursé.'
+    :ex.statut==='remboursement_en_cours'?'Remboursement du supplément Express en cours de traitement par Stripe.'
+    :ex.statut==='remboursement_necessaire'||ex.remboursement_a_examiner
+      ?'Délai Express dépassé : remboursement du supplément à traiter par Mécascope.'
+    :ex.statut==='payee'
+      ?'Option Express payée. Échéance : '+new Date(ex.echeance_le).toLocaleString('fr-FR')+'. Le délai court depuis le paiement confirmé.'
     :ex.paiement_disponible?'Option Express choisie. Le supplément est prépayé et séparé du prix de la recherche.'
     :'Option Express enregistrée. Le paiement sécurisé sera disponible après activation de Stripe 2.0.';
   }catch{expressPanel.hidden=false;expressStatus.textContent='Suivi Express momentanément indisponible.'}
