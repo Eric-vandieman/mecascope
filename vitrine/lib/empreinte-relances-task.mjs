@@ -1,4 +1,5 @@
 // Transactional reminders only; no supplier sources or payment details.
+import {processExpressOverdueRefunds} from './express-refund-task.mjs';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='GET')return res.status(405).end();
@@ -21,5 +22,8 @@ export default async function handler(req,res){
    if(!patch.ok)throw Error('Tracking failed');sent++;
   }catch{errors++}
  }
- return res.status(errors?503:200).json({checked:records.length,sent,errors});
+ let express={enabled:false,checked:0,refunds_requested:0,errors:0};
+ try{express=await processExpressOverdueRefunds()}
+ catch(e){express.errors++;console.error('express-overdue-cron',{message:String(e.message||e).slice(0,160)})}
+ return res.status(errors||express.errors?503:200).json({checked:records.length,sent,errors,express});
 }
