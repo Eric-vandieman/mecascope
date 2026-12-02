@@ -733,6 +733,36 @@ window.mecaAdminLive=async function(main,path){
    estimateBox.append(estimateHeader,estimateText,estimateSources,estimateFooter,estimateRefresh);
    assessmentPanel.append(estimateBox);wrap.insertBefore(assessmentPanel,history);
    let activePriceRequest=null;
+   const oemDocumentRequests=new Map();
+   const oemAutoRequested=new Set();
+   async function fetchOemDocumentation(row,force=false){
+     if(!row||row.details?.ref||row.type_dossier==='professionnel')return;
+     if(!force&&oemAutoRequested.has(row.id))return;
+     if(oemDocumentRequests.has(row.id))return oemDocumentRequests.get(row.id);
+     oemAutoRequested.add(row.id);
+     row.estimation_prix_piece=row.estimation_prix_piece||{statut:'indisponible',sources:[]};
+     row.estimation_prix_piece.identification_documentaire_en_cours=true;
+     row.estimation_prix_piece.identification_documentaire_erreur=null;
+     if(select.value===row.id)renderPriceEstimate(row.estimation_prix_piece);
+     const job=(async()=>{
+       try{
+         const r=await fetch('/api/identifier-oem',{method:'POST',credentials:'same-origin',cache:'no-store',
+           headers:{'Content-Type':'application/json'},body:JSON.stringify({id:row.id,refresh:force})});
+         const data=await r.json().catch(()=>({}));
+         if(!r.ok)throw Error(data.message||'Recherche documentaire indisponible');
+         row.estimation_prix_piece.identification_documentaire=data.identification;
+         row.estimation_prix_piece.identification_documentaire_erreur=null;
+       }catch(e){
+         row.estimation_prix_piece.identification_documentaire_erreur=String(e.message||e);
+       }finally{
+         row.estimation_prix_piece.identification_documentaire_en_cours=false;
+         oemDocumentRequests.delete(row.id);
+         if(select.value===row.id)renderPriceEstimate(row.estimation_prix_piece);
+       }
+     })();
+     oemDocumentRequests.set(row.id,job);
+     return job;
+   }
    function renderPriceEstimate(estimate){
      estimateSources.replaceChildren();
      if(!estimate){estimateText.textContent='Cliquez sur Lancer la recherche multisources.';return}
@@ -746,6 +776,60 @@ window.mecaAdminLive=async function(main,path){
        const heading=document.createElement('h4');heading.textContent='Identification automatique — OEM et codes moteur possibles';
        heading.style.cssText='font-size:16px;margin:0 0 7px;color:#e5f2ff';
        identification.append(heading);
+       const plate=String(details.registration||'').trim();
+       if(plate){
+         const plateInfo=document.createElement('p');plateInfo.style.cssText='font-size:13px;margin:6px 0 10px;color:#d9e8f7';
+         plateInfo.textContent='Plaque fournie : '+plate+' · identification technique par plaque non activée (fournisseur habilité requis). Aucune correspondance VIN n’est inventée.';
+         identification.append(plateInfo);
+       }
+       const documentation=estimate.identification_documentaire;
+       const docTitle=document.createElement('h5');docTitle.textContent='Recherche documentaire des références OEM';
+       docTitle.style.cssText='margin:10px 0 7px;font-size:14px;color:#ffe1a0';
+       identification.append(docTitle);
+       const docMessage=document.createElement('p');docMessage.style.cssText='margin:3px 0 10px;font-size:13px';
+       const documented=Array.isArray(documentation?.references)?documentation.references:[];
+       docMessage.textContent=estimate.identification_documentaire_en_cours
+         ?'Recherche automatique en cours dans les catalogues et fiches techniques…'
+         :estimate.identification_documentaire_erreur
+         ?'Recherche documentaire indisponible : '+estimate.identification_documentaire_erreur
+         :!documentation
+         ?'Identification à lancer lors de l’ouverture du dossier.'
+         :documented.length
+         ?documented.length+' preuve(s) documentaire(s) · '+(documentation.nb_references_oem_distinctes||0)+' référence(s) OEM distincte(s). '+(documentation.plusieurs_variantes?'Plusieurs variantes : demander confirmation au client.':'Compatibilité finale à confirmer.')
+         :'Aucun OEM suffisamment documenté retrouvé. Demander VIN ou version exacte au client.';
+       identification.append(docMessage);
+       if(documented.length){
+         const docGrid=document.createElement('div');docGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px;margin-bottom:12px';
+         for(const candidate of documented){
+           const entry=document.createElement('div');entry.style.cssText='border:1px solid #6c7484;background:#273344;border-radius:8px;padding:10px;overflow-wrap:anywhere';
+           const ref=document.createElement('strong');ref.textContent=candidate.reference+' · '+(candidate.categorie==='oem'?'OEM présumé':candidate.categorie==='code_moteur'?'Code moteur':'Équivalence possible');ref.style.cssText='display:block;color:#ffe2ab;font-size:14px';
+           const config=document.createElement('p');config.textContent=[candidate.version,candidate.justification,candidate.incertitude].filter(Boolean).join(' · ');
+           config.style.cssText='margin:6px 0;font-size:12px';
+           entry.append(ref,config);
+           try{const u=new URL(candidate.url);if(['https:','http:'].includes(u.protocol)){
+             const link=document.createElement('a');link.textContent=(candidate.titre_source||u.hostname).slice(0,100);
+             link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';
+             link.style.cssText='color:#b4d7fc;font-size:12px;overflow-wrap:anywhere';entry.append(link);
+           }}catch{}
+           docGrid.append(entry);
+         }
+         identification.append(docGrid);
+       }
+       if(documentation?.questions?.length){
+         const questions=document.createElement('p');questions.style.cssText='font-size:12px;margin:8px 0;color:#e3eefa';
+         questions.textContent='Informations à confirmer : '+documentation.questions.join(' · ');
+         identification.append(questions);
+       }
+       const docButton=document.createElement('button');docButton.type='button';docButton.className='btn dark';
+       docButton.textContent=estimate.identification_documentaire_en_cours?'Recherche documentaire en cours…':'Relancer la recherche des OEM sur les catalogues';
+       docButton.disabled=!!estimate.identification_documentaire_en_cours;
+       docButton.style.cssText='white-space:normal;max-width:100%;margin-bottom:10px';
+       docButton.onclick=()=>fetchOemDocumentation(dossier,true);
+       identification.append(docButton);
+       const docWarning=document.createElement('p');docWarning.textContent='Les références proviennent de pages citées, mais la compatibilité n’est pas officiellement attestée. Une plaque ou un VIN d’un autre véhicule ne prouve rien pour ce client.';
+       docWarning.style.cssText='font-size:12px;color:#c5d5e6;margin:0 0 12px';
+       identification.append(docWarning);
+
        const candidates=Array.isArray(ident?.candidats)?ident.candidats:[];
        const notice=document.createElement('p');notice.style.cssText='margin:5px 0 12px;color:#d9e8f7;font-size:13px';
        notice.textContent=candidates.length>1
@@ -902,6 +986,7 @@ window.mecaAdminLive=async function(main,path){
            if(r.ok){const data=await r.json();if(data.estimation){row.estimation_prix_piece=data.estimation;if(select.value===dossierId)renderPriceEstimate(data.estimation);}}
          }catch(e){console.warn('Archive des annonces indisponible',e)}
        }
+       if(!row.details?.ref)fetchOemDocumentation(row,false);
        return;
      }
      activePriceRequest=row.id;
@@ -913,8 +998,11 @@ window.mecaAdminLive=async function(main,path){
        const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,refresh:force}),cache:'no-store'});
        const data=await response.json().catch(()=>({}));
        if(!response.ok)throw Error(data.message||'Recherche des prix indisponible');
+       const existingOem=row.estimation_prix_piece?.identification_documentaire;
        row.estimation_prix_piece=data.estimation;
-       if(select.value===id)renderPriceEstimate(data.estimation);
+       if(existingOem)row.estimation_prix_piece.identification_documentaire=existingOem;
+       if(select.value===id)renderPriceEstimate(row.estimation_prix_piece);
+       if(!row.details?.ref)fetchOemDocumentation(row,false);
      }catch(e){
        if(select.value===id){
          if(row.estimation_prix_piece){renderPriceEstimate(row.estimation_prix_piece);estimateText.textContent+='\n⚠️ Mise à jour impossible pour le moment : '+e.message+' — estimation précédente conservée.';}
