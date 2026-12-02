@@ -756,7 +756,8 @@ window.mecaAdminLive=async function(main,path){
      const all=[
        ...(estimate.sources||[]).map(s=>({...s,origine:s.fournisseur==='eBay Browse'?'eBay API':'Web / V8',historique:!!s.historique})),
        ...(estimate.historique_annonces||[]).map(s=>({...s,origine:'Historique',historique:true})),
-       ...(['strict-v1','strict-v2'].includes(estimate.filtrage_tavily)?estimate.tavily_resultats||[]:[]).map(s=>({...s,origine:'Tavily',historique:!!s.historique}))
+       ...(['strict-v1','strict-v2'].includes(estimate.filtrage_tavily)?estimate.tavily_resultats||[]:[]).map(s=>({...s,origine:'Tavily',historique:!!s.historique})),
+       ...(estimate.serpapi_resultats||[]).map(s=>({...s,origine:'SerpApi',historique:!!s.historique}))
      ];
      const unique=new Map();
      for(const s of all){
@@ -811,7 +812,7 @@ window.mecaAdminLive=async function(main,path){
      estimateSources.append(expl);
      const prices=strong.filter(x=>x.price!==null).map(x=>x.price);
      estimateText.textContent='Recherche multisources V8 · '+rows.length+' offres regroupées · '+(prices.length?'Prix des offres les mieux ciblées : '+fmt(Math.min(...prices))+' à '+fmt(Math.max(...prices)):'Aucun prix suffisamment ciblé')+'\n'+(details.part?'Demande : '+details.part+' · ':'')+(details.brand||'')+' '+(details.model||'')+' '+(year||'')+'\nMotorisation demandée : '+(details.engine||'non renseignée')+' · OEM client : '+(details.ref||'non renseigné')+'\nStock et compatibilité finale à contrôler avec le vendeur. Les véhicules complets ne rentrent pas dans les prix des moteurs.';
-     if(estimate.api_fournisseurs)estimateText.textContent+='\nConnecteurs : Tavily '+(estimate.api_fournisseurs.tavily||'—')+' · eBay '+(estimate.api_fournisseurs.ebay||'—')+' · Web '+(estimate.zones_reussies??'?')+'/'+(estimate.zones_total??'?')+' zones.';
+     if(estimate.api_fournisseurs)estimateText.textContent+='\nConnecteurs : Tavily '+(estimate.api_fournisseurs.tavily||'—')+' · eBay '+(estimate.api_fournisseurs.ebay||'—')+' · SerpApi '+(estimate.api_fournisseurs.serpapi||'—')+' ('+(estimate.serpapi_resultats?.length||0)+' pistes) · Web '+(estimate.zones_reussies??'?')+'/'+(estimate.zones_total??'?')+' zones.';
      const scrolling=document.createElement('div');scrolling.style.cssText='width:100%;max-width:100%;overflow-x:auto;border:1px solid #53667c;border-radius:12px;background:#111b29';
      const table=document.createElement('table');table.style.cssText='width:100%;min-width:1150px;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.45;text-align:left';
      const head=document.createElement('thead');const hdr=document.createElement('tr');
