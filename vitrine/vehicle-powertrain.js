@@ -10,6 +10,17 @@
  const model=()=>{const sel=form.querySelector('select[name="model"]:not([hidden])');return sel?sel.selectedOptions[0]?.textContent?.trim()||'':form.querySelector('input[name="model"]:not([disabled])')?.value?.trim()||''};
  const type=()=>form.querySelector('[name="vehicleType"]:checked')?.value||form.querySelector('select[name="vehicleType"]')?.value||'automobile';
  const year=()=>form.querySelector('[name="year"]')?.value||'';
+ const originalYear=form.querySelector('input[name="year"]');
+ if(originalYear){
+  const previousYear=String(originalYear.value||'').trim();
+  const yearSelect=document.createElement('select');yearSelect.name='year';yearSelect.setAttribute('aria-label','Année du véhicule');
+  const currentYear=new Date().getFullYear()+1;
+  yearSelect.append(new Option('Année non précisée',''));
+  for(let yr=currentYear;yr>=1900;yr--)yearSelect.append(new Option(String(yr),String(yr)));
+  if(previousYear&&![...yearSelect.options].some(o=>o.value===previousYear))yearSelect.append(new Option(previousYear,previousYear));
+  yearSelect.value=previousYear;
+  originalYear.replaceWith(yearSelect);
+ }
  const originalEngine=form.querySelector('input[name="engine"]');
  if(!originalEngine)return;
  const engineField=originalEngine.closest('.field')||originalEngine.closest('label');
