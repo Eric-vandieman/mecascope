@@ -1,0 +1,24 @@
+name: Mécascope 2.0 - tests moteur et tarification
+on:
+  push:
+    branches:
+      - production/mecascope-unifie-empreintes-20261130
+    paths:
+      - 'vitrine/lib/auto-eligibility.mjs'
+      - 'vitrine/lib/auto-evidence.mjs'
+      - 'vitrine/tests/**'
+      - '.github/workflows/test-auto2.yml'
+  workflow_dispatch:
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests de non-régression sans secrets ni appels API
+        run: node --test vitrine/tests/auto2-rules.test.mjs
