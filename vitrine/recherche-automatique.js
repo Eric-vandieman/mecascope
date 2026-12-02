@@ -72,6 +72,40 @@
  const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
  const expressRadios=[...document.querySelectorAll('input[name="humanExpress"]')];
  const humanReservation=document.getElementById('meca-auto-human-reservation');
+ const humanPayment=document.getElementById('meca-auto-human-payment');
+ const humanPay=document.getElementById('meca-auto-human-pay');
+ const humanPayStatus=document.getElementById('meca-auto-human-pay-status');
+ const humanUnlock=document.getElementById('meca-auto-human-unlock');
+ const humanUnlocked=document.getElementById('meca-auto-human-unlocked');
+ async function checkHumanUnlocked(){
+  if(!lastSearchId)return;
+  humanUnlocked.textContent='Vérification du paiement…';
+  try{
+   const r=await request({action:'human-unlock',id:lastSearchId});
+   humanUnlocked.replaceChildren();
+   if(!r.resultats?.debloque){humanUnlocked.textContent=r.resultats?.message||'Aucune prestation débloquée';return}
+   const info=document.createElement('p');info.textContent=[r.resultats.titre,'OEM : '+(r.resultats.reference_oem||'à confirmer'),
+     'Prix fournisseur : '+Number(r.resultats.prix_piece_eur).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})].join(' · ');
+   const link=document.createElement('a');link.textContent='Voir l’offre fournisseur vérifiée';link.target='_blank';link.rel='noopener noreferrer';
+   const u=new URL(String(r.resultats.url||''));if(!['http:','https:'].includes(u.protocol))throw Error('Adresse fournisseur incorrecte');
+   link.href=u.href;link.style.color='#ffca88';
+   humanUnlocked.append(info,link);
+  }catch(e){humanUnlocked.textContent=e.message}
+ }
+ humanUnlock?.addEventListener('click',checkHumanUnlocked);
+ humanPay?.addEventListener('click',async()=>{
+  if(!lastSearchId)return;
+  humanPay.disabled=true;
+  try{
+   const r=await request({action:'human-checkout',id:lastSearchId});
+   if(r.deja_paye){await checkHumanUnlocked();return}
+   const u=new URL(String(r.checkout_url||''));
+   if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Lien Stripe non valide');
+   location.assign(u.href);
+  }catch(e){humanPayStatus.textContent=e.message}
+  finally{humanPay.disabled=false}
+ });
+
  const euro=cents=>(Number(cents)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
  function selectedHumanOptions(){
   const formule=humanRadios.find(x=>x.checked)?.value||'ciblee';
@@ -113,6 +147,17 @@
    const data=await request({action:'human-status',id});
    if(lastSearchId!==id)return;
    humanChoice=data.choix||null;
+   humanPayment.hidden=!humanChoice?.resultat_valide;
+   humanPay.hidden=!humanChoice?.paiement_disponible||humanChoice?.paiement_confirme===true;
+   if(humanChoice?.resultat_valide){
+    humanPayStatus.textContent=humanChoice.paiement_confirme===true
+      ?'Paiement confirmé. Votre offre vérifiée est disponible.'
+      :humanChoice.paiement_disponible===true
+        ?'Pièce trouvée ! La recherche humaine est payable maintenant : '+euro(humanChoice.montant_a_payer_centimes||0)+' (réservation incluse seulement si confirmée).'
+        :'Une pièce a été confirmée par Mécascope. Le règlement sécurisé de cette prestation sera disponible après activation de Stripe 2.0.';
+    humanPay.textContent='Payer '+euro(humanChoice.montant_a_payer_centimes||0)+' via Stripe';
+    if(humanChoice.paiement_confirme===true)checkHumanUnlocked().catch(()=>{});
+   }
    if(humanChoice){
     humanRadios.forEach(x=>x.checked=x.value===humanChoice.formule);
     expressRadios.forEach(x=>x.checked=x.value===(humanChoice.express_option||'aucune'));
@@ -202,7 +247,7 @@
   }
 
   const newResearchId=data.id||'';
-  if(newResearchId!==lastSearchId){humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
+  if(newResearchId!==lastSearchId){humanPayment.hidden=true;humanUnlocked.replaceChildren();humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
   lastSearchId=newResearchId;
   humanSection.hidden=!(data.statut==='terminee'&&!data.offre_verifiee&&!data.paiement_confirme);
   if(!humanSection.hidden)refreshHumanChoice(newResearchId).catch(()=>{});
@@ -289,6 +334,11 @@ pay?.addEventListener('click',async()=>{
 });
 checkUnlock?.addEventListener('click',()=>checkUnlocked(lastSearchId));
 const params=new URLSearchParams(location.search);
+if(params.get('paiement')==='humain-annule')message('Le paiement de la recherche humaine a été annulé. Aucun résultat n’est débloqué.');
+if(params.get('paiement')==='humain-retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
+ lastSearchId=params.get('id');
+ request({action:'status',id:lastSearchId}).then(r=>r.apercu&&show(r.apercu)).catch(e=>message(e.message));
+}
 if(params.get('paiement')==='annule')message('Paiement annulé : aucun montant n’a été confirmé et vos résultats restent conservés. Vous pouvez reprendre la recherche plus tard.');
 
 if(params.get('paiement')==='retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
