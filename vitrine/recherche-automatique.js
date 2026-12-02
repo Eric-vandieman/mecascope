@@ -24,6 +24,23 @@
  const deliveryOption=document.getElementById('meca-auto-human-delivery');
 
  const planStatus=document.getElementById('meca-auto-plan-status');
+ const reviseLink=document.getElementById('meca-auto-revise-search');
+ reviseLink?.addEventListener('click',event=>{
+  event.preventDefault();
+  let original={};
+  try{
+   const cached=JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||sessionStorage.getItem('meca2_home_prefill_v1')||'null');
+   if(cached?.fields)original=cached.fields;
+  }catch{}
+  const fields=Object.fromEntries(new FormData(form));
+  const keys=['vehicleType','brand','model','year','engine','vin','ref','gearbox_ref','fuel','gearbox','part','contact','email','phone','acceptCompatible','marketingConsent'];
+  for(const name of keys)if(fields[name]!==undefined&&fields[name]!==null)original[name]=String(fields[name]);
+  original.searchZone=fields.zone||original.searchZone||'france';
+  original.marketingConsent=form.elements.namedItem('marketingConsent')?.checked===true;
+  try{sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));}catch{}
+  location.assign('/?modifier=1#demande');
+ });
+
  const planButtons=[...document.querySelectorAll('[data-meca-plan]')];
  const prospects=document.getElementById('meca-auto-prospects');
  const prospectsList=document.getElementById('meca-auto-prospects-list');
@@ -719,12 +736,10 @@
   // Le formulaire source est masqué dans le tableau de bord. reportValidity() y
   // bloque silencieusement le clic sur les cartes : validation visible ici.
   const snapshot=Object.fromEntries(new FormData(form));
-  const required=[['contact','nom / prénom'],['email','adresse e-mail'],['phone','téléphone'],['brand','marque'],['model','modèle'],['part','pièce recherchée']];
+  const required=[['brand','marque'],['model','modèle'],['part','pièce recherchée']];
   const missing=required.filter(([field])=>!String(snapshot[field]||'').trim()).map(([,label])=>label);
-  if(missing.length){planStatus.textContent='Impossible de lancer : informations manquantes ('+missing.join(', ')+'). Cliquez sur « Modifier mes critères » pour les renseigner.';return}
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(snapshot.email||''))){
-   planStatus.textContent='Adresse e-mail invalide. Corrigez-la dans « Modifier mes critères ».';return;
-  }
+  if(missing.length){planStatus.textContent='Informations manquantes : '+missing.join(', ')+'. Cliquez sur « Modifier mes critères ».';return}
+  // L’e-mail de contact n’est jamais un prérequis technique pour démarrer l’analyse.
   busy=true;button.disabled=true;results.hidden=false;markStep('search');
   if(dashboard&&prospects&&!dashboard.contains(results)){
    const plans=dashboard.querySelector('.meca-auto-plan-grid');
