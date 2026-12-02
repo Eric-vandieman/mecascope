@@ -731,6 +731,90 @@ window.mecaAdminLive=async function(main,path){
    const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn dark';estimateRefresh.textContent='Lancer la recherche multisources';
    estimateRefresh.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
    estimateBox.append(estimateHeader,estimateText,estimateSources,estimateFooter,estimateRefresh);
+
+   // Internal preview of autonomous customer journey. No public API, charge or disclosure.
+   const autonomousToggle=document.createElement('button');autonomousToggle.type='button';
+   autonomousToggle.className='btn dark';autonomousToggle.textContent='Prévisualiser le parcours client Mécascope 2.0';
+   autonomousToggle.style.cssText='margin-top:12px;max-width:100%;white-space:normal;border:1px solid #8fc1ee';
+   const autonomousPreview=document.createElement('section');autonomousPreview.hidden=true;
+   autonomousPreview.style.cssText='margin-top:12px;padding:18px;border:1px solid #7ba7c7;border-radius:12px;background:#111e2c;color:#f5f8fc;box-sizing:border-box;min-width:0';
+   estimateBox.append(autonomousToggle,autonomousPreview);
+   function renderAutonomousPreview(){
+     autonomousPreview.replaceChildren();
+     const dossier=dossiers.find(x=>x.id===select.value)||{};
+     const details=dossier.details||{},estimate=dossier.estimation_prix_piece||{};
+     const h=document.createElement('h4');h.textContent='Mécascope 2.0 — Simulation du parcours autonome';h.style.cssText='margin:0 0 8px;font-size:17px';
+     const hint=document.createElement('p');hint.textContent='APERÇU INTERNE UNIQUEMENT — aucun paiement, aucun devis ni résultat transmis au client.';hint.style.cssText='font-size:12px;color:#ffcb8c';
+     autonomousPreview.append(h,hint);
+     const car=document.createElement('p');car.textContent=[details.brand,details.model,details.year,details.engine,details.part].filter(Boolean).join(' · ');
+     car.style.cssText='padding:10px;border:1px solid #52657a;border-radius:9px;font-weight:600;overflow-wrap:anywhere';
+     autonomousPreview.append(car);
+     const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+     const requested=norm(details.part),brand=norm(details.brand),model=norm(details.model),year=String(details.year||'').trim();
+     const isEngine=/\b(moteur|motor|engine|motore)\b/.test(requested);
+     const sources=[...(estimate.sources||[]),...(estimate.historique_annonces||[]),...(estimate.offres_archive||[]),...(estimate.tavily_resultats||[]),...(estimate.serpapi_resultats||[])];
+     const unique=new Map();
+     for(const s of sources){
+       try{const u=new URL(String(s.url||''));if(!['http:','https:'].includes(u.protocol))continue;
+       const key=u.hostname.toLowerCase().replace(/^www\./,'')+u.pathname.replace(/\/$/,'');
+       if(!unique.has(key)||(!s.historique&&unique.get(key).historique))unique.set(key,s);
+       }catch{}
+     }
+     function quality(s){
+       const title=norm(s.titre),kind=norm(s.type_piece);
+       const car=/moteur hs|voiture complete|vehicule complet|vehicle for sale|car for sale/.test(title)
+         || /\/auto\/annonce|\/voitures?\//.test(String(s.url||'').toLowerCase())&&!/^(moteur|motor|engine)\b/.test(title);
+       const typeOk=isEngine?/\b(moteur|motor|engine|motore|komplettmotor)\b/.test(title)&&!/huile|oil filter|support moteur|volant moteur/.test(title):
+         requested.split(' ').filter(x=>x.length>3).some(x=>title.includes(x));
+       const nameOk=brand.split(' ').filter(x=>x.length>2).every(x=>title.includes(x))
+         &&model.split(' ').filter(x=>x.length>2).every(x=>title.includes(x));
+       const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>x[0]);
+       const yearOk=!year||!years.length||years.includes(year);
+       // No automatic approval for OEM-less cases where engine variants exist.
+       const variants=!!estimate.identification_documentaire?.plusieurs_variantes
+         ||(estimate.identification_automatique?.candidats?.length||0)>1;
+       const eligible=!car&&typeOk&&nameOk&&yearOk;
+       const price=Number(s.prix_eur);
+       return {s,eligible,variants,price:Number.isFinite(price)&&price>0?price:null};
+     }
+     const leads=[...unique.values()].map(quality).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||(a.price??Infinity)-(b.price??Infinity));
+     const targeted=leads.filter(x=>x.eligible);
+     const missing=!(details.ref||details.vin||details.VIN)&&!(details.engine||details.fuel);
+     const variants=!!estimate.identification_documentaire?.plusieurs_variantes
+       ||(estimate.identification_automatique?.candidats?.length||0)>1;
+     const canProceed=targeted.length>0&&!missing&&!variants;
+     const status=document.createElement('div');status.style.cssText='border-radius:8px;padding:13px;margin:12px 0;background:'+(canProceed?'#143d35':'#51381e')+';font-weight:600';
+     status.textContent=canProceed
+       ?targeted.length+' offre(s) pertinentes candidates. Vérification réelle OEM/stock et validation de la vente requises avant tout déblocage.'
+       :missing?'Identification insuffisante : demander la motorisation exacte, le VIN ou l’OEM avant tout paiement.'
+       :variants?'Plusieurs variantes techniques détectées : confirmation du client indispensable avant tout paiement.'
+       :!targeted.length?'Aucune offre de la bonne pièce suffisamment documentée : proposer une recherche humaine.':'Validation de compatibilité toujours nécessaire.';
+     autonomousPreview.append(status);
+     const metrics=document.createElement('p');metrics.style.cssText='font-size:13px;color:#c5d9ec';
+     metrics.textContent=leads.length+' annonces distinctes conservées · '+targeted.length+' ciblées · '+(leads.length-targeted.length)+' variantes/hors sujet · tri par pertinence et prix.';
+     autonomousPreview.append(metrics);
+     const list=document.createElement('div');list.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:13px 0';
+     for(const item of leads.filter(x=>x.eligible).slice(0,4)){
+       const card=document.createElement('div');card.style.cssText='background:#21384a;border:1px solid #67859f;border-radius:9px;padding:12px;min-width:0';
+       const title=document.createElement('strong');title.textContent=String(item.s.titre||'Annonce').slice(0,90);
+       const price=document.createElement('p');price.style.cssText='font-size:19px;font-weight:800;margin:9px 0 5px';
+       price.textContent=item.price!==null?item.price.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}):'Prix à vérifier';
+       const state=document.createElement('small');state.textContent='Compatibilité et stock non confirmés · lien masqué dans la simulation';
+       card.append(title,price,state);list.append(card);
+     }
+     autonomousPreview.append(list);
+     const gate=document.createElement('div');gate.style.cssText='border:1px dashed #8ca1b8;border-radius:9px;padding:14px;background:#192a3c';
+     const label=document.createElement('strong');label.textContent='Étape suivante simulée : '+(canProceed?'vérification finale puis paiement sécurisé':'complément d’information ou recherche humaine');
+     const explanation=document.createElement('p');explanation.textContent='Aucun paiement ni déblocage public activé. Les offres de recherche humaine et leurs tarifs actuels restent inchangés tant que le nouveau modèle n’est pas validé.';
+     explanation.style.cssText='font-size:13px;margin-bottom:0';
+     gate.append(label,explanation);autonomousPreview.append(gate);
+   }
+   autonomousToggle.onclick=()=>{
+     autonomousPreview.hidden=!autonomousPreview.hidden;
+     autonomousToggle.textContent=autonomousPreview.hidden?'Prévisualiser le parcours client Mécascope 2.0':'Masquer la simulation Mécascope 2.0';
+     if(!autonomousPreview.hidden)renderAutonomousPreview();
+   };
+
    assessmentPanel.append(estimateBox);wrap.insertBefore(assessmentPanel,history);
    let activePriceRequest=null;
    const oemDocumentRequests=new Map();
@@ -764,6 +848,7 @@ window.mecaAdminLive=async function(main,path){
      return job;
    }
    function renderPriceEstimate(estimate){
+     if(!autonomousPreview.hidden)renderAutonomousPreview();
      estimateSources.replaceChildren();
      if(!estimate){estimateText.textContent='Cliquez sur Lancer la recherche multisources.';return}
      const dossier=dossiers.find(x=>x.id===select.value)||{};
