@@ -137,7 +137,7 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 .meca-auto-dashboard-intro .meca-recap-section{min-width:0;background:linear-gradient(135deg,#182935,#192633);border:1px solid #536d83;border-radius:13px;padding:15px}
 .meca-auto-dashboard-intro .meca-recap-full{grid-column:1/-1}
 .meca-auto-dashboard-intro .meca-recap-section h2{color:#ffcb90;font-size:15px;margin:0 0 11px;padding-bottom:9px;border-bottom:1px solid #506172}
-.meca-auto-dashboard-intro .meca-recap-list{display:grid;grid-template-columns:1fr;gap:8px}
+.meca-auto-dashboard-intro .meca-recap-list{display:grid;grid-template-columns:1fr;gap:8px;margin:0}
 .meca-auto-dashboard-intro .meca-recap-parts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .meca-auto-dashboard-intro .meca-recap-field{min-width:0;display:grid;grid-template-columns:minmax(95px,.48fr) minmax(0,1fr);gap:10px;align-items:start}
 .meca-auto-dashboard-intro .meca-recap-field dt{font-size:12px;color:#c4cbd0}
@@ -152,7 +152,7 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 .meca-auto-dashboard-intro .meca-plan-desc{font-size:13px;line-height:1.55;color:#f1e4d4;min-height:44px;margin-bottom:10px}
 .meca-auto-dashboard-intro .meca-plan-feature{display:grid;grid-template-columns:15px minmax(0,1fr);gap:9px;align-items:start;padding:9px 0;border-top:1px solid #ffffff18;font-size:13px;line-height:1.45;color:#f3f5f6}
 .meca-auto-dashboard-intro .meca-plan-feature b{color:#ffcc91;font-size:16px;line-height:1.2}
-.meca-auto-dashboard-intro .meca-plan-feature strong,.meca-auto-dashboard-intro .meca-plan-caution strong{font-weight:850;color:#fff4d8}
+.meca-auto-dashboard-intro .meca-plan-feature strong,.meca-auto-dashboard-intro .meca-plan-caution strong{font-size:inherit!important;font-weight:850;color:#fff4d8}
 .meca-auto-dashboard-intro .meca-plan-caution{display:block;color:#ffddbb;font-size:12px;line-height:1.5;margin:12px 0}
 .meca-auto-dashboard-intro .meca-plan-action{margin-top:auto;display:block;text-align:center;padding:11px 9px;border-radius:9px;background:#ffc17d;color:#22160d;font-size:14px;font-weight:900}
 .meca-auto-dashboard-intro .meca-auto-plan[aria-pressed=true] .meca-plan-action{background:#ffdfb6}
@@ -170,15 +170,15 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 <div class="meca-recap-grid">
 <section class="meca-recap-section">
 <h2><span aria-hidden="true">👤</span> Vos coordonnées</h2>
-<div id="meca-auto-customer-details" class="meca-recap-list"></div>
+<dl id="meca-auto-customer-details" class="meca-recap-list"></dl>
 </section>
 <section class="meca-recap-section">
 <h2><span aria-hidden="true">🚗</span> Votre véhicule</h2>
-<div id="meca-auto-vehicle-details" class="meca-recap-list"></div>
+<dl id="meca-auto-vehicle-details" class="meca-recap-list"></dl>
 </section>
 <section class="meca-recap-section meca-recap-full">
 <h2><span aria-hidden="true">🔧</span> La pièce et les critères de recherche</h2>
-<div id="meca-auto-criteria-details" class="meca-recap-list meca-recap-parts"></div>
+<dl id="meca-auto-criteria-details" class="meca-recap-list meca-recap-parts"></dl>
 </section>
 </div>
 <p class="meca-auto-small meca-recap-guidance">Vérifiez ces informations : elles servent au classement des annonces. Aucune nouvelle saisie n’est nécessaire.</p>
