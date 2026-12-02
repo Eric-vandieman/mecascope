@@ -63,6 +63,49 @@ async function searchTavily(criteria){
  }
  return {pistes:[...byLink.values()],statut:'ok'};
 }
+// Optional separate OEM documentary search, only when the buyer supplied no
+// reference and neither the listing nor extracted source pages mentions any.
+// One extra basic Tavily search max per non-cached query; no VIN reconstruction.
+async function searchOemDocumentation(criteria,offers){
+ if(criteria.ref||!process.env.TAVILY_API_KEY)return {statut:'non_necessaire',references:[],recherches:0};
+ const sources=offers.flatMap(o=>[
+  ...(o.preuves?.references_oem||[]),
+  ...(o.preuves_page?.references_oem||[])
+ ]);
+ if(sources.length)return {statut:'references_deja_citees',references:[],recherches:0};
+ const q=['référence OEM constructeur catalogue pièce',criteria.brand,criteria.model,
+  criteria.year,criteria.engine,criteria.part,'reference origine numéro pièce'].filter(Boolean).join(' ').slice(0,320);
+ try{
+  const response=await fetch('https://api.tavily.com/search',{
+   method:'POST',headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({query:q,search_depth:'basic',topic:'general',max_results:8,
+    include_answer:false,include_raw_content:false,include_images:false}),
+   signal:AbortSignal.timeout(10000)
+  });
+  const result=await parse(response);
+  if(!response.ok||!Array.isArray(result?.results))return {statut:'indisponible',references:[],recherches:1};
+  const refs=new Map();
+  for(const entry of result.results){
+   const url=secureURL(entry.url);
+   if(!url)continue;
+   const page=normalize(String(entry.title||'')+' '+String(entry.content||''));
+   const vehicleOk=[criteria.brand,criteria.model].every(v=>normalize(v).split(' ').filter(x=>x.length>=2).every(w=>page.includes(w)));
+   const partWords=normalize(criteria.part).split(' ').filter(w=>w.length>=4);
+   const partOk=partWords.length&&partWords.some(w=>page.includes(w));
+   if(!vehicleOk||!partOk)continue;
+   const evidence=collectAutoEvidence({titre:entry.title,extrait:entry.content},criteria);
+   for(const candidate of evidence.references_oem){
+    const ref=String(candidate.reference||'').trim();
+    const key=ref.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!key||refs.has(key+'|'+url.hostname))continue;
+    refs.set(key+'|'+url.hostname,{reference:ref,type:'Référence documentaire non certifiée',
+     titre_source:text(entry.title,140),url:url.href,preuve:candidate.preuve,source:'Tavily catalogue',
+     compatibilite_certifiee:false});
+   }
+  }
+  return {statut:'recherche_terminee',references:[...refs.values()].slice(0,18),recherches:1};
+ }catch{return {statut:'indisponible',references:[],recherches:1}}
+}
 // Read at most three original supplier pages using the existing Tavily key.
 // Direct page text is stronger evidence than a search snippet, but not a live
 // inventory confirmation or a manufacturer-approved fitment decision.
@@ -248,11 +291,15 @@ export default async function handler(req,res){
   const result=await searchTavily(criteria);
   if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
   const pageReview=await enrichSupplierEvidence(result.pistes,criteria);
+  const oemDocument=await searchOemDocumentation(criteria,result.pistes);
   const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible');
   const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
   preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
   preuveBilan.extraction_fournisseurs_statut=pageReview.statut;
-  const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1;
+  preuveBilan.recherche_documentaire_oem=oemDocument.statut;
+  preuveBilan.catalogues_interroges=oemDocument.recherches;
+  preuveBilan.referents_documentaires=oemDocument.references;
+  const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1||new Set(oemDocument.references.map(x=>x.reference)).size>1;
   const matches=relevant.length;
   const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
    variantes_a_confirmer:hasVariantRisk,
