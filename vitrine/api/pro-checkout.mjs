@@ -5,7 +5,7 @@ const getCookie=h=>{const value=String(h||'').split(';').map(s=>s.trim()).find(s
 const plans={pro5:['STRIPE_PRICE_PRO5',10],pro10:['STRIPE_PRICE_PRO10',20]};
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
- const configured=process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true'&&
+ const configured=process.env.MECASCOPE_PRO2_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true'&&
   (/^((sk|rk)_live_)/).test(process.env.STRIPE_SECRET_KEY||'')&&
   !!process.env.STRIPE_WEBHOOK_SECRET&&!!process.env.SUPABASE_SERVICE_ROLE_KEY&&
   !!process.env.SUPABASE_URL&&!!process.env.SUPABASE_PUBLISHABLE_KEY&&
