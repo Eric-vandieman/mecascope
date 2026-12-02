@@ -77,9 +77,10 @@ form.addEventListener('submit',event=>{
   data.set('brand',brandSelect.selectedOptions[0]?.textContent||'');
  const keys=['vehicleType','brand','model','year','engine','trim','vin','registration',
   'fuel','gearbox','gearbox_ref','ref','part','colourType','colourCode','notes','searchZone',
-  'contact','email','phone','acceptCompatible'];
+  'contact','email','phone','acceptCompatible','marketingConsent'];
  const original=Object.fromEntries(keys.map(k=>[k,String(data.get(k)||'').trim()]));
  original.vin=original.vin.replace(/\s+/g,'').toUpperCase();
+ original.marketingConsent=original.marketingConsent==='oui';
  original.photoCount=(files?.files||[]).length;
  // sessionStorage is scoped to this tab and domain. No personal data in URL or localStorage.
  try{
