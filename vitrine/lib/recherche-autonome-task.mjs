@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {evaluateAutoOffer,autoPricingFromConfirmedPiecePrice,HUMAN_PRICE_PLANS} from './auto-eligibility.mjs';
 import {collectAutoEvidence,summarizeAutoEvidence} from './auto-evidence.mjs';
 import {scoreAutoResult} from './auto-ranking.mjs';
+import {isMotuvoDomain,matchesMotuvoRequest,motuvoListing,motuvoQuery,shouldSearchMotuvo} from './auto-motuvo.mjs';
 import {partIntent,partRelationship,listingPartDesignation,listingCountry} from './auto-part-terms.mjs';
 export const config={maxDuration:60};
 const validUUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -29,7 +30,7 @@ const partOk=(query,title)=>{
  if(synonym)return synonym[1].test(title);
  return query.split(' ').filter(x=>x.length>=4&&!['pour','avec','sans','complet','piece'].includes(x)).some(x=>title.includes(x));
 };
-async function searchTavily(criteria){
+export async function searchTavily(criteria){
  if(!process.env.TAVILY_API_KEY)return {pistes:[],statut:'non_configure'};
  // Ne transmettre ni VIN ni nom/contact ni immatriculation aux moteurs publics.
  const french=criteria.formule_voulue==='990';
@@ -50,24 +51,38 @@ async function searchTavily(criteria){
   const simplified=normalize(criteria.part).replace(/\b(?:complet|complete|ensemble|kit|avec|pour|origine|basse|haute)\b/g,' ').replace(/\s+/g,' ').trim();
   if(simplified&&simplified!==normalize(criteria.part))add(simplified);
  }
- const searches=await Promise.allSettled(queries.slice(0,3).map(async query=>{
+ const motuvo=shouldSearchMotuvo(criteria);
+ const requests=queries.slice(0,3).map(query=>({query,targeted:false}));
+ if(motuvo)requests.push({query:motuvoQuery(criteria),targeted:true});
+ const searches=await Promise.allSettled(requests.map(async ({query,targeted})=>{
   const response=await fetch('https://api.tavily.com/search',{method:'POST',
    headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',
-    ...(french?{country:'france'}:{}),max_results:15,include_answer:false,
+    ...(french?{country:'france'}:{}),
+    ...(targeted?{include_domains:['motuvo.eu']}:{}),max_results:targeted?8:15,include_answer:false,
     include_raw_content:false,include_images:false}),
-   signal:AbortSignal.timeout(17500)});
+   signal:AbortSignal.timeout(targeted?10000:17500)});
   if(!response.ok)throw Error('Recherche Tavily '+response.status);
   const data=await parse(response);
   if(!Array.isArray(data?.results))throw Error('Réponse Tavily invalide');
-  return data.results;
+  return {results:data.results,targeted};
  }));
  const successful=searches.filter(x=>x.status==='fulfilled');
  if(!successful.length)throw Error('Les recherches de pièces sont momentanément indisponibles');
  const byLink=new Map(),make=normalize(criteria.brand),model=normalize(criteria.model);
- for(const batch of successful){
-  for(const x of batch.value){
-   const u=secureURL(x.url);if(!u)continue;
+ // Process dedicated results first so a generic result cannot mask their provenance.
+ for(const batch of successful.sort((a,b)=>Number(b.value.targeted)-Number(a.value.targeted))){
+  for(const entry of batch.value.results){
+   let x=entry;
+   let u=secureURL(x.url);if(!u)continue;
+   const isMotuvo=isMotuvoDomain(u);
+   if(batch.value.targeted&&!isMotuvo)continue;
+   if(isMotuvo){
+    if(!motuvo)continue;
+    u=motuvoListing(u);
+    if(!u||!matchesMotuvoRequest(criteria,x.title,x.content,u))continue;
+    x={...x,title:String(x.title||'').replace(/\s*[|–—-]?\s*\bMotuvo(?:\.eu)?\b\s*$/i,'').trim()};
+   }
    if(french){
     const host=u.hostname.toLowerCase(),path=u.pathname.toLowerCase();
     if(/\.(?:de|it|es|be|nl|uk|co\.uk|us|ca|ch|at|pl|pt|cz|jp|cn|au)$/.test(host))continue;
@@ -91,17 +106,18 @@ async function searchTavily(criteria){
    const evaluated=evaluateAutoOffer(criteria,{titre:x.title,extrait:x.content,url:u.href});
    if(!evaluated.plausible)continue;
    const preuves=collectAutoEvidence({titre:x.title,extrait:x.content},criteria);
-   const country=listingCountry(u.href,x.title,x.content);
+   const country=isMotuvo?{pays:'Lituanie',origine:'Fournisseur basé en Lituanie, lieu de la pièce à confirmer'}:listingCountry(u.href,x.title,x.content);
    byLink.set(key,{titre:text(x.title,180),intitule_piece:listingPartDesignation(x.title,criteria),
     pays_annonce:country.pays,pays_source:country.origine,composant_seul:relationship.componentOnly,
     equivalence_documentaire:relationship.reason,url:u.href,extrait:text(x.content,350),
     domaine:u.hostname.replace(/^www\./,''),annee_coherente:yearMatch,correspondance:'a_verifier',
     variantes_a_confirmer:evaluated.variante||preuves.erreurs.length>0,risques:[...evaluated.raisons,...preuves.erreurs],
     preuves,prix_eur:preuves.prix_annonce_eur,prix_statut:preuves.prix_statut,
-    stock_declare:preuves.disponibilite,stock_confirme:false,oem_verifie:false,source:'Tavily'});
+    stock_declare:preuves.disponibilite,stock_confirme:false,oem_verifie:false,source:isMotuvo?'Motuvo':'Tavily'});
   }
  }
- return {pistes:[...byLink.values()],statut:'ok',requêtes:queries.length};
+ if(!byLink.size&&!successful.some(batch=>!batch.value.targeted))throw Error('Les recherches de pièces sont momentanément indisponibles');
+ return {pistes:[...byLink.values()],statut:'ok',requêtes:requests.length};
 }
 // Optional separate OEM documentary search, only when the buyer supplied no
 // reference and neither the listing nor extracted source pages mentions any.
@@ -581,7 +597,7 @@ export default async function handler(req,res){
  // La formule est choisie avant le lancement ; les vérifications serveur restent obligatoires.
  criteria.formule_voulue=input.formule_voulue==='1990'?'1990':'990';
  criteria.zone=criteria.formule_voulue==='990'?'france':'monde'; // Enforced server-side, not controlled by caller.
- criteria.moteur_version='alias-piece-pays-20261202';
+ criteria.moteur_version=shouldSearchMotuvo(criteria)?'motuvo-20261202':'alias-piece-pays-20261202';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
@@ -633,7 +649,7 @@ export default async function handler(req,res){
   const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1||new Set(oemDocument.references.map(x=>x.reference)).size>1;
   const matches=relevant.length;
   const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
-   appels_api:{tavily_recherche:1,tavily_extraction:pageReview.statut==='aucune_offre'?0:1,tavily_oem:oemDocument.recherches||0},
+   appels_api:{tavily_recherche:result.requêtes,tavily_extraction:pageReview.statut==='aucune_offre'?0:1,tavily_oem:oemDocument.recherches||0},
    moteur_revision:'auto2-preuves-v2',
    variantes_a_confirmer:hasVariantRisk,
    prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
