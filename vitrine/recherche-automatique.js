@@ -544,7 +544,12 @@
    const options=selectedHumanOptions();
    const data=await request({action:'human-select',id:lastSearchId,formule:selected,express:options.express,reservation:options.reservation,acceptConditions:true});
    humanChoice=data.choix;
-   humanStatus.textContent='Choix enregistré : '+(selected==='expert'?'Investigation Expert':'Recherche humaine ciblée')+' · '+euro(options.serviceCents)+(options.expressCents?' · Express '+options.express+' : '+euro(options.expressCents)+' (prépayé séparément après autorisation)':'')+(options.reservation?' · Réservation fournisseur 24 h : +5 € si confirmée':'')+'. Aucun débit effectué maintenant.';
+   let deliverySuffix='';
+   try{
+    await request({action:'human-delivery-option',id:lastSearchId,souhaite:deliveryOption?.checked===true});
+    if(deliveryOption?.checked)deliverySuffix=' · Gestion de livraison souhaitée : +20 € sur devis séparé';
+   }catch(error){deliverySuffix=' · Attention : choix de gestion de livraison non enregistré ('+error.message+')';}
+   humanStatus.textContent='Choix enregistré : '+(selected==='expert'?'Investigation Expert':'Recherche humaine ciblée')+' · '+euro(options.serviceCents)+(options.expressCents?' · Express '+options.express+' : '+euro(options.expressCents)+' (prépayé séparément après autorisation)':'')+(options.reservation?' · Réservation fournisseur 24 h : +5 € si confirmée':'')+deliverySuffix+'. Aucun débit effectué maintenant.';
    humanConsent.checked=false;
    await refreshExpress(lastSearchId);
    loadHistory().catch(()=>{});
