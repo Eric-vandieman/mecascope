@@ -61,6 +61,48 @@ async function load(){
    const tags=document.createElement('div');tags.className='pills';
    for(const txt of [p.length+' piste(s)',item.nombre_cibles+' ciblée(s)',item.variantes_a_confirmer?'Variantes à confirmer':'Identification à vérifier',item.offre_verifiee?'Offre validée':'Non validée',item.commande_statut||'Sans commande'])tags.append(label('span',txt));
    card.append(header,subtitle,tags);
+   const evidence=item.preuves_automatiques||{};
+   const diagnostics=document.createElement('section');
+   diagnostics.style.cssText='padding:12px;border:1px solid #7891a8;border-radius:10px;background:#27384b;margin:10px 0';
+   diagnostics.append(label('strong','Contrôles automatiques — indices documentaires (non certifiés)'));
+   const summary=label('p',
+     (evidence.pages_fournisseurs_consultees||0)+' page(s) fournisseur consultée(s) · '+
+     (evidence.prix_releves_a_confirmer||0)+' prix relevé(s) · '+
+     (evidence.stock_declare||0)+' stock(s) déclaré(s) · '+
+     (evidence.stock_inconnu||0)+' stock(s) inconnu(s)');
+   summary.className='muted';diagnostics.append(summary);
+   const refList=[...(evidence.references_oem_citees||[]).map(x=>({reference:x.reference,source:(x.sources||[]).join(', ')})),
+     ...(evidence.referents_documentaires||[]).map(x=>({reference:x.reference,source:x.titre_source,url:x.url}))];
+   if(refList.length){
+     diagnostics.append(label('p','OEM proposés dans des pages, à confirmer avec la référence constructeur :'));
+     for(const candidate of refList.slice(0,12)){
+       const line=document.createElement('div');line.style.cssText='margin-top:5px;font-size:13px';
+       const strong=label('strong',String(candidate.reference));line.append(strong);
+       line.append(document.createTextNode(' · '+String(candidate.source||'source non précisée').slice(0,110)+' '));
+       try{const u=new URL(String(candidate.url||''));if(['https:','http:'].includes(u.protocol)){
+        const link=document.createElement('a');link.textContent='Source';link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';line.append(link);
+       }}catch{}
+       diagnostics.append(line);
+     }
+   }else diagnostics.append(label('p','Aucun OEM avec indication documentaire identifié.'));
+   const details=document.createElement('details');
+   const head=label('summary','Examiner les preuves par annonce');head.style.cssText='cursor:pointer;font-weight:650;margin-top:8px';
+   details.append(head);
+   for(const offer of p.slice(0,20)){
+     const ev=offer.preuves||{},pg=offer.preuves_page||{};
+     const box=document.createElement('div');box.style.cssText='padding:9px;margin:6px 0;border:1px solid #68809a;border-radius:6px;font-size:12px';
+     box.append(label('strong',String(offer.titre||'Annonce').slice(0,140)));
+     box.append(label('p','Prix relevé : '+(offer.prix_eur!=null?Number(offer.prix_eur).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}):'non déterminé')+
+       ' ('+(offer.prix_statut||'non documenté')+') · Stock : '+(offer.stock_declare||'non documenté')+
+       ' · Page extraite : '+(pg.extrait_consulte?'oui':'non')));
+     if(ev.prix_preuve?.extrait)box.append(label('p','Extrait de prix : '+ev.prix_preuve.extrait));
+     if((offer.risques||[]).length)box.append(label('p','À vérifier : '+offer.risques.join(' · ').slice(0,280)));
+     const link=document.createElement('a');link.textContent='Voir l’annonce';link.href=String(offer.url||'#');link.rel='noopener noreferrer';link.target='_blank';
+     box.append(link);details.append(box);
+   }
+   diagnostics.append(details);
+   card.append(diagnostics);
+
    if(item.offre_verifiee){const note=label('p','Offre validée en interne : prix de la pièce '+(item.prix_piece_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})+' · prestation '+(item.prix_prestation_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}));note.className='notice';card.append(note)}
    if(item.statut!=='terminee'||!p.length){card.append(label('p','Aucune offre permettant une validation sur cette recherche.'));entries.append(card);continue}
    const form=document.createElement('form');
