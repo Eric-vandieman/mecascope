@@ -241,8 +241,23 @@ export default async function handler(req,res){
    })):[];
    return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,paiement_disponible:!!(p?.paiement_documentaire&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
  };
+ const vehicleTypes=['automobile','moto','scooter','quad','agricole','collection'];
+ const currentYear=new Date().getUTCFullYear();
+ const validateCriteria=(c,{zoneRequired=true}={})=>{
+  if(!vehicleTypes.includes(c.vehicleType))return 'Sélectionnez une catégorie de véhicule valide.';
+  if(!c.brand||c.brand.length<2)return 'Renseignez la marque du véhicule (au moins 2 caractères).';
+  if(!c.model)return 'Renseignez le modèle du véhicule.';
+  if(!c.part||c.part.length<3)return 'Décrivez la pièce recherchée (au moins 3 caractères).';
+  if(c.year&&(!/^(19|20)\d{2}$/.test(c.year)||Number(c.year)>currentYear))
+   return 'Année incorrecte : indiquez une année entre 1900 et '+currentYear+', ou laissez ce champ vide.';
+  if(c.vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(c.vin.toUpperCase()))
+   return 'Le VIN doit comporter exactement 17 caractères valides (sans I, O ni Q).';
+  if(zoneRequired&&!['france','europe','monde'].includes(c.zone))
+   return 'La zone de recherche est déterminée par votre formule : France ou Monde.';
+  return '';
+ };
  const operation=text(req.body?.action||'search',20);
- if(guestSession&&(/^human-/.test(operation))&&operation!=='human-direct')return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
+ // Les visiteurs avec session authentifiée peuvent déposer les recherches humaines et réclamations.
  if(operation==='claim-submit'){
   const id=text(req.body?.id,40),type=text(req.body?.type_demande,35),
     reason=text(req.body?.explication,3000),details=text(req.body?.details,3000),
@@ -289,11 +304,15 @@ export default async function handler(req,res){
    acceptCompatible:text(input.acceptCompatible||'non',3),
    photoCount:Math.min(5,Math.max(0,Number(input.photoCount)||0))
   };
-  if(guestSession)return reply(res,403,'Un compte particulier est nécessaire pour enregistrer une recherche humaine. Connectez-vous ou créez votre compte.');
-  if(!['ciblee','expert'].includes(formule)||!criteres.brand||!criteres.model||!criteres.part||criteres.contact.length<2
-    ||input.acceptConditions!==true||!['aucune','24h','48h'].includes(input.express||'aucune')
-    ||!/^\+?[0-9 ()-]{9,22}$/.test(tel)||digits.length<9||digits.length>15)
-   return reply(res,400,'Renseignez marque, modèle, pièce, téléphone et votre accord pour la prestation humaine.');
+  // Les invités peuvent déposer une demande humaine, l'API RPC valide auth.uid().
+  const humanValidation=validateCriteria(criteres,{zoneRequired:false});
+  if(humanValidation)return reply(res,400,humanValidation);
+  if(!['ciblee','expert'].includes(formule))return reply(res,400,'Choisissez Recherche humaine ciblée ou Investigation Expert.');
+  if(criteres.contact.length<2)return reply(res,400,'Renseignez le nom du demandeur.');
+  if(input.acceptConditions!==true)return reply(res,400,'Veuillez accepter les conditions de la recherche humaine.');
+  if(!['aucune','24h','48h'].includes(input.express||'aucune'))return reply(res,400,'Option Express non reconnue.');
+  if(!/^\+?[0-9 ()-]{9,22}$/.test(tel)||digits.length<9||digits.length>15)
+   return reply(res,400,'Numéro de téléphone invalide : indiquez 9 à 15 chiffres pour une recherche humaine.');
   try{
    const created=await rpc('meca_human_creer_sans_recherche_auto',{
     p_criteres:criteres,p_formule:formule,p_telephone:tel,
@@ -573,11 +592,8 @@ export default async function handler(req,res){
   part:text(input.part,140),engine:text(input.engine,120),gearbox:text(input.gearbox,100),fuel:text(input.fuel,40),
   ref:text(input.ref,75),gearbox_ref:text(input.gearbox_ref,100),vin:text(input.vin,17).toUpperCase(),description_precise:text(input.description_precise,1800),zone:text(input.zone||'france',10),acceptCompatible:input.acceptCompatible==='oui'?'oui':'non'
  };
- if(!['automobile','moto','scooter','quad','agricole','collection'].includes(criteria.vehicleType)
-   ||(criteria.vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(criteria.vin))
-   ||!criteria.brand||!criteria.model||!criteria.part||(criteria.year&&!/^(19|20)\d{2}$/.test(criteria.year))
-   ||!['france','europe','monde'].includes(criteria.zone))
-   return reply(res,400,'Renseignez la marque, le modèle, la pièce et la zone de recherche (année facultative)');
+ const error=validateCriteria(criteria);
+ if(error)return reply(res,400,error);
  // La formule est choisie avant le lancement ; les vérifications serveur restent obligatoires.
  criteria.formule_voulue=input.formule_voulue==='1990'?'1990':'990';
  criteria.zone=criteria.formule_voulue==='990'?'france':'monde'; // Enforced server-side, not controlled by caller.
