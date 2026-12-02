@@ -29,16 +29,58 @@
   if(!dashboard)return;
   dashboard.hidden=false;
   const values=Object.fromEntries(new FormData(form));
-  const parts=[values.brand,values.model,values.year].filter(Boolean);
-  dashboardSummary.textContent=parts.join(' · ')+' — '+(values.part||'Pièce à préciser');
-  dashboardDetails.replaceChildren();
-  const chips=[
-   ['Catégorie',values.vehicleType],['Motorisation',values.engine],['Transmission',values.gearbox],
-   ['Référence OEM',values.ref],['VIN',values.vin?'Renseigné':'Non renseigné'],
-   ['Zone',values.zone==='france'?'France':values.zone==='europe'?'Europe':'Monde'],
-   ['Pièces compatibles',values.acceptCompatible==='oui'?'Oui':'Non']
-  ];
-  for(const [label,value] of chips){if(!value)continue;const chip=document.createElement('span');chip.textContent=label+' : '+value;dashboardDetails.append(chip)}
+  // Compléments de l'accueil (finition, boîte, photos, code peinture) : pas de nouvelle saisie.
+  let carried={};
+  try{
+   const stored=JSON.parse(sessionStorage.getItem('meca2_home_prefill_v1')||'null');
+   if(stored?.fields&&Date.now()-Number(stored.createdAt)<2*60*60*1000)carried=stored.fields;
+  }catch{}
+  const customer=document.getElementById('meca-auto-customer-details');
+  const vehicle=document.getElementById('meca-auto-vehicle-details');
+  const fixed=(value)=>String(value??'').trim();
+  const showValue=value=>fixed(value)||'Non renseigné';
+  const displayType={automobile:'Automobile',moto:'Moto',scooter:'Scooter',quad:'Quad / SSV',agricole:'Véhicule agricole',collection:'Véhicule de collection'};
+  function addFields(target,entries){
+   if(!target)return;
+   target.replaceChildren();
+   for(const [label,value] of entries){
+    const wrapper=document.createElement('div');wrapper.className='meca-recap-field';
+    const dt=document.createElement('dt');dt.textContent=label;
+    const dd=document.createElement('dd');dd.textContent=showValue(value);
+    wrapper.append(dt,dd);target.append(wrapper);
+   }
+  }
+  const userName=values.contact||carried.contact||'';
+  const title=[values.brand,values.model,values.year].filter(Boolean).join(' · ');
+  dashboardSummary.textContent=title+' — '+(values.part||'Pièce à préciser');
+  addFields(customer,[
+   ['Nom / prénom',userName],
+   ['Adresse e-mail',values.email||carried.email],
+   ['Téléphone',values.phone||carried.phone]
+  ]);
+  addFields(vehicle,[
+   ['Catégorie',displayType[values.vehicleType]||values.vehicleType],
+   ['Marque',values.brand],['Modèle',values.model],
+   ['Année',values.year],
+   ['Motorisation / cylindrée',values.engine||carried.engine],
+   ['Carburant',values.fuel||carried.fuel],
+   ['Transmission',values.gearbox||carried.gearbox],
+   ['Finition / version',carried.trim]
+  ]);
+  const zone=values.zone||carried.searchZone||'france';
+  const note=carried.notes||values.description_precise||'';
+  addFields(dashboardDetails,[
+   ['Pièce recherchée',values.part||carried.part],
+   ['Référence constructeur OEM',values.ref||carried.ref],
+   ['Référence de boîte',values.gearbox_ref||carried.gearbox_ref],
+   ['VIN du véhicule',values.vin||carried.vin],
+   ['Immatriculation',carried.registration],
+   ['Code peinture',carried.colourCode],
+   ['Zone de recherche',zone==='france'?'France':zone==='europe'?'Europe':'Monde entier'],
+   ['Pièces compatibles acceptées',values.acceptCompatible==='oui'?'Oui — équivalences documentées':'Non — référence exacte prioritaire'],
+   ['Description / précisions',note],
+   ['Photos jointes',Number(carried.photoCount||0)>0?carried.photoCount+' photo(s) sélectionnée(s) — non analysées par le moteur':'Aucune photo transmise au moteur']
+  ]);
  }
  function renderMaskedProspects(data){
   if(!prospects||!prospectsList)return;
@@ -606,7 +648,7 @@
   payload.action='search';
   payload.formule_voulue=selectedAutoPlan;
   try{
-   const publicFields=['vehicleType','brand','model','year','engine','gearbox','part','ref','vin','zone','acceptCompatible'];
+   const publicFields=['contact','email','phone','vehicleType','brand','model','year','engine','fuel','gearbox','gearbox_ref','part','ref','vin','zone','acceptCompatible','description_precise'];
    sessionStorage.setItem('meca_auto_last_summary_v1',JSON.stringify(Object.fromEntries(publicFields.map(x=>[x,String(payload[x]||'')]))));
   }catch{}
   try{
