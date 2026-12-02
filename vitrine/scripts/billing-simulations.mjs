@@ -4,7 +4,7 @@ import checkout from '../api/pro-checkout.mjs';
 import webhook from '../api/stripe-live-webhook.mjs';
 const base='https://fake.supabase.test',garage='f7816deb-84db-47cc-bd3d-50752e5fec29';
 Object.assign(process.env,{
- MECASCOPE_ENABLE_LIVE_BILLING:'true', STRIPE_SECRET_KEY:'sk_live_MOCK_NOT_REAL',STRIPE_WEBHOOK_SECRET:'whsec_mock_only',
+ MECASCOPE_ENABLE_LIVE_BILLING:'true', MECASCOPE_PRO2_PAYMENTS_ENABLED:'true', STRIPE_SECRET_KEY:'sk_live_MOCK_NOT_REAL',STRIPE_WEBHOOK_SECRET:'whsec_mock_only',
  SUPABASE_SERVICE_ROLE_KEY:'sb_secret_mock_only',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_mock_only',
  SUPABASE_URL:base,STRIPE_PRICE_PRIORITE:'price_priorite_mock',STRIPE_PRICE_PRO5:'price_pro5_mock',
  STRIPE_PRICE_PRO10:'price_pro10_mock'
@@ -17,9 +17,10 @@ const respond=(obj,status=200)=>({ok:status<400,status,async json(){return obj}}
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async(url,opts={})=>{
  const uri=String(url);calls.push({url:uri,method:opts.method||'GET'});
- if(uri.includes('/v1/prices/'))return respond({id:'price_pro5_mock',livemode:true,active:true,unit_amount:34900,recurring:{interval:'month'}});
+ if(uri.includes('/v1/prices/'))return respond({id:'price_pro5_mock',livemode:true,active:true,currency:'eur',unit_amount:uri.endsWith('price_pro10_mock')?39900:19900,recurring:{interval:'month'}});
  if(uri.endsWith('/v1/subscriptions?limit=1'))return respond({data:[]});
  if(uri.includes('/subscriptions/'+subscriptionId))return respond(subscription);
+ if(uri.includes('/v1/invoices/')&&uri.includes('/lines?'))return respond({data:[{price:{id:'price_pro5_mock'},period:{end:Math.floor(Date.now()/1000)+86400*25}}]});
  if(uri.includes('/auth/v1/user'))return respond({email:'test@example.com',email_confirmed_at:'2026-11-25',user_metadata:{profil:'professionnel'}});
  if(uri.endsWith('/rpc/meca_tableau_bord'))return respond({role:'owner',garage:{id:garage,verified:true}});
  if(uri.includes('/rest/v1/meca_stripe_abonnements?garage_id='))return respond([]);
@@ -46,18 +47,18 @@ try{
  r=await checkoutRun({plan:'pro5'},'__Host-mecascope-professional=mock_session');check('checkout: URL Stripe créée sans facture',r.statusCode===200&&r.body.checkoutUrl.includes('checkout.stripe.com'));
  r=await send(event('checkout.session.completed',{mode:'subscription',subscription:subscriptionId}));
  check('webhook: rattachement après checkout',r.statusCode===200&&credits===0);
- r=await send(event('invoice.paid',{id:'in_mock_1',status:'paid',amount_paid:34900,parent:{subscription_details:{subscription:subscriptionId}}}));
+ r=await send(event('invoice.paid',{id:'in_mock_1',status:'paid',amount_paid:19900,parent:{subscription_details:{subscription:subscriptionId}}}));
  check('webhook: facture payée crédite 10',r.statusCode===200&&credits===10);
- r=await send(event('invoice.paid',{id:'in_mock_1',status:'paid',amount_paid:34900,parent:{subscription_details:{subscription:subscriptionId}}}));
+ r=await send(event('invoice.paid',{id:'in_mock_1',status:'paid',amount_paid:19900,parent:{subscription_details:{subscription:subscriptionId}}}));
  check('webhook: rediffusion n\'ajoute pas de crédits',r.statusCode===200&&credits===10);
- r=await send(event('invoice.paid',{id:'in_mock_2',status:'paid',amount_paid:34900,parent:{subscription_details:{subscription:subscriptionId}}}));
+ r=await send(event('invoice.paid',{id:'in_mock_2',status:'paid',amount_paid:19900,parent:{subscription_details:{subscription:subscriptionId}}}));
  check('webhook: nouvelle période crédite 10',r.statusCode===200&&credits===20);
- r=await send(event('invoice.paid',{id:'in_fake',status:'paid',amount_paid:34900,parent:{subscription_details:{subscription:subscriptionId}}}),false);
+ r=await send(event('invoice.paid',{id:'in_fake',status:'paid',amount_paid:19900,parent:{subscription_details:{subscription:subscriptionId}}}),false);
  check('webhook: signature invalide rejetée',r.statusCode===400&&credits===20);
- r=await send(event('invoice.paid',{id:'in_test',status:'paid',amount_paid:34900,parent:{subscription_details:{subscription:subscriptionId}}},false));
+ r=await send(event('invoice.paid',{id:'in_test',status:'paid',amount_paid:19900,parent:{subscription_details:{subscription:subscriptionId}}},false));
  check('webhook: test mode rejeté par endpoint LIVE',r.statusCode===400&&credits===20);
  subscription.metadata.service='doclia';
- r=await send(event('invoice.paid',{id:'in_doclia',status:'paid',amount_paid:34900,parent:{subscription_details:{subscription:subscriptionId}}}));
+ r=await send(event('invoice.paid',{id:'in_doclia',status:'paid',amount_paid:19900,parent:{subscription_details:{subscription:subscriptionId}}}));
  check('webhook: autres applications ignorées',r.statusCode===200&&credits===20);
  console.log('MECASCOPE BILLING SIMULATION:',tests.join(' | '));console.log('RESULT',tests.length,'of',tests.length,'passed');
 }catch(error){console.error('SIMULATION FAILED:',String(error.stack||error));process.exitCode=1}

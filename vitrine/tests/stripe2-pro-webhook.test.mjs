@@ -15,6 +15,7 @@ async function scenario(plan,price,credits){
  const originalFetch=globalThis.fetch;
  const event={id:'evt_fixture',type:'invoice.paid',livemode:true,data:{object:{
   id:'in_fixture',status:'paid',amount_paid:plan==='pro5'?19900:39900,
+  lines:{data:[{pricing:{price_details:{price}},period:{end:Math.floor(Date.now()/1000)+86400*25}}]},
   parent:{subscription_details:{subscription:'sub_fixture'}}}}};
  const buffer=Buffer.from(JSON.stringify(event));
  const stamp=Math.floor(Date.now()/1000);
@@ -40,7 +41,7 @@ async function scenario(plan,price,credits){
   await mainWebhook(request,response);
   assert.equal(response.statusCode,200);
   assert.ok(calls.some(x=>x.rpc==='meca_stripe_lier_abonnement'&&x.payload.p_credits===credits));
-  assert.ok(calls.some(x=>x.rpc==='meca_stripe_crediter_facture'));
+  assert.ok(calls.some(x=>x.rpc==='meca_stripe_crediter_facture'&&typeof x.payload.p_periode_fin==='string'));
  }finally{
   globalThis.fetch=originalFetch;
   for(const [k,v] of Object.entries(original)){if(v===undefined)delete process.env[k];else process.env[k]=v}

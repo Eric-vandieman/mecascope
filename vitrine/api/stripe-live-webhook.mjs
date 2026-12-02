@@ -98,7 +98,20 @@ export default async function handler(req,res){
   });
   if(event.type==='invoice.paid'){
    if(!String(o.id||'').startsWith('in_'))throw Error('Facture invalide');
-   await rpc('meca_stripe_crediter_facture',{p_subscription:subscriptionId,p_invoice:o.id});
+   if(Number(o.amount_paid)<=0||!credits)return res.status(200).json({received:true,credits:false});
+   if(o.billing_reason&&!['subscription_create','subscription_cycle'].includes(o.billing_reason))
+    return res.status(200).json({received:true,credits:false});
+   const lines=o.lines?.has_more||!Array.isArray(o.lines?.data)
+    ?(await stripe('invoices/'+encodeURIComponent(o.id)+'/lines?limit=100')).data:o.lines.data;
+   const periods=(Array.isArray(lines)?lines:[]).filter(l=>{
+    const price=id(l.pricing?.price_details?.price||l.price);
+    const prorata=l.parent?.subscription_item_details?.proration??l.proration;
+    return price===expectedPrice&&prorata!==true&&Number.isSafeInteger(l.period?.end)&&l.period.end>0;
+   }).map(l=>l.period.end);
+   const unique=[...new Set(periods)];
+   if(unique.length!==1)throw Error('Période de crédit Stripe non identifiable');
+   await rpc('meca_stripe_crediter_facture',{p_subscription:subscriptionId,p_invoice:o.id,
+    p_periode_fin:new Date(unique[0]*1000).toISOString()});
   }
   return res.status(200).json({received:true});
  }catch{

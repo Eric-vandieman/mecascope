@@ -11,12 +11,23 @@ export function tarifReservationDevis(dossier){
  return dossier.details?.[CLE_RESERVATION_DEVIS]===DEVIS_RESERVATION_CENTIMES
   ?DEVIS_RESERVATION_CENTIMES:ANCIENNE_RESERVATION_CENTIMES;
 }
+const tarifExpress=Object.freeze({'24h':5000,'48h':2000});
+function supplementExpress(dossier){return Object.hasOwn(tarifExpress,dossier?.express_option)?tarifExpress[dossier.express_option]:0;}
+// Sans preuve enregistrée, aucun supplément. La borne calendaire est conservatrice :
+// un horaire ouvré particulier non documenté ne doit pas augmenter le débit.
+export function expressDevisDansDelai(dossier){
+ const express=dossier?.express_option;
+ const heures=express==='24h'?24:express==='48h'?48:0;
+ const debut=Date.parse(dossier?.recherche_debut_le), verification=Date.parse(dossier?.resultat_verifie_le);
+ return heures>0&&Number.isFinite(debut)&&Number.isFinite(verification)
+    &&verification>=debut&&verification-debut<=heures*3600000;
+}
 export function montantAutorisationDevis(dossier){
  if(!dossier||!Object.hasOwn(baseTarifs,dossier.offre))return null;
- const {devis_total_personnalise_centimes:personnalise,express_option:express}=dossier;
+ const {devis_total_personnalise_centimes:personnalise}=dossier;
  const total=Number.isSafeInteger(personnalise)&&personnalise>0?personnalise:baseTarifs[dossier.offre];
  if(dossier.offre==='web_mondiale'&&dossier.reservation_option===true)return null;
- const expressCents=express==='24h'?5000:express==='48h'?2000:0;
+ const expressCents=supplementExpress(dossier);
  const montant=total+expressCents+(dossier.reservation_option===true?tarifReservationDevis(dossier):0);
  return Number.isSafeInteger(montant)&&montant>=100&&montant<=200000?montant:null;
 }
@@ -25,5 +36,7 @@ export function montantAutorisationDevis(dossier){
 export function montantCaptureDevis(dossier){
  const autorise=montantAutorisationDevis(dossier);
  if(autorise===null||dossier.empreinte_montant_centimes!==autorise)return null;
- return autorise-(dossier.reservation_option===true&&dossier.reservation_validee!==true?tarifReservationDevis(dossier):0);
+ const reservationNonDue=dossier.reservation_option===true&&dossier.reservation_validee!==true?tarifReservationDevis(dossier):0;
+ const expressNonDu=(dossier.express_validee===true&&expressDevisDansDelai(dossier))?0:supplementExpress(dossier);
+ return autorise-reservationNonDue-expressNonDu;
 }

@@ -122,7 +122,7 @@
   const resultBox=$('meca-resultat');
   const resultOpen=data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'&&data.resultatPropose&&!data.resultatClientAccepte&&!data.resultatClientRefuse;
   resultBox.hidden=!resultOpen;
-  if(resultOpen){$('meca-resultat-resume').textContent=data.resultatResumeClient||'';$('meca-resultat-montant').textContent='Prestation autorisée : '+euro(data.empreinteMontant||data.total||0)+' maximum, selon les conditions du devis accepté.';}
+  if(resultOpen){$('meca-resultat-resume').textContent=data.resultatResumeClient||'';$('meca-resultat-montant').textContent=data.resultatMontant!=null?'Montant à débiter après votre accord : '+euro(data.resultatMontant)+' € (options dues comprises).':'Prestation autorisée : '+euro(data.empreinteMontant||data.total||0)+' maximum, selon les conditions du devis accepté.';}
 
   const accountPanel=$('meca-account-after-payment');
   const accessGranted=data.paid||(data.modePaiement==='empreinte'&&['autorisee','capturee'].includes(data.empreinteStatut));
@@ -225,7 +225,7 @@
  };
  const resultApprove=$('meca-resultat-accepter'),resultReject=$('meca-resultat-refuser'),resultState=$('meca-resultat-statut');
  resultApprove.onclick=async()=>{
-  if(!current||!confirm('Confirmez-vous accepter la pièce présentée et autoriser le paiement de la prestation au tarif accepté ?'))return;
+  if(!current||!confirm('Confirmez-vous accepter la pièce présentée et autoriser le paiement de la prestation'+(current.resultatMontant!=null?' de '+euro(current.resultatMontant)+' €':' au tarif accepté')+' ?'))return;
   resultApprove.disabled=true;resultReject.disabled=true;resultState.textContent='Enregistrement de votre accord…';
   try{const answer=await api({action:'result-decision',choice:'accepter',autoriserPaiement:true});resultState.textContent=answer.message;await refresh()}
   catch(e){resultState.textContent=e.message}finally{resultApprove.disabled=false;resultReject.disabled=false}

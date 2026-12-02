@@ -586,6 +586,17 @@ window.mecaAdminLive=async function(main,path){
          bankPanel.insertBefore(note,actions);
        }
      }
+     let confirmationExpress=null;
+     if(['24h','48h'].includes(record.express_option)){
+       const label=document.createElement('label');
+       if(!record.resultat_verifie_le&&record.empreinte_statut==='autorisee'){
+         confirmationExpress=document.createElement('input');confirmationExpress.type='checkbox';
+         label.append(confirmationExpress,document.createTextNode(' Offre conforme vérifiée dans le délai Express convenu (laisser décoché en cas de retard ou de doute).'));
+       }else{
+         label.textContent=record.express_validee===true?'Délai Express confirmé.':'Supplément Express non confirmé : aucun débit de ce supplément.';
+       }
+       bankPanel.insertBefore(label,actions);
+     }
      const notice=message=>{const p=document.createElement('p');p.textContent=message;p.style.color='#ffd7a0';bankPanel.append(p)};
      const button=(label,payload,question,prepare)=>{
        const btn=document.createElement('button');btn.type='button';btn.className='btn dark small';btn.textContent=label;
@@ -610,7 +621,7 @@ window.mecaAdminLive=async function(main,path){
          if(!verificationNote||verificationNote.trim().length<15)return null;
          const clientSummary=prompt('Résumé pour le client (minimum 35 caractères) : référence, compatibilité, état, prix et disponibilité, sans coordonnées fournisseur :');
          if(!clientSummary||clientSummary.trim().length<35)return null;
-         return {verificationNote,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true,...(confirmationReservation?{reservationConfirmed:confirmationReservation.checked}:{})};
+         return {verificationNote,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true,...(confirmationReservation?{reservationConfirmed:confirmationReservation.checked}:{}),...(confirmationExpress?{expressEligible:confirmationExpress.checked}:{})};
        });
      }
      if(record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&!record.resultat_accepte_client_le&&!record.resultat_refuse_client_le){

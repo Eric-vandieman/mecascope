@@ -7,7 +7,7 @@ import handleExpress from '../lib/express-payment-webhook.mjs';
 const uuid=x=>[x.repeat(8),x.repeat(4),x.repeat(4),x.repeat(4),x.repeat(12)].join('-');
 const presets=[
  {name:'automatique',handler:handleAuto,flag:'MECASCOPE_AUTO_PAYMENTS_ENABLED',service:'mecascope_auto',idKey:'recherche_id',amounts:[990,1990],rpc:'meca_auto_enregistrer_intent',refundRpc:'meca_auto_marquer_remboursement'},
- {name:'humaine',handler:handleHuman,flag:'MECASCOPE_HUMAN_PAYMENTS_ENABLED',service:'mecascope_human_2',idKey:'recherche_humaine_id',amounts:[2000,2500,3000,3500,3990,4490,5000,5500,6000,6500,6990,7490],rpc:'meca_human_confirmer_paiement',refundRpc:'meca_human_marquer_remboursement'},
+ {name:'humaine',handler:handleHuman,flag:'MECASCOPE_HUMAN_PAYMENTS_ENABLED',service:'mecascope_human_2',idKey:'recherche_humaine_id',amounts:[2000,2500,3000,3500,3990,4000,4490,5000,5500,6000,6500,6990,7000,7490],rpc:'meca_human_confirmer_paiement',refundRpc:'meca_human_marquer_remboursement'},
  {name:'Express',handler:handleExpress,flag:'MECASCOPE_EXPRESS_PAYMENTS_ENABLED',service:'mecascope_express_2',idKey:'recherche_humaine_id',amounts:[2000,5000],rpc:'meca_express_confirmer_paiement',refundRpc:'meca_express_marquer_remboursement'}
 ];
 function makeRes(){

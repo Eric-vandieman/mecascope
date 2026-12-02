@@ -162,6 +162,31 @@ window.mecaAdminClients=async function(main){
    detail.hidden=false;detail.replaceChildren();
    const h=make('h2');h.textContent='Suivi client — '+p.name;detail.append(h);
    const desc=make('p');desc.className='mc-muted';desc.textContent=(p.type==='professionnel'?'Compte professionnel':'Compte particulier')+' · '+(p.email||'E-mail non renseigné')+' · '+(p.phone||'Téléphone non communiqué');detail.append(desc);
+   const requestPro=async payload=>{
+    const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',
+     headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const data=await rr.json().catch(()=>({}));
+    if(!rr.ok)throw Error(data.message||'Action Pro indisponible.');
+    return data;
+   };
+   if(p.type==='professionnel'){
+    const verify=make('button',{type:'button',className:'mc-button'});verify.textContent='Vérifier le SIRET';
+    const proStatus=make('p',{className:'mc-muted'});proStatus.setAttribute('role','status');
+    verify.onclick=async()=>{
+     verify.disabled=true;
+     try{
+      const payload={action:'pro_garage_verification',id:p.key.slice(4)};
+      const garage=await requestPro(payload);
+      if(garage.verified){proStatus.textContent='SIRET '+garage.siret+' déjà vérifié.';return;}
+      if(!confirm('Uniquement après vérification au registre officiel : confirmer le SIRET '+garage.siret+' pour '+p.name+' ? Le garage pourra ensuite souscrire.'))return;
+      const saved=await requestPro({...payload,siret:garage.siret});
+      if(!saved.verified)throw Error('Vérification non enregistrée.');
+      proStatus.textContent='SIRET '+saved.siret+' vérifié. Le garage peut souscrire.';
+     }catch(e){proStatus.textContent=e.message}
+     finally{verify.disabled=false;}
+    };
+    detail.append(verify,proStatus);
+   }
    if(p.profile){
      const registration=make('p',{className:'mc-muted'});
      registration.textContent='Inscription : '+fmtDateTime(p.profile.cree_le)+' · E-mail : '+(p.profile.email_confirme_le?'confirmé le '+fmtDateTime(p.profile.email_confirme_le):'non confirmé')+' · Dernière connexion : '+fmtDateTime(p.profile.derniere_connexion_le);
@@ -437,7 +462,30 @@ window.mecaAdminClients=async function(main){
     const line=make('div');line.textContent=[r.marque,r.modele,r.piece].filter(Boolean).join(' · ')||'Recherche professionnelle';
     const meta=make('small',{className:'mc-muted'});meta.textContent=fmtDateTime(r.cree_le)+' · '+(r.cloture_admin_le?'📁 DOSSIER CLÔTURÉ':r.statut||'Enregistrée')+' · Recherche liée au forfait/crédit Pro';
     left.append(ref,line,meta);
-    const right=make('div');const btn=make('button',{type:'button',className:'mc-button'});btn.textContent='Voir la recherche';btn.onclick=()=>{location.hash='#/admin/demandes?source=professionnel&dossier='+encodeURIComponent(r.id)};right.append(btn);if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(r,'professionnel',reopen);right.append(reopen);const reason=make('small',{className:'mc-muted'});reason.textContent='Clôturé le '+fmtDateTime(r.cloture_admin_le)+(r.cloture_admin_motif?' · '+r.cloture_admin_motif:'');left.append(reason)}card.append(left,right);detail.append(card);
+    const right=make('div');const btn=make('button',{type:'button',className:'mc-button'});btn.textContent='Voir la recherche';btn.onclick=()=>{location.hash='#/admin/demandes?source=professionnel&dossier='+encodeURIComponent(r.id)};right.append(btn);
+    if(!r.cloture_admin_le){
+     const proActions=r.statut==='nouvelle'?[['engager','Engager · 2 crédits']]:
+      ['en_cours','en_attente'].includes(r.statut)?[['succes','Clôturer : pièce trouvée'],['echec','Clôturer : restituer 1 crédit']]:[];
+     const creditNotice=make('small',{className:'mc-muted'});creditNotice.setAttribute('role','status');
+     for(const [transition,label] of proActions){
+      const actionBtn=make('button',{type:'button',className:'mc-button'});actionBtn.textContent=label;actionBtn.style.marginTop='8px';
+      actionBtn.onclick=async()=>{
+       const reason=transition==='engager'?'':prompt('Indiquez le motif de clôture de la recherche :','')?.trim();
+       if(transition!=='engager'&&(!reason||reason.length<5))return;
+       if(!confirm(transition==='engager'?'Accepter cette recherche et débiter 2 crédits ?':transition==='echec'?'Clôturer sans résultat et restituer 1 crédit ?':'Clôturer la recherche réussie ?'))return;
+       actionBtn.disabled=true;
+       try{
+        const result=await requestPro({action:'pro_credit_transition',id:r.id,transition,reason});
+        r.statut=result.statut;if(transition!=='engager'){r.cloture_admin_le=new Date().toISOString();r.cloture_admin_motif=reason;}
+        showDetail(p);const msg=make('p',{className:'mc-muted'});msg.textContent='Action confirmée. Solde du garage : '+result.solde+' crédit(s).';detail.prepend(msg);
+       }catch(e){creditNotice.textContent=e.message}
+       finally{actionBtn.disabled=false;}
+      };
+      right.append(actionBtn);
+     }
+     if(proActions.length)right.append(creditNotice);
+    }
+if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(r,'professionnel',reopen);right.append(reopen);const reason=make('small',{className:'mc-muted'});reason.textContent='Clôturé le '+fmtDateTime(r.cloture_admin_le)+(r.cloture_admin_motif?' · '+r.cloture_admin_motif:'');left.append(reason)}card.append(left,right);detail.append(card);
    }
    detail.scrollIntoView?.({behavior:'smooth',block:'start'});
   }

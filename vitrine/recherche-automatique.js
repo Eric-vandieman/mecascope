@@ -1111,14 +1111,43 @@ async function renderComplementPaid(parent){
 }
 
 for(const el of [checkoutEmail,checkoutPhone])el?.addEventListener('input',()=>checkoutPhone?.setCustomValidity(''));
-pay?.addEventListener('click',()=>{
+function redirectStripeCheckout(value){
+ const url=new URL(String(value||''));
+ if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com'||url.username||url.password)
+  throw Error('Page de paiement Stripe non vérifiée');
+ location.assign(url.href);
+}
+async function waitForWebConfirmation(id){
+ checkoutContact.hidden=true;pay.hidden=true;
+ for(let n=0;n<6;n++){
+  try{
+   const status=await request({action:'status',id});
+   if(lastSearchId!==id)return;
+   if(status.apercu?.paiement_confirme===true){show(status.apercu);return}
+   if(status.apercu?.paiement_rembourse===true){show(status.apercu);return}
+  }catch{}
+  paymentStatus.textContent='Stripe confirme le paiement. Aucun nouveau paiement ne sera lancé.';
+  if(n<5)await new Promise(resolve=>setTimeout(resolve,1500));
+ }
+ paymentStatus.textContent='Le paiement est en cours de vérification. Revenez dans votre historique pour actualiser son statut.';
+}
+pay?.addEventListener('click',async()=>{
  if(!lastSearchId||pay.disabled||!checkoutContact)return;
- checkoutContact.hidden=false;
- checkoutContact.dataset.recherche=lastSearchId;
- const shown=pay.textContent.match(/^[^—]+/u)?.[0].trim();
- checkoutContinue.textContent=(shown||'Continuer')+' sur Stripe';
- pay.hidden=true;
- checkoutContact.elements.nom.focus();
+ const id=lastSearchId;pay.disabled=true;
+ try{
+  const result=await request({action:'checkout-resume',id});
+  if(lastSearchId!==id)return;
+  if(result.checkout_url){redirectStripeCheckout(result.checkout_url);return}
+  if(result.deja_paye||result.confirmation_en_attente){await waitForWebConfirmation(id);return}
+  if(result.coordonnees_requises!==true)throw Error('État du paiement indisponible.');
+  checkoutContact.hidden=false;
+  checkoutContact.dataset.recherche=id;
+  const shown=pay.textContent.match(/^[^—]+/u)?.[0].trim();
+  checkoutContinue.textContent=(shown||'Continuer')+' sur Stripe';
+  pay.hidden=true;
+  checkoutContact.elements.nom.focus();
+ }catch(e){if(lastSearchId===id)paymentStatus.textContent=e.message}
+ finally{pay.disabled=false}
 });
 checkoutContact?.addEventListener('submit',async e=>{
  e.preventDefault();
@@ -1132,24 +1161,31 @@ checkoutContact?.addEventListener('submit',async e=>{
  paymentStatus.textContent='Ouverture du paiement sécurisé Stripe…';
  try{
   const data=await request({action:'checkout',id:lastSearchId,coordonnees});
-  if(data.deja_paye){checkoutContact.hidden=true;await checkUnlocked(lastSearchId);return}
-  const u=new URL(String(data.checkout_url||''));
-  if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Page de paiement Stripe non vérifiée');
-  location.assign(u.href);
- }catch(e){paymentStatus.textContent='Paiement non ouvert : '+e.message+' Aucun débit effectué.'}
+  if(data.deja_paye||data.confirmation_en_attente){await waitForWebConfirmation(checkoutContact.dataset.recherche);return}
+  redirectStripeCheckout(data.checkout_url);
+ }catch(e){paymentStatus.textContent='Paiement non ouvert : '+e.message}
  finally{checkoutContinue.disabled=false}
 });
 const params=new URLSearchParams(location.search);
 if(params.get('paiement')==='express-annule')message('Le paiement Express a été annulé. Le délai prioritaire ne commence pas sans paiement confirmé.');
-if(params.get('paiement')==='express-retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
+if(['express-retour','express-annule'].includes(params.get('paiement'))&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
  lastSearchId=params.get('id');request({action:'status',id:lastSearchId}).then(r=>r.apercu&&show(r.apercu)).catch(e=>message(e.message));
 }
 if(params.get('paiement')==='humain-annule')message('Le paiement de la recherche humaine a été annulé. Aucun résultat n’est débloqué.');
-if(params.get('paiement')==='humain-retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
+if(['humain-retour','humain-annule'].includes(params.get('paiement'))&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
  lastSearchId=params.get('id');
  request({action:'status',id:lastSearchId}).then(r=>r.apercu&&show(r.apercu)).catch(e=>message(e.message));
 }
-if(params.get('paiement')==='annule')message('Paiement annulé : aucun montant n’a été confirmé et vos résultats restent conservés. Vous pouvez reprendre la recherche plus tard.');
+if(params.get('paiement')==='annule'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
+ const id=params.get('id');
+ lastSearchId=id;
+ request({action:'status',id}).then(r=>{
+  if(!r.apercu||lastSearchId!==id)return;
+  show(r.apercu);
+  if(!r.apercu.paiement_confirme&&r.apercu.paiement_disponible)
+   paymentStatus.textContent='Vous avez quitté Stripe. Vous pouvez reprendre le paiement de cette recherche ici.';
+ }).catch(e=>message(e.message));
+}
 
 if(params.get('paiement')==='retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
  lastSearchId=params.get('id');

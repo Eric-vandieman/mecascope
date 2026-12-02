@@ -1,48 +1,26 @@
+import {inspectProBilling,isProPlan,proPrice} from '../lib/pro-billing-readiness.mjs';
 // Abonnements professionnels : la facturation reste désactivée tant que
 // Stripe LIVE, les prix, le webhook et le registre des crédits ne sont pas raccordés.
 const COOKIE='__Host-mecascope-professional';
 const getCookie=h=>{const value=String(h||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(COOKIE+'='));if(!value)return '';try{return decodeURIComponent(value.slice(COOKIE.length+1))}catch{return ''}};
-const plans={pro5:['STRIPE_PRICE_PRO5',10],pro10:['STRIPE_PRICE_PRO10',20]};
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
- const configured=process.env.MECASCOPE_PRO2_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true'&&
-  (/^((sk|rk)_live_)/).test(process.env.STRIPE_SECRET_KEY||'')&&
-  !!process.env.STRIPE_WEBHOOK_SECRET&&!!process.env.SUPABASE_SERVICE_ROLE_KEY&&
-  !!process.env.SUPABASE_URL&&!!process.env.SUPABASE_PUBLISHABLE_KEY&&
-  !!process.env.STRIPE_PRICE_PRO5&&!!process.env.STRIPE_PRICE_PRO10;
- async function liveAccess(){
-  if(!configured)return false;
-  try{
-   const stripeHeaders={Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY};
-   const dbSecret=process.env.SUPABASE_SERVICE_ROLE_KEY;
-   const dbHeaders={apikey:dbSecret,...(dbSecret.startsWith('eyJ')?{Authorization:'Bearer '+dbSecret}:{})};
-   const [priceCheck,subscriptionsCheck,databaseCheck]=await Promise.all([
-    fetch('https://api.stripe.com/v1/prices/'+encodeURIComponent(process.env.STRIPE_PRICE_PRO5),{headers:stripeHeaders,signal:AbortSignal.timeout(7000)}),
-    fetch('https://api.stripe.com/v1/subscriptions?limit=1',{headers:stripeHeaders,signal:AbortSignal.timeout(7000)}),
-    fetch(process.env.SUPABASE_URL+'/rest/v1/meca_stripe_abonnements?select=stripe_subscription_id&limit=0',{headers:dbHeaders,signal:AbortSignal.timeout(7000)})
-   ]);
-   if(!priceCheck.ok||!subscriptionsCheck.ok||!databaseCheck.ok)return false;
-   const p=await priceCheck.json();
-   const other=await fetch('https://api.stripe.com/v1/prices/'+encodeURIComponent(process.env.STRIPE_PRICE_PRO10),{headers:stripeHeaders,signal:AbortSignal.timeout(7000)});
-   if(!other.ok)return false;
-   const p10=await other.json();
-   return p.active===true&&p.livemode===true&&p.currency==='eur'&&p.unit_amount===19900&&p.recurring?.interval==='month'&&
-    p10.active===true&&p10.livemode===true&&p10.currency==='eur'&&p10.unit_amount===39900&&p10.recurring?.interval==='month';
-  }catch{return false}
+ if(req.method==='GET'){
+  const requested=String(req.query?.plan||'');
+  if(requested&&!isProPlan(requested))return res.status(400).json({available:false});
+  const state=await inspectProBilling(requested);
+  return res.status(200).json({available:state.stripe&&state.database});
  }
- if(req.method==='GET')return res.status(200).json({available:await liveAccess()});
  if(req.method!=='POST')return res.status(405).json({message:'Méthode non autorisée'});
- if(!req.headers.origin||new URL(req.headers.origin).host!==req.headers.host)return res.status(403).json({message:'Origine non autorisée'});
+ try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).json({message:'Origine non autorisée'});}catch{return res.status(403).json({message:'Origine non autorisée'});}
  const plan=String(req.body?.plan||'');
- if(!Object.hasOwn(plans,plan))return res.status(400).json({message:'Formule invalide'});
- const stripeKey=process.env.STRIPE_SECRET_KEY;
- const price=process.env[plans[plan][0]];
- if(!configured||!price||!(await liveAccess())){
-  return res.status(503).json({message:'La souscription en ligne n’est pas encore activée. Aucun paiement ne sera engagé.'});
- }
+ if(!isProPlan(plan))return res.status(400).json({message:'Formule invalide'});
+ const stripeKey=process.env.STRIPE_SECRET_KEY,price=proPrice(plan);
  const cookie=getCookie(req.headers.cookie);
+ if(!cookie)return res.status(401).json({message:'Connectez-vous au compte responsable du garage.'});
  const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY;
- if(!cookie||!url||!key)return res.status(401).json({message:'Connectez-vous au compte responsable du garage.'});
+ const state=await inspectProBilling(plan);
+ if(!price||!state.stripe||!state.database)return res.status(503).json({message:'La souscription en ligne n’est pas encore activée. Aucun paiement ne sera engagé.'});
  const headers={apikey:key,Authorization:'Bearer '+cookie,'Content-Type':'application/json'};
  try{
   const [identity,profile]=await Promise.all([
