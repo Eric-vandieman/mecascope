@@ -162,7 +162,9 @@ export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store, max-age=0');
   res.setHeader('Content-Type','application/json; charset=utf-8');
   if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode non autorisée.'});
-  if(req.method==='POST'){
+  // Les requêtes serveur admin portent un JWT validé par la RPC du dossier dans le moteur.
+  const internalAdminEngine=req.method==='POST'&&req.query?.action==='recherche-auto'&&req.body?.action==='admin-engine-search'&&/^Bearer \S+$/i.test(String(req.headers.authorization||''));
+  if(req.method==='POST'&&!internalAdminEngine){
     const origin=req.headers.origin,host=req.headers.host;
     if(!origin||!host){return res.status(403).json({message:'Origine non autorisée.'})}
     try{if(new URL(origin).host!==host)return res.status(403).json({message:'Origine non autorisée.'})}
