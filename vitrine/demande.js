@@ -6,6 +6,26 @@ const directParams=new URLSearchParams(location.search);
 const humanDirect=directParams.get('humain')==='direct';
 const humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
 const phoneInput=form.querySelector('[name="phone"]');
+const submitButton=document.getElementById('meca-home-v2-submit');
+let sendingHuman=false;
+if(humanDirect){
+ const submitLabel=submitButton?.querySelector('span');
+ if(submitLabel)submitLabel.textContent='Faire ma demande humaine avec Mécascope';
+ const summary=form.querySelector('.meca-home-send-note .meca-home-v2-note');
+ if(summary)summary.textContent='Votre demande est envoyée directement à Mécascope pour une recherche humaine. Aucun moteur automatique et aucun paiement au dépôt du dossier.';
+ const bottom=form.querySelector('.meca-home-bottom-note');
+ if(bottom)bottom.textContent='Après validation, votre demande humaine est enregistrée auprès de Mécascope. Le traitement dépend de la formule choisie ; vous ne payez la prestation que si la pièce est trouvée conformément aux conditions annoncées.';
+ const refund=form.querySelector('.meca-home-refund-warning');
+ if(refund){
+  refund.innerHTML='<strong>Conditions de la recherche humaine</strong><p>Si la pièce recherchée n’est pas trouvée dans le délai imparti de votre formule, aucun paiement de la prestation de recherche humaine n’est dû. Tout montant déjà encaissé au titre de cette prestation est remboursé en cas de recherche infructueuse dans ce délai. Les droits légaux du consommateur restent applicables.</p>';
+ }
+ const equivalence=form.querySelector('.meca-compatible-details');
+ if(equivalence)equivalence.hidden=true;
+ const vinLabel=form.querySelector('[name="vin"]')?.closest('.field')?.querySelector('label');
+ if(vinLabel)vinLabel.textContent='VIN du véhicule (facultatif)';
+ const refundSection=document.querySelector('.meca-home-v2-refund');
+ if(refundSection)refundSection.hidden=true;
+}
 if(humanDirect&&phoneInput){
  phoneInput.required=true;
  phoneInput.minLength=9;
@@ -91,7 +111,7 @@ function readPhoto(file){return new Promise((resolve,reject)=>{
 })}
 // Formulaire de l'accueil : passerelle explicite vers la recherche AUTOMATIQUE 2.0.
 // Aucun appel à l'ancienne API de dépôt humain et aucun prélèvement ici.
-form.addEventListener('submit',event=>{
+form.addEventListener('submit',async event=>{
  event.preventDefault();
  updateIdentification();
  if(humanDirect&&phoneInput){
@@ -110,17 +130,50 @@ form.addEventListener('submit',event=>{
  original.vin=original.vin.replace(/\s+/g,'').toUpperCase();
  original.marketingConsent=original.marketingConsent==='oui';
  original.photoCount=(files?.files||[]).length;
- // sessionStorage is scoped to this tab and domain. No personal data in URL or localStorage.
+ if(humanDirect){
+  if(sendingHuman)return;
+  sendingHuman=true;
+  if(submitButton)submitButton.disabled=true;
+  setStatus('Enregistrement de votre demande humaine auprès de Mécascope…');
+  try{
+   const response=await fetch('/api/particulier-auth?action=invite-auto',{
+    method:'POST',credentials:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({contact:original.contact,email:original.email,phone:original.phone,
+     marketingConsent:original.marketingConsent})
+   });
+   const visitor=await response.json().catch(()=>({}));
+   if(!response.ok||!visitor.coordonnees_enregistrees)throw Error(visitor.message||'Impossible de préparer votre dossier.');
+   const payload={...original,action:'human-direct',formule:humanFormula,telephone:original.phone,
+    description_precise:[original.notes,original.trim?'Finition : '+original.trim:'',
+     original.colourCode?'Couleur : '+original.colourCode:''].filter(Boolean).join(' · ').slice(0,1800),
+    acceptConditions:true,express:'aucune',reservation:false};
+   const saved=await fetch('/api/particulier-auth?action=recherche-auto',{
+    method:'POST',credentials:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+   });
+   const result=await saved.json().catch(()=>({}));
+   if(!saved.ok||!result.id||!result.choix?.id)throw Error(result.message||'Le dossier n’a pas pu être enregistré.');
+   setStatus('Votre demande humaine '+(humanFormula==='expert'?'Investigation Expert':'ciblée')+
+    ' a bien été enregistrée et transmise à Mécascope. Aucun paiement effectué. Référence du dossier : '+result.id+'.',true);
+   form.querySelectorAll('input,select,textarea,button').forEach(el=>{if(el!==submitButton)el.disabled=true});
+   if(submitButton){submitButton.disabled=true;const label=submitButton.querySelector('span');if(label)label.textContent='Demande humaine envoyée à Mécascope';}
+  }catch(e){
+   setStatus('Enregistrement non confirmé : '+e.message+'. Vérifiez vos informations et réessayez.');
+   if(submitButton)submitButton.disabled=false;
+  }finally{sendingHuman=false}
+  return;
+ }
+ // La recherche web conserve exactement son parcours existant.
  try{
   sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
   sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
-  setStatus(humanDirect?'Demande humaine prête. Ouverture du récapitulatif sans recherche automatique…':'Formulaire prêt. Ouverture de la recherche sécurisée Mécascope 2.0…',true);
-  location.assign(humanDirect?'/recherche-automatique.html?origine=accueil&humain=direct&formule='+humanFormula:'/recherche-automatique.html?origine=accueil');
+  setStatus('Formulaire prêt. Ouverture de la recherche sécurisée Mécascope 2.0…',true);
+  location.assign('/recherche-automatique.html?origine=accueil');
  }catch(e){
   setStatus('Impossible de transférer vos informations depuis cet onglet. Ouvrez la recherche Mécascope 2.0 depuis le lien principal.');
-  const link=document.createElement('a');
-  link.href=humanDirect?'/recherche-automatique.html?humain=direct&formule='+humanFormula:'/recherche-automatique.html';link.textContent=humanDirect?' Continuer ma demande humaine':' Ouvrir la recherche automatique';
-  link.style.color='#ffcb85';status?.append(link);
+  const link=document.createElement('a');link.href='/recherche-automatique.html';
+  link.textContent=' Ouvrir la recherche automatique';link.style.color='#ffcb85';status?.append(link);
  }
 });
 })();
