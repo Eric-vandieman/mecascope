@@ -85,6 +85,7 @@ form.addEventListener('submit',event=>{
  // sessionStorage is scoped to this tab and domain. No personal data in URL or localStorage.
  try{
   sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
+  sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
   setStatus('Formulaire prêt. Ouverture de la recherche sécurisée Mécascope 2.0…',true);
   location.assign('/recherche-automatique.html?origine=accueil');
  }catch(e){
