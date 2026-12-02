@@ -22,14 +22,14 @@ export function criteriaFrom(input){
   c[k]=field(input[k],max);
  if(!families.has(c.vehicleType)||c.brand.length<2||!c.model||c.part.length<3)return null;
  if(c.year&&(!/^\d{4}$/.test(c.year)||Number(c.year)<1886||Number(c.year)>new Date().getUTCFullYear()))return null;
- // La veille est volontairement limitée aux références exactes et à la France.
- if(input.zone!=='france'||input.acceptCompatible==='oui')return null;
+ // La veille utilise uniquement des références exactes, dans le périmètre explicitement choisi.
+ if(!['france','monde'].includes(input.zone)||input.acceptCompatible==='oui')return null;
  const code=refCode(c.ref||c.gearbox_ref);
  if(code.length<5||code.length>24||!/\d/.test(code)||!c.ref&&!/\bbo[iî]te\b/i.test(c.part))return null;
  if(input.vin&&code===refCode(String(input.vin)))return null;
  c.ref=c.ref||c.gearbox_ref;
  c.notes=field(input.description_precise||input.notes,1100);
- return {...c,searchZone:'france',acceptCompatible:'non'};
+ return {...c,searchZone:input.zone,acceptCompatible:'non'};
 }
 export function createLinkToken(secret,action,id){
  if(!['confirmer','arreter','reprendre'].includes(action)||!UUID.test(id))throw Error('Invalid purpose');
@@ -57,13 +57,15 @@ export function shipsFromFrance(raw){
  });
 }
 export function alertCandidate(report,fields){
- const c={...fields,zone:'france',formule_voulue:'990',acceptCompatible:'non'};
+ const zone=fields?.searchZone;
+ if(!['france','monde'].includes(zone))return undefined;
+ const france=zone==='france';
+ const c={...fields,zone,formule_voulue:france?'990':'1990',acceptCompatible:'non'};
  return (Array.isArray(report?.pistes)?report.pistes:[]).find(p=>{
   const u=String(p?.url||'');
-  return /^https?:\/\/[^/\s]+\//i.test(u)&&p.pays_annonce==='France'
+  return /^https?:\/\/[^/\s]+\//i.test(u)&&(!france||p.pays_annonce==='France'&&shipsFromFrance(p.extrait))
    &&Number(p.pertinence_etoiles)>=4&&p.annee_coherente===true&&!p.composant_seul&&!p.variantes_a_confirmer
    &&exactListedOem(c,p)&&['stock_declare_par_la_page','stock_declare_par_page_fournisseur'].includes(p.stock_declare)
-   &&!p.preuves?.erreurs?.length&&!p.preuves_page?.erreurs?.length
-   &&shipsFromFrance(p.extrait);
+   &&!p.preuves?.erreurs?.length&&!p.preuves_page?.erreurs?.length;
  });
 }

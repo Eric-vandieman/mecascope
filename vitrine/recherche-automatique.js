@@ -76,7 +76,7 @@ const checkoutContinue=document.getElementById('meca-auto-checkout-continue');
 const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContact?.elements.telephone;
  const humanCta=document.getElementById('meca-auto-human-cta');
  const humanOpen=document.getElementById('meca-auto-open-human');
- let selectedAutoPlan='';
+ let selectedAutoPlan='',resumeAlertZone='';
  function showDashboard(){
   document.body.classList.add('meca-result-flow');
   if(!dashboard)return;
@@ -317,6 +317,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    if(stored&&Number.isFinite(stored.createdAt)&&Date.now()-stored.createdAt<2*60*60*1000
     &&stored.fields&&typeof stored.fields==='object'){
     const h=stored.fields;
+    if(directParams.get('origine')==='alerte'&&stored.fromAlert===true&&['france','monde'].includes(h.searchZone))resumeAlertZone=h.searchZone;
     const values={
      vehicleType:h.vehicleType||'automobile',brand:h.brand||'',model:h.model||'',
      year:h.year||'',engine:h.engine||'',part:h.part||'',ref:h.ref||'',gearbox_ref:h.gearbox_ref||'',
@@ -369,8 +370,12 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   }catch{}
   showDashboard();
  }
- if(new URLSearchParams(location.search).get('origine')==='accueil'){
-  // Le formulaire a déjà été validé sur l’accueil : afficher directement le récapitulatif.
+ if(directParams.get('origine')==='accueil'||resumeAlertZone){
+  if(resumeAlertZone){
+   selectedAutoPlan=resumeAlertZone==='monde'?'1990':'990';
+   for(const plan of planButtons)plan.setAttribute('aria-pressed',String(plan.dataset.mecaPlan===selectedAutoPlan));
+   if(planStatus)planStatus.textContent='Votre alerte '+(resumeAlertZone==='monde'?'Monde':'France')+' a été reprise. Cliquez sur la formule indiquée pour relancer l’aperçu gratuit. Aucun paiement automatique.';
+  }
   showDashboard();
  }
  const status=document.getElementById('meca-auto-status'),button=document.getElementById('meca-auto-submit');
@@ -817,7 +822,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const foundCount=Math.max(0,Number(data.liens_disponibles||0));
   const servicePrice=Number(data.prix_prestation_eur||0);
   const frenchPlan=servicePrice===4.9 || (!servicePrice&&selectedAutoPlan==='990');
-  showAlertOption(newResearchId,completed&&frenchPlan&&foundCount===0).catch(()=>{});
+  showAlertOption(newResearchId,completed&&foundCount===0,frenchPlan?'france':'monde').catch(()=>{});
   const label=frenchPlan?'Recherche ciblée':'Recherche approfondie';
   const displayPrice=frenchPlan?'4,90 €':'9,90 €';
   const billable=foundCount>0&&data.statut==='terminee'&&data.paiement_disponible===true;
@@ -873,29 +878,34 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
  const alertStatus=document.getElementById('meca-auto-alert-status');
  const alertPath='/api/particulier-auth?action=piece-alert';
  let alertAvailability=null,alertContext=null;
- async function showAlertOption(id,eligible){
+ async function showAlertOption(id,eligible,scope){
   if(!alertPanel||!alertForm)return;
   alertPanel.hidden=true;alertContext=null;alertStatus.textContent='';alertForm.reset();
   if(!id||!eligible)return;
   try{
-   if(!alertAvailability)alertAvailability=fetch(alertPath+'&lien=statut',{cache:'no-store'}).then(async response=>response.ok&&(await response.json()).enabled===true).catch(()=>false);
-   if(!await alertAvailability||lastSearchId!==id)return;
+   if(!alertAvailability)alertAvailability=fetch(alertPath+'&lien=statut',{cache:'no-store'}).then(async response=>response.ok?await response.json():null).catch(()=>null);
+   const options=await alertAvailability;
+   if(options?.enabled!==true||!options.scopes?.includes(scope)||lastSearchId!==id)return;
    const data=await request({action:'edit-criteria',id});
    const c=data.criteres;
    const code=String(c?.ref||c?.gearbox_ref||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-   if(lastSearchId!==id||!c||c.searchZone!=='france'||c.acceptCompatible==='oui'||!/^.{5,24}$/.test(code)||!/[0-9]/.test(code)||(!c.ref&&!/\bbo[iî]te\b/i.test(c.part)))return;
-   alertContext={id,c};alertPanel.hidden=false;
+   if(lastSearchId!==id||!c||c.searchZone!==scope||c.acceptCompatible==='oui'||!/^.{5,24}$/.test(code)||!/[0-9]/.test(code)||(!c.ref&&!/\bbo[iî]te\b/i.test(c.part)))return;
+   alertContext={id,c,scope};
+   const title=document.getElementById('meca-auto-alert-title'), zone=document.getElementById('meca-auto-alert-zone');
+   if(title)title.textContent='Prévenez-moi si une piste apparaît '+(scope==='monde'?'dans le monde':'en France');
+   if(zone)zone.textContent=scope==='monde'?'Une adresse, un prix ou un stock annoncé ne garantit pas la livraison en France. Le transport et la douane restent à vérifier.':'La piste doit aussi indiquer un départ de France.';
+   alertPanel.hidden=false;
   }catch{/* La veille ne modifie pas les résultats ni le paiement. */}
  }
  alertForm?.addEventListener('submit',async event=>{
   event.preventDefault();
   if(!alertContext||alertContext.id!==lastSearchId||!alertForm.reportValidity())return;
-  const {id,c}=alertContext,submit=alertForm.querySelector('button');
+  const {id,c,scope}=alertContext,submit=alertForm.querySelector('button');
   submit.disabled=true;
   const technical=Object.fromEntries(['vehicleType','brand','model','year','engine','ref','gearbox_ref','fuel','gearbox','trim','colourCode','part','notes','acceptCompatible'].map(k=>[k,c[k]]));
   try{
    const r=await fetch(alertPath,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({
-    action:'inscription',email:alertForm.elements.email.value,consent:alertForm.elements.consent.checked,criteres:{...technical,zone:'france'}
+    action:'inscription',email:alertForm.elements.email.value,consent:alertForm.elements.consent.checked,criteres:{...technical,zone:scope}
    })});
    const out=await r.json().catch(()=>({}));
    if(lastSearchId===id){alertStatus.textContent=out.message||'La veille est momentanément indisponible.';if(r.ok)alertForm.reset();}
@@ -935,9 +945,9 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   let initialFields={};
   try{
    const isFromHome=new URLSearchParams(location.search).get('origine')==='accueil';
-   if(isFromHome){
+   if(isFromHome||resumeAlertZone){
     const prefill=JSON.parse(sessionStorage.getItem('meca2_home_prefill_v1')||'null');
-    const backup=JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||'null');
+    const backup=isFromHome?JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||'null'):null;
     const original=prefill?.fields?prefill:backup;
     if(original?.fields&&Date.now()-Number(original.createdAt)<30*60*1000)initialFields=original.fields;
    }

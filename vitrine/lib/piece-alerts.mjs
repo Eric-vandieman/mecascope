@@ -53,7 +53,7 @@ function services(env,fetcher){
 export function makePieceAlerts({env=process.env,fetcher=fetch,compute=computeAutoReport}={}){
  async function register(req,res,svc,input){
   const email=emailAddress(input.email),c=criteriaFrom(input.criteres);
-  if(!email||!c||input.consent!==true)return text(res,400,'Indiquez un e-mail valide, une référence exacte et confirmez la veille France.');
+  if(!email||!c||input.consent!==true)return text(res,400,'Indiquez un e-mail valide, une référence exacte et confirmez votre alerte.');
   // Pseudonymisation du réseau. Les adresses ne figurent pas dans les logs.
   const source=String(req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim();
   const key=env.MECASCOPE_ALERT_SECRET;
@@ -63,7 +63,7 @@ export function makePieceAlerts({env=process.env,fetcher=fetch,compute=computeAu
   if(previous?.capacity)return text(res,429,'Le nombre maximal d’alertes est atteint. Réessayez plus tard.');
   if(previous?.id){
    const sent=await svc.send(email,'Confirmez votre alerte pièce Mécascope',
-    'Vous avez demandé une alerte gratuite pour une recherche de pièce en France. Confirmez sous 24 h :\n'+link(env,'confirmer',previous.id)+
+    ('Vous avez demandé une alerte gratuite pour une recherche de pièce '+(c.searchZone==='monde'?'dans le monde entier':'en France')+'. Confirmez sous 24 h :\n')+link(env,'confirmer',previous.id)+
     '\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message. Aucun paiement ne sera lancé.',
     'meca-piece-alert-confirm/'+previous.id+'/'+previous.sent);
    if(sent!=='accepted')return text(res,503,'Envoi momentanément indisponible. Réessayez dans quelques heures.');
@@ -77,8 +77,9 @@ export function makePieceAlerts({env=process.env,fetcher=fetch,compute=computeAu
   const candidates=await Promise.all((Array.isArray(rows)?rows:[]).slice(0,6).map(async row=>{
    try{
     // No DB research job, payment object, client file, marketing, or statistics.
-    const c=row.criteres;
-    const r=await compute({...c,zone:'france',formule_voulue:'990',acceptCompatible:'non'});
+    const c=row.criteres,zone=c?.searchZone;
+    if(!['france','monde'].includes(zone))return {row,failed:true};
+    const r=await compute({...c,zone,formule_voulue:zone==='monde'?'1990':'990',acceptCompatible:'non'});
     return {row,found:!!alertCandidate(r,c)};
    }catch{return {row,failed:true};}
   }));
@@ -90,7 +91,11 @@ export function makePieceAlerts({env=process.env,fetcher=fetch,compute=computeAu
     const claimed=await svc.patch(row.id,'active',{statut:'envoi',envoi_le:new Date().toISOString()});
     if(!claimed?.length||!(await svc.lookup(row.id,'envoi')))continue;
     const outcome=await svc.send(row.email,'Une piste pour votre recherche Mécascope',
-     'Une annonce en France indique la référence exacte demandée et une expédition depuis la France. Le stock, le prix et la compatibilité restent à vérifier auprès du vendeur.\n\nReprenez vos critères sans compte :\n'+link(env,'reprendre',row.id)+
+     (row.criteres.searchZone==='monde'
+      ?'Une annonce a été repérée dans votre recherche Monde et indique la référence exacte demandée. Vérifiez le stock, le prix, la compatibilité, le transport et la douane auprès du vendeur.'
+      :'Une annonce en France indique la référence exacte demandée et une expédition depuis la France. Le stock, le prix et la compatibilité restent à vérifier auprès du vendeur.')+
+     '\n\nReprenez vos critères sans compte :\n'+link(env,'reprendre',row.id)+
+     '\n\nL’alerte et l’aperçu sont gratuits. Le forfait '+(row.criteres.searchZone==='monde'?'Monde à 9,90 €':'France à 4,90 €')+' ne s’applique que si vous choisissez de débloquer les résultats disponibles.'+
      '\n\nAucun paiement automatique. La veille s’arrête après cette alerte.\nArrêter et supprimer cette alerte :\n'+link(env,'arreter',row.id),
      'meca-piece-alert-match/'+row.id);
     if(outcome==='accepted'){sent++;await svc.patch(row.id,'envoi',{statut:'notifiee'});}
@@ -109,7 +114,7 @@ export function makePieceAlerts({env=process.env,fetcher=fetch,compute=computeAu
   if(env.MECASCOPE_PIECE_ALERTS_ENABLED!=='true'||String(env.MECASCOPE_ALERT_SECRET||'').length<32||
      !env.SUPABASE_SERVICE_ROLE_KEY||!env.SUPABASE_URL||!env.RESEND_API_KEY||!env.MECASCOPE_MAIL_FROM||!env.CRON_SECRET||!env.TAVILY_API_KEY)
    return text(res,503,'Les alertes de pièces ne sont pas encore disponibles.');
-  if(!scheduled&&req.method==='GET'&&req.query?.lien==='statut')return res.status(200).json({enabled:true});
+  if(!scheduled&&req.method==='GET'&&req.query?.lien==='statut')return res.status(200).json({enabled:true,scopes:['france','monde']});
   const svc=services(env,fetcher);
   try{
    if(scheduled)return await cron(req,res,svc);
@@ -132,12 +137,12 @@ export function makePieceAlerts({env=process.env,fetcher=fetch,compute=computeAu
     const result=await svc.db('rpc/meca_piece_alert_confirm',{method:'POST',body:{p_id:id}});
     if(result==='capacity')return responsePage(res,429,'La veille est complète pour le moment','<p>Réessayez avant l’expiration de votre lien.</p>');
     if(result!=='ok')return responsePage(res,410,'Ce lien n’est plus actif');
-    return responsePage(res,200,'Alerte confirmée','<p>Veille quotidienne pendant 30 jours, sur une référence exacte en France. Aucun paiement automatique.</p>'+form('arreter',createLinkToken(env.MECASCOPE_ALERT_SECRET,'arreter',id),'Arrêter cette alerte'));
+    return responsePage(res,200,'Alerte confirmée','<p>Veille quotidienne pendant 30 jours, sur une référence exacte, dans la zone choisie. Aucun paiement automatique.</p>'+form('arreter',createLinkToken(env.MECASCOPE_ALERT_SECRET,'arreter',id),'Arrêter cette alerte'));
    }
    const row=await svc.lookup(id);
    if(!row||!['envoi','notifiee'].includes(row.statut))return responsePage(res,410,'Ce lien n’est plus actif');
    const json=JSON.stringify(row.criteres).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
-   const restore='try{sessionStorage.setItem("meca2_home_prefill_v1",JSON.stringify({createdAt:Date.now(),fields:'+json+'}));}catch{} location.replace("/recherche-automatique.html?origine=alerte");';
+   const restore='try{sessionStorage.setItem("meca2_home_prefill_v1",JSON.stringify({createdAt:Date.now(),fromAlert:true,fields:'+json+'}));}catch{} location.replace("/recherche-automatique.html?origine=alerte");';
    return responsePage(res,200,'Reprise de la recherche','<a href="/recherche-automatique.html">Ouvrir Mécascope</a>',restore);
   }catch{return text(res,503,'Service d’alertes indisponible. Réessayez plus tard.');}
  };

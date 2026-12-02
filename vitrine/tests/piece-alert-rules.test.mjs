@@ -11,7 +11,9 @@ const fixture={vehicleType:'automobile',brand:'Seat',model:'Leon',part:'Aile ava
 const c=criteriaFrom(fixture);
 assert.ok(c);
 assert.ok(!/x@y.org|AA-001-AA/.test(c.notes));
-assert.equal(criteriaFrom({...fixture,zone:'monde'}),null);
+const world=criteriaFrom({...fixture,zone:'monde'});
+assert.equal(world.searchZone,'monde');
+assert.equal(criteriaFrom({...fixture,zone:'europe'}),null);
 assert.equal(criteriaFrom({...fixture,acceptCompatible:'oui'}),null);
 assert.equal(criteriaFrom({...fixture,ref:''}),null);
 for(const str of ['Produit en stock, expédié depuis la France.','Envoi depuis France.','Shipped from France.'])assert.equal(shipsFromFrance(str),true,str);
@@ -19,4 +21,10 @@ for(const str of ['Vendeur basé en France, livraison en France','Expédié depu
 const offer={pays_annonce:'France',url:'https://example.fr/piece/223',pertinence_etoiles:4,annee_coherente:true,stock_declare:'stock_declare_par_la_page',titre:'Aile Seat Leon 1P0821022A',extrait:'Produit en stock, expédié depuis la France.'};
 assert.equal(alertCandidate({pistes:[offer]},c),offer);
 for(const patch of [{titre:'Aile Seat Leon 1P0821022AB'},{stock_declare:'inconnue'},{stock_declare:'annonce_indisponible'},{extrait:'Livraison en France'},{pays_annonce:'Belgique'},{variantes_a_confirmer:true},{composant_seul:true}])assert.equal(alertCandidate({pistes:[{...offer,...patch}]},c),undefined);
-console.log('18+ vérifications métier pour les alertes réussies');
+const worldOffer={...offer,url:'https://example.ca/piece/223',pays_annonce:'Canada',extrait:'In stock; shipped from Canada.'};
+assert.equal(alertCandidate({pistes:[worldOffer]},world),worldOffer);
+assert.equal(alertCandidate({pistes:[worldOffer]},c),undefined);
+assert.equal(alertCandidate({pistes:[{...worldOffer,stock_declare:'inconnue'}]},world),undefined);
+assert.equal(alertCandidate({pistes:[{...worldOffer,titre:'Aile Seat Leon 1P0821022AB'}]},world),undefined);
+assert.equal(alertCandidate({pistes:[offer]},world),offer);
+console.log('Règles métier France et Monde vérifiées.');

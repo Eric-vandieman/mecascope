@@ -5,8 +5,10 @@ const id='bb999444-1234-5678-ab90-1234567890ab';
 const base='https://mock-db.supabase.local/rest/v1/';
 const env={MECASCOPE_PIECE_ALERTS_ENABLED:'true',MECASCOPE_ALERT_SECRET:'test-key-at-least-thirty-two-characters',
  SUPABASE_SERVICE_ROLE_KEY:'fake-role',SUPABASE_URL:'https://mock-db.supabase.local',RESEND_API_KEY:'fake-mail',MECASCOPE_MAIL_FROM:'Mecascop <fake@example.org>',CRON_SECRET:'mock-cron',TAVILY_API_KEY:'fake-tavily'};
-const part={vehicleType:'automobile',brand:'Seat',model:'Leon',part:'Aile avant droite',ref:'1P0821022A',zone:'france'};
-const offer={pays_annonce:'France',url:'https://example.fr/piece/223',pertinence_etoiles:4,annee_coherente:true,stock_declare:'stock_declare_par_la_page',titre:'Aile Seat Leon 1P0821022A',extrait:'Produit en stock, expédié depuis la France.'};
+for(const scope of ['france','monde']){
+const world=scope==='monde';
+const part={vehicleType:'automobile',brand:'Seat',model:'Leon',part:'Aile avant droite',ref:'1P0821022A',zone:scope};
+const offer={pays_annonce:world?'Canada':'France',url:'https://example.fr/piece/223',pertinence_etoiles:4,annee_coherente:true,stock_declare:'stock_declare_par_la_page',titre:'Aile Seat Leon 1P0821022A',extrait:world?'In stock; shipped from Canada.':'Produit en stock, expédié depuis la France.'};
 let row=null,sent=[],updates=[],calls=0,searches=0;
 const json=x=>new Response(JSON.stringify(x),{status:200,headers:{'Content-Type':'application/json'}});
 const mockFetch=async(url,opt)=>{
@@ -30,7 +32,7 @@ const mockFetch=async(url,opt)=>{
  throw Error(url);
 };
 const handler=makePieceAlerts({env,fetcher:mockFetch,compute:async criteria=>{
- searches++;assert.equal(criteria.formule_voulue,'990');assert.ok(!criteria.email);return {pistes:[offer]};
+ searches++;assert.equal(criteria.zone,scope);assert.equal(criteria.formule_voulue,world?'1990':'990');assert.ok(!criteria.email);return {pistes:[offer]};
 }});
 const disabled=makePieceAlerts({env:{},fetcher:()=>{throw Error('feature not gated');}});
 const origin={origin:'https://xn--mcascope-b1a.fr',host:'xn--mcascope-b1a.fr'};
@@ -60,12 +62,17 @@ assert.deepEqual((await api(handler,{...cron,headers:{authorization:'Bearer mock
 assert.equal(row.statut,'notifiee');
 assert.equal((await api(handler,{...cron,headers:{authorization:'Bearer mock-cron'}})).value.sent,0);
 const found=sent[1].data.text;
+assert.ok(found.includes(world?'Monde à 9,90 €':'France à 4,90 €'));
+assert.match(found,/Aucun paiement automatique/);
 assert.ok(!found.includes(offer.url));
 const resume=found.match(/lien=reprendre&t=([a-f0-9.-]{101})/)[1];
 const stop=found.match(/lien=arreter&t=([a-f0-9.-]{101})/)[1];
 assert.equal((await api(handler,{query:{...endpoint,lien:'arreter',t:resume}})).status,400);
 const resumePage=await api(handler,{method:'POST',query:endpoint,body:{action:'reprendre',t:resume}});
 assert.match(resumePage.value,/meca2_home_prefill_v1/);
+assert.ok(resumePage.value.includes(JSON.stringify('searchZone')+':'+JSON.stringify(scope)));
+assert.match(resumePage.value,/fromAlert:true/);
+assert.ok(!resumePage.value.includes('client@example.org'));
 assert.match(resumePage.value,/recherche-automatique.html\?origine=alerte/);
 assert.equal(resumePage.headers['Referrer-Policy'],'no-referrer');
 assert.equal((await api(handler,{query:{...endpoint,lien:'arreter',t:stop}})).status,200);
@@ -73,4 +80,5 @@ assert.ok(row);
 assert.equal((await api(handler,{method:'POST',query:endpoint,body:{action:'arreter',t:stop}})).status,200);
 assert.equal(row,null);
 assert.equal((await api(handler,{method:'POST',query:endpoint,body:{action:'reprendre',t:resume}})).status,410);
-console.log('Opt-in, confirmation, cron sûr, notification et reprise/désabonnement OK, services simulés.');
+console.log('Opt-in, veille, e-mail, prix et reprise testés pour '+scope+' (services simulés).');
+}
