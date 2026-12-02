@@ -703,12 +703,23 @@ export default async function handler(req,res){
  }
  if(operation!=='search')return reply(res,400,'Action inconnue');
  const input=req.body||{};
+ // Archiver les saisies techniques initiales ; contacts séparés dans la fiche visiteur.
+ const rawForm=input.saisie_formulaire&&typeof input.saisie_formulaire==='object'&&!Array.isArray(input.saisie_formulaire)
+  ?input.saisie_formulaire:{};
+ const originalForm={};
+ const formLengths={vehicleType:20,brand:75,model:90,year:4,engine:120,trim:150,vin:17,
+  registration:35,fuel:40,gearbox:100,gearbox_ref:100,ref:75,part:140,
+  colourType:40,colourCode:40,notes:1800,acceptCompatible:10};
+ for(const [key,max] of Object.entries(formLengths))originalForm[key]=text(rawForm[key]??input[key],max);
+ originalForm.photoCount=Math.max(0,Math.min(5,Number(rawForm.photoCount)||0));
  const criteria={
   vehicleType:text(input.vehicleType||'automobile',20),
   brand:text(input.brand,75),model:text(input.model,90),year:text(input.year,4),
   part:text(input.part,140),engine:text(input.engine,120),gearbox:text(input.gearbox,100),fuel:text(input.fuel,40),
   ref:text(input.ref,75),gearbox_ref:text(input.gearbox_ref,100),vin:text(input.vin,17).toUpperCase(),description_precise:text(input.description_precise,1800),zone:text(input.zone||'france',10),acceptCompatible:input.acceptCompatible==='oui'?'oui':'non'
  };
+ criteria.saisie_formulaire=originalForm;
+ criteria.saisie_formulaire_source='formulaire_client_avant_recherche';
  const error=validateCriteria(criteria);
  if(error)return reply(res,400,error);
  // La formule est choisie avant le lancement ; les vérifications serveur restent obligatoires.
