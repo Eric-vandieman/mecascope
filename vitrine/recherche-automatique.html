@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recherche automatique de pièces — Mécascope 2.0</title>
+<meta name="description" content="Recherchez automatiquement des pistes de pièces auto et consultez une première analyse de compatibilité.">
+<link rel="icon" href="/logo-ms-officiel.webp" type="image/webp"><link rel="stylesheet" href="/site.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1017;color:#f8fafc;font:16px/1.6 system-ui,Arial,sans-serif}
+.meca-auto-shell{max-width:970px;margin:0 auto;padding:24px 18px 70px}
+.meca-auto-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:26px}
+.meca-auto-top img{max-width:220px;width:50vw;height:auto}.meca-auto-top a{color:#ffcb91}
+.meca-auto-hero{background:linear-gradient(135deg,#25354a,#0c131d);border:1px solid #6b819a;border-radius:20px;padding:27px;margin-bottom:22px}
+.meca-auto-hero h1{font-size:clamp(25px,4.7vw,39px);line-height:1.16;margin:0 0 12px;color:#fff}
+.meca-auto-badge{display:inline-block;font-size:12px;padding:3px 11px;background:#573c20;border-radius:20px;color:#ffe1b9;margin-bottom:13px;font-weight:700}
+.meca-auto-form,.meca-auto-results{background:#192430;border:1px solid #677b8e;border-radius:16px;padding:22px}
+.meca-auto-form h2,.meca-auto-results h2{margin:0 0 14px;font-size:20px}
+.meca-auto-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.meca-auto-fields label{display:grid;gap:5px;font-weight:650;font-size:14px}
+.meca-auto-fields input,.meca-auto-fields select{width:100%;border-radius:8px;padding:12px 11px;color:#fff;background:#101823;border:1px solid #8193a6;font:inherit}
+.meca-auto-fields label.span-2{grid-column:span 2}
+.meca-auto-help{font-size:13px;color:#c7d7e8;margin:15px 0}
+.meca-auto-button{cursor:pointer;background:#ffb664;border:0;border-radius:9px;color:#24150a;font:700 16px system-ui,Arial;padding:13px 22px;max-width:100%;width:100%}
+.meca-auto-button:disabled{opacity:.55;cursor:wait}
+.meca-auto-status{margin:15px 0;white-space:pre-wrap}
+.meca-auto-results{margin-top:22px}
+.meca-auto-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0}
+.meca-auto-stat{border-radius:11px;background:#263b50;padding:12px;font-weight:750}
+.meca-auto-stat strong{font-size:28px;display:block;color:#ffca8e}
+.meca-auto-warning{padding:13px;border-radius:10px;background:#513a26;color:#ffe4b9;margin:12px 0}
+.meca-auto-safe{background:#1b3c34;color:#d4ffec}
+.meca-auto-cta{margin-top:15px;border-top:1px solid #617486;padding-top:16px}
+.meca-auto-cta a{color:#ffcb91;font-weight:700}
+.meca-auto-small{font-size:13px;color:#c8d3df}
+.meca-auto-results[hidden],.meca-auto-form[hidden]{display:none}
+@media(max-width:600px){.meca-auto-fields{grid-template-columns:1fr}.meca-auto-fields label.span-2{grid-column:span 1}}
+</style>
+</head>
+<body>
+<main class="meca-auto-shell">
+<header class="meca-auto-top">
+<a href="/" aria-label="Retour à l’accueil Mécascope"><img src="/logo-horizontal-metallic.webp" alt="Mécascope"></a>
+<nav><a href="/">Accueil</a> · <a href="/mon-espace.html">Mon compte</a> · <a href="/tarifs.html">Tarifs</a></nav>
+</header>
+<section class="meca-auto-hero">
+<span class="meca-auto-badge">Mécascope 2.0 — recherche automatique en accès initial</span>
+<h1>Recherchez votre pièce en quelques clics</h1>
+<p>Renseignez votre véhicule et la pièce recherchée. Le moteur analyse les pistes disponibles et vous indique si une identification complémentaire est nécessaire.</p>
+<p class="meca-auto-small">Recherche documentaire initiale sans paiement. Aucune compatibilité ni disponibilité ne peut être garantie à partir d’une simple annonce. Les liens fournisseurs et le paiement automatique ne sont pas encore activés dans cette première étape.</p>
+</section>
+<section class="meca-auto-form">
+<h2>Votre véhicule et votre pièce</h2>
+<p class="meca-auto-small">Connectez-vous à votre compte particulier pour lancer une recherche. Limite de 3 recherches par 24 h par compte.</p>
+<form id="meca-auto-search">
+<div class="meca-auto-fields">
+<label>Marque du véhicule *<input name="brand" maxlength="75" placeholder="Ex. Alfa Romeo" required autocomplete="off"></label>
+<label>Modèle *<input name="model" maxlength="90" placeholder="Ex. Giulietta" required autocomplete="off"></label>
+<label>Année *<input name="year" type="number" min="1900" max="2030" placeholder="2011" required></label>
+<label>Motorisation / code moteur<input name="engine" maxlength="90" placeholder="Ex. 1.6 JTDM 105"></label>
+<label class="span-2">Pièce recherchée *<input name="part" maxlength="140" placeholder="Ex. moteur complet, boîte de vitesses, radiateur…" required></label>
+<label>Référence OEM si connue<input name="ref" maxlength="75" placeholder="Facultatif"></label>
+<label>Carburant<select name="fuel"><option value="">Non précisé</option><option>Essence</option><option>Diesel</option><option>Électrique</option><option>Hybride</option><option>GPL</option></select></label>
+<label>Zone géographique<select name="zone"><option value="france">France (priorité)</option><option value="europe">Europe</option><option value="monde">Monde entier</option></select></label>
+</div>
+<p class="meca-auto-help">Si la motorisation ou l’OEM manque, nous signalerons les variantes à confirmer au lieu de déclarer une pièce compatible à tort. La plaque d’immatriculation et le VIN ne sont pas transmis aux moteurs de recherche.</p>
+<button class="meca-auto-button" id="meca-auto-submit" type="submit">Rechercher les pièces</button>
+<p id="meca-auto-status" class="meca-auto-status" role="status" aria-live="polite"></p>
+</form>
+</section>
+<section id="meca-auto-results" class="meca-auto-results" hidden aria-live="polite">
+<h2>Votre premier résultat de recherche</h2>
+<div id="meca-auto-summary"></div>
+<div class="meca-auto-stats">
+<div class="meca-auto-stat">Pistes documentaires<strong id="meca-auto-count">0</strong></div>
+<div class="meca-auto-stat">Offres ciblées à vérifier<strong id="meca-auto-targeted">0</strong></div>
+</div>
+<p class="meca-auto-warning" id="meca-auto-warning"></p>
+<div id="meca-auto-sources" class="meca-auto-small"></div>
+<div class="meca-auto-cta">
+<p><strong>Pièce introuvable ou compatibilité incertaine ?</strong> Déposez une demande pour une recherche approfondie.</p>
+<a href="/#demande">Demander une recherche à Mécascope</a>
+</div>
+</section>
+<footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
+</main>
+<script src="/recherche-automatique.js?v=20261202a" defer></script>
+</body></html>
