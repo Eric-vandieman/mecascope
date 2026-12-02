@@ -134,5 +134,19 @@
   window.addEventListener('meca-auth-updated',refresh);
   refresh();
 })();
-// Mesure agrégée des visites, identifiant conservé pour l'onglet uniquement.
-(function(){try{let visitor=sessionStorage.getItem('meca-session-visit');if(!visitor){visitor=crypto.randomUUID();sessionStorage.setItem('meca-session-visit',visitor)}const path=location.pathname;fetch('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit',visitor,path}),keepalive:true}).catch(()=>{})}catch{}})();
+// Les appareils du propriétaire peuvent être exclus sans modifier le compteur existant.
+// Ouvrir une seule fois /?meca_exclure_mes_visites=1 sur chaque navigateur personnel.
+(function(){
+  try{
+    const params=new URLSearchParams(location.search);
+    if(params.get('meca_exclure_mes_visites')==='1'){
+      localStorage.setItem('meca-proprietaire-sans-stats','1');
+      params.delete('meca_exclure_mes_visites');
+      history.replaceState(history.state,'',location.pathname+(params.size?'?'+params.toString():'')+location.hash);
+    }
+    if(localStorage.getItem('meca-proprietaire-sans-stats')==='1')return;
+    let visitor=sessionStorage.getItem('meca-session-visit');
+    if(!visitor){visitor=crypto.randomUUID();sessionStorage.setItem('meca-session-visit',visitor)}
+    fetch('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit',visitor,path:location.pathname}),keepalive:true}).catch(()=>{});
+  }catch{}
+})();
