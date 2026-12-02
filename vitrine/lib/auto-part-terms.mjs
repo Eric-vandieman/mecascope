@@ -60,7 +60,7 @@ export function listingPartDesignation(title,criteria){
  return (best||'Désignation exacte non indiquée').slice(0,150);
 }
 export function listingCountry(url,title='',excerpt=''){
- let host='';try{host=new URL(url).hostname.toLowerCase()}catch{}
+ const host=String(url||'').match(/^https?:\/\/([^/:?#]+)/i)?.[1]?.toLowerCase()||'';
  const endings=[
   ['.co.uk','Royaume-Uni'],['.fr','France'],['.de','Allemagne'],['.it','Italie'],['.es','Espagne'],
   ['.be','Belgique'],['.nl','Pays-Bas'],['.ch','Suisse'],['.at','Autriche'],['.pt','Portugal'],
