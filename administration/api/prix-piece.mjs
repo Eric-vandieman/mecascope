@@ -126,6 +126,43 @@ export default async function handler(req,res){
   const context=await rpc('meca_admin_contexte_piece',{p_type:'particulier',p_dossier:id});
   const saved=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null});
   if(req.body?.archive_only){const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id});const baseEstimate=saved?{...saved,offres_archive}:{statut:'indisponible',sources:[],offres_archive};const d=context?.details||{};const pieceInfo={marque:d.brand,modele:d.model,annee:d.year,piece:d.part,reference_constructeur:d.ref,motorisation:d.engine,energie:d.fuel,vin:d.vin||d.VIN||d.vehicleVin||d.numero_chassis};return res.status(200).json({estimation:{...baseEstimate,identification_automatique:identifyPieceReferences(pieceInfo,baseEstimate)},enregistre:!!saved});}
+  // Même pipeline, même classement OEM et mêmes connecteurs que Mécascope 2.0 public.
+  // Les anciennes estimations V8 restent consultables en archive, mais ne sont plus relancées.
+  if(saved&&!req.body?.refresh&&saved.moteur_version==='mecascope-auto2-commun'){
+   const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]);
+   return res.status(200).json({estimation:{...saved,offres_archive},enregistre:true});
+  }
+  try{
+   const origin=String(process.env.MECASCOPE_PUBLIC_ORIGIN||'https://mecascope.fr').replace(/\\/$/,'');
+   const engine=await fetch(origin+'/api/particulier-auth?action=recherche-auto',{
+    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+decodeURIComponent(token)},
+    body:JSON.stringify({action:'admin-engine-search',id}),signal:AbortSignal.timeout(55000),cache:'no-store'
+   });
+   const data=await parse(engine);
+   if(!engine.ok||!Array.isArray(data?.resultats?.pistes))throw Error(data?.message||'Réponse du moteur commun indisponible');
+   const report=data.resultats;
+   const sources=report.pistes.map(x=>({
+    titre:x.titre,url:x.url,prix_eur:x.prix_eur,reference_vue:x.preuves?.references_oem?.[0]||null,
+    pays:x.pays_annonce,etat:'À vérifier',type_piece:x.intitule_piece,fournisseur:x.source,
+    stock_annonce:x.stock_declare||'non confirme',comparabilite:x.correspondance||'a_verifier',
+    pertinence_etoiles:x.pertinence_etoiles,pertinence_label:x.pertinence_label,
+    points_a_verifier:x.points_a_verifier||[],preuves:x.preuves,preuves_page:x.preuves_page,
+    variantes_a_confirmer:x.variantes_a_confirmer,historique:false
+   }));
+   const estimation={
+    moteur_version:'mecascope-auto2-commun',moteur_revision:report.moteur_revision,
+    date_recherche:new Date().toISOString().slice(0,10),statut:'estimation',
+    sources,nombre_annonces:sources.length,objectif_annonces:5,
+    recherche_incomplete:report.nombre_cibles<5,
+    moteur_rapport:report,prix_min_eur:report.prix_min_eur,prix_max_eur:report.prix_max_eur,
+    recherche_commune:true,stock_certifie:false,
+    api_fournisseurs:{tavily:'moteur public 2.0'}
+   };
+   const persisted=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimation});
+   const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]);
+   return res.status(200).json({estimation:{...(persisted||estimation),offres_archive},enregistre:true});
+  }catch(e){return respond(res,503,'Recherche Mécascope 2.0 indisponible : '+String(e.message||'erreur').slice(0,170))}
+  // Ancien moteur V8 conservé dans le code uniquement pour lecture et historique.
   if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===4&&saved.api_fournisseurs?.serpapi==='ok'&&saved.date_recherche===new Date().toISOString().slice(0,10)){
     const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]);
     const d=context?.details||{};return res.status(200).json({estimation:{...saved,offres_archive,identification_automatique:identifyPieceReferences({marque:d.brand,modele:d.model,annee:d.year,piece:d.part,reference_constructeur:d.ref,motorisation:d.engine,energie:d.fuel,vin:d.vin||d.VIN||d.vehicleVin}, {...saved,offres_archive})},enregistre:true});
