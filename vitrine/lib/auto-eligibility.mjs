@@ -57,8 +57,8 @@ export function evaluateAutoOffer(criteria,offer){
 }
 export function autoPricingFromConfirmedPiecePrice(price){
  if(!Number.isFinite(price)||price<=0)return null;
- const centimes=price<=200?990:1990;
- return {code:price<=200?'auto_990':'auto_1990',prix_centimes:centimes,prix_eur:centimes/100,seuil_piece_eur:200};
+ const centimes=price<=200?490:990;
+ return {code:price<=200?'auto_490':'auto_990',prix_centimes:centimes,prix_eur:centimes/100,seuil_piece_eur:200};
 }
 export const HUMAN_PRICE_PLANS=Object.freeze({
  recherche_humaine:{prix_centimes:3990,label:'Recherche difficile'},
