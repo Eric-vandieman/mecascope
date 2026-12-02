@@ -461,7 +461,7 @@ export default async function handler(req,res){
    if(!lookup?.ok)return reply(res,503,'Informations de contact non retrouvées pour ce paiement.');
    const rows=await parse(lookup);
    visitorEmail=Array.isArray(rows)?String(rows[0]?.email||''):'';
-   if(!visitorEmail)return reply(res,403,'Renseignez vos coordonnées avant de payer.');
+   // Le contact peut avoir saisi une adresse non valide : Stripe la demandera au paiement.
   }
   const body=new URLSearchParams({
     mode:'payment','allowed_payment_method_types[0]':'card',
@@ -478,7 +478,7 @@ export default async function handler(req,res){
     'payment_intent_data[metadata][recherche_id]':id,
     'payment_intent_data[metadata][commande_id]':prepared.commande_id,
     'payment_intent_data[metadata][montant_centimes]':String(prepared.montant_centimes),
-    customer_email:visitorEmail||String(user.email||''),
+    ...( /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(visitorEmail)?{customer_email:visitorEmail}:{} ),
     success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
     cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
   });
