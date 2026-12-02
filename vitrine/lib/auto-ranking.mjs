@@ -18,6 +18,7 @@ export function scoreAutoResult(criteria,offer){
  const listed=[...(offer.preuves?.references_oem||[]),...(offer.preuves_page?.references_oem||[])].map(x=>ref(x.reference));
  const oemExact=!!requested&&(listed.includes(requested)||ref(title).includes(requested));
  const oemConflict=!!requested&&listed.length>0&&!oemExact;
+ if(offer.composant_seul===true)reasons.push('Composant vendu seul : un circuit complet n’est pas confirmé');
  const engine=words(criteria.engine,3);
  const engineDocumented=!!engine.length&&all(engine,text);
  const year=String(criteria.year||'');
@@ -31,7 +32,9 @@ export function scoreAutoResult(criteria,offer){
  let stars=3;
  if(oemExact&&engineDocumented&&(!year||yearDocumented)&&!reasons.some(x=>/contradictoire|différente/.test(x)))stars=5;
  else if(((oemExact&&(!engine.length||engineDocumented))||(engineDocumented&&yearDocumented))&&!oemConflict)stars=4;
- if(oemConflict)stars=3;
+ if(!oemConflict&&offer.composant_seul!==true&&/\b(?:circuit|durite|tuyau|conduite|kit|assembly|fuel line|fuel supply)\b/i.test(String(offer.intitule_piece||''))
+   &&(engineDocumented||yearDocumented)&&stars===3)stars=4;
+ if(oemConflict||offer.composant_seul===true)stars=3;
  if(offer.stock_confirme!==true)reasons.push('Stock à confirmer auprès du vendeur');
  return {etoiles:stars,raison:stars===5?'Référence et configuration documentées':stars===4?'Correspondance forte selon les documents':'Correspondance proche, contrôle nécessaire',classe:stars>=4?'pertinente':'proche',points_a_verifier:reasons.slice(0,6),compatibilite_certifiee:false};
 }
