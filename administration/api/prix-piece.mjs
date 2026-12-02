@@ -15,7 +15,7 @@ export default async function handler(req,res){
  if(req.headers.origin!=='https://'+req.headers.host)return respond(res,403,'Origine incorrecte');
  const id=String(req.body?.id||'');
  const action=String(req.body?.action||'');
- if(!['auto-list','auto-confirm'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
+ if(!['auto-list','auto-confirm','auto-claim-list','auto-claim-decision'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
  const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
  if(!token)return respond(res,401,'Connectez-vous à votre administration');
  const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
@@ -29,6 +29,25 @@ export default async function handler(req,res){
  try{
   // Les endpoints d'administration autonomes partagent l'authentification,
   // sans ouvrir de nouvelle fonction sur la formule Vercel Hobby.
+  if(action==='auto-claim-list'){
+    const claims=await rpc('meca_admin_auto_reclamations',{p_limit:100});
+    return res.status(200).json({reclamations:claims});
+  }
+  if(action==='auto-claim-decision'){
+    const claim=String(req.body?.reclamation_id||'');
+    const decision=String(req.body?.decision||'');
+    const motif=String(req.body?.motif||'').trim();
+    const notes=String(req.body?.notes||'').trim();
+    const contacts=Array.isArray(req.body?.contacts_fournisseurs)?req.body.contacts_fournisseurs:[];
+    if(!uuid.test(claim)||!['en_verification','complements_demandes','acceptee','refusee'].includes(decision)||
+       motif.length<40||motif.length>3000||notes.length>4000||contacts.length>30){
+      return respond(res,400,'Décision et motivation détaillée requises');
+    }
+    const result=await rpc('meca_admin_auto_decider_reclamation',{
+     p_reclamation:claim,p_decision:decision,p_motif:motif,p_notes:notes,p_contacts:contacts
+    });
+    return res.status(200).json({decision:result});
+  }
   if(action==='auto-list'){
     const [recherches,statistiques,statistiques_api,recherches_humaines]=await Promise.all([rpc('meca_admin_auto_recherches',{p_limite:50}),rpc('meca_admin_auto_stats',{}),rpc('meca_admin_auto_api_stats',{}),rpc('meca_admin_auto_recherches_humaines',{p_limite:100})]);
     return res.status(200).json({recherches,statistiques,statistiques_api,recherches_humaines});
