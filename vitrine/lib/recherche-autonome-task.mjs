@@ -80,6 +80,7 @@ export default async function handler(req,res){
   if(!response.ok)throw Object.assign(Error(body?.message||'Recherche indisponible'),{status:response.status});
   return body;
  };
+ const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
  const operation=text(req.body?.action||'search',20);
  if(operation==='history'){
   try{return res.json({recherches:await rpc('meca_auto_mes_recherches',{p_limite:20})})}
@@ -144,7 +145,7 @@ export default async function handler(req,res){
  if(operation==='status'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
-  try{return res.json({apercu:await rpc('meca_auto_recherche_apercu',{p_id:id})})}catch(e){return reply(res,e.status===403?403:503,String(e.message).slice(0,160))}
+  try{return res.json({apercu:publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:id}))})}catch(e){return reply(res,e.status===403?403:503,String(e.message).slice(0,160))}
  }
  if(operation!=='search')return reply(res,400,'Action inconnue');
  const input=req.body||{};
@@ -162,7 +163,7 @@ export default async function handler(req,res){
  catch(e){return reply(res,e.status===400?429:e.status===403?403:429,String(e.message).slice(0,160))}
  if(reserved.cache||reserved.statut==='terminee'){
   const preview=await rpc('meca_auto_recherche_apercu',{p_id:reserved.id});
-  return res.json({apercu:preview,cache:true});
+  return res.json({apercu:publicPreview(preview),cache:true});
  }
  const adminHeaders={apikey:admin,'Content-Type':'application/json',Prefer:'return=minimal',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
  const save=async(statut,resultats)=>{
@@ -190,7 +191,7 @@ export default async function handler(req,res){
     ?(hasVariantRisk?'Des pistes existent, mais la motorisation/OEM doit être confirmé avant une proposition.':'Des pistes documentaires existent. Les références, le prix et le stock restent à vérifier.')
     :'Aucune offre suffisamment pertinente détectée dans cette recherche. Une investigation humaine peut être nécessaire.'};
   await save('terminee',report);
-  return res.json({apercu:await rpc('meca_auto_recherche_apercu',{p_id:reserved.id}),cache:false});
+  return res.json({apercu:publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id})),cache:false});
  }catch(e){
   await save('erreur',{pistes:[],nombre_cibles:0,variantes_a_confirmer:true,message:'Recherche momentanément indisponible, aucune facturation effectuée.'}).catch(()=>{});
   return reply(res,503,String(e.message||'Recherche indisponible').slice(0,150));
