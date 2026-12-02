@@ -1,6 +1,7 @@
 import handleUnitaire from '../lib/unitaire-webhook-handler.mjs';
 import handleAutoPayment from '../lib/auto-payment-webhook.mjs';
 import handleHumanPayment from '../lib/human-payment-webhook.mjs';
+import handleExpressPayment from '../lib/express-payment-webhook.mjs';
 import handleEmpreinte from '../lib/empreinte-webhook-handler.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 // Intégration préparée : ne fonctionne qu'après configuration secrets LIVE + migration SQL.
@@ -41,6 +42,7 @@ export default async function handler(req,res){
   event=JSON.parse(bytes.toString('utf8'));
  }catch{return res.status(400).json({message:'Evénement Stripe invalide'})}
  if(event.livemode!==true)return res.status(400).json({message:'Environnement incorrect'});
+ if(await handleExpressPayment(event,res,{key,url,admin}))return;
  if(await handleHumanPayment(event,res,{key,url,admin}))return;
  if(await handleAutoPayment(event,res,{key,url,admin}))return;
  if(await handleEmpreinte(event,res,{key,url,admin}))return;
