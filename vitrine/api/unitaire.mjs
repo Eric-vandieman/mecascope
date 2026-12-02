@@ -1,5 +1,6 @@
 import {CLE_RESERVATION_DEVIS,DEVIS_RESERVATION_CENTIMES,expressDevisDansDelai,montantAutorisationDevis,montantCaptureDevis,tarifReservationDevis} from '../lib/empreinte-montant.mjs';
 import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
+import {marketingHandler} from '../lib/marketing.mjs';
 import empreinteRelancesTask from '../lib/empreinte-relances-task.mjs';
 import {measureSms,DEFAULT_SMS} from '../lib/sms-text.mjs';
 import {createHash,createHmac,randomUUID} from 'node:crypto';
@@ -150,6 +151,7 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode refusée'});
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
+ if(extra==='admin-marketing'&&req.method==='POST')return marketingHandler(req,res);
  if(req.method==='GET'&&extra==='empreinte-cron')return empreinteCronTask(req,res);
  if(req.method==='GET'&&extra==='empreinte-relances')return empreinteRelancesTask(req,res);
  if(extra==='question-photo'){
