@@ -54,6 +54,16 @@ async function loadClaims(){
       entry.type_demande==='credit_humain'?'Demande de crédit pour recherche humaine':'Droit du consommateur / réclamation'));
    el.append(label('p','Statut : '+entry.statut+' · Montant payé : '+
      (Number(entry.montant_paye_centimes||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})));
+   const pi=String(entry.stripe_payment_intent_id||'');
+   el.append(label('p','Paiement Stripe : '+(entry.paiement_stripe_statut||'statut inconnu')+
+     ' · '+(pi||'identifiant non enregistré')));
+   if(/^pi_[A-Za-z0-9_]+$/.test(pi)){
+     const stripeLink=document.createElement('a');
+     stripeLink.href='https://dashboard.stripe.com/payments/'+encodeURIComponent(pi);
+     stripeLink.textContent='Ouvrir le paiement dans Stripe pour traiter un remboursement approuvé';
+     stripeLink.target='_blank';stripeLink.rel='noopener noreferrer';
+     el.append(stripeLink);
+   }
    const initial=label('p','Informations originales du client : '+[
     'Type : '+(original.vehicleType||'non indiqué'),'Marque : '+(original.brand||'non indiquée'),
     'Modèle : '+(original.model||'non indiqué'),'Année : '+(original.year||'non indiquée'),
@@ -78,6 +88,10 @@ async function loadClaims(){
    }
    el.append(vendor);
    if(entry.motif_decision)el.append(label('p','Décision précédente : '+entry.motif_decision));
+   if(entry.statut==='remboursement_a_effectuer'){
+     const how=label('p','Remboursement accepté : effectuer le remboursement intégral dans Stripe, sur le paiement correspondant. Le retour webhook mettra le dossier à jour après confirmation. Ne marquez jamais manuellement un remboursement comme exécuté sans preuve Stripe.');
+     how.className='notice';el.append(how);
+   }
    if(['remboursee','remboursement_en_cours','remboursement_a_effectuer','cloturee'].includes(entry.statut)){
     const locked=label('p','Décision enregistrée. Le remboursement financier doit être suivi séparément dans Stripe.');locked.className='notice';el.append(locked);
    }else{
