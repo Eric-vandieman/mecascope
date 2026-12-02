@@ -70,6 +70,27 @@
    humanStatus=document.getElementById('meca-auto-human-status');
  let humanRequestBusy=false,humanChoice=null;
  const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
+ const expressRadios=[...document.querySelectorAll('input[name="humanExpress"]')];
+ const humanReservation=document.getElementById('meca-auto-human-reservation');
+ const euro=cents=>(Number(cents)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+ function selectedHumanOptions(){
+  const formule=humanRadios.find(x=>x.checked)?.value||'ciblee';
+  const express=expressRadios.find(x=>x.checked)?.value||'aucune';
+  return {formule,express,reservation:humanReservation?.checked===true,
+   serviceCents:formule==='expert'?6990:3990,
+   expressCents:express==='24h'?5000:express==='48h'?2000:0,
+   reservationCents:humanReservation?.checked?500:0};
+ }
+ function updateHumanTotals(){
+  const o=selectedHumanOptions();
+  document.getElementById('meca-human-service-price').textContent=euro(o.serviceCents);
+  document.getElementById('meca-human-express-price').textContent=euro(o.expressCents);
+  document.getElementById('meca-human-reservation-price').textContent=euro(o.reservationCents);
+  document.getElementById('meca-human-total-price').textContent=euro(o.serviceCents+o.expressCents+o.reservationCents);
+ }
+ expressRadios.forEach(x=>x.addEventListener('change',()=>{humanConsent.checked=false;updateHumanButton()}));
+ humanReservation?.addEventListener('change',()=>{humanConsent.checked=false;updateHumanButton()});
+
  function updateHumanButton(){
   const selected=humanRadios.find(x=>x.checked)?.value||'ciblee';
   humanSubmit.textContent=humanChoice?.formule===selected
@@ -77,7 +98,13 @@
     :humanChoice?.formule==='ciblee'&&selected==='expert'
     ?'Passer à Investigation Expert — 69,90 €'
     :selected==='ciblee'?'Demander la recherche ciblée — 39,90 €':'Demander Investigation Expert — 69,90 €';
-  humanSubmit.disabled=humanRequestBusy||humanChoice?.formule===selected||humanChoice?.formule==='expert'&&selected==='ciblee';
+  const opts=selectedHumanOptions();
+  const sameChoice=humanChoice?.formule===opts.formule&&
+    (humanChoice?.express_option||'aucune')===opts.express&&
+    !!humanChoice?.reservation_24h===opts.reservation;
+  humanSubmit.disabled=humanRequestBusy||sameChoice||humanChoice?.formule==='expert'&&selected==='ciblee';
+  if(!sameChoice&&humanChoice)humanSubmit.textContent='Modifier mes choix — confirmer les options';
+  updateHumanTotals();
  }
  humanRadios.forEach(x=>x.addEventListener('change',()=>{humanConsent.checked=false;updateHumanButton()}));
  async function refreshHumanChoice(id){
@@ -88,6 +115,8 @@
    humanChoice=data.choix||null;
    if(humanChoice){
     humanRadios.forEach(x=>x.checked=x.value===humanChoice.formule);
+    expressRadios.forEach(x=>x.checked=x.value===(humanChoice.express_option||'aucune'));
+    if(humanReservation)humanReservation.checked=!!humanChoice.reservation_24h;
     humanStatus.textContent='Votre demande '+(humanChoice.formule==='expert'?'Investigation Expert':'Recherche ciblée')+' est enregistrée. Statut : '+humanChoice.statut+'. Aucun débit effectué.';
    }else humanStatus.textContent='';
    updateHumanButton();
@@ -101,9 +130,10 @@
   if(!['ciblee','expert'].includes(selected))return;
   humanRequestBusy=true;updateHumanButton();
   try{
-   const data=await request({action:'human-select',id:lastSearchId,formule:selected,acceptConditions:true});
+   const options=selectedHumanOptions();
+   const data=await request({action:'human-select',id:lastSearchId,formule:selected,express:options.express,reservation:options.reservation,acceptConditions:true});
    humanChoice=data.choix;
-   humanStatus.textContent='Votre recherche humaine '+(selected==='expert'?'Expert (69,90 €)':'ciblée (39,90 €)')+' a été enregistrée. Vous ne paierez que si une pièce conforme est trouvée et vérifiée. Aucun débit à cette étape.';
+   humanStatus.textContent='Choix enregistré : '+(selected==='expert'?'Investigation Expert':'Recherche humaine ciblée')+' · '+euro(options.serviceCents)+(options.expressCents?' · Express '+options.express+' : '+euro(options.expressCents)+' (prépayé séparément après autorisation)':'')+(options.reservation?' · Réservation fournisseur 24 h : +5 € si confirmée':'')+'. Aucun débit effectué maintenant.';
    humanConsent.checked=false;
    loadHistory().catch(()=>{});
   }catch(e){humanStatus.textContent=e.message}
@@ -172,7 +202,7 @@
   }
 
   const newResearchId=data.id||'';
-  if(newResearchId!==lastSearchId){humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee')}
+  if(newResearchId!==lastSearchId){humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
   lastSearchId=newResearchId;
   humanSection.hidden=!(data.statut==='terminee'&&!data.offre_verifiee&&!data.paiement_confirme);
   if(!humanSection.hidden)refreshHumanChoice(newResearchId).catch(()=>{});
