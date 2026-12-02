@@ -102,22 +102,42 @@ window.mecaAdminClients=async function(main){
   const manualResp=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'manual_contacts'}),cache:'no-store'});
   if(!manualResp.ok)throw Error('Chargement des fiches manuelles indisponible');
   const manualContacts=await manualResp.json().catch(()=>[]);
+  // Seulement les visiteurs ayant fourni une vraie adresse e-mail.
+  const autoResp=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'auto_contacts'}),cache:'no-store'});
+  if(!autoResp.ok)throw Error('Chargement des contacts web indisponible');
+  const autoContacts=await autoResp.json().catch(()=>[]);
+  const isContactable=(email,name='')=>{
+    const e=lower(email).trim(),n=lower(name).trim();
+    return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(e)
+      && !e.endsWith('@sessions.mecascope.fr')
+      && !e.endsWith('@invalid.local')
+      && !e.startsWith('visiteur-')
+      && e!=='vandieman-eric@hotmail.fr'
+      && !/test\\s+technique/i.test(n)
+      && !/^eric\\s+van\\s*die?man$/i.test(n);
+  };
   const garages=Array.isArray(data.garages)?data.garages:[];
   for(const g of garages){const p=item('pro:'+g.id,'professionnel');addInfo(p,g.nom||g.contact,g.email,g.telephone,g.cree_le);p.subtitle=g.contact?('Contact : '+g.contact):''}
   for(const c of Array.isArray(data.comptes_particuliers)?data.comptes_particuliers:[]){
-   const id=lower(c.email);if(!id)continue;
+   const id=lower(c.email);if(!isContactable(c.email,c.nom_complet||[c.prenom,c.nom].filter(Boolean).join(' ')))continue;
    const p=item('client:'+id,'particulier');p.profile=c;
    addInfo(p,c.nom_complet||[c.prenom,c.nom].filter(Boolean).join(' ')||c.nom||'',c.email,c.telephone,c.cree_le);
   }
   for(const c of Array.isArray(manualContacts)?manualContacts:[]){
-    const id=lower(c.email);if(!id)continue;
+    const id=lower(c.email);if(!isContactable(c.email,[c.prenom,c.nom].filter(Boolean).join(' ')))continue;
     const p=item('client:'+id,'particulier');
     if(!p.profile)p.manual=true;
     addInfo(p,[c.prenom,c.nom].filter(Boolean).join(' ')||c.nom,c.email,c.telephone,c.cree_le);
   }
+  for(const c of Array.isArray(autoContacts)?autoContacts:[]){
+    if(!isContactable(c.email,c.nom))continue;
+    const id=lower(c.email);const p=item('client:'+id,'particulier');
+    if(!p.profile)p.manual=true;
+    addInfo(p,c.nom||'',c.email,c.telephone,c.cree_le);
+  }
   for(const d of Array.isArray(data.dossiers)?data.dossiers:[]){
    const id=d.garage_id?'pro:'+d.garage_id:'client:'+lower(d.email);
-   if(id==='client:')continue;
+   if(id==='client:'||(!d.garage_id&&!isContactable(d.email,d.contact)))continue;
    const p=item(id,d.garage_id?'professionnel':'particulier');
    addInfo(p,d.contact,d.email,d.telephone,d.cree_le);
    p.orders.push(d);p.spent+=revenue(d);
