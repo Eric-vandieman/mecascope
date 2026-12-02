@@ -1,0 +1,151 @@
+/* Shared Mécascope 2.0 navigation. One grid slot per group: a menu
+   link must never overlap or intercept an account button. */
+header.meca-common-top{
+ display:grid!important;
+ grid-template-columns:minmax(155px,192px) minmax(0,1fr) max-content;
+ grid-template-areas:'logo main account';
+ align-items:center;
+ gap:6px clamp(8px,1.3vw,20px)!important;
+ width:100%;
+ height:auto!important;
+ min-height:0!important;
+ padding:8px clamp(10px,2vw,30px)!important;
+ box-sizing:border-box;
+}
+header.meca-common-top>.brand{
+ grid-area:logo;
+ min-width:0!important;
+ width:100%!important;
+ height:auto!important;
+ max-width:192px;
+ min-height:44px;
+}
+header.meca-common-top>.brand img{width:100%;height:auto;max-height:62px!important;object-fit:contain}
+header.meca-common-top>nav.nav{
+ grid-area:main;
+ min-width:0;
+ width:100%;
+ overflow:visible!important;
+ display:flex;
+ flex-flow:row wrap;
+ gap:0 clamp(6px,.75vw,15px)!important;
+ align-items:center;
+ justify-content:center;
+ padding:0!important;
+}
+header.meca-common-top>nav.nav>a{
+ flex:0 1 auto;
+ min-height:44px;
+ min-width:0;
+ box-sizing:border-box;
+ padding:5px 3px!important;
+ white-space:normal!important;
+ text-align:center;
+ line-height:1.2;
+ font-size:clamp(12px,.95vw,15px);
+ gap:5px;
+}
+header.meca-common-top>nav.nav>a svg{width:18px;height:18px}
+header.meca-common-top>nav.nav>a.current::after{bottom:2px!important}
+header.meca-common-top>.topright{
+ grid-area:account;
+ min-width:0;
+ margin:0!important;
+ display:flex;
+ flex-wrap:wrap;
+ justify-content:flex-end;
+ gap:6px!important;
+}
+header.meca-common-top>.topright>:is(a,button){
+ min-width:0;
+ min-height:44px;
+ padding:7px 10px;
+ white-space:normal!important;
+ overflow-wrap:anywhere;
+ line-height:1.2;
+ text-align:center;
+}
+header.meca-common-top :is(a,button):focus-visible,.meca-common-footer a:focus-visible{outline:2px solid #ffd090;outline-offset:3px}
+footer.meca-common-footer{max-width:none;margin:0;width:100%;background:#090e13;color:#dedede}
+.meca-common-footer .footer-inner{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);align-items:start;gap:18px}
+.meca-common-footer .footer-inner>*{min-width:0}
+.meca-common-footer a{overflow-wrap:anywhere}
+.meca-common-footer .footer-ray{pointer-events:none}
+.meca-common-footer .meca-footer-extras{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin-top:8px}
+@media(max-width:1230px){
+ header.meca-common-top{grid-template-columns:minmax(80px,1fr) minmax(0,max-content);grid-template-areas:'logo account' 'main main';row-gap:2px!important}
+ header.meca-common-top>.brand{max-width:175px}
+ header.meca-common-top>nav.nav{justify-content:center}
+}
+@media(max-width:650px){
+ header.meca-common-top{position:relative!important;top:auto}
+ header.meca-common-top>.brand{max-width:142px}
+ header.meca-common-top>nav.nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px!important}
+ header.meca-common-top>nav.nav>a{justify-content:center;gap:3px;overflow-wrap:anywhere;font-size:12px}
+ header.meca-common-top>nav.nav>a svg{width:15px;height:15px;flex-shrink:0}
+ .meca-common-footer .footer-inner{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px){
+ header.meca-common-top{padding-inline:7px!important}
+ header.meca-common-top>nav.nav>a svg{display:none}
+}
+@media(max-height:520px){header.meca-common-top{position:relative!important;top:auto}}
+/* Photos existantes Mécascope pour les pages secondaires. Le voile
+   garde le texte lisible sans masquer la photo sur les côtés. */
+body.meca-secondary-bg{
+  --meca-secondary-photo:url('/fond-accueil-original.webp');
+  position:relative;
+  isolation:isolate;
+  min-height:100vh;
+  min-height:100svh;
+  background:#0b141b!important;
+}
+body.meca-secondary-tarifs{--meca-secondary-photo:url('/fond-tarifs-client.webp')}
+body.meca-secondary-bg::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(180deg,#07101952,#071019a6),var(--meca-secondary-photo) center/cover no-repeat;
+}
+body.meca-secondary-bg > .shell{background:transparent!important}
+body.meca-secondary-bg .meca-secondary-intro{
+  background:#0b1722e8;
+  border:1px solid #956845;
+  border-radius:15px;
+  padding:clamp(16px,3vw,30px);
+  box-shadow:0 12px 30px #04070957;
+}
+body.meca-secondary-bg main.mission{width:min(690px,calc(100% - 32px))}
+body.meca-secondary-bg .meca-branded-not-found{
+  width:min(660px,calc(100% - 32px));
+  margin:clamp(36px,10vh,110px) auto;
+  text-align:center;
+}
+body.meca-secondary-bg .meca-branded-not-found h1{margin-top:0;font-size:clamp(26px,4vw,40px)}
+body.meca-secondary-bg .meca-branded-not-found .meca-error-actions{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:12px;
+  margin-top:22px;
+}
+@media(max-width:600px){
+ body.meca-secondary-bg::before{background-image:linear-gradient(180deg,#0710197d,#071019b0),var(--meca-secondary-photo)}
+}
+#fiches-techniques{scroll-margin-top:9rem}
+.meca-comment-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:12px 0 24px}
+@media(max-width:650px){#fiches-techniques{scroll-margin-top:1rem}}
+.meca-secondary-legal > .meca-legal-intro{
+ background:#111c25eb;border:1px solid #725239;border-radius:15px;padding:14px clamp(16px,3vw,28px)
+}
+body.meca-secondary-bg .meca-checkout-page{min-height:60svh}
+body.meca-secondary-bg .meca-checkout-page > h1,
+body.meca-secondary-bg .meca-secondary-legal > h1{text-shadow:0 2px 6px #000}
+.meca-common-footer .meca-footer-resources{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 18px;margin:12px auto}
+.meca-common-footer .meca-footer-resources a{margin:0}
+body.meca-secondary-bg:has(>main){display:flex;flex-direction:column}
+body.meca-secondary-bg:has(>main)>footer.meca-common-footer{margin-top:auto}
+body.meca-secondary-bg .meca-secondary-legal section[id]{scroll-margin-top:106px}
+@media(max-width:650px){body.meca-secondary-bg .meca-secondary-legal section[id]{scroll-margin-top:12px}}

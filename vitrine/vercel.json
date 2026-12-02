@@ -13,5 +13,12 @@
     "api/particulier-auth.mjs": {
       "maxDuration": 60
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/paiements-test.html",
+      "destination": "/tarifs.html",
+      "permanent": false
+    }
+  ]
 }
