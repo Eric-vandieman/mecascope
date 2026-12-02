@@ -15,7 +15,7 @@ export default async function handler(req,res){
  if(req.headers.origin!=='https://'+req.headers.host)return respond(res,403,'Origine incorrecte');
  const id=String(req.body?.id||'');
  const action=String(req.body?.action||'');
- if(!['auto-list','auto-confirm','auto-claim-list','auto-claim-decision'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
+ if(!['auto-list','auto-confirm','auto-claim-list','auto-claim-decision','auto-human-confirm','auto-confirm-starred'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
  const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
  if(!token)return respond(res,401,'Connectez-vous à votre administration');
  const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
