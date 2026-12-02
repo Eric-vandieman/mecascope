@@ -2,6 +2,35 @@
 (()=>{
 const form=document.querySelector('#demande');
 if(!form)return;
+const directParams=new URLSearchParams(location.search);
+const humanDirect=directParams.get('humain')==='direct';
+const humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
+const phoneInput=form.querySelector('[name="phone"]');
+if(humanDirect&&phoneInput){
+ phoneInput.required=true;
+ phoneInput.minLength=9;
+ phoneInput.setAttribute('aria-required','true');
+ phoneInput.setAttribute('title','Téléphone obligatoire pour toute recherche humaine');
+ phoneInput.setAttribute('placeholder','Obligatoire · Ex. 06 12 34 56 78');
+ const label=phoneInput.closest('.field')?.querySelector('label');
+ if(label)label.textContent='Téléphone obligatoire pour la recherche humaine *';
+ const digits=()=>String(phoneInput.value||'').replace(/\D/g,'');
+ const validate=()=>{
+  const number=String(phoneInput.value||'').trim();
+  phoneInput.setCustomValidity(!/^[+0-9 ()-]{9,22}$/.test(number)||digits().length<9||digits().length>15
+   ?'Renseignez un numéro de téléphone valide pour la recherche humaine.':'');
+ };
+ phoneInput.addEventListener('input',validate);
+ phoneInput.addEventListener('blur',validate);
+ const title=document.querySelector('#demande legend, #demande .form-title, #demande h2');
+ if(title)title.textContent='Demande de recherche humaine '+(humanFormula==='expert'?'Investigation Expert':'ciblée');
+ const note=document.createElement('p');
+ note.setAttribute('role','note');
+ note.style.cssText='padding:12px 14px;border:1px solid #d5a064;border-radius:10px;color:#ffe0b9;background:#30251f;margin:10px 0';
+ note.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
+  ' : utilisez le formulaire habituel. Seul le numéro de téléphone devient obligatoire. Aucune recherche automatique ne sera effectuée.';
+ form.prepend(note);
+}
 const status=document.getElementById('meca-request-save-status');
 const files=document.getElementById('meca-file-upload'),count=document.getElementById('meca-photo-count'),preview=document.getElementById('meca-photo-preview');
 const allowed=new Set(['image/jpeg','image/png','image/webp']);
@@ -65,6 +94,10 @@ function readPhoto(file){return new Promise((resolve,reject)=>{
 form.addEventListener('submit',event=>{
  event.preventDefault();
  updateIdentification();
+ if(humanDirect&&phoneInput){
+  const v=String(phoneInput.value||'').trim(),n=v.replace(/\D/g,'');
+  phoneInput.setCustomValidity(/^[+0-9 ()-]{9,22}$/.test(v)&&n.length>=9&&n.length<=15?'':'Téléphone obligatoire et valide pour une recherche humaine.');
+ }
  if(!form.reportValidity()||!checkFiles()){form.reportValidity();return;}
  const data=new FormData(form);
  const brandSelect=form.querySelector('select[name="brand"]');
@@ -81,12 +114,12 @@ form.addEventListener('submit',event=>{
  try{
   sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
   sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
-  setStatus('Formulaire prêt. Ouverture de la recherche sécurisée Mécascope 2.0…',true);
-  location.assign('/recherche-automatique.html?origine=accueil');
+  setStatus(humanDirect?'Demande humaine prête. Ouverture du récapitulatif sans recherche automatique…':'Formulaire prêt. Ouverture de la recherche sécurisée Mécascope 2.0…',true);
+  location.assign(humanDirect?'/recherche-automatique.html?origine=accueil&humain=direct&formule='+humanFormula:'/recherche-automatique.html?origine=accueil');
  }catch(e){
   setStatus('Impossible de transférer vos informations depuis cet onglet. Ouvrez la recherche Mécascope 2.0 depuis le lien principal.');
   const link=document.createElement('a');
-  link.href='/recherche-automatique.html';link.textContent=' Ouvrir la recherche automatique';
+  link.href=humanDirect?'/recherche-automatique.html?humain=direct&formule='+humanFormula:'/recherche-automatique.html';link.textContent=humanDirect?' Continuer ma demande humaine':' Ouvrir la recherche automatique';
   link.style.color='#ffcb85';status?.append(link);
  }
 });
