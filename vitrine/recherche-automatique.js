@@ -125,7 +125,7 @@
  function renderMaskedProspects(data){
   if(!prospects||!prospectsList)return;
   const raw=Array.isArray(data.pistes_masquees)?data.pistes_masquees:[];
-  const france=Number(data.prix_prestation_eur||0)===9.9 || (!data.prix_prestation_eur&&selectedAutoPlan==='990');
+  const france=Number(data.prix_prestation_eur||0)===4.9 || (!data.prix_prestation_eur&&selectedAutoPlan==='990');
   const limit=france?3:10,minimumStars=france?4:3;
   const offers=raw.filter(p=>Number(p.qualite_etoiles??p.etoiles??0)>=minimumStars).slice(0,limit);
   const title=document.getElementById('meca-auto-prospects-title');
@@ -736,9 +736,9 @@
   if(data.statut==='terminee')refreshHumanChoice(newResearchId).catch(()=>{});
   const foundCount=Math.max(0,Number(data.liens_disponibles||0));
   const servicePrice=Number(data.prix_prestation_eur||0);
-  const frenchPlan=servicePrice===9.9 || (!servicePrice&&selectedAutoPlan==='990');
+  const frenchPlan=servicePrice===4.9 || (!servicePrice&&selectedAutoPlan==='990');
   const label=frenchPlan?'Recherche ciblée':'Recherche approfondie';
-  const displayPrice=frenchPlan?'9,90 €':'19,90 €';
+  const displayPrice=frenchPlan?'4,90 €':'9,90 €';
   const billable=foundCount>0&&data.statut==='terminee'&&data.paiement_disponible===true;
   if(paymentBox)paymentBox.hidden=!(foundCount>0||data.paiement_confirme===true);
   if(paymentTitle)paymentTitle.textContent=data.paiement_confirme===true
@@ -832,7 +832,7 @@
     try{sessionStorage.removeItem('meca2_home_prefill_v1')}catch{}
     show(response.apercu);
     lastSearchId=response.apercu.id||'';
-    if(planStatus)planStatus.textContent='Analyse effectuée pour la formule '+(selectedAutoPlan==='990'?'9,90 €':'19,90 €')+'. Les liens fournisseurs restent masqués avant un paiement validé.';
+    if(planStatus)planStatus.textContent='Analyse effectuée pour la formule '+(selectedAutoPlan==='990'?'4,90 €':'9,90 €')+'. Les liens fournisseurs restent masqués avant un paiement validé.';
     loadHistory().catch(()=>{});
     message(response.cache?'Résultat déjà disponible.':'Recherche terminée. Aucun paiement demandé pour analyser les pistes.');
    }else{message('Recherche enregistrée : consultez votre historique.');}
@@ -880,7 +880,7 @@
   if(!form.reportValidity())return;
   showDashboard();
   dashboard?.scrollIntoView({behavior:'smooth',block:'start'});
-  if(planStatus)planStatus.textContent='Vérifiez votre résumé, puis choisissez la formule à 9,90 € ou 19,90 € pour lancer la recherche.';
+  if(planStatus)planStatus.textContent='Vérifiez votre résumé, puis choisissez la formule à 4,90 € ou 9,90 € pour lancer la recherche.';
  });
  /* ancien parcours à deux formulaires supprimé */
 async function checkUnlocked(id){
