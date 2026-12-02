@@ -152,7 +152,7 @@ async function guestAutoInit(req,res){
  const visitorSaved=await upsert('meca_auto_visiteurs',{utilisateur:guest.user.id,email:contactEmail,nom:name,telephone:phone,consentement_marketing:marketing,modifie_le:new Date().toISOString()},'utilisateur');
  if(!visitorSaved)return res.status(503).json({message:'Impossible de relier cette recherche au contact. Aucun lancement effectué.'});
  if(marketing){
-  const consent=await upsert('meca_auto_consentements_marketing',{email,consentement_email_sms:true,preuve_consentement_texte:'Je souhaite recevoir par e-mail ou SMS des nouveautés et offres de Mécascope (facultatif).',origine:'recherche_automatique_2',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()},'email');
+  const consent=await upsert('meca_auto_consentements_marketing',{email,consentement_email_sms:true,preuve_consentement_texte:'J’accepte de recevoir par e-mail les informations, nouveautés et offres promotionnelles de Mécascope (case facultative non précochée). Aucun consentement SMS présumé.',origine:'demande_humaine_mecascope_2_0',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()},'email');
   if(!consent)return res.status(503).json({message:'Impossible d’enregistrer le choix marketing, veuillez réessayer.'});
  }
  return res.status(200).json({session_visiteur:true,compte_requis:false,coordonnees_enregistrees:true});
