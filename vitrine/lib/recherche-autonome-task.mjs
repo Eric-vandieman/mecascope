@@ -193,6 +193,27 @@ export default async function handler(req,res){
  };
  const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
  const operation=text(req.body?.action||'search',20);
+ if(operation==='claim-submit'){
+  const id=text(req.body?.id,40),type=text(req.body?.type_demande,35),
+    reason=text(req.body?.explication,3000),details=text(req.body?.details,3000),
+    oem=text(req.body?.oem_complementaire,75),vin=text(req.body?.vin_complementaire,17).toUpperCase();
+  if(!validUUID.test(id)||!['remboursement_commercial','credit_humain','droit_consommateur'].includes(type)
+     ||reason.length<35||(vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))){
+   return reply(res,400,'Renseignez le motif, le dossier et la référence éventuelle.');
+  }
+  try{
+   return res.json({demande:await rpc('meca_auto_soumettre_reclamation',{
+    p_recherche:id,p_type:type,p_explication:reason,p_details:details,
+    p_reference_sup:oem,p_vin_sup:vin
+   })});
+  }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Demande impossible').slice(0,350))}
+ }
+ if(operation==='claim-status'){
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Dossier invalide');
+  try{return res.json({demandes:await rpc('meca_auto_mes_reclamations',{p_recherche:id})})}
+  catch(e){return reply(res,e.status===403?403:503,'Impossible de retrouver les demandes')}
+ }
  if(operation==='auto-select-links'){
   const id=text(req.body?.id,40),ids=req.body?.ids;
   if(!validUUID.test(id)||!Array.isArray(ids)||ids.length<1||ids.length>3||!ids.every(x=>typeof x==='string'&&validUUID.test(x)))
@@ -372,9 +393,10 @@ export default async function handler(req,res){
   vehicleType:text(input.vehicleType||'automobile',20),
   brand:text(input.brand,75),model:text(input.model,90),year:text(input.year,4),
   part:text(input.part,140),engine:text(input.engine,90),fuel:text(input.fuel,40),
-  ref:text(input.ref,75),zone:text(input.zone||'france',10)
+  ref:text(input.ref,75),vin:text(input.vin,17).toUpperCase(),description_precise:text(input.description_precise,1800),zone:text(input.zone||'france',10)
  };
  if(!['automobile','moto','scooter','quad','agricole','collection'].includes(criteria.vehicleType)
+   ||(criteria.vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(criteria.vin))
    ||!criteria.brand||!criteria.model||!criteria.part||!/^(19|20)\d{2}$/.test(criteria.year)
    ||!['france','europe','monde'].includes(criteria.zone))
    return reply(res,400,'Renseignez marque, modèle, année, pièce et zone de recherche');
