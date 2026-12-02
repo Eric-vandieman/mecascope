@@ -31,10 +31,10 @@ const partOk=(query,title)=>{
 async function searchTavily(criteria){
  if(!process.env.TAVILY_API_KEY)return {pistes:[],statut:'non_configure'};
  // No customer plate, VIN, phone or email is sent to search engines.
- const geo=criteria.zone==='france'?'France vente occasion':criteria.zone==='europe'?'Europe pièces occasion':'international spare parts for sale';
+ const geo=criteria.formule_voulue==='990'?'France pièces en vente fournisseur français':'international worldwide spare parts for sale USA Europe Asia';
  const query=[criteria.ref?'"'+criteria.ref.replace(/"/g,'')+'"':'',criteria.gearbox_ref?'"'+criteria.gearbox_ref.replace(/"/g,'')+'"':'',criteria.vehicleType,criteria.brand,criteria.model,criteria.year,criteria.engine,criteria.gearbox,criteria.part,criteria.acceptCompatible==='oui'?'compatible interchangeable équivalent montage autres modèles':'référence exacte',geo].filter(Boolean).join(' ').slice(0,320);
  const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
- body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',max_results:20,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(19000)});
+ body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',...(criteria.formule_voulue==='990'?{country:'france'}:{}),max_results:20,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(19000)});
  if(!r.ok)throw Error('Moteur de recherche indisponible ('+r.status+')');
  const data=await parse(r);
  if(!Array.isArray(data?.results))throw Error('Réponse de recherche invalide');
@@ -42,6 +42,13 @@ async function searchTavily(criteria){
  const make=normalize(criteria.brand),model=normalize(criteria.model),requested=normalize(criteria.part);
  for(const x of data.results){
   const u=secureURL(x.url);if(!u)continue;
+  // Le forfait France n'accepte pas des annonces explicitement étrangères.
+  // La recherche est géolocalisée par Tavily, et les sites étrangers sont rejetés.
+  if(criteria.formule_voulue==='990'){
+   const host=u.hostname.toLowerCase(),path=u.pathname.toLowerCase();
+   if(/\.(?:de|it|es|be|nl|uk|co\.uk|us|ca|ch|at|pl|pt|cz|jp|cn|au)$/.test(host))continue;
+   if(/\/(?:de-de|en-us|en-gb|it-it|es-es|nl-nl)\//.test(path))continue;
+  }
   const title=normalize(x.title),snippet=normalize(x.content),txt=title+' '+snippet;
   const brandMatch=make.split(' ').filter(z=>z.length>=3).every(z=>txt.includes(z));
   const modelMatch=model.split(' ').filter(z=>z.length>=2).every(z=>txt.includes(z));
@@ -499,6 +506,8 @@ export default async function handler(req,res){
    return reply(res,400,'Renseignez la marque, le modèle, la pièce et la zone de recherche (année facultative)');
  // La formule est choisie avant le lancement ; les vérifications serveur restent obligatoires.
  criteria.formule_voulue=input.formule_voulue==='1990'?'1990':'990';
+ criteria.zone=criteria.formule_voulue==='990'?'france':'monde'; // Enforced server-side, not controlled by caller.
+
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
  try{reserved=await rpc('meca_auto_recherche_reserver',{p_criteres:criteria,p_empreinte:fingerprint})}
