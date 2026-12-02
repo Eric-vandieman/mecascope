@@ -14,7 +14,8 @@ export default async function handler(req,res){
  if(req.method!=='POST')return respond(res,405,'Méthode non autorisée');
  if(req.headers.origin!=='https://'+req.headers.host)return respond(res,403,'Origine incorrecte');
  const id=String(req.body?.id||'');
- if(!uuid.test(id))return respond(res,400,'Dossier invalide');
+ const action=String(req.body?.action||'');
+ if(!['auto-list','auto-confirm'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
  const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
  if(!token)return respond(res,401,'Connectez-vous à votre administration');
  const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
@@ -26,6 +27,26 @@ export default async function handler(req,res){
   return parse(r);
  };
  try{
+  // Les endpoints d'administration autonomes partagent l'authentification,
+  // sans ouvrir de nouvelle fonction sur la formule Vercel Hobby.
+  if(action==='auto-list'){
+    const recherches=await rpc('meca_admin_auto_recherches',{p_limite:50});
+    return res.status(200).json({recherches});
+  }
+  if(action==='auto-confirm'){
+    const r=String(req.body?.recherche_id||'');
+    const url=String(req.body?.url||'');
+    const price=Number(req.body?.prix_piece_centimes);
+    const ref=String(req.body?.reference_oem||'').trim();
+    const motor=String(req.body?.motorisation||'').trim();
+    const why=String(req.body?.justification||'').trim();
+    if(!uuid.test(r)||!url.startsWith('https://')||!Number.isInteger(price)||price<100||price>100000000||ref.length<4||why.length<30)return respond(res,400,'Justificatifs de validation incomplets');
+    const validation=await rpc('meca_admin_auto_confirmer',{
+     p_recherche:r,p_url:url,p_prix_piece_centimes:price,p_reference_oem:ref,
+     p_motorisation:motor,p_justification:why
+    });
+    return res.status(200).json({validation});
+  }
   // Vérification des droits admin effectuée dans ces fonctions SQL SECURITY DEFINER.
   const context=await rpc('meca_admin_contexte_piece',{p_type:'particulier',p_dossier:id});
   const saved=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null});
