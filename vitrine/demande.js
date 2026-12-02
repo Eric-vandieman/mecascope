@@ -14,7 +14,6 @@ if(yearInput){
  form.addEventListener('change',setMin);setMin();
 }
 const submitButton=document.getElementById('meca-home-v2-submit');
-let sendingHuman=false;
 const status=document.getElementById('meca-request-save-status');
 const humanChoice=document.getElementById('meca-home-human-choice');
 const humanPrices=document.getElementById('meca-home-human-prices');
@@ -44,7 +43,7 @@ function syncMode(){
  if(humanChoice){
   humanChoice.dataset.selected=humanDirect?'true':'false';
   const label=humanChoice.querySelector('span');
-  if(label)label.textContent=humanDirect?'Confirmer ma demande humaine avec Mécascope':'Préférer une recherche humaine';
+  if(label)label.textContent=humanDirect?'Voir les options et l’empreinte bancaire':'Préférer une recherche humaine';
  }
  if(submitLabel)submitLabel.textContent=humanDirect?'Revenir à la recherche web':'Voir mon aperçu gratuit';
  if(formBottom)formBottom.textContent=humanDirect
@@ -59,7 +58,7 @@ function syncMode(){
  if(homeTitle)homeTitle.textContent=humanDirect?'Demande de recherche humaine '+(humanFormula==='expert'?'Investigation Expert':'ciblée'):originalDisplay.title;
  humanNote.hidden=!humanDirect;
  humanNote.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
-  ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. Aucune recherche automatique ni aucun paiement au dépôt du dossier.';
+  ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. La recherche démarre après confirmation de l’empreinte bancaire, sans débit immédiat.';
  if(homeContact){
   homeContact.hidden=!humanDirect;
   homeContact.disabled=!humanDirect;
@@ -181,37 +180,12 @@ form.addEventListener('submit',async event=>{
  original.marketingConsent=original.marketingConsent==='oui';
  original.photoCount=(files?.files||[]).length;
  if(humanDirect){
-  if(sendingHuman)return;
-  sendingHuman=true;
-  if(submitButton)submitButton.disabled=true;
-  setStatus('Enregistrement de votre demande humaine auprès de Mécascope…');
   try{
-   const response=await fetch('/api/particulier-auth?action=invite-auto',{
-    method:'POST',credentials:'same-origin',cache:'no-store',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({contact:original.contact,email:original.email,phone:original.phone,
-     marketingConsent:original.marketingConsent})
-   });
-   const visitor=await response.json().catch(()=>({}));
-   if(!response.ok||!visitor.coordonnees_enregistrees)throw Error(visitor.message||'Impossible de préparer votre dossier.');
-   const payload={...original,action:'human-direct',formule:humanFormula,telephone:original.phone,
-    description_precise:[original.notes,original.trim?'Finition : '+original.trim:'',
-     original.colourCode?'Couleur : '+original.colourCode:''].filter(Boolean).join(' · ').slice(0,1800),
-    acceptConditions:true,express:'aucune',reservation:false};
-   const saved=await fetch('/api/particulier-auth?action=recherche-auto',{
-    method:'POST',credentials:'same-origin',cache:'no-store',
-    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
-   });
-   const result=await saved.json().catch(()=>({}));
-   if(!saved.ok||!result.id||!result.choix?.id)throw Error(result.message||'Le dossier n’a pas pu être enregistré.');
-   setStatus('Votre demande humaine '+(humanFormula==='expert'?'Investigation Expert':'ciblée')+
-    ' a bien été enregistrée et transmise à Mécascope. Aucun paiement effectué. Référence du dossier : '+result.id+'.',true);
-   form.querySelectorAll('input,select,textarea,button').forEach(el=>{if(el!==submitButton)el.disabled=true});
-   if(submitButton){submitButton.disabled=true;const label=submitButton.querySelector('span');if(label)label.textContent='Demande humaine envoyée à Mécascope';}
-  }catch(e){
-   setStatus('Enregistrement non confirmé : '+e.message+'. Vérifiez vos informations et réessayez.');
-   if(submitButton)submitButton.disabled=false;
-  }finally{sendingHuman=false}
+   sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
+   sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
+   setStatus('Ouverture du choix des options et de l’empreinte…',true);
+   location.assign('/recherche-automatique.html?humain=direct&origine=accueil&formule='+encodeURIComponent(humanFormula));
+  }catch{setStatus('Impossible de reprendre le formulaire. Autorisez le stockage de cet onglet puis réessayez.')}
   return;
  }
  // La recherche web conserve exactement son parcours existant.

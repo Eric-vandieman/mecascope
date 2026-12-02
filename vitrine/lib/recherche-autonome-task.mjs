@@ -1,3 +1,4 @@
+import {holdToken,holdTokenHash,humanDossierId,normalizeHumanHold,validHoldId} from './human-hold-intake.mjs';
 import { autoCheckoutKey, checkoutUrl, classifyAutoCheckout, classifyConditionalCheckout } from './auto-checkout-resume.mjs';
 import { validateCheckoutContact } from './auto-contact.mjs';
 import {isHumanPaymentAmount} from './human-payment-amounts.mjs';
@@ -305,9 +306,54 @@ export default async function handler(req,res){
   return '';
  };
  const operation=text(req.body?.action||'search',40);
- const deliveryWish=req.body?.livraison;
- if((operation==='human-direct'||operation==='human-select')&&deliveryWish!==undefined&&typeof deliveryWish!=='boolean')
-  return reply(res,400,'Choix de livraison invalide');
+ if(operation==='hold-session')return res.json({ok:true});
+ if(operation==='human-hold-preview'){
+  const web=text(req.body?.id,40);
+  if(!validHoldId(web))return reply(res,400,'Recherche non reconnue');
+  try{return res.json(await rpc('meca_human_empreinte_apercu',{p_recherche:web}));}
+  catch(e){return reply(res,e.status===403?403:503,'Impossible de vérifier la déduction web. Réessayez avant de valider.');}
+ }
+ if(operation==='human-hold'){
+  if(process.env.MECASCOPE_HUMAN_PAYMENTS_ENABLED!=='true'||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true'
+    ||!process.env.STRIPE_WEBHOOK_SECRET||!/^sk_live_/.test(process.env.STRIPE_SECRET_KEY||''))
+   return reply(res,503,'Empreinte bancaire momentanément indisponible : la recherche humaine ne démarre pas.');
+  const input=req.body||{};
+  const form=normalizeHumanHold(input);
+  if(form.error)return reply(res,400,form.error);
+  const web=input.id||null;
+  if(web!==null&&!validHoldId(web))return reply(res,400,'Recherche web non reconnue.');
+  if(web===null){
+   const lengths={vehicleType:20,brand:75,model:90,year:4,engine:120,trim:150,vin:17,registration:35,gearbox:100,
+    fuel:40,gearbox_ref:100,ref:75,part:140,colourCode:40,colourType:40};
+   const criteria=Object.fromEntries(Object.entries(lengths).map(([field,max])=>[field,text(input[field],max)]));
+   criteria.vehicleType=criteria.vehicleType||'automobile';
+   criteria.vin=criteria.vin.replace(/\s+/g,'').toUpperCase();
+   criteria.description_precise=text(input.description_precise||input.notes,1800);
+   criteria.notes=criteria.description_precise;
+   criteria.acceptCompatible=input.acceptCompatible==='oui'?'oui':'non';
+   criteria.photoCount=0;
+   const invalid=validateCriteria(criteria,{zoneRequired:false});
+   if(invalid)return reply(res,400,invalid);
+   form.criteres=criteria;
+  }
+  const secret=process.env.STRIPE_WEBHOOK_SECRET;
+  const id=humanDossierId(secret,user.id,input.nonce);
+  const token=holdToken(secret,id);
+  try{
+   const r=await fetch(base+'/rest/v1/rpc/meca_human_empreinte_deposer',{method:'POST',headers:serviceHeaders,
+    body:JSON.stringify({p_user:user.id,p_id:id,p_token_hash:holdTokenHash(token),p_input:form,p_web:web}),signal:AbortSignal.timeout(10000)});
+   const saved=await parse(r);
+   if(!r.ok||!validHoldId(saved?.id)){
+    const msg=r.status===400?text(saved?.message,220):'Impossible de préparer le dossier avec empreinte.';
+    return reply(res,r.status===400?400:r.status===403?403:503,msg||'Paramètres du dossier à vérifier.');
+   }
+   return res.json({id:saved.id,reference:saved.reference,reprise:saved.reprise===true,
+    mission:'/mission.html?t='+holdToken(secret,saved.id)+'&nouvelle=empreinte'});
+  }catch{return reply(res,503,'Impossible de préparer l’empreinte. Aucun débit effectué.');}
+ }
+ // No new human order may be started in the former no-hold checkout flow.
+ if(['human-direct','human-select'].includes(operation))
+  return reply(res,409,'Les nouvelles recherches humaines demandent une empreinte avant leur démarrage. Actualisez la page.');
  // Les visiteurs avec session authentifiée peuvent déposer les recherches humaines et réclamations.
  if(operation==='claim-submit'){
   const id=text(req.body?.id,40),type=text(req.body?.type_demande,35),
@@ -349,56 +395,6 @@ export default async function handler(req,res){
    const args=operation==='cart-status'?{p_parent:parent}:{p_parent:parent,p_complement:extra};
    return res.json({panier:await rpc(method,args)});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Panier momentanément indisponible').slice(0,200))}
- }
- if(operation==='human-direct'){
-  const input=req.body||{};
-  const formule=text(input.formule,16);
-  const tel=text(input.telephone,22),digits=tel.replace(/\D/g,'');
-  const criteres={
-   vehicleType:text(input.vehicleType||'automobile',20),
-   brand:text(input.brand,75),model:text(input.model,90),year:text(input.year,4),
-   part:text(input.part,140),engine:text(input.engine,120),gearbox:text(input.gearbox,100),
-   fuel:text(input.fuel,40),ref:text(input.ref,75),gearbox_ref:text(input.gearbox_ref,100),
-   vin:text(input.vin,17),description_precise:text(input.description_precise||input.notes,1800),
-   contact:text(input.contact,120),email:text(input.email,254),phone:tel,
-   trim:text(input.trim,100),registration:text(input.registration,22),
-   colourCode:text(input.colourCode,40),colourType:text(input.colourType,30),
-   acceptCompatible:text(input.acceptCompatible||'non',3),
-   photoCount:Math.min(5,Math.max(0,Number(input.photoCount)||0))
-  };
-  // Les invités peuvent déposer une demande humaine, l'API RPC valide auth.uid().
-  const humanValidation=validateCriteria(criteres,{zoneRequired:false});
-  if(humanValidation)return reply(res,400,humanValidation);
-  if(!['ciblee','expert'].includes(formule))return reply(res,400,'Choisissez Recherche humaine ciblée ou Investigation Expert.');
-  if(criteres.contact.length<2)return reply(res,400,'Renseignez le nom du demandeur.');
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(criteres.email))return reply(res,400,'Renseignez une adresse e-mail valide pour recevoir le suivi de votre recherche humaine.');
-  if(input.acceptConditions!==true)return reply(res,400,'Veuillez accepter les conditions de la recherche humaine.');
-  if(!['aucune','24h','48h'].includes(input.express||'aucune'))return reply(res,400,'Option Express non reconnue.');
-  if(!/^\+?[0-9 ()-]{9,22}$/.test(tel)||digits.length<9||digits.length>15)
-   return reply(res,400,'Numéro de téléphone invalide : indiquez 9 à 15 chiffres pour une recherche humaine.');
-  try{
-   const created=await rpc('meca_auto_demande_humaine_livraison',{
-    p_recherche:null,p_criteres:criteres,p_formule:formule,p_telephone:tel,
-    p_consentement:true,p_express:input.express||'aucune',p_reservation:input.reservation===true,
-    p_livraison:deliveryWish??null
-   });
-   return res.json({id:created.recherche_id,choix:created.choix,livraison:created.livraison,recherche_automatique_effectuee:false});
-  }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Demande directe impossible').slice(0,200))}
- }
- if(operation==='human-select'){
-  const id=text(req.body?.id,40),formule=text(req.body?.formule,20),express=text(req.body?.express||'aucune',12);
-  const reservation=req.body?.reservation===true;
-  const telephone=text(req.body?.telephone,22);
-  const digits=telephone.replace(/\D/g,'');
-  if(!validUUID.test(id)||!['ciblee','expert'].includes(formule)||!['aucune','24h','48h'].includes(express)||req.body?.acceptConditions!==true)
-   return reply(res,400,'Sélectionnez une formule et acceptez les conditions avant de confirmer.');
-  if(!/^[+0-9 ()-]{9,22}$/.test(telephone)||digits.length<9||digits.length>15)
-   return reply(res,400,'Votre téléphone est obligatoire pour la recherche humaine. Renseignez un numéro valide pour compléter le dossier.');
-  try{
-   const result=await rpc('meca_auto_demande_humaine_livraison',{p_recherche:id,p_criteres:null,p_formule:formule,
-    p_consentement:true,p_express:express,p_reservation:reservation,p_telephone:telephone,p_livraison:deliveryWish??null});
-   return res.json({choix:result.choix,livraison:result.livraison,paiement_demande:false});
-  }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
  if(operation==='human-delivery-option'){
   const id=text(req.body?.id,40);

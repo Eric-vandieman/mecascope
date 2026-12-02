@@ -493,7 +493,11 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    humanLegal=document.getElementById('meca-auto-human-legal'),
    humanMarketing=document.getElementById('meca-auto-human-marketing'),
    humanStatus=document.getElementById('meca-auto-human-status');
- let humanRequestBusy=false,humanChoice=null;
+ let humanRequestBusy=false,humanChoice=null,humanHoldNonce=null,webHumanCredit=0,creditForSearch=null,creditPending=false;
+ const humanBudget=document.getElementById('meca-auto-human-budget');
+ const humanNoLimit=document.getElementById('meca-auto-human-no-limit');
+ const humanEarly=document.getElementById('meca-auto-human-early');
+ const humanWithdrawal=document.getElementById('meca-auto-human-withdrawal');
  const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
  const expressRadios=[...document.querySelectorAll('input[name="humanExpress"]')];
  const humanReservation=document.getElementById('meca-auto-human-reservation');
@@ -512,11 +516,6 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
  humanPhone?.addEventListener('input',()=>{
   humanPhone.setCustomValidity('');
   humanPhone.removeAttribute('aria-invalid');
- });
- deliveryOption?.addEventListener('change',()=>{
-  const text=deliveryOption.checked?'Gestion de livraison souhaitée : +20 € sur devis séparé, sans paiement immédiat.':'Gestion de livraison non demandée.';
-  const status=document.getElementById('meca-auto-human-status');
-  if(status)status.textContent=text;
  });
  const expressPanel=document.getElementById('meca-auto-express-payment');
  const expressStatus=document.getElementById('meca-auto-express-status');
@@ -592,37 +591,40 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
  function selectedHumanOptions(){
   const formule=humanRadios.find(x=>x.checked)?.value||'ciblee';
   const express=expressRadios.find(x=>x.checked)?.value||'aucune';
-  return {formule,express,reservation:humanReservation?.checked===true,
-   serviceCents:formule==='expert'?6990:3990,
-   expressCents:express==='24h'?5000:express==='48h'?2000:0,
-   reservationCents:humanReservation?.checked?500:0};
+  const serviceCents=formule==='expert'?6990:3990;
+  const expressCents=express==='24h'?5000:express==='48h'?2000:0;
+  const reservationCents=humanReservation?.checked?500:0;
+  const deliveryCents=deliveryOption?.checked?2000:0;
+  const creditCents=creditForSearch===lastSearchId&&lastSearchId?webHumanCredit:0;
+  return {formule,express,reservation:reservationCents>0,livraison:deliveryCents>0,
+   serviceCents,expressCents,reservationCents,deliveryCents,creditCents,
+   maximum:serviceCents+expressCents+reservationCents+deliveryCents-creditCents};
  }
- function updateHumanTotals(){
+ function updateHumanButton(){
   const o=selectedHumanOptions();
   document.getElementById('meca-human-service-price').textContent=euro(o.serviceCents);
   document.getElementById('meca-human-express-price').textContent=euro(o.expressCents);
   document.getElementById('meca-human-reservation-price').textContent=euro(o.reservationCents);
-  document.getElementById('meca-human-total-price').textContent=euro(o.serviceCents+o.expressCents+o.reservationCents);
+  document.getElementById('meca-human-delivery-price').textContent=euro(o.deliveryCents);
+  document.getElementById('meca-human-web-credit-row').hidden=!o.creditCents;
+  document.getElementById('meca-human-web-credit').textContent='− '+euro(o.creditCents);
+  document.getElementById('meca-human-total-price').textContent=euro(o.maximum);
+  humanSubmit.disabled=humanRequestBusy||creditPending||!!humanChoice;
+  humanSubmit.textContent=humanChoice?'Dossier antérieur déjà enregistré':
+   creditPending?'Vérification du forfait web…':'Autoriser l’empreinte de '+euro(o.maximum)+' · sans débit immédiat';
  }
- expressRadios.forEach(x=>x.addEventListener('change',()=>{humanConsent.checked=false;updateHumanButton()}));
- humanReservation?.addEventListener('change',()=>{humanConsent.checked=false;updateHumanButton()});
-
- function updateHumanButton(){
-  const selected=humanRadios.find(x=>x.checked)?.value||'ciblee';
-  humanSubmit.textContent=humanChoice?.formule===selected
-    ?'Formule déjà demandée'
-    :humanChoice?.formule==='ciblee'&&selected==='expert'
-    ?'Passer à Investigation Expert — 69,90 €'
-    :selected==='ciblee'?'Demander la recherche ciblée — 39,90 €':'Demander Investigation Expert — 69,90 €';
-  const opts=selectedHumanOptions();
-  const sameChoice=humanChoice?.formule===opts.formule&&
-    (humanChoice?.express_option||'aucune')===opts.express&&
-    !!humanChoice?.reservation_24h===opts.reservation;
-  humanSubmit.disabled=humanRequestBusy||sameChoice||humanChoice?.formule==='expert'&&selected==='ciblee';
-  if(!sameChoice&&humanChoice)humanSubmit.textContent='Modifier mes choix — confirmer les options';
-  updateHumanTotals();
- }
- humanRadios.forEach(x=>x.addEventListener('change',()=>{humanConsent.checked=false;updateHumanButton()}));
+ const refreshCredit=async id=>{
+  if(!id)return;
+  creditPending=true;updateHumanButton();
+  try{
+   const r=await request({action:'human-hold-preview',id});
+   if(lastSearchId!==id)return;
+   webHumanCredit=[490,990].includes(Number(r.credit_centimes))?Number(r.credit_centimes):0;creditForSearch=id;
+  }catch(e){if(lastSearchId===id){creditForSearch=null;humanStatus.textContent=e.message;}}
+  finally{if(lastSearchId===id){creditPending=false;updateHumanButton();}}
+ };
+ function humanChanged(){humanConsent.checked=false;updateHumanButton()}
+ for(const el of [...humanRadios,...expressRadios,humanReservation,deliveryOption,humanBudget,humanNoLimit])el?.addEventListener('change',humanChanged);
  async function refreshHumanChoice(id){
   if(!id)return;
   try{
@@ -661,39 +663,36 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    humanPhone?.focus();return;
   }
   if(!humanName?.reportValidity()||!humanEmail?.reportValidity())return;
-  if(!humanLegal?.checked){humanStatus.textContent='Veuillez accepter les CGU et CGV avant de déposer votre demande humaine.';humanLegal?.focus();return}
-  if(humanRequestBusy||!humanConsent.checked){
-   humanStatus.textContent='Cochez votre accord sur le paiement conditionnel avant de confirmer.';return;
+  if(!humanLegal?.checked){humanStatus.textContent='Veuillez accepter les CGU et CGV avant de valider l’empreinte.';humanLegal?.focus();return}
+  if(humanRequestBusy||humanChoice)return;
+  if(!humanConsent.checked||!humanEarly.checked||!humanWithdrawal.checked){
+   humanStatus.textContent='Validez séparément les conditions, le démarrage anticipé et les conséquences sur le droit de rétractation.';return;
   }
-  const selected=humanRadios.find(x=>x.checked)?.value;
-  if(!['ciblee','expert'].includes(selected))return;
+  if(!humanBudget.reportValidity())return;
+  if(!humanBudget.value&&!humanNoLimit.checked){
+   humanStatus.textContent='Indiquez un budget maximal pour la pièce, ou cochez la confirmation sans plafond.';return;
+  }
   if(!lastSearchId&&!directHumanMode){
-   humanStatus.textContent='Validez d’abord votre recherche pour constituer votre dossier.';return;
+   humanStatus.textContent='Validez les critères de votre recherche ou passez par le formulaire de recherche humaine.';return;
+  }
+  if(lastSearchId&&creditForSearch!==lastSearchId){
+   await refreshCredit(lastSearchId);
+   if(creditForSearch!==lastSearchId)return;
   }
   humanRequestBusy=true;updateHumanButton();
   try{
    const options=selectedHumanOptions();
-   const isDirect=!lastSearchId&&directHumanMode;
-   if(!lastSearchId&&!isDirect)throw Error('Validez d’abord votre recherche pour constituer votre dossier.');
-   const livraison=deliveryOption?.checked===true;
    const contacts={contact:humanName.value.trim(),email:humanEmail.value.trim(),phone:humanPhone.value.trim(),marketingConsent:humanMarketing?.checked===true};
-   const payload=isDirect
-    ?{...Object.fromEntries(new FormData(form)),...contacts,action:'human-direct',formule:selected,
-      express:options.express,reservation:options.reservation,livraison,acceptConditions:true,telephone:humanPhone.value.trim()}
-    :{action:'human-select',id:lastSearchId,formule:selected,express:options.express,
-      reservation:options.reservation,livraison,acceptConditions:true,telephone:humanPhone.value.trim()};
+   const payload={...Object.fromEntries(new FormData(form)),...contacts,action:'human-hold',id:lastSearchId||null,
+    nonce:humanHoldNonce ||= crypto.randomUUID(),formule:options.formule,express:options.express,reservation:options.reservation,
+    livraison:options.livraison,budget:humanBudget.value,sansPlafond:humanNoLimit.checked,montantAttendu:options.maximum,
+    cguCgv:true,engagement:true,demarrage:true,retractation:true};
    await initiateGuestSearch(contacts);
    const data=await request(payload);
-   if(isDirect)lastSearchId=data.id;
-   humanChoice=data.choix;
-   const deliverySuffix=data.livraison?.demandee===true
-    ?' · Devis de gestion de livraison demandé : +20 € uniquement après acceptation'
-    :'';
-   humanStatus.textContent='Choix enregistré : '+(selected==='expert'?'Investigation Expert':'Recherche humaine ciblée')+' · '+euro(options.serviceCents)+(options.expressCents?' · Express '+options.express+' : '+euro(options.expressCents)+' (prépayé séparément après autorisation)':'')+(options.reservation?' · Réservation fournisseur 24 h : +5 € si confirmée':'')+deliverySuffix+'. Aucun débit effectué maintenant.';
-   humanConsent.checked=false;
-   await refreshExpress(lastSearchId);
-   loadHistory().catch(()=>{});
-  }catch(e){humanStatus.textContent=e.message}
+   if(typeof data.mission!=='string'||!/^\/mission\.html\?t=[a-f0-9]{64}&nouvelle=empreinte$/.test(data.mission))
+    throw Error('Récapitulatif de l’empreinte indisponible.');
+   location.assign(data.mission);
+  }catch(e){humanStatus.textContent=e.message;humanConsent.checked=false;if(lastSearchId)refreshCredit(lastSearchId).catch(()=>{})}
   finally{humanRequestBusy=false;updateHumanButton()}
  });
 
@@ -778,7 +777,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   }
 
   const newResearchId=data.id||'';
-  if(newResearchId!==lastSearchId){humanPayment.hidden=true;humanUnlocked.replaceChildren();humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
+  if(newResearchId!==lastSearchId){creditForSearch=null;webHumanCredit=0;creditPending=false;humanHoldNonce=null;humanPayment.hidden=true;humanUnlocked.replaceChildren();humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee');expressRadios.forEach(x=>x.checked=x.value==='aucune');if(humanReservation)humanReservation.checked=false}
   lastSearchId=newResearchId;
   claims.hidden=!(data.paiement_confirme===true||data.paiement_rembourse===true);
   if(!claims.hidden)refreshClaims(newResearchId).catch(()=>{});
@@ -935,7 +934,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   if(!lastSearchId&&humanStatus){
    humanStatus.replaceChildren();
    const note=document.createElement('span');
-   note.textContent='Recherche humaine directe : choisissez votre formule, renseignez votre téléphone et confirmez. Aucun compte particulier à créer et aucun paiement immédiat.';
+   note.textContent='Recherche humaine directe : choisissez votre formule, renseignez votre téléphone et confirmez. Empreinte obligatoire avant le démarrage, sans débit immédiat.';
    humanStatus.append(note);
   }
  });
@@ -943,6 +942,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   prepareHumanPhone();
   if(!humanSection)return;
   humanSection.hidden=false;
+  if(lastSearchId)refreshCredit(lastSearchId).catch(()=>{});
   humanSection.scrollIntoView({behavior:'smooth',block:'start'});
  });
  form.addEventListener('invalid',event=>{
@@ -1225,7 +1225,7 @@ if(directHumanMode){
    if(planGrid)planGrid.hidden=true;
    const automaticButtons=dashboard?.querySelectorAll('[data-meca-plan]');
    automaticButtons?.forEach(b=>b.hidden=true);
-   if(planStatus)planStatus.textContent='Votre demande humaine est prête : vérifiez la formule et les options, puis confirmez. Aucune recherche automatique n’est nécessaire.';
+   if(planStatus)planStatus.textContent='Choisissez les options, puis autorisez l’empreinte bancaire. Aucune recherche automatique n’est nécessaire.';
   }
   const hero=document.querySelector('.meca-auto-hero');
   if(hero){

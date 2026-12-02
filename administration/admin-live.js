@@ -631,6 +631,24 @@ window.mecaAdminLive=async function(main,path){
        }
        bankPanel.insertBefore(label,actions);
      }
+     let confirmationPerimetre=null, confirmationLivraison=null;
+     if(record.humainV2){
+       if(!record.resultat_verifie_le&&record.empreinte_statut==='autorisee'&&!record.resultat_refuse_client_le){
+         const scope=document.createElement('label');
+         confirmationPerimetre=document.createElement('input');confirmationPerimetre.type='checkbox';
+         scope.append(confirmationPerimetre,document.createTextNode(' La pièce correspond au véhicule, à la pièce recherchée et à tous les critères convenus avec le client.'));
+         bankPanel.insertBefore(scope,actions);
+         if(record.livraisonSouhaitee){
+           const label=document.createElement('label');
+           confirmationLivraison=document.createElement('input');confirmationLivraison.type='checkbox';
+           label.append(confirmationLivraison,document.createTextNode(' Gestion de livraison effectivement organisée et confirmée (+20 €). Ne pas cocher pour une simple demande.'));
+           bankPanel.insertBefore(label,actions);
+         }
+       }else if(record.livraisonSouhaitee){
+         const note=document.createElement('p');note.textContent=record.livraisonConfirmee?'Gestion de livraison confirmée.':'Gestion de livraison non confirmée : supplément non dû.';
+         bankPanel.insertBefore(note,actions);
+       }
+     }
      const notice=message=>{const p=document.createElement('p');p.textContent=message;p.style.color='#ffd7a0';bankPanel.append(p)};
      const button=(label,payload,question,prepare)=>{
        const btn=document.createElement('button');btn.type='button';btn.className='btn dark small';btn.textContent=label;
@@ -649,24 +667,37 @@ window.mecaAdminLive=async function(main,path){
        button('Convertir le devis en empreinte','convert','Convertir cet ancien devis sans prélever le client ? Vous devrez envoyer une nouvelle proposition.');
        return;
      }
-     if(record.empreinte_statut==='autorisee'&&!record.resultat_verifie_le){
+     if(record.empreinte_statut==='autorisee'&&!record.resultat_verifie_le&&(!record.humainV2||!record.resultat_refuse_client_le)){
        button('Vérifier la pièce trouvée','verify','Vérification complète de la pièce et du fournisseur effectuée ?',()=>{
+         if(record.humainV2&&!confirmationPerimetre?.checked){notice('Vérifiez et confirmez la correspondance avec les critères convenus.');return null;}
          const verificationNote=prompt('Justification interne : compatibilité, disponibilité, prix et budget :');
          if(!verificationNote||verificationNote.trim().length<15)return null;
          const clientSummary=prompt('Résumé pour le client (minimum 35 caractères) : référence, compatibilité, état, prix et disponibilité, sans coordonnées fournisseur :');
          if(!clientSummary||clientSummary.trim().length<35)return null;
-         return {verificationNote,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true,...(confirmationReservation?{reservationConfirmed:confirmationReservation.checked}:{}),...(confirmationExpress?{expressEligible:confirmationExpress.checked}:{})};
+         return {verificationNote,clientSummary,compatibilityVerified:true,stockVerified:true,priceVerified:true,withinApprovedBudget:true,...(confirmationReservation?{reservationConfirmed:confirmationReservation.checked}:{}),...(confirmationExpress?{expressEligible:confirmationExpress.checked}:{}),...(record.humainV2?{scopeVerified:confirmationPerimetre?.checked===true,deliveryConfirmed:confirmationLivraison?.checked===true}:{})};
        });
      }
-     if(record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&!record.resultat_accepte_client_le&&!record.resultat_refuse_client_le){
+     if(record.humainV2&&record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&!record.resultat_refuse_client_le){
+       const montant=Number.isSafeInteger(record.resultatMontantCentimes)?eur(record.resultatMontantCentimes):null;
+       if(montant)notice('Montant exact de la prestation et des options dues : '+montant+'.');
+       button(record.resultat_validation_envoyee_le?'Renvoyer l’avis de résultat':'Informer le client du résultat et du montant','request_validation','Envoyer l’avis de résultat et le montant exact, sans aucun débit ?');
+       if(record.captureLancee)notice('Capture déjà lancée. Vérifiez le statut Stripe avant toute autre action.');
+       else if(record.devis_email_envoye_le&&record.resultat_validation_envoyee_le&&montant)
+         button('Encaisser la prestation : '+montant,'capture','Débiter '+montant+' pour cette prestation conforme, après notification du client et sans contestation enregistrée ?');
+       else notice('Aucun encaissement avant l’envoi du récapitulatif d’autorisation et de l’avis de résultat.');
+     }
+     if(!record.humainV2&&record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&!record.resultat_accepte_client_le&&!record.resultat_refuse_client_le){
        notice('La capture reste impossible tant que le client n’a pas validé la pièce proposée.');
        button(record.resultat_validation_envoyee_le?'Renvoyer le lien de validation':'Demander validation de la pièce','request_validation','Envoyer au client le résumé de la pièce pour qu’il l’accepte ou la refuse ?');
      }
-     if(record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&record.resultat_accepte_client_le&&!record.resultat_refuse_client_le){
+     if(!record.humainV2&&record.empreinte_statut==='autorisee'&&record.resultat_verifie_le&&record.resultat_accepte_client_le&&!record.resultat_refuse_client_le){
        notice('Accord explicite du client enregistré. Vérifiez le montant avant capture.');
        button('Capturer après accord du client','capture','Débiter réellement la prestation acceptée par le client dans Stripe ?');
      }
-     if(record.resultat_refuse_client_le)notice('Pièce refusée : aucun paiement autorisé.');
+     if(record.resultat_refuse_client_le){
+       if(record.humainV2)notice((record.objectionType==='retractation'?'Rétractation enregistrée':'Non-conformité signalée')+' : aucune nouvelle capture autorisée.'+(record.objectionMotif?' Motif : '+record.objectionMotif:''));
+       else notice('Pièce refusée : aucun paiement autorisé.');
+     }
      if(record.empreinte_statut==='capturee')button('Informer le client après paiement','notify','Informer le client sans divulguer les coordonnées fournisseur ?');
      if(['autorisee','en_attente','renouvellement_requis'].includes(record.empreinte_statut))
        button('Annuler l’empreinte','cancel','Annuler l’autorisation bancaire de ce dossier ?');

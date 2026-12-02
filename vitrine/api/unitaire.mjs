@@ -1,4 +1,4 @@
-import {CLE_RESERVATION_DEVIS,DEVIS_RESERVATION_CENTIMES,expressDevisDansDelai,montantAutorisationDevis,montantCaptureDevis,tarifReservationDevis} from '../lib/empreinte-montant.mjs';
+import {CLE_RESERVATION_DEVIS,DEVIS_RESERVATION_CENTIMES,consentementEmpreinteHumaineV2,decompteEmpreinteHumaineV2,estEmpreinteHumaineV2,expressDevisDansDelai,montantAutorisationDevis,montantCaptureDevis,resultatHumainNotifie,tarifReservationDevis} from '../lib/empreinte-montant.mjs';
 import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
 import {marketingHandler} from '../lib/marketing.mjs';
 import empreinteRelancesTask from '../lib/empreinte-relances-task.mjs';
@@ -38,10 +38,15 @@ function minimal(d){const offer=offers[d.offre];const negotiatedTotal=Number(d.d
  const prepaid=d.options_paiement_avance===true;const later=(prepaid?0:(d.express_validee?expressFee:0))+(d.reservation_validee?reservationFee:0);
  const initial=offer?baseDeposit+(prepaid?expressFee:0):null;
  const montantResultat=d.mode_paiement==='empreinte'&&d.resultat_verifie_le?montantCaptureDevis(d):null;
- return {resultatMontant:montantResultat===null?null:montantResultat/100,resultatPropose:!!d.resultat_verifie_le,resultatResumeClient:d.resultat_verifie_le?(d.resultat_resume_client||''):null,resultatClientAccepte:!!d.resultat_accepte_client_le,resultatClientRefuse:!!d.resultat_refuse_client_le,modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:(d.empreinte_montant_centimes||(d.mode_paiement==='empreinte'&&d.devis_decision==='accepte'?montantAutorisationDevis(d):0)||0)/100||null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,statut:d.statut,decision:d.devis_decision||'en_attente',offre:offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,tarifReservation,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:d.proposition_texte||null,budgetNonRenseigne:!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
+ const humainV2=estEmpreinteHumaineV2(d);
+ const decompte=humainV2?decompteEmpreinteHumaineV2(d):null;
+ return {humainV2,decompte,
+  criteresHumains:humainV2?[d.details.brand,d.details.model,d.details.year,d.details.part].filter(Boolean).join(' · '):null,
+  budgetHumain:humainV2?d.details.budget||null:null,finAutorisation:humainV2?d.empreinte_capture_avant||null:null,
+  objectionType:humainV2?d.details._meca_objection_type||null:null,resultatNotifie:humainV2&&resultatHumainNotifie(d),resultatMontant:montantResultat===null?null:montantResultat/100,resultatPropose:!!d.resultat_verifie_le,resultatResumeClient:d.resultat_verifie_le?(d.resultat_resume_client||''):null,resultatClientAccepte:!!d.resultat_accepte_client_le,resultatClientRefuse:!!d.resultat_refuse_client_le,modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:(d.empreinte_montant_centimes||(d.mode_paiement==='empreinte'&&d.devis_decision==='accepte'?montantAutorisationDevis(d):0)||0)/100||null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,statut:d.statut,decision:d.devis_decision||'en_attente',offre:offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,tarifReservation,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:d.proposition_texte||null,budgetNonRenseigne:!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
 // Après paiement initial, le suivi privé exige un compte particulier confirmé.
 async function clientAccount(req,d){
- if(!d?.initial_paid_at&&!(d?.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)))return false;
+ if(!estEmpreinteHumaineV2(d)&&!d?.initial_paid_at&&!(d?.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)))return false;
  const fromCookie=name=>{
   const raw=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1);
   if(!raw)return '';try{return decodeURIComponent(raw)}catch{return ''}
@@ -68,6 +73,7 @@ async function clientAccount(req,d){
   const response=await fetch(root+'/auth/v1/user',{headers:{apikey:pub,Authorization:'Bearer '+token},signal:AbortSignal.timeout(9000)});
   if(!response.ok)return false;
   const u=await obj(response);
+  if(estEmpreinteHumaineV2(d)&&u?.id&&u.id===d.details._meca_human_session)return true;
   return !!(u?.id&&u.email_confirmed_at&&u.user_metadata?.profil==='particulier'&&
    String(u.email||'').toLowerCase()===String(d.email||'').toLowerCase()&&
    (!d.particulier_id||d.particulier_id===u.id));
@@ -260,7 +266,7 @@ export default async function handler(req,res){
    if(!/^[a-f0-9]{64}$/i.test(token)||(message!==null&&(!message||message.length>3000)))return res.status(400).json({message:'Lien ou message incorrect'});
    const entry=await dossier(token);
    if(!entry)return res.status(404).json({message:'Lien de mission invalide'});
-   if(entry.initial_paid_at&&!(await clientAccount(req,entry)))return res.status(403).json({message:'Après paiement, connectez-vous à votre espace Mécascope confirmé (particulier ou professionnel selon la demande) pour consulter la conversation et suivre le dossier.'});
+   if((entry.initial_paid_at||estEmpreinteHumaineV2(entry))&&!(await clientAccount(req,entry)))return res.status(403).json({message:'Après paiement, connectez-vous à votre espace Mécascope confirmé (particulier ou professionnel selon la demande) pour consulter la conversation et suivre le dossier.'});
    const result=await query('rpc/meca_client_conversation',{method:'POST',body:JSON.stringify({p_jeton:token,p_message:message})});
    if(extra==='send-message'){
      try{await email('contact@xn--mcascope-b1a.fr','Mécascope — réponse client '+safe(result.reference||''),
@@ -312,9 +318,12 @@ export default async function handler(req,res){
   }
   if(action==='admin-list-empreintes'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
-   const rows=await query('meca_demandes_unitaires?select=id,reference,contact,offre,mode_paiement,statut,devis_decision,initial_paid_at,initial_session,solde_paid_at,empreinte_statut,empreinte_montant_centimes,express_option,express_validee,reservation_option,reservation_validee,recherche_fin_max_le,resultat_verifie_le,resultat_resume_client,resultat_validation_envoyee_le,resultat_accepte_client_le,resultat_refuse_client_le,empreinte_capturee_le&order=cree_le.desc&limit=100');
+   const rows=await query('meca_demandes_unitaires?select=id,reference,contact,offre,mode_paiement,statut,devis_decision,initial_paid_at,initial_session,solde_paid_at,empreinte_statut,empreinte_montant_centimes,devis_total_personnalise_centimes,devis_accepte_le,express_option,express_validee,reservation_option,reservation_validee,recherche_debut_le,recherche_fin_max_le,resultat_verifie_le,resultat_resume_client,resultat_validation_envoyee_le,resultat_accepte_client_le,resultat_refuse_client_le,empreinte_capturee_le,devis_email_envoye_le,details&order=cree_le.desc&limit=100');
    const dossiers=rows.filter(x=>x.mode_paiement==='empreinte'||(x.mode_paiement==='acompte_solde'&&x.statut==='devis_envoye'&&x.devis_decision==='en_attente'&&!x.initial_paid_at&&!x.solde_paid_at&&!x.initial_session));
-   return res.status(200).json({dossiers});
+   return res.status(200).json({dossiers:dossiers.map(({details,...row})=>({...row,humainV2:details?._meca_human_hold_v1===true,
+    livraisonSouhaitee:details?._meca_livraison_souhaitee===true,livraisonConfirmee:details?._meca_livraison_confirmee===true,
+    objectionType:details?._meca_objection_type||null,objectionMotif:details?._meca_objection_motif||null,
+    resultatMontantCentimes:row.resultat_verifie_le?montantCaptureDevis({...row,details}):null, captureLancee:!!details?._meca_capture_lancee_le}))});
   }
   if(action==='admin-finances'){
     if(req.method!=='POST')return res.status(405).json({message:'Méthode interdite'});
@@ -493,6 +502,13 @@ export default async function handler(req,res){
    const {inspectAuthorization,captureAuthorization,cancelAuthorization}=await import('../lib/stripe-manual-capture.mjs');
    if(action==='admin-verify-result'){
     if(record.empreinte_statut!=='autorisee'||record.resultat_verifie_le)return res.status(409).json({message:'Résultat déjà validé ou empreinte non autorisée'});
+    const humainV2=estEmpreinteHumaineV2(record);
+    if(humainV2&&(!consentementEmpreinteHumaineV2(record)||record.resultat_refuse_client_le))
+     return res.status(409).json({message:'Consentement non vérifiable ou contestation en cours'});
+    if(humainV2&&b.scopeVerified!==true)
+     return res.status(400).json({message:'Confirmez que le résultat correspond exactement au véhicule, à la pièce et aux critères convenus'});
+    if(b.deliveryConfirmed===true&&(!humainV2||record.details._meca_livraison_souhaitee!==true))
+     return res.status(409).json({message:'La gestion de livraison n’a pas été acceptée dans ce devis'});
     const fields=['compatibilityVerified','stockVerified','priceVerified','withinApprovedBudget'];
     const publicSummary=String(b.clientSummary||'').trim();
     if(publicSummary.length<35||publicSummary.length>1000||/https?:\/\/|www\.|@/.test(publicSummary))return res.status(400).json({message:'Décrivez la pièce trouvée au client (35 à 1 000 caractères), sans URL, e-mail ni coordonnées fournisseur.'});
@@ -500,14 +516,26 @@ export default async function handler(req,res){
     if(!fields.every(k=>b[k]===true)||!String(b.verificationNote||'').trim())return res.status(400).json({message:'Compatibilité, stock, prix, budget et justification obligatoires'});
     const verifieLe=new Date().toISOString();
     const expressConfirme=b.expressEligible===true&&expressDevisDansDelai({...record,resultat_verifie_le:verifieLe});
-    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_statut=eq.autorisee&resultat_verifie_le=is.null',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({resultat_verifie_le:verifieLe,express_validee:expressConfirme,resultat_resume_client:publicSummary,resultat_verification_note:String(b.verificationNote).trim().slice(0,3000),...(typeof b.reservationConfirmed==='boolean'?{reservation_validee:b.reservationConfirmed}:{}),modifie_le:new Date().toISOString()})});
-    return res.status(200).json({ok:true,expressConfirme,message:'Résultat vérifié. Demandez maintenant au client de valider la pièce, avant toute capture.'});
+    const patch=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_statut=eq.autorisee&resultat_verifie_le=is.null'+(humainV2?'&resultat_refuse_client_le=is.null':''),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({resultat_verifie_le:verifieLe,express_validee:expressConfirme,resultat_resume_client:publicSummary,resultat_verification_note:String(b.verificationNote).trim().slice(0,3000),...(typeof b.reservationConfirmed==='boolean'?{reservation_validee:b.reservationConfirmed}:{}),...(humainV2?{details:{...record.details,_meca_resultat_scope_confirme:true,_meca_livraison_confirmee:b.deliveryConfirmed===true}}:{}),modifie_le:verifieLe})});
+    if(patch?.length!==1)return res.status(409).json({message:'Le dossier a changé. Vérifiez son état avant de continuer.'});
+    return res.status(200).json({ok:true,expressConfirme,message:humainV2?'Résultat conforme vérifié. Informez le client du résultat et du montant avant toute capture.':'Résultat vérifié. Demandez maintenant au client de valider la pièce, avant toute capture.'});
    }
    if(action==='admin-capture-empreinte'){
-    if(record.devis_decision!=='accepte'||record.empreinte_statut!=='autorisee'||!record.resultat_verifie_le||!record.resultat_accepte_client_le||record.resultat_refuse_client_le||!record.recherche_debut_le)return res.status(409).json({message:'Capture interdite : autorisation active, vérification et acceptation explicite du résultat par le client requises.'});
+    const humainV2=estEmpreinteHumaineV2(record);
+    const recap=Date.parse(record.devis_email_envoye_le);
+    const pret=humainV2?consentementEmpreinteHumaineV2(record)&&resultatHumainNotifie(record)&&Number.isFinite(recap)&&recap>=Date.parse(record.devis_accepte_le):!!record.resultat_accepte_client_le;
+    if(record.devis_decision!=='accepte'||record.empreinte_statut!=='autorisee'||!record.resultat_verifie_le||!pret||record.resultat_refuse_client_le||!record.recherche_debut_le)
+     return res.status(409).json({message:humainV2?'Capture interdite : autorisation active, consentement, récapitulatif envoyé, résultat conforme notifié et absence de contestation requis.':'Capture interdite : autorisation active, vérification et acceptation explicite du résultat par le client requises.'});
     const captureAmount=montantCaptureDevis(record);
     if(captureAmount===null)return res.status(409).json({message:'Montant de l’empreinte incohérent : aucun débit effectué'});
-    const pi=await captureAuthorization({paymentIntentId:record.empreinte_payment_intent,startedAt:record.recherche_debut_le,verifiedOffer:true,clientAccepted:!!record.resultat_accepte_client_le,expectedAmountCents:record.empreinte_montant_centimes,captureAmountCents:captureAmount});
+    if(humainV2){
+     const check=await inspectAuthorization({paymentIntentId:record.empreinte_payment_intent,startedAt:record.recherche_debut_le});
+     if(check.state!=='authorized')return res.status(409).json({message:'L’empreinte n’est plus disponible. Aucun nouveau débit effectué.'});
+     const now=new Date().toISOString();
+     const locked=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_statut=eq.autorisee&resultat_refuse_client_le=is.null&details->>_meca_capture_lancee_le=is.null',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({details:{...record.details,_meca_capture_lancee_le:now},modifie_le:now})});
+     if(locked?.length!==1)return res.status(409).json({message:'Capture déjà lancée ou dossier modifié. Vérifiez la situation auprès de Stripe avant toute autre action.'});
+    }
+    const pi=await captureAuthorization({paymentIntentId:record.empreinte_payment_intent,startedAt:record.recherche_debut_le,verifiedOffer:true,clientAccepted:pret,expectedAmountCents:record.empreinte_montant_centimes,captureAmountCents:captureAmount});
     if(pi.status!=='succeeded')return res.status(409).json({message:'Capture Stripe non confirmée'});
     await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(record.id)+'&empreinte_payment_intent=eq.'+encodeURIComponent(pi.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({empreinte_statut:'capturee',empreinte_capturee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
     return res.status(200).json({ok:true,message:'Capture Stripe confirmée. Vous pouvez désormais préparer la notification client sans divulguer les sources avant paiement.'});
@@ -524,6 +552,7 @@ export default async function handler(req,res){
    const d=rows?.[0];
    if(!d||d.mode_paiement!=='empreinte'||d.empreinte_statut!=='autorisee'||!d.resultat_verifie_le||!d.resultat_resume_client||d.resultat_accepte_client_le||d.resultat_refuse_client_le)
     return res.status(409).json({message:'Aucun résultat vérifié en attente de confirmation client'});
+   const humainV2=estEmpreinteHumaineV2(d);
    const rev=Number(d.devis_version)||1;
    const stage='devis_envoye';
    const token=createHmac('sha256',process.env.STRIPE_WEBHOOK_SECRET).update('meca-unitaire-v1:'+d.id+':'+stage+(rev>1?':revision:'+rev:'')).digest('hex');
@@ -532,10 +561,13 @@ export default async function handler(req,res){
    if(captureAmount===null)return res.status(409).json({message:'Montant de l’empreinte incohérent : validation non envoyée'});
    const price=captureAmount/100;
    const url='https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token)+'#resultat';
-   await email(d.email,'Mécascope — validez la pièce trouvée pour '+safe(d.reference),
+   if(humainV2){
+    await email(d.email,'Mécascope — résultat de votre recherche '+safe(d.reference),
+     '<p>Bonjour,</p><p>Une pièce correspondant aux critères convenus a été vérifiée pour le dossier <b>'+safe(d.reference)+'</b>.</p><p>'+safe(d.resultat_resume_client)+'</p><p>La prestation de recherche et les options dues s’élèvent à <b>'+safe(price.toLocaleString('fr-FR',{minimumFractionDigits:2}))+' €</b>. L’empreinte bancaire ne vous oblige pas à acheter la pièce auprès du fournisseur. Si le résultat ne correspond pas à votre demande, ou si vous souhaitez exercer votre droit de rétractation lorsqu’il s’applique, signalez-le dans votre dossier.</p><p><a href="'+url+'">Consulter le résultat et nous contacter</a></p>');
+   }else await email(d.email,'Mécascope — validez la pièce trouvée pour '+safe(d.reference),
       '<div style="font:16px Arial;max-width:620px;margin:auto;padding:20px"><h2>Une pièce correspondant à votre recherche a été identifiée</h2><p>Dossier <b>'+safe(d.reference)+'</b></p><p>'+safe(d.resultat_resume_client)+'</p><p>Vous pouvez accepter ou refuser cette proposition. <b>Aucun prélèvement n’a encore eu lieu.</b> Si vous l’acceptez, vous autorisez la facturation du montant prévu au devis de '+safe(String(price.toLocaleString('fr-FR')))+' €, options dues comprises. Si vous refusez, l’empreinte sera annulée et 0 € sera débité.</p><p><a style="display:inline-block;padding:14px 20px;background:#ed932d;color:#171717;text-decoration:none;font-weight:bold;border-radius:8px" href="'+url+'">Accepter ou refuser la pièce trouvée</a></p><p>Ne transmettez pas ce lien personnel.</p></div>');
    await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&mode_paiement=eq.empreinte&empreinte_statut=eq.autorisee',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({resultat_validation_envoyee_le:new Date().toISOString(),modifie_le:new Date().toISOString()})});
-   return res.status(200).json({ok:true,message:'Demande de validation transmise au client. Aucun débit effectué.'});
+   return res.status(200).json({ok:true,message:humainV2?'Avis de résultat transmis au client. Aucun débit effectué.':'Demande de validation transmise au client. Aucun débit effectué.'});
   }
   if(action==='admin-notify-empreinte'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
@@ -568,6 +600,7 @@ export default async function handler(req,res){
    if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Identifiant invalide'});
    const rows=await query('meca_demandes_unitaires?id=eq.'+b.id+'&select=*&limit=1');
    const d=rows?.[0];if(!d)return res.status(404).json({message:'Dossier inconnu'});
+   if(estEmpreinteHumaineV2(d))return res.status(409).json({message:'Le tarif et les options sont figés par votre client. Gérez ce dossier dans le suivi de l’empreinte.'});
    if(action==='admin-fail'){
     if(d.statut!=='acompte_paye')return res.status(409).json({message:'Échec uniquement après versement de l’acompte'});
     await replace(d,'acompte_paye',{statut:'echec'});
@@ -665,6 +698,9 @@ export default async function handler(req,res){
   const token=req.method==='GET'?req.query?.t:b.token;
   const d=await dossier(token);
   if(!d)return res.status(404).json({message:'Lien invalide ou expiré'});
+  const humainV2=estEmpreinteHumaineV2(d);
+  if(humainV2&&!(await clientAccount(req,d)))
+   return res.status(401).json({code:'hold-session',message:'Rouvrez le dossier sur le navigateur utilisé pour votre demande ou connectez-vous avec la même adresse e-mail.'});
   if(action==='proposal-viewed'){
    if(req.method!=='POST')return res.status(405).json({message:'Méthode invalide'});
    if(!origin(req))return res.status(403).json({message:'Origine refusée'});
@@ -673,7 +709,7 @@ export default async function handler(req,res){
    const rows=await query('meca_demandes_unitaires?id=eq.'+d.id+'&devis_page_consultee_le=is.null&statut=eq.devis_envoye',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({devis_page_consultee_le:new Date().toISOString(),devis_page_consultations:1})});
    return res.status(200).json({ok:true,recorded:Array.isArray(rows)&&rows.length===1});
   }
-  if(action==='status')return res.status(200).json({...minimal(d),accountReady:d.initial_paid_at||d.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)?await clientAccount(req,d):false});
+  if(action==='status')return res.status(200).json({...minimal(d),accountReady:humainV2?true:d.initial_paid_at||d.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)?await clientAccount(req,d):false});
   if(action==='request-revision'){
    if(req.method!=='POST')return res.status(405).json({message:'Méthode invalide'});
    if(d.statut!=='devis_envoye'||d.devis_decision!=='en_attente'||d.initial_paid_at||d.initial_session||d.revision_demandee_le)
@@ -703,7 +739,37 @@ export default async function handler(req,res){
    return res.status(200).json({ok:true,message:'Votre demande de révision a été transmise à Mécascope. L’ancien devis est suspendu jusqu’à notre nouvelle proposition.'});
   }
 
+  if(action==='result-objection'){
+   if(req.method!=='POST')return res.status(405).json({message:'Méthode interdite'});
+   if(!humainV2)return res.status(409).json({message:'Cette formalité concerne les nouveaux dossiers humains.'});
+   const type=String(b.type||''), motif=String(b.motif||'').trim();
+   if(!['non-conformite','retractation'].includes(type)||motif.length>1500||(type==='non-conformite'&&motif.length<5))
+    return res.status(400).json({message:'Précisez la non-conformité ou choisissez la rétractation (1 500 caractères au maximum).'});
+   if(d.resultat_refuse_client_le)return res.status(200).json({ok:true,message:'Votre signalement est déjà enregistré.'});
+   const now=new Date().toISOString();
+   // Relire la ligne si la capture a été lancée depuis la lecture du dossier :
+   // ne jamais effacer son verrou en écrivant les données de l’objection.
+   let current=d, saved=null;
+   for(let tentative=0;tentative<2;tentative++){
+    const lock=current.details?._meca_capture_lancee_le;
+    const filtre=lock?'eq.'+encodeURIComponent(lock):'is.null';
+    saved=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id)+'&resultat_refuse_client_le=is.null&details->>_meca_capture_lancee_le='+filtre,
+     {method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({resultat_refuse_client_le:now,
+      details:{...current.details,_meca_objection_type:type,_meca_objection_motif:motif,_meca_objection_le:now},modifie_le:now})});
+    if(saved?.length===1)break;
+    current=await dossier(token);
+    if(!current||current.resultat_refuse_client_le)break;
+   }
+   if(saved?.length!==1){
+    if(current?.resultat_refuse_client_le)return res.status(200).json({ok:true,message:'Votre signalement est déjà enregistré.'});
+    return res.status(409).json({message:'Le dossier a changé, réessayez ou contactez Mécascope.'});
+   }
+   const captureEnCours=!!saved[0]?.details?._meca_capture_lancee_le||saved[0]?.empreinte_statut==='capturee';
+   return res.status(200).json({ok:true,message:captureEnCours?'Signalement enregistré. Si un débit est intervenu, contactez Mécascope pour le suivi du remboursement.':'Signalement enregistré. Aucun nouveau débit ne sera lancé tant que votre demande n’est pas examinée.'});
+  }
+
   if(action==='result-decision'){
+   if(humainV2)return res.status(409).json({message:'Consultez le résultat et utilisez le formulaire de signalement en cas de non-conformité ou pour exercer votre rétractation.'});
    if(req.method!=='POST')return res.status(405).json({message:'Méthode interdite'});
    if(d.mode_paiement!=='empreinte'||d.empreinte_statut!=='autorisee'||d.devis_decision!=='accepte'||!d.resultat_verifie_le||!d.resultat_resume_client||!d.recherche_debut_le)
     return res.status(409).json({message:'Aucune pièce à valider pour ce dossier'});
@@ -748,7 +814,7 @@ export default async function handler(req,res){
   if(action!=='checkout')return res.status(400).json({message:'Action inconnue'});
   if(d.mode_paiement!=='empreinte')return res.status(409).json({message:'Ce dossier utilise un ancien devis à acompte. Mécascope doit vous envoyer un nouveau devis avec empreinte bancaire sans débit avant toute recherche.'});
   if(d.mode_paiement==='empreinte'){
-   if(b.stage!=='initial'||d.statut!=='devis_envoye'||d.devis_decision!=='accepte'||d.revision_demandee_le||d.initial_paid_at||d.solde_paid_at||d.empreinte_statut==='capturee')return res.status(409).json({message:'Empreinte indisponible pour ce dossier'});
+   if((humainV2&&d.resultat_refuse_client_le)||b.stage!=='initial'||d.statut!=='devis_envoye'||d.devis_decision!=='accepte'||d.revision_demandee_le||d.initial_paid_at||d.solde_paid_at||d.empreinte_statut==='capturee')return res.status(409).json({message:'Empreinte indisponible pour ce dossier'});
    if(d.empreinte_payment_intent)return res.status(409).json({message:'Une empreinte existe déjà. Consultez son statut avant de réessayer.'});
    const amount=montantAutorisationDevis(d);
    if(amount===null)return res.status(409).json({message:'Montant du devis incohérent'});

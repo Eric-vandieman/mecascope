@@ -35,7 +35,22 @@
  <p id="revision-statut" role="status"></p>
  </form>
 </section>
-</div><p id="offre"></p><section id="meca-resultat" hidden style="margin:18px 0;padding:18px;border:2px solid #ed932d;border-radius:12px;background:#18222c;color:#fff"><h2>Pièce trouvée : votre confirmation est obligatoire</h2><p id="meca-resultat-resume" style="white-space:pre-wrap;line-height:1.65"></p><p><b id="meca-resultat-montant"></b></p><p>Vous restez libre d'accepter ou de refuser cette pièce. En acceptant, vous autorisez Mécascope à encaisser le montant de prestation convenu par capture de l'empreinte bancaire. En refusant, l'empreinte sera annulée sans débit.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" id="meca-resultat-accepter" style="background:#ed932d;color:#151515;font-weight:800;padding:13px;border:0;border-radius:8px">Je valide la pièce et autorise le paiement</button><button type="button" id="meca-resultat-refuser" style="background:#354757;color:#fff;padding:13px;border:1px solid #8b9baa;border-radius:8px">Je refuse la pièce — 0 €</button></div><p id="meca-resultat-statut" role="status"></p></section><p id="conditions" class="muted"></p><button id="payer" hidden>Autoriser mon empreinte bancaire</button><p id="erreur" role="alert"></p><p class="muted">Lien personnel : ne le partagez pas. Le retour du navigateur ne confirme pas le paiement. Seul Stripe confirme les fonds au serveur.</p></main><script>
+</div><p id="offre"></p><section id="meca-resultat" hidden style="margin:18px 0;padding:18px;border:2px solid #ed932d;border-radius:12px;background:#18222c;color:#fff"><h2 id="meca-resultat-titre">Pièce trouvée : votre confirmation est obligatoire</h2><p id="meca-resultat-resume" style="white-space:pre-wrap;line-height:1.65"></p><p><b id="meca-resultat-montant"></b></p><p id="meca-resultat-consentement">Vous restez libre d'accepter ou de refuser cette pièce. En acceptant, vous autorisez Mécascope à encaisser le montant de prestation convenu par capture de l'empreinte bancaire. En refusant, l'empreinte sera annulée sans débit.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" id="meca-resultat-accepter" style="background:#ed932d;color:#151515;font-weight:800;padding:13px;border:0;border-radius:8px">Je valide la pièce et autorise le paiement</button><button type="button" id="meca-resultat-refuser" style="background:#354757;color:#fff;padding:13px;border:1px solid #8b9baa;border-radius:8px">Je refuse la pièce — 0 €</button></div><p id="meca-resultat-statut" role="status"></p></section>
+<section id="meca-hold-decompte" hidden style="margin:18px 0;padding:16px;border:1px solid #8b9baa;border-radius:8px">
+ <h2>Votre recherche et votre empreinte</h2><p id="meca-hold-criteres"></p><ul id="meca-hold-options"></ul><p id="meca-hold-validite" hidden></p>
+ <b id="meca-hold-plafond"></b><p>Le prix de la pièce et le transport restent distincts. Acheter la pièce auprès du fournisseur est facultatif.</p>
+</section>
+<section id="meca-hold-signalement" hidden style="margin:18px 0;padding:16px;border:1px solid #8b9baa;border-radius:8px">
+ <h2>Signaler une non-conformité ou exercer votre rétractation</h2>
+ <p>En cas de désaccord avec le résultat, décrivez le critère non respecté. Vous pouvez aussi exercer votre droit de rétractation lorsqu’il s’applique, sans fournir de motif. <a href="/legal.html#retractation">Vos droits et modalités</a>.</p>
+ <form id="meca-hold-objection">
+  <label>Votre demande <select id="meca-hold-objection-type"><option value="non-conformite">Signaler une non-conformité</option><option value="retractation">Exercer ma rétractation</option></select></label>
+  <label style="display:block;margin:10px 0">Précisions (indispensables uniquement pour une non-conformité)
+   <textarea id="meca-hold-objection-motif" rows="3" maxlength="1500" style="display:block;width:100%;box-sizing:border-box"></textarea></label>
+  <button type="submit">Enregistrer ma demande</button>
+ </form>
+ <p id="meca-hold-objection-statut" role="status"></p><p><a href="mailto:contact@xn--mcascope-b1a.fr">Contacter Mécascope pour le suivi</a></p>
+</section><p id="conditions" class="muted"></p><button id="payer" hidden>Autoriser mon empreinte bancaire</button><p id="erreur" role="alert"></p><p class="muted">Lien personnel : ne le partagez pas. Le retour du navigateur ne confirme pas le paiement. Seul Stripe confirme les fonds au serveur.</p></main><script>
 (async()=>{
  const qs=new URLSearchParams(location.search),token=qs.get('t');
  const stripeStage=qs.get('etape')==='solde'?'solde':'initial';
@@ -111,22 +126,44 @@
   accept.textContent=x.complete?(current.modePaiement==='empreinte'?'Accepter le devis de '+euro(current.total)+' € et autoriser ensuite '+euro(current.total+x.extra+(x.reservation?current.tarifReservation:0))+' € sans débit immédiat':'Accepter le devis de '+euro(current.total)+' € et payer '+euro((current.initial||0)+x.extra)):'Choisissez toutes les options pour accepter le devis';
   summary.textContent=current.modePaiement==='empreinte'?(x.complete?'Vos deux choix sont validés. ':'Veuillez choisir explicitement le délai ET la réservation (oui/non) avant de valider. ')+'Empreinte bancaire à autoriser : '+euro((current.total||0)+x.extra+(x.reservation?current.tarifReservation:0))+' ; aucun débit immédiat. Capture uniquement après vérification du résultat, dans la limite du délai et de la validité bancaire.':(x.complete?'Vos deux choix sont validés. ':'Veuillez choisir explicitement le délai ET la réservation (oui/non) avant de valider. ')+'À régler maintenant : '+euro((current.initial||0)+x.extra)+' (acompte '+euro(current.initial||0)+' + Express '+euro(x.extra)+'). Solde en cas de réussite : '+euro(current.solde||0)+(x.reservation?' + '+euro(current.tarifReservation)+' € uniquement si la réservation fournisseur est confirmée':'')+'. Montant total de la prestation en cas de réussite : '+euro((current.total||0)+x.extra+(x.reservation?current.tarifReservation:0))+' maximum.';
  }
+ async function fetchMission(path,options){
+  let r=await fetch(path,options), data=await r.json().catch(()=>({}));
+  if(r.status===401&&data.code==='hold-session'){
+   const session=await fetch('/api/particulier-auth?action=recherche-auto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'hold-session'}),cache:'no-store'}).catch(()=>null);
+   if(session?.ok){r=await fetch(path,options);data=await r.json().catch(()=>({}));}
+  }
+  if(!r.ok)throw Error(data.message||'Dossier inaccessible');
+  return data;
+ }
  async function api(payload){
-  const r=await fetch('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...payload}),cache:'no-store'});
-  const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||'Opération indisponible');return data;
+  return fetchMission('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...payload}),cache:'no-store'});
  }
  async function refresh(){
-  const r=await fetch('/api/unitaire?action=status&t='+encodeURIComponent(token),{cache:'no-store'});
-  const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||'Dossier inaccessible');
+  const data=await fetchMission('/api/unitaire?action=status&t='+encodeURIComponent(token),{cache:'no-store'});
   current=data;quote.hidden=true;payer.hidden=true;erreur.textContent='';
   const resultBox=$('meca-resultat');
-  const resultOpen=data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'&&data.resultatPropose&&!data.resultatClientAccepte&&!data.resultatClientRefuse;
+  const resultOpen=data.humainV2?data.resultatNotifie&&data.resultatPropose:data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'&&data.resultatPropose&&!data.resultatClientAccepte&&!data.resultatClientRefuse;
   resultBox.hidden=!resultOpen;
-  if(resultOpen){$('meca-resultat-resume').textContent=data.resultatResumeClient||'';$('meca-resultat-montant').textContent=data.resultatMontant!=null?'Montant à débiter après votre accord : '+euro(data.resultatMontant)+' € (options dues comprises).':'Prestation autorisée : '+euro(data.empreinteMontant||data.total||0)+' maximum, selon les conditions du devis accepté.';}
+  $('meca-resultat-titre').textContent=data.humainV2?'Résultat de votre recherche':'Pièce trouvée : votre confirmation est obligatoire';
+  for(const id of ['meca-resultat-consentement','meca-resultat-accepter','meca-resultat-refuser'])$(id).hidden=data.humainV2;
+  const decompte=data.decompte;
+  $('meca-hold-decompte').hidden=!data.humainV2||!decompte;
+  $('meca-hold-signalement').hidden=!data.humainV2;
+  $('meca-hold-objection').hidden=!!data.objectionType;
+  $('meca-hold-objection-statut').textContent=data.objectionType==='retractation'?'Votre demande de rétractation est enregistrée.':data.objectionType==='non-conformite'?'Votre signalement est enregistré.':'';
+  if(decompte&&data.humainV2){
+   $('meca-hold-criteres').textContent=(data.criteresHumains||'Recherche humaine')+(data.budgetHumain?' · Budget de la pièce : '+data.budgetHumain+' €':' · Sans plafond d’achat, choix confirmé.');
+   $('meca-hold-validite').hidden=!data.finAutorisation;
+   if(data.finAutorisation)$('meca-hold-validite').textContent='Validité bancaire indiquée par Stripe : '+new Date(data.finAutorisation).toLocaleString('fr-FR')+'.';
+   const lines=[['Prestation de recherche',decompte.base],['Déduction du Web déjà payé',-decompte.credit],['Express si le délai est tenu',decompte.express],['Réservation fournisseur si confirmée',decompte.reservation],['Gestion de livraison si organisée et confirmée',decompte.livraison]];
+   $('meca-hold-options').replaceChildren(...lines.filter(([,montant])=>montant!==0).map(([label,montant])=>{const li=document.createElement('li');li.textContent=label+' : '+euro(montant/100);return li;}));
+   $('meca-hold-plafond').textContent='Montant maximal autorisé : '+euro(decompte.autorise/100)+', sans débit immédiat.';
+  }
+  if(resultOpen){$('meca-resultat-resume').textContent=data.resultatResumeClient||'';$('meca-resultat-montant').textContent=data.resultatMontant!=null?data.humainV2?'Montant de la prestation et des options dues : '+euro(data.resultatMontant)+'.':'Montant à débiter après votre accord : '+euro(data.resultatMontant)+' €.':'Prestation autorisée : '+euro(data.empreinteMontant||data.total||0)+' maximum, selon les conditions du devis accepté.';}
 
   const accountPanel=$('meca-account-after-payment');
   const accessGranted=data.paid||(data.modePaiement==='empreinte'&&['autorisee','capturee'].includes(data.empreinteStatut));
-  accountPanel.hidden=!accessGranted||data.accountReady;
+  accountPanel.hidden=data.humainV2||!accessGranted||data.accountReady;
   if(data.modePaiement==='empreinte'){
    accountPanel.querySelector('h2').textContent='🔔 Suivez votre recherche : créez votre compte Mécascope';
    $('meca-account-text').textContent='Votre autorisation bancaire est enregistrée, sans débit immédiat. Créez votre compte avec la même adresse e-mail pour suivre votre recherche et recevoir les nouvelles de votre dossier.';
@@ -154,7 +191,13 @@
   $('tarif-reservation-devis').textContent=euro(data.tarifReservation)+' €';
   const webOnly=data.offre?.includes('Web uniquement')||data.offre?.includes('Web internationale');
   for(const radio of document.querySelectorAll('input[name="reservation"]')){radio.disabled=webOnly;if(webOnly)radio.checked=radio.value==='non'}
-  if(data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'){
+  if(data.humainV2&&data.objectionType&&data.empreinteStatut!=='capturee'){
+   etat.textContent='Votre signalement est enregistré. Contactez Mécascope pour le suivi.';
+   conditions.textContent='Aucun nouveau débit ne sera lancé avant examen. Un débit déjà lancé peut nécessiter un remboursement.';
+  }else if(data.humainV2&&data.empreinteStatut==='autorisee'){
+   etat.textContent=data.resultatNotifie?'Le résultat vérifié est disponible ci-dessus.':'Votre empreinte est validée sans débit immédiat. La recherche est en cours.';
+   conditions.textContent='La prestation n’est facturée qu’en cas de résultat conforme aux critères convenus. Vous n’êtes pas obligé d’acheter la pièce.';
+  }else if(data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'){
    etat.textContent=data.resultatPropose&&!data.resultatClientAccepte?'Une pièce a été identifiée : votre validation est nécessaire avant tout débit.':data.resultatClientAccepte?'Vous avez validé la pièce. Mécascope peut maintenant procéder à la capture Stripe.':'Votre empreinte bancaire est validée. Aucun montant n’a encore été prélevé. Notre recherche est en cours.';
    conditions.textContent='Paiement uniquement si nous vérifions une offre conforme, avant communication de la source. Fin maximale : '+(data.rechercheFinMax?new Date(data.rechercheFinMax).toLocaleString('fr-FR'):'7 jours après validation bancaire')+'.';
   }else if(data.modePaiement==='empreinte'&&data.empreinteStatut==='capturee'){
@@ -174,6 +217,10 @@
    priceTable.textContent=data.modePaiement==='empreinte'?'Formule : '+data.offre+' — '+euro(data.total)+' au total. Vous autoriserez le montant total, sans débit immédiat. Il ne sera capturé que si une pièce conforme est trouvée, vérifiée et expressément validée par vous avant l’expiration de l’empreinte.':'Formule : '+data.offre+' — '+euro(data.total)+' au total. Acompte : '+euro(data.initial)+'. Solde de '+euro(data.solde)+' uniquement si la recherche aboutit.';
    quote.hidden=false;conditions.textContent=data.modePaiement==='empreinte'?'Après acceptation, Stripe vous demandera une autorisation bancaire du montant total. Aucun débit immédiat. La recherche démarre après confirmation de cette autorisation, pour 7 jours maximum. Si aucune offre conforme n’est vérifiée, l’autorisation est annulée. La durée de validité bancaire peut être inférieure à 7 jours.':'Après validation de tous vos choix et acceptation, Stripe s’ouvrira automatiquement. Le travail commencera une fois le paiement confirmé et les informations nécessaires réunies.';
    showAmount();
+  }else if(data.humainV2&&data.statut==='devis_envoye'&&data.decision==='accepte'){
+   etat.textContent='Autorisez l’empreinte sur Stripe pour démarrer la recherche. Aucun débit immédiat.';
+   conditions.textContent='La prestation et les seules options dues sont encaissées si une offre conforme est vérifiée. Le prix de la pièce reste séparé.';
+   if(data.empreinteMontant!=null){payer.dataset.stage='initial';payer.textContent='Autoriser '+euro(data.empreinteMontant)+' avec Stripe';payer.hidden=false;}
   }else if(data.statut==='devis_envoye'&&data.decision==='accepte'){
    etat.textContent=data.modePaiement==='empreinte'?'Vous avez accepté le devis. Autorisez votre carte avec Stripe : aucun débit immédiat.':'Vous avez accepté le devis. Réglez le montant initial et les options sélectionnées pour lancer la recherche.';
    conditions.textContent=data.modePaiement==='empreinte'?'Option : '+(data.expressOption||'aucun Express')+' ; réservation : '+(data.reservationOption?'oui':'non')+'. L’empreinte porte sur le montant total du devis et les options express acceptées. Aucun fournisseur ni lien source n’est communiqué avant la capture confirmée.':'Option : '+(data.expressOption||'aucun Express')+' ; réservation : '+(data.reservationOption?'oui':'non')+'. L’option Express est incluse dans le montant initial. Le supplément de réservation est ajouté seulement au solde si le fournisseur confirme effectivement la réservation.';
@@ -223,6 +270,15 @@
   try{await api({action:'decision',choice:'refuser'});await refresh()}
   catch(e){erreur.textContent=e.message}finally{accept.disabled=false;refuse.disabled=false}
  };
+ $('meca-hold-objection').addEventListener('submit',async e=>{
+  e.preventDefault();if(!current?.humainV2||current.objectionType)return;
+  const form=e.currentTarget, button=form.querySelector('button'), status=$('meca-hold-objection-statut');
+  const type=$('meca-hold-objection-type').value, motif=$('meca-hold-objection-motif').value.trim();
+  if(type==='non-conformite'&&motif.length<5){status.textContent='Décrivez le critère qui n’est pas respecté.';return;}
+  button.disabled=true;
+  try{const response=await api({action:'result-objection',type,motif});await refresh();status.textContent=response.message;}
+  catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+ });
  const resultApprove=$('meca-resultat-accepter'),resultReject=$('meca-resultat-refuser'),resultState=$('meca-resultat-statut');
  resultApprove.onclick=async()=>{
   if(!current||!confirm('Confirmez-vous accepter la pièce présentée et autoriser le paiement de la prestation'+(current.resultatMontant!=null?' de '+euro(current.resultatMontant)+' €':' au tarif accepté')+' ?'))return;

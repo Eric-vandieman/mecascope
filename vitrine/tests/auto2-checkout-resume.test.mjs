@@ -4,7 +4,7 @@ import handler from '../lib/recherche-autonome-task.mjs';
 
 const ids={research:'443f9c51-3031-49a6-adbd-253a02baa143',user:'177a3645-ef09-467e-a5b1-7136f31011c0',cmd:'3046cf51-d540-4504-b4b0-6a65910f86d0',basket:'76d62cab-c58c-4c36-af45-0f832394e4c4'};
 const sid='cs_live_sim_checkout';
-const contact={nom:'Recette',prenom:'Camille',email:'recette@example.invalid'};
+const contact={acceptLegal:true,nom:'Recette',prenom:'Camille',email:'recette@example.invalid'};
 const open='https://checkout.stripe.com/c/pay/cs_live_sim_checkout';
 Object.assign(process.env,{SUPABASE_URL:'https://mock.example.invalid',SUPABASE_PUBLISHABLE_KEY:'stub',SUPABASE_SERVICE_ROLE_KEY:'stub',MECASCOPE_AUTO_PAYMENTS_ENABLED:'true',MECASCOPE_ENABLE_LIVE_BILLING:'true',STRIPE_SECRET_KEY:'sk_live_stub_only'});
 const actualFetch=globalThis.fetch;
