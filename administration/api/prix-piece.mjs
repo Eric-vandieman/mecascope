@@ -15,7 +15,7 @@ export default async function handler(req,res){
  if(req.headers.origin!=='https://'+req.headers.host)return respond(res,403,'Origine incorrecte');
  const id=String(req.body?.id||'');
  const action=String(req.body?.action||'');
- if(!['auto-list','auto-confirm','auto-claim-list','auto-claim-decision','auto-human-confirm','auto-confirm-starred'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
+ if(!['auto-list','auto-client-list','auto-list-v2','auto-confirm','auto-claim-list','auto-claim-decision','auto-human-confirm','auto-confirm-starred'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
  const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
  if(!token)return respond(res,401,'Connectez-vous à votre administration');
  const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
@@ -47,6 +47,26 @@ export default async function handler(req,res){
      p_reclamation:claim,p_decision:decision,p_motif:motif,p_notes:notes,p_contacts:contacts
     });
     return res.status(200).json({decision:result});
+  }
+  if(action==='auto-client-list'){
+    const limit=Number(req.body?.limit)||200;
+    const recherches=await rpc('meca_admin_auto_clients_v2',{p_limite:Math.min(Math.max(1,limit),500)});
+    return res.status(200).json({recherches});
+  }
+  if(action==='auto-client-detail'){
+    if(!uuid.test(id))return respond(res,400,'Identifiant de recherche invalide');
+    const dossier=await rpc('meca_admin_auto_dossier_v2',{p_recherche:id});
+    return res.status(200).json({dossier});
+  }
+  if(action==='auto-list-v2'){
+    const [recherches,statistiques,statistiques_api,recherches_humaines,commandes_express]=await Promise.all([
+      rpc('meca_admin_auto_recherches',{p_limite:100}),
+      rpc('meca_admin_auto_stats',{}),
+      rpc('meca_admin_auto_api_stats',{}),
+      rpc('meca_admin_auto_recherches_humaines',{p_limite:150}),
+      rpc('meca_admin_auto_express',{p_limit:150})
+    ]);
+    return res.status(200).json({recherches,statistiques,statistiques_api,recherches_humaines,commandes_express});
   }
   if(action==='auto-list'){
     const [recherches,statistiques,statistiques_api,recherches_humaines,commandes_express]=await Promise.all([rpc('meca_admin_auto_recherches',{p_limite:50}),rpc('meca_admin_auto_stats',{}),rpc('meca_admin_auto_api_stats',{}),rpc('meca_admin_auto_recherches_humaines',{p_limite:100}),rpc('meca_admin_auto_express',{p_limit:100})]);
