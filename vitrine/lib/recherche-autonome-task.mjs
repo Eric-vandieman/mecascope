@@ -1,6 +1,7 @@
 'use strict';
 import {createHash} from 'node:crypto';
 import {evaluateAutoOffer,autoPricingFromConfirmedPiecePrice,HUMAN_PRICE_PLANS} from './auto-eligibility.mjs';
+import {collectAutoEvidence,summarizeAutoEvidence} from './auto-evidence.mjs';
 export const config={maxDuration:45};
 const validUUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -53,10 +54,12 @@ async function searchTavily(criteria){
   if(byLink.has(key))continue;
   const evaluated=evaluateAutoOffer(criteria,{titre:x.title,extrait:x.content,url:u.href});
   if(!evaluated.plausible)continue;
+  const preuves=collectAutoEvidence({titre:x.title,extrait:x.content},criteria);
   byLink.set(key,{titre:text(x.title,180),url:u.href,extrait:text(x.content,350),
     domaine:u.hostname.replace(/^www\./,''),annee_coherente:yearMatch,correspondance:'a_verifier',
-    variantes_a_confirmer:evaluated.variante,risques:evaluated.raisons,
-    prix_eur:null,stock_confirme:false,oem_verifie:false,source:'Tavily'});
+    variantes_a_confirmer:evaluated.variante||preuves.erreurs.length>0,risques:[...evaluated.raisons,...preuves.erreurs],
+    preuves,prix_eur:preuves.prix_annonce_eur,prix_statut:preuves.prix_statut,
+    stock_declare:preuves.disponibilite,stock_confirme:false,oem_verifie:false,source:'Tavily'});
  }
  return {pistes:[...byLink.values()],statut:'ok'};
 }
@@ -180,17 +183,18 @@ export default async function handler(req,res){
  try{
   const result=await searchTavily(criteria);
   if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
-  const relevant=result.pistes.filter(x=>x.annee_coherente);
-  const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine;
+  const relevant=result.pistes.filter(x=>x.annee_coherente&&x.preuves?.disponibilite!=='annonce_indisponible');
+  const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
+  const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1;
   const matches=relevant.length;
-  const report={pistes:result.pistes,nombre_cibles:matches,
+  const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
    variantes_a_confirmer:hasVariantRisk,
    prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
    offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
    paiement_disponible:false,
    sources:[{nom:'Tavily',nombre:result.pistes.length}],
    message:matches
-    ?(hasVariantRisk?'Des pistes existent, mais la motorisation/OEM doit être confirmé avant une proposition.':'Des pistes documentaires existent. Les références, le prix et le stock restent à vérifier.')
+    ?(hasVariantRisk?'Des pistes existent et des références possibles ont été relevées. La motorisation/OEM doit être confirmée avant une proposition.':'Des prix ou disponibilités peuvent apparaître dans les annonces. Compatibilité, prix et stock restent à confirmer avant paiement.')
     :'Aucune offre suffisamment pertinente détectée dans cette recherche. Une investigation humaine peut être nécessaire.'};
   await save('terminee',report);
   return res.json({apercu:publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id})),cache:false});
