@@ -2,7 +2,41 @@
 // Recheck the session directly at Stripe; never unlock on browser success redirects.
 export default async function handleAutoPayment(event,res,{key,url,admin}){
  const raw=event.data?.object||{};
+ // Refunds are scoped by the *PaymentIntent* metadata, never other products.
+ // The webhook must be subscribed to charge.refunded when production is enabled.
+ if(event.type==='charge.refunded'&&raw.payment_intent&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'){
+  const intentId=String(raw.payment_intent);
+  if(!/^pi_[A-Za-z0-9_]+$/.test(intentId))return false;
+  try{
+   const r=await fetch('https://api.stripe.com/v1/payment_intents/'+encodeURIComponent(intentId)+'?expand[]=latest_charge',{
+    headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(12000)
+   });
+   if(!r.ok)throw Error('PaymentIntent Stripe indisponible');
+   const intent=await r.json();
+   if(intent.metadata?.service!=='mecascope_auto')return false;
+   const charge=intent.latest_charge;
+   const refunded=typeof charge==='object'?Number(charge.amount_refunded||0):0;
+   const paid=Number(intent.amount_received||0);
+   if(intent.livemode!==true||intent.id!==intentId||intent.currency!=='eur'
+      ||![990,1990].includes(paid)||refunded<paid){
+    res.status(200).json({ignored:true,partial_refund:refunded<paid});return true;
+   }
+   const cmd=String(intent.metadata.commande_id||'');
+   if(!/^[a-f0-9-]{36}$/i.test(cmd))throw Error('Commande absente');
+   const save=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/meca_auto_marquer_remboursement',{
+    method:'POST',headers:{apikey:admin,'Content-Type':'application/json',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+    body:JSON.stringify({p_commande:cmd,p_intent:intentId,p_montant:paid,p_rembourse:refunded}),
+    signal:AbortSignal.timeout(12000)
+   });
+   if(!save.ok||await save.json().catch(()=>false)!==true)throw Error('Remboursement non synchronisé');
+   res.status(200).json({received:true,refund:true});return true;
+  }catch(e){console.error('meca-auto-refund',{message:String(e.message||e).slice(0,120)});res.status(503).json({message:'Remboursement en attente de synchronisation'});return true;}
+ }
  if(raw.metadata?.service!=='mecascope_auto')return false;
+ if(process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED!=='true'){
+  // Don't acknowledge a real paid event while activation is pending.
+  res.status(503).json({message:'Traitement des ventes 2.0 non activé'});return true;
+ }
  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)){
   res.status(200).json({ignored:true});return true;
  }
@@ -28,11 +62,13 @@ export default async function handleAutoPayment(event,res,{key,url,admin}){
     ||session.amount_total!==Number(md.montant_centimes)){
      throw Error('Paiement non conforme');
   }
-  const r=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/meca_auto_valider_paiement',{
+  const intentId=typeof session.payment_intent==='string'?session.payment_intent:session.payment_intent?.id;
+  if(!/^pi_[A-Za-z0-9_]+$/.test(String(intentId||'')))throw Error('PaymentIntent absent');
+  const r=await fetch(url.replace(/\/$/,'')+'/rest/v1/rpc/meca_auto_enregistrer_intent',{
    method:'POST',headers:{apikey:admin,'Content-Type':'application/json',
     ...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
    body:JSON.stringify({p_commande:md.commande_id,p_recherche:md.recherche_id,
-    p_utilisateur:md.utilisateur,p_session:session.id,p_montant:session.amount_total}),
+    p_utilisateur:md.utilisateur,p_session:session.id,p_intent:intentId,p_montant:session.amount_total}),
    signal:AbortSignal.timeout(12000)
   });
   const confirmed=await r.json().catch(()=>false);
