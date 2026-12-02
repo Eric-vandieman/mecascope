@@ -17,6 +17,12 @@
  const dashboard=document.getElementById('meca-auto-dashboard-intro');
  const dashboardSummary=document.getElementById('meca-auto-criteria-summary');
  const dashboardDetails=document.getElementById('meca-auto-criteria-details');
+ const refundBox=document.getElementById('meca-refund-eligibility');
+ const refundTitle=document.getElementById('meca-refund-title');
+ const refundDescription=document.getElementById('meca-refund-description');
+ const humanDirect=document.getElementById('meca-auto-human-direct');
+ const deliveryOption=document.getElementById('meca-auto-human-delivery');
+
  const planStatus=document.getElementById('meca-auto-plan-status');
  const planButtons=[...document.querySelectorAll('[data-meca-plan]')];
  const prospects=document.getElementById('meca-auto-prospects');
@@ -67,7 +73,24 @@
    ['Transmission',values.gearbox||carried.gearbox],
    ['Finition / version',carried.trim]
   ]);
-  const zone=values.zone||carried.searchZone||'france';
+  // Le périmètre est déterminé par la formule. Avant le choix, rappel du périmètre initial.
+  const zone=selectedAutoPlan==='990'?'france':selectedAutoPlan==='1990'?'monde':(values.zone||carried.searchZone||'france');
+  const hasVin=/^[A-HJ-NPR-Z0-9]{17}$/.test(String(values.vin||carried.vin||'').trim().toUpperCase());
+  const hasOem=Boolean(String(values.ref||carried.ref||'').trim());
+  const hasGearboxReference=Boolean(String(values.gearbox_ref||carried.gearbox_ref||'').trim());
+  const refundEligible=hasVin||hasOem||hasGearboxReference;
+  if(refundBox){
+   refundBox.dataset.eligible=refundEligible?'yes':'no';
+   const symbol=refundBox.querySelector('.meca-refund-symbol');
+   if(symbol)symbol.textContent=refundEligible?'✓':'!';
+   refundTitle.textContent=refundEligible
+    ?'Recherche éligible à une demande de remboursement commercial'
+    :'Recherche non éligible à la garantie commerciale de remboursement';
+   refundDescription.textContent=refundEligible
+    ?'Vous avez fourni au moins un identifiant technique (VIN valide, OEM ou référence de boîte). En cas de liens inutilisables ou de correspondances erronées, vous pourrez demander un examen. Le remboursement n’est jamais automatique et reste soumis aux conditions de la garantie. Si vous acceptez des équivalences documentées, la seule provenance d’un autre modèle ne constitue pas un motif suffisant. Vos droits légaux restent inchangés.'
+    :'Aucun VIN valide, numéro OEM ou référence de boîte n’est renseigné. La recherche reste possible, mais la garantie commerciale spécifique ne s’applique pas. Vous pouvez compléter ces références depuis le formulaire initial. Vos droits légaux et les demandes de réclamation restent accessibles.';
+  }
+
   const note=carried.notes||values.description_precise||'';
   addFields(dashboardDetails,[
    ['Pièce recherchée',values.part||carried.part],
@@ -373,6 +396,11 @@
  const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
  const expressRadios=[...document.querySelectorAll('input[name="humanExpress"]')];
  const humanReservation=document.getElementById('meca-auto-human-reservation');
+ deliveryOption?.addEventListener('change',()=>{
+  const text=deliveryOption.checked?'Gestion de livraison souhaitée : +20 € sur devis séparé, sans paiement immédiat.':'Gestion de livraison non demandée.';
+  const status=document.getElementById('meca-auto-human-status');
+  if(status)status.textContent=text;
+ });
  const expressPanel=document.getElementById('meca-auto-express-payment');
  const expressStatus=document.getElementById('meca-auto-express-status');
  const expressPay=document.getElementById('meca-auto-express-pay');
@@ -647,6 +675,10 @@
   const payload=Object.fromEntries(new FormData(form));
   payload.action='search';
   payload.formule_voulue=selectedAutoPlan;
+  payload.zone=selectedAutoPlan==='990'?'france':'monde'; // Prix = périmètre de recherche, même si zone d'accueil différente.
+  const selectedZone=form.elements.namedItem('zone');
+  if(selectedZone)selectedZone.value=payload.zone;
+  showDashboard();
   try{
    const publicFields=['contact','email','phone','vehicleType','brand','model','year','engine','fuel','gearbox','gearbox_ref','part','ref','vin','zone','acceptCompatible','description_precise'];
    sessionStorage.setItem('meca_auto_last_summary_v1',JSON.stringify(Object.fromEntries(publicFields.map(x=>[x,String(payload[x]||'')]))));
@@ -674,6 +706,14 @@
   planButtons.forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));
   launchSelectedPlan().catch(e=>{if(planStatus)planStatus.textContent=e.message});
  }));
+ humanDirect?.addEventListener('click',()=>{
+  if(!humanSection)return;
+  humanSection.hidden=false;
+  humanSection.scrollIntoView({behavior:'smooth',block:'start'});
+  if(!lastSearchId&&humanStatus){
+   humanStatus.textContent='Choisissez votre offre et vos options. Pour enregistrer une intervention humaine, un compte particulier et un dossier sont nécessaires. Aucun paiement ne sera déclenché depuis ce choix.';
+  }
+ });
  humanOpen?.addEventListener('click',()=>{
   if(!humanSection)return;
   humanSection.hidden=false;
