@@ -53,8 +53,13 @@ window.mecaAdminCharts=async function(main){
  const type=document.createElement("select");type.setAttribute("aria-label","Type de graphique");
  [["line","Courbe"],["bar","Barres verticales"],["area","Aire"],["cumulative","Courbe cumulée"]].forEach(([n,t])=>{let o=document.createElement("option");o.value=n;o.textContent=t;type.append(o)});
  typeLabel.append(type);
+
+ const groupLabel=document.createElement("label");groupLabel.textContent="Famille de graphiques";
+ const group=document.createElement("select");group.setAttribute("aria-label","Famille de graphiques");
+ [["all","Tous les graphiques"],["audience","Audience"],["demandes","Demandes"],["devis","Devis et résultats"],["recherches","Moteur et recherches"],["paiements","Paiements et encaissements"]].forEach(([n,t])=>{let o=document.createElement("option");o.value=n;o.textContent=t;group.append(o)});
+ group.value="all";groupLabel.append(group);
  const reload=document.createElement("button");reload.type="button";reload.className="btn dark";reload.textContent="↻ Actualiser maintenant";reload.style.margin="0";
- control.append(periodLabel,typeLabel,reload);
+ control.append(periodLabel,typeLabel,groupLabel,reload);
  const status=document.createElement("p");status.className="meca-chart-notice";status.setAttribute("role","status");status.textContent="Chargement des séries journalières…";
  const summary=document.createElement("div");summary.className="meca-chart-summary";
  const gallery=document.createElement("div");gallery.className="meca-chart-grid";
@@ -111,9 +116,20 @@ window.mecaAdminCharts=async function(main){
   const plot=document.createElement("div");plot.className="meca-chart-plot";
   card.append(heading,desc,value,plot);gallery.append(card);return card
  });
+
+ const categories={
+ audience:["visiteurs","pages"],
+ demandes:["demandes","demandes_pro","urgentes"],
+ devis:["devis_envoyes","devis_acceptes","devis_refuses","devis_consultes","revisions","resultats_verifies","resultats_acceptes"],
+ recherches:["auto_recherches","auto_terminees","auto_humaines","recherches"],
+ paiements:["auto_web_paiements","auto_humaines_paiements","auto_express_paiements","auto_complements_paiements","auto_total_eur","auto_web_eur","auto_humaines_eur","auto_express_eur","auto_complements_eur","empreintes_autorisees","empreintes_capturees","paiements_initiaux","paiements_soldes"]
+ };
+ function filterCards(){const active=group.value;cards.forEach((card,i)=>{card.hidden=active!=="all"&&!(categories[active]||[]).includes(metrics[i].id);card.style.display=card.hidden?"none":""})}
+ group.addEventListener("change",filterCards);
  function paint(){
   if(!main.isConnected)return;
   cards.forEach((card,i)=>draw(card,metrics[i],i));
+  filterCards();
   const measured=rows.filter(usable);
   const unique=measured.reduce((n,r)=>n+(Number(r.visiteurs)||0),0);
   const views=measured.reduce((n,r)=>n+(Number(r.pages)||0),0);
