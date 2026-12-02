@@ -132,21 +132,83 @@ body.meca-result-flow .meca-auto-hero,body.meca-result-flow .meca-auto-form,body
 body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 @media(max-width:680px){.meca-auto-plan-grid{grid-template-columns:1fr}.meca-auto-dashboard-intro{padding:16px}.meca-auto-shell{padding:13px 10px 40px}}
 </style>
+<style id="meca-recap-and-plans-detailed-20261202">
+.meca-auto-dashboard-intro .meca-recap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:17px 0}
+.meca-auto-dashboard-intro .meca-recap-section{min-width:0;background:linear-gradient(135deg,#182935,#192633);border:1px solid #536d83;border-radius:13px;padding:15px}
+.meca-auto-dashboard-intro .meca-recap-full{grid-column:1/-1}
+.meca-auto-dashboard-intro .meca-recap-section h2{color:#ffcb90;font-size:15px;margin:0 0 11px;padding-bottom:9px;border-bottom:1px solid #506172}
+.meca-auto-dashboard-intro .meca-recap-list{display:grid;grid-template-columns:1fr;gap:8px}
+.meca-auto-dashboard-intro .meca-recap-parts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.meca-auto-dashboard-intro .meca-recap-field{min-width:0;display:grid;grid-template-columns:minmax(95px,.48fr) minmax(0,1fr);gap:10px;align-items:start}
+.meca-auto-dashboard-intro .meca-recap-field dt{font-size:12px;color:#c4cbd0}
+.meca-auto-dashboard-intro .meca-recap-field dd{margin:0;color:#f9f4ec;font-size:13px;font-weight:700;overflow-wrap:anywhere;white-space:pre-wrap}
+.meca-auto-dashboard-intro .meca-recap-guidance{margin:12px 0 18px;font-size:12px}
+.meca-auto-dashboard-intro .meca-plan-heading{font-size:22px;margin:22px 0 6px}
+.meca-auto-dashboard-intro .meca-plan-intro{font-size:13px;color:#e0e6ea;margin:0 0 14px;line-height:1.55}
+.meca-auto-dashboard-intro .meca-auto-plan{padding:18px 17px;gap:0;align-items:stretch}
+.meca-auto-dashboard-intro .meca-plan-top{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #8a6e53;padding-bottom:11px;margin-bottom:12px;flex-wrap:wrap}
+.meca-auto-dashboard-intro .meca-plan-top small{font-size:17px}
+.meca-auto-dashboard-intro .meca-plan-top strong{font-size:28px;line-height:1.1}
+.meca-auto-dashboard-intro .meca-plan-desc{font-size:13px;line-height:1.55;color:#f1e4d4;min-height:44px;margin-bottom:10px}
+.meca-auto-dashboard-intro .meca-plan-feature{display:grid;grid-template-columns:15px minmax(0,1fr);gap:9px;align-items:start;padding:9px 0;border-top:1px solid #ffffff18;font-size:13px;line-height:1.45;color:#f3f5f6}
+.meca-auto-dashboard-intro .meca-plan-feature b{color:#ffcc91;font-size:16px;line-height:1.2}
+.meca-auto-dashboard-intro .meca-plan-feature strong,.meca-auto-dashboard-intro .meca-plan-caution strong{font-weight:850;color:#fff4d8}
+.meca-auto-dashboard-intro .meca-plan-caution{display:block;color:#ffddbb;font-size:12px;line-height:1.5;margin:12px 0}
+.meca-auto-dashboard-intro .meca-plan-action{margin-top:auto;display:block;text-align:center;padding:11px 9px;border-radius:9px;background:#ffc17d;color:#22160d;font-size:14px;font-weight:900}
+.meca-auto-dashboard-intro .meca-auto-plan[aria-pressed=true] .meca-plan-action{background:#ffdfb6}
+.meca-auto-dashboard-intro .meca-plan-shared{margin:14px 0 0;font-size:12px;line-height:1.6;color:#e1dbd3;padding:12px 15px;border:1px solid #8c765e;border-radius:10px;background:#1a2530}
+@media(max-width:730px){.meca-auto-dashboard-intro .meca-recap-grid,.meca-auto-dashboard-intro .meca-recap-parts{grid-template-columns:1fr}.meca-auto-dashboard-intro .meca-recap-section{grid-column:1/-1}.meca-auto-dashboard-intro .meca-recap-field{grid-template-columns:minmax(90px,.43fr) minmax(0,1fr)}.meca-auto-dashboard-intro .meca-plan-desc{min-height:0}}
+</style>
 </head>
 <body>
 <header class="top meca-top v15-top meca-new-top"><a class="brand meca-brand-horizontal" href="/" aria-label="Mécascope — accueil"><img class="meca-brand-full-logo" src="/logo-horizontal-metallic.webp" alt="Mécascope"></a><nav class="nav" aria-label="Navigation principale"><a href="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-8h6v8"/></svg><span>Accueil</span></a><a href="/tarifs.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="8" cy="8" r="1"/></svg><span>Tarifs</span></a><a class="current" href="/#demande"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Rechercher une pièce</span></a><a href="/historique-pieces-rares.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v15H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Historique des pièces rares</span></a><a href="/compte.html#professionnel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg><span>Espace pro</span></a></nav><div class="topright"><a class="btn dark meca-login" href="/connexion.html"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Connexion</span></a><a class="btn orange meca-register" href="/inscription.html"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Créer un compte</span></a></div></header><main class="meca-auto-shell">
 
 <section id="meca-auto-dashboard-intro" class="meca-auto-dashboard-intro" hidden>
 <div class="meca-auto-overline">MÉCASCOPE 2.0 · VOTRE ESPACE DE RÉSULTATS</div>
-<h1>Résumé de votre recherche</h1>
+<h1>Récapitulatif de votre recherche</h1>
 <p id="meca-auto-criteria-summary" class="meca-auto-criteria-summary"></p>
-<div id="meca-auto-criteria-details" class="meca-auto-criteria-details"></div>
-<p class="meca-auto-small">Vérifiez votre récapitulatif. Vous n’avez pas à remplir une deuxième fois le formulaire.</p>
-<h2>Choisissez votre formule avant de lancer le moteur</h2>
-<div class="meca-auto-plan-grid" role="group" aria-label="Choisir le forfait de recherche automatique">
-<button type="button" class="meca-auto-plan" data-meca-plan="990"><small>Recherche ciblée</small><strong>9,90 €</strong><span>Jusqu’à 3 annonces · ★★★★ et ★★★★★</span><em>Liens fournisseurs protégés avant paiement</em></button>
-<button type="button" class="meca-auto-plan" data-meca-plan="1990"><small>Recherche approfondie</small><strong>19,90 €</strong><span>Jusqu’à 10 annonces · ★★★ à ★★★★★</span><em>Inclut les correspondances proches à contrôler</em></button>
+<div class="meca-recap-grid">
+<section class="meca-recap-section">
+<h2><span aria-hidden="true">👤</span> Vos coordonnées</h2>
+<div id="meca-auto-customer-details" class="meca-recap-list"></div>
+</section>
+<section class="meca-recap-section">
+<h2><span aria-hidden="true">🚗</span> Votre véhicule</h2>
+<div id="meca-auto-vehicle-details" class="meca-recap-list"></div>
+</section>
+<section class="meca-recap-section meca-recap-full">
+<h2><span aria-hidden="true">🔧</span> La pièce et les critères de recherche</h2>
+<div id="meca-auto-criteria-details" class="meca-recap-list meca-recap-parts"></div>
+</section>
 </div>
+<p class="meca-auto-small meca-recap-guidance">Vérifiez ces informations : elles servent au classement des annonces. Aucune nouvelle saisie n’est nécessaire.</p>
+<h2 class="meca-plan-heading">Choisissez votre formule Mécascope 2.0</h2>
+<p class="meca-plan-intro">Le lancement de la recherche est gratuit. Vous consultez d’abord les annonces et leur pertinence. Le paiement n’est proposé que si les conditions de vérification de votre formule sont réunies.</p>
+<div class="meca-auto-plan-grid" role="group" aria-label="Choisir le forfait de recherche automatique">
+<button type="button" class="meca-auto-plan" data-meca-plan="990" aria-pressed="false">
+<span class="meca-plan-top"><small>Recherche ciblée</small><strong>9,90 €</strong></span>
+<span class="meca-plan-desc">Pour obtenir une sélection courte d’annonces très pertinentes.</span>
+<span class="meca-plan-feature"><b>✓</b> Jusqu’à <strong>3 liens fournisseurs</strong> au choix (1, 2 ou 3)</span>
+<span class="meca-plan-feature"><b>✓</b> Annonces classées <strong>4 ou 5 étoiles uniquement</strong></span>
+<span class="meca-plan-feature"><b>✓</b> Vérification documentaire des références, de la correspondance et des informations disponibles</span>
+<span class="meca-plan-feature"><b>✓</b> Résumé et annonces visibles avant de payer ; noms et liens des fournisseurs protégés</span>
+<span class="meca-plan-feature"><b>✓</b> Après validation et paiement sécurisé, accès aux liens choisis</span>
+<span class="meca-plan-caution">4–5 ★ : correspondance forte, sans garantie automatique de compatibilité ni de stock.</span>
+<span class="meca-plan-action">Choisir la recherche ciblée</span>
+</button>
+<button type="button" class="meca-auto-plan" data-meca-plan="1990" aria-pressed="false">
+<span class="meca-plan-top"><small>Recherche approfondie</small><strong>19,90 €</strong></span>
+<span class="meca-plan-desc">Pour élargir les pistes et comparer davantage de possibilités.</span>
+<span class="meca-plan-feature"><b>✓</b> Jusqu’à <strong>10 liens fournisseurs</strong> dans le résultat présenté</span>
+<span class="meca-plan-feature"><b>✓</b> Annonces classées de <strong>3 à 5 étoiles</strong></span>
+<span class="meca-plan-feature"><b>✓</b> Recherche élargie, incluant des correspondances proches signalées comme restant à vérifier</span>
+<span class="meca-plan-feature"><b>✓</b> Indices documentaires sur références, variantes, prix et disponibilité lorsque ces données existent</span>
+<span class="meca-plan-feature"><b>✓</b> Résultats et étoiles visibles avant paiement, fournisseurs masqués ; liens accessibles après validation et règlement</span>
+<span class="meca-plan-caution">3 ★ : piste proche à confirmer. Le paiement n’est ouvert que si les <strong>10 annonces exigées</strong> sont vérifiées.</span>
+<span class="meca-plan-action">Choisir la recherche approfondie</span>
+</button>
+</div>
+<p class="meca-plan-shared"><strong>Commun aux deux formules :</strong> recherche automatique sans création de compte, France / Europe / monde selon la zone demandée, aucune intervention humaine incluse. Si les résultats ne répondent pas aux conditions de la formule, aucun paiement automatique n’est proposé et une recherche personnalisée peut être demandée. Les étoiles indiquent une pertinence documentaire, pas une certification de compatibilité, de stock ou de prix. Vos droits légaux restent applicables.</p>
 <p id="meca-auto-plan-status" class="meca-auto-small" role="status" aria-live="polite">Choisissez une formule : le moteur recherchera ensuite les pistes disponibles. Aucun débit au lancement.</p>
 <div class="meca-auto-review-links"><a href="/#demande" id="meca-auto-revise-search">Modifier mes critères</a></div>
 </section>
