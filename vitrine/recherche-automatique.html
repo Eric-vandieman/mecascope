@@ -85,7 +85,15 @@ body{background:linear-gradient(180deg,rgba(5,12,17,.83),rgba(7,14,20,.89)),url(
 .meca-auto-guest-contact a{color:#ffca91}
 @media(max-width:680px){.meca-auto-contact-fields{grid-template-columns:1fr}.meca-auto-shell{padding:10px 12px 45px}.meca-auto-top{padding:12px}.meca-auto-hero,.meca-auto-form,.meca-auto-results{padding:17px}}
 </style>
-</head>
+<style id="meca-auto-powertrain-ui">
+.meca-auto-guided-transmission{display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid #d59a50;border-radius:10px;padding:12px;background:linear-gradient(115deg,#181c21,#3b291c,#181c21)}
+.meca-auto-guided-transmission>label{color:#ffcb86;font-weight:800;font-size:13px}
+.meca-auto-guided-transmission>select,.meca-auto-guided-transmission input{width:100%;padding:11px;background:#111b26;color:#f8f2eb;border:1px solid #667386;border-radius:8px}
+.meca-auto-guided-transmission .meca-guided-box-gears select{width:100%;padding:11px;background:#111b26;color:white;border:1px solid #667386;border-radius:8px}
+.meca-auto-fields .meca-guided-hint,.meca-auto-guided-transmission .meca-guided-hint{margin:8px 0;color:#e4c9a7;font-size:12px;line-height:1.55}
+.meca-auto-fields .meca-guided-other{display:inline-flex!important;margin-top:8px!important;padding:7px 10px!important;border-radius:7px!important;background:#f4cd93!important;color:#22160d!important;font-weight:800;cursor:pointer;border:0}
+.meca-auto-fields .meca-guided-other[hidden],.meca-auto-fields [hidden],.meca-auto-guided-transmission [hidden]{display:none!important}
+</style></head>
 <body>
 <main class="meca-auto-shell">
 <header class="meca-auto-top">
@@ -254,5 +262,5 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 <footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
 </main>
-<script src="/recherche-automatique.js?v=20261202-refund-identifier-v3" defer></script>
+<script src="/recherche-automatique.js?v=20261202-refund-identifier-v3" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v1" defer></script>
 </body></html>
