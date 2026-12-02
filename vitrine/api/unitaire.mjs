@@ -230,7 +230,7 @@ export default async function handler(req,res){
    return res.status(200).json({ok:true,message:'Votre réponse a bien été transmise à Mécascope. Merci !'});
   }catch{return res.status(503).json({message:'Impossible d’enregistrer votre réponse pour le moment.'})}
  }
- if(['visit','conversation','send-message'].includes(extra)){
+ if(['visit','presence','conversation','send-message'].includes(extra)){
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return res.status(503).json({message:'Stockage indisponible'});
   try{
@@ -240,6 +240,18 @@ export default async function handler(req,res){
     if(!/^[0-9a-f-]{36}$/i.test(vid)||!/^\/[a-z0-9./-]{0,110}$/i.test(route))return res.status(400).end();
     const visitorHash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update(vid).digest('hex');
     await query('meca_visites_site',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({visiteur_hash:visitorHash,chemin:route})});
+    return res.status(204).end();
+   }
+   if(extra==='presence'){
+    // Un signal par navigateur actif ; aucune écriture dans le compteur des pages vues.
+    if(req.method!=='POST')return res.status(405).end();
+    const vid=String(req.body?.visitor||''),route=String(req.body?.path||'');
+    if(!/^[a-f0-9-]{36}$/i.test(vid)||!/^\/[a-z0-9./-]{0,110}$/i.test(route))return res.status(400).end();
+    const visitorHash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update('presence:'+vid).digest('hex');
+    await query('meca_presence_site?on_conflict=visiteur_hash',{
+     method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+     body:JSON.stringify({visiteur_hash:visitorHash,chemin:route,dernier_signal:new Date().toISOString()})
+    });
     return res.status(204).end();
    }
    if(extra==='conversation'&&req.method!=='GET'||extra==='send-message'&&req.method!=='POST')return res.status(405).end();
