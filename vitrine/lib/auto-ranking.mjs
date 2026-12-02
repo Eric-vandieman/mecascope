@@ -39,7 +39,7 @@ export function scoreAutoResult(criteria,offer){
  return {etoiles:stars,raison:stars===5?'Référence et configuration documentées':stars===4?'Correspondance forte selon les documents':'Correspondance proche, contrôle nécessaire',classe:stars>=4?'pertinente':'proche',points_a_verifier:reasons.slice(0,6),compatibilite_certifiee:false};
 }
 export function autoPlanRules(amountCents){
- if(amountCents===990)return {maximum:3,minStars:4,selectionClient:true};
- if(amountCents===1990)return {maximum:10,minStars:3,selectionClient:false};
+ if(amountCents===490)return {maximum:3,minStars:4,selectionClient:false};
+ if(amountCents===990)return {maximum:10,minStars:3,selectionClient:false};
  return null;
 }
