@@ -64,6 +64,52 @@
  const warn=document.getElementById('meca-auto-warning'),sources=document.getElementById('meca-auto-sources');
  const evidenceBox=document.getElementById('meca-auto-evidence');
  const paymentStatus=document.getElementById('meca-auto-payment-status'),pay=document.getElementById('meca-auto-pay'),checkUnlock=document.getElementById('meca-auto-unlock-check'),unlocked=document.getElementById('meca-auto-unlocked');
+ const humanSection=document.getElementById('meca-auto-human'),
+   humanSubmit=document.getElementById('meca-auto-human-submit'),
+   humanConsent=document.getElementById('meca-auto-human-consent'),
+   humanStatus=document.getElementById('meca-auto-human-status');
+ let humanRequestBusy=false,humanChoice=null;
+ const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
+ function updateHumanButton(){
+  const selected=humanRadios.find(x=>x.checked)?.value||'ciblee';
+  humanSubmit.textContent=humanChoice?.formule===selected
+    ?'Formule déjà demandée'
+    :humanChoice?.formule==='ciblee'&&selected==='expert'
+    ?'Passer à Investigation Expert — 69,90 €'
+    :selected==='ciblee'?'Demander la recherche ciblée — 39,90 €':'Demander Investigation Expert — 69,90 €';
+  humanSubmit.disabled=humanRequestBusy||humanChoice?.formule===selected||humanChoice?.formule==='expert'&&selected==='ciblee';
+ }
+ humanRadios.forEach(x=>x.addEventListener('change',()=>{humanConsent.checked=false;updateHumanButton()}));
+ async function refreshHumanChoice(id){
+  if(!id)return;
+  try{
+   const data=await request({action:'human-status',id});
+   if(lastSearchId!==id)return;
+   humanChoice=data.choix||null;
+   if(humanChoice){
+    humanRadios.forEach(x=>x.checked=x.value===humanChoice.formule);
+    humanStatus.textContent='Votre demande '+(humanChoice.formule==='expert'?'Investigation Expert':'Recherche ciblée')+' est enregistrée. Statut : '+humanChoice.statut+'. Aucun débit effectué.';
+   }else humanStatus.textContent='';
+   updateHumanButton();
+  }catch{humanStatus.textContent='Impossible de charger votre choix. Vous pouvez réessayer.'}
+ }
+ humanSubmit?.addEventListener('click',async()=>{
+  if(!lastSearchId||humanRequestBusy||!humanConsent.checked){
+   humanStatus.textContent='Cochez votre accord sur le paiement conditionnel avant de confirmer.';return;
+  }
+  const selected=humanRadios.find(x=>x.checked)?.value;
+  if(!['ciblee','expert'].includes(selected))return;
+  humanRequestBusy=true;updateHumanButton();
+  try{
+   const data=await request({action:'human-select',id:lastSearchId,formule:selected,acceptConditions:true});
+   humanChoice=data.choix;
+   humanStatus.textContent='Votre recherche humaine '+(selected==='expert'?'Expert (69,90 €)':'ciblée (39,90 €)')+' a été enregistrée. Vous ne paierez que si une pièce conforme est trouvée et vérifiée. Aucun débit à cette étape.';
+   humanConsent.checked=false;
+   loadHistory().catch(()=>{});
+  }catch(e){humanStatus.textContent=e.message}
+  finally{humanRequestBusy=false;updateHumanButton()}
+ });
+
  const historyList=document.getElementById('meca-auto-history-list');
  const historyRefresh=document.getElementById('meca-auto-history-refresh');
  let busy=false;
@@ -125,7 +171,11 @@
    evidenceBox.append(title,details,caveat);
   }
 
-  lastSearchId=data.id||'';
+  const newResearchId=data.id||'';
+  if(newResearchId!==lastSearchId){humanChoice=null;humanStatus.textContent='';humanConsent.checked=false;humanRadios.forEach(x=>x.checked=x.value==='ciblee')}
+  lastSearchId=newResearchId;
+  humanSection.hidden=!(data.statut==='terminee'&&!data.offre_verifiee&&!data.paiement_confirme);
+  if(!humanSection.hidden)refreshHumanChoice(newResearchId).catch(()=>{});
   pay.hidden=!data.paiement_disponible||data.paiement_confirme===true;
   pay.textContent='Payer '+(data.prix_prestation_eur||'')+' € et débloquer les résultats';
   paymentStatus.textContent=data.paiement_confirme===true
