@@ -82,8 +82,13 @@ export default async function handler(req,res){
   if(s.metadata?.service!=='mecascope')return res.status(200).json({ignored:true});
   const garage=id(s.metadata?.garage_id),plan=s.metadata?.plan;
   if(!/^[a-f0-9-]{36}$/i.test(garage)||!Object.hasOwn(plans,plan))throw Error('Garage ou formule absent');
-  const [envKey,credits]=plans[plan],expectedPrice=process.env[envKey];
-  if(!expectedPrice||!s.items?.data?.some(item=>id(item.price)===expectedPrice))throw Error('Prix Stripe non reconnu');
+  const [envKey,credits]=plans[plan],publishedPrice=process.env[envKey];
+  // Historic subscriptions keep their original price and existing monthly credits.
+  const legacy={pro5:'price_1UfgjCEiChhaPDNJPIpf3no5',pro10:'price_1UfgjEEiChhaPDNJaYAoF4N9'};
+  const validPrices=[publishedPrice,...(legacy[plan]?[legacy[plan]]:[])].filter(Boolean);
+  const matched=s.items?.data?.map(item=>id(item.price)).find(p=>validPrices.includes(p));
+  if(!matched)throw Error('Prix Stripe non reconnu');
+  const expectedPrice=matched;
   if(!['active','past_due','trialing'].includes(s.status))throw Error('Abonnement non actif');
   await rpc('meca_stripe_lier_abonnement',{
    p_garage:garage,p_subscription:subscriptionId,p_customer:id(s.customer),
