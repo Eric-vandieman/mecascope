@@ -780,6 +780,7 @@
   }
   unlocked.replaceChildren();
   if(data.paiement_confirme===true)checkUnlocked(data.id).catch(()=>{});
+  refreshComplementCart(data.id,data).catch(()=>{});
 
   results.scrollIntoView({behavior:'smooth',block:'start'});
  }
@@ -942,8 +943,121 @@ async function checkUnlocked(id){
    }}catch{}
    unlocked.append(box);
   }
+  await renderComplementPaid(id).catch(()=>{});
  }catch(e){unlocked.textContent=e.message}
 }
+// Pièces complémentaires : chaque recherche possède ses propres preuves mais partage
+// le panier du dossier initial et l'unique paiement Stripe.
+const complementSection=document.getElementById('meca-auto-complement-section');
+const complementForm=document.getElementById('meca-auto-complement-form');
+const complementStatus=document.getElementById('meca-auto-complement-status');
+const complementList=document.getElementById('meca-auto-complement-list');
+const complementTotal=document.getElementById('meca-auto-complement-total');
+const complementUnlocked=document.getElementById('meca-auto-complement-unlocked');
+let complementBusy=false;
+let complementPlan='990';
+function formatEuro(cents){return (Number(cents||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});}
+async function refreshComplementCart(parent,preview){
+ if(!complementSection||!parent)return;
+ const paid=preview?.paiement_confirme===true;
+ const eligible=Number(preview?.liens_disponibles||0)>0;
+ complementSection.hidden=paid||!eligible;
+ complementPlan=Number(preview?.prix_prestation_eur)===9.9?'1990':'990';
+ if(!eligible&&!paid)return;
+ const response=await request({action:'cart-status',parent});
+ if(parent!==lastSearchId)return;
+ const basket=response.panier||{};
+ const items=Array.isArray(basket.complements)?basket.complements:[];
+ complementList.replaceChildren();
+ for(const item of items){
+  const row=document.createElement('div');row.className='meca-auto-complement-row';
+  const label=document.createElement('span');
+  label.textContent=String(item.piece||'Autre pièce')+' · '+formatEuro(item.prix_centimes);
+  row.append(label);
+  if(!paid&&!basket.paiement_verrouille){
+   const remove=document.createElement('button');remove.type='button';remove.textContent='Retirer';
+   remove.addEventListener('click',async()=>{
+    remove.disabled=true;
+    try{await request({action:'cart-remove',parent,extra:item.id});await refreshComplementCart(parent,preview)}
+    catch(e){complementStatus.textContent=e.message;remove.disabled=false}
+   });
+   row.append(remove);
+  }
+  complementList.append(row);
+ }
+ complementTotal.textContent='Total à régler en une seule fois : '+formatEuro(basket.montant_total_centimes)+
+  ' ('+formatEuro(basket.montant_base_centimes)+' + '+items.length+' × 3,00 €).';
+ if(pay&&!paid&&!pay.hidden){
+  pay.textContent='Payer '+formatEuro(basket.montant_total_centimes)+' — débloquer '+(1+items.length)+' recherche(s)';
+ }
+ if(basket.paiement_verrouille){
+  complementStatus.textContent='Le panier est verrouillé dès l’ouverture de la page de paiement Stripe.';
+  const add=document.getElementById('meca-auto-complement-add');if(add)add.disabled=true;
+ }
+}
+complementForm?.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(complementBusy||!lastSearchId||!complementForm.reportValidity())return;
+ const parent=lastSearchId;
+ const input=Object.fromEntries(new FormData(form));
+ const extra=Object.fromEntries(new FormData(complementForm));
+ const piece=String(extra.part||'').trim();
+ if(piece.length<3){complementStatus.textContent='Indiquez précisément la pièce supplémentaire.';return}
+ const btn=document.getElementById('meca-auto-complement-add');
+ complementBusy=true;if(btn)btn.disabled=true;if(pay)pay.disabled=true;
+ complementStatus.textContent='Recherche complémentaire en cours : aucun supplément ne sera facturé si aucune annonce admissible n’est trouvée…';
+ try{
+  const result=await request({
+   action:'search',formule_voulue:complementPlan,
+   zone:complementPlan==='990'?'france':'monde',
+   vehicleType:input.vehicleType||'automobile',brand:input.brand||'',
+   model:input.model||'',year:input.year||'',engine:input.engine||'',
+   gearbox:input.gearbox||'',fuel:input.fuel||'',
+   part:piece,ref:String(extra.ref||'').trim(),
+   description_precise:String(extra.description_precise||'').trim(),
+   acceptCompatible:input.acceptCompatible||'non'
+  });
+  const resultId=String(result.apercu?.id||'');
+  const count=Number(result.apercu?.liens_disponibles||0);
+  if(!resultId||!result.apercu||result.apercu.statut!=='terminee')throw Error('La recherche complémentaire ne s’est pas terminée correctement.');
+  if(count<1){
+   complementStatus.textContent='Aucun lien admissible trouvé pour « '+piece+' ». Supplément : 0 €. La pièce n’a pas été ajoutée au panier.';
+  }else{
+   await request({action:'cart-add',parent,extra:resultId});
+   complementStatus.textContent=count+' lien(s) admissible(s) pour « '+piece+' ». Pièce ajoutée au panier : +3,00 € seulement si vous confirmez le paiement unique.';
+   complementForm.reset();
+  }
+  await refreshComplementCart(parent,{statut:'terminee',liens_disponibles:1,prix_prestation_eur:complementPlan==='990'?4.9:9.9});
+ }catch(error){complementStatus.textContent='Recherche complémentaire non ajoutée : '+error.message+' Aucun supplément débité.'}
+ finally{complementBusy=false;if(btn)btn.disabled=false;if(pay)pay.disabled=false}
+});
+async function renderComplementPaid(parent){
+ if(!complementUnlocked)return;
+ complementUnlocked.replaceChildren();
+ const basket=(await request({action:'cart-status',parent})).panier||{};
+ if(!basket.paiement_confirme||!basket.nombre_complements)return;
+ const title=document.createElement('h4');title.textContent='Vos pièces complémentaires débloquées';title.className='meca-auto-complement-results';complementUnlocked.append(title);
+ for(const item of basket.complements||[]){
+  if(item.statut!=='payee')continue;
+  const section=document.createElement('section');section.className='meca-auto-complement-results';
+  const h=document.createElement('strong');h.textContent=String(item.piece||'Pièce supplémentaire')+' · 3,00 €';section.append(h);
+  try{
+   const data=(await request({action:'unlock',id:item.id})).resultats||{};
+   for(const offer of (data.offres||[])){
+    const row=document.createElement('div');row.style.cssText='padding:10px;border:1px solid #7998a9;border-radius:8px;margin:9px 0';
+    const name=document.createElement('p');name.textContent=String(offer.titre||'Annonce')+' · '+String(offer.domaine||'');row.append(name);
+    try{const u=new URL(String(offer.url||''));if(['http:','https:'].includes(u.protocol)){
+     const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';
+     link.textContent='Ouvrir cette annonce';link.style.color='#ffce9d';row.append(link);
+    }}catch{}
+    section.append(row);
+   }
+   if(!data.debloque){const p=document.createElement('p');p.textContent='Accès complémentaire encore en attente de confirmation.';section.append(p)}
+  }catch(error){const p=document.createElement('p');p.textContent='Lien temporairement indisponible : '+error.message;section.append(p)}
+  complementUnlocked.append(section);
+ }
+}
+
 pay?.addEventListener('click',async()=>{
  if(!lastSearchId||pay.disabled)return;
  pay.disabled=true;
