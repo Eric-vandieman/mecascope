@@ -100,21 +100,22 @@ window.mecaAdminClients=async function(main){
   const data=await rr.json().catch(()=>({}));if(!rr.ok)throw Error(data.message||'Liste clients indisponible');
   // Contacts créés au téléphone : ils ne sont pas forcément inscrits au site.
   const manualResp=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'manual_contacts'}),cache:'no-store'});
-  if(!manualResp.ok)throw Error('Chargement des fiches manuelles indisponible');
-  const manualContacts=await manualResp.json().catch(()=>[]);
+  // Une source secondaire indisponible ne doit jamais vider les dossiers historiques.
+  const manualContacts=manualResp.ok?await manualResp.json().catch(()=>[]):[];
+  if(!manualResp.ok)console.warn('Contacts manuels indisponibles : dossiers historiques conservés');
   // Seulement les visiteurs ayant fourni une vraie adresse e-mail.
-  const autoResp=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'auto_contacts'}),cache:'no-store'});
-  if(!autoResp.ok)throw Error('Chargement des contacts web indisponible');
-  const autoContacts=await autoResp.json().catch(()=>[]);
+  const autoResp=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'auto_contacts'}),cache:'no-store'}).catch(()=>null);
+  const autoContacts=autoResp?.ok?await autoResp.json().catch(()=>[]):[];
+  if(!autoResp?.ok)console.warn('Contacts web indisponibles : dossiers historiques conservés');
   const isContactable=(email,name='')=>{
     const e=lower(email).trim(),n=lower(name).trim();
-    return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(e)
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
       && !e.endsWith('@sessions.mecascope.fr')
       && !e.endsWith('@invalid.local')
       && !e.startsWith('visiteur-')
       && e!=='vandieman-eric@hotmail.fr'
-      && !/test\\s+technique/i.test(n)
-      && !/^eric\\s+van\\s*die?man$/i.test(n);
+      && !/test\s+technique/i.test(n)
+      && !/^eric\s+van\s*die?man$/i.test(n);
   };
   const garages=Array.isArray(data.garages)?data.garages:[];
   for(const g of garages){const p=item('pro:'+g.id,'professionnel');addInfo(p,g.nom||g.contact,g.email,g.telephone,g.cree_le);p.subtitle=g.contact?('Contact : '+g.contact):''}
