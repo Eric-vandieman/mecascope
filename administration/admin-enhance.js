@@ -1,5 +1,9 @@
 'use strict';
 window.mecaEnhanceAdminLayout=layout=>{
+ // Les nouvelles demandes ne passent plus par la qualification commerciale historique.
+ // Les devis anciens restent lisibles via l'historique sans action commerciale nouvelle.
+ layout.pages['/admin/demandes']='<main class="main"><div class="pagehead"><div><h1>Demandes et recherches Mécascope 2.0</h1><div class="muted">Choix effectué par le client · suivi des résultats et interventions humaines</div></div></div><section id="meca-demandes-v2" aria-label="Demandes Mécascope 2.0"></section></main>';
+
  // Tableau stratégique séparé des contacts : besoins réels de pièces et taux de pistes.
  const piecesPath='/admin/statistiques-pieces';
  const piecesNav='<a href="#/admin/statistiques-pieces" aria-label="Statistiques pièces"><span class="mark" style="font-size:20px">⚙</span><span class="side-label">Statistiques pièces</span></a>';
