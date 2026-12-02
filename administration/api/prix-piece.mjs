@@ -33,6 +33,24 @@ export default async function handler(req,res){
     const [recherches,statistiques,statistiques_api,recherches_humaines]=await Promise.all([rpc('meca_admin_auto_recherches',{p_limite:50}),rpc('meca_admin_auto_stats',{}),rpc('meca_admin_auto_api_stats',{}),rpc('meca_admin_auto_recherches_humaines',{p_limite:100})]);
     return res.status(200).json({recherches,statistiques,statistiques_api,recherches_humaines});
   }
+  if(action==='auto-human-confirm'){
+    const human=String(req.body?.human_id||''),title=String(req.body?.titre||'').trim();
+    const url=String(req.body?.url||'').trim(),oem=String(req.body?.oem||'').trim();
+    const price=Number(req.body?.prix_piece_centimes);
+    const compatibility=String(req.body?.compatibilite||'').trim();
+    const availability=String(req.body?.disponibilite||'').trim();
+    const reservation=req.body?.reservation_confirmee===true;
+    const evidence=String(req.body?.preuve_reservation||'').trim();
+    if(!uuid.test(human)||title.length<8||!url.startsWith('https://')||!Number.isInteger(price)
+      ||price<100||price>100000000||compatibility.length<35||availability.length<25
+      ||reservation&&evidence.length<12)return respond(res,400,'Justificatifs de la pièce trouvée incomplets');
+    const validation=await rpc('meca_admin_human_confirmer_resultat',{
+      p_recherche_humaine:human,p_titre:title,p_url:url,p_oem:oem,p_prix_centimes:price,
+      p_compatibilite:compatibility,p_disponibilite:availability,
+      p_reservation_confirmee:reservation,p_preuve_reservation:evidence
+    });
+    return res.status(200).json({validation});
+  }
   if(action==='auto-confirm'){
     const r=String(req.body?.recherche_id||'');
     const url=String(req.body?.url||'');
