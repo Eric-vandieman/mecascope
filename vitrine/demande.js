@@ -27,11 +27,8 @@ const desc=form.querySelector('[name="notes"]');
 function updateIdentification(){
  const any=ids.some(field=>String(field?.value||'').trim().length>0);
  ids.forEach(field=>{const box=field?.closest('[data-meca-identifier]');box?.classList.toggle('meca-id-optional',any);});
- if(desc){
-  desc.required=!any;desc.minLength=any?0:80;
-  desc.setCustomValidity(!any&&desc.value.trim().length<80?'Sans VIN, OEM ou référence de boîte, décrivez la pièce avec au moins 80 caractères.':'');
-  desc.setAttribute('aria-required',String(!any));
- }
+ // Les identifiants et la description sont facultatifs pour lancer la recherche.
+ if(desc){desc.required=false;desc.minLength=0;desc.setCustomValidity('');desc.setAttribute('aria-required','false');}
 }
 ids.forEach(field=>field?.addEventListener('input',updateIdentification));
 desc?.addEventListener('input',updateIdentification);
@@ -80,7 +77,7 @@ form.addEventListener('submit',event=>{
   data.set('brand',brandSelect.selectedOptions[0]?.textContent||'');
  const keys=['vehicleType','brand','model','year','engine','trim','vin','registration',
   'fuel','gearbox','gearbox_ref','ref','part','colourType','colourCode','notes','searchZone',
-  'contact','email','phone'];
+  'contact','email','phone','acceptCompatible'];
  const original=Object.fromEntries(keys.map(k=>[k,String(data.get(k)||'').trim()]));
  original.vin=original.vin.replace(/\s+/g,'').toUpperCase();
  original.photoCount=(files?.files||[]).length;
