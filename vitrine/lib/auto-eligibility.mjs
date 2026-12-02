@@ -1,3 +1,4 @@
+import {partRelationship} from './auto-part-terms.mjs';
 // Mécascope 2.0: public search is informational until offer identity, price and
 // availability have been independently confirmed. Never derive a price from a
 // generic search snippet, search rank, or the user's own budget.
@@ -29,7 +30,8 @@ export function evaluateAutoOffer(criteria,offer){
  const text=title+' '+excerpt,brand=normalize(criteria.brand),model=normalize(criteria.model),part=normalize(criteria.part);
  const hasWords=(value,min)=>value.split(' ').filter(w=>w.length>=min).every(w=>text.includes(w));
  const brandOk=brand&&hasWords(brand,3),modelOk=model&&hasWords(model,2);
- const partOk=partMatches(part,title);
+ const relationship=partRelationship(criteria,offer.titre,offer.extrait);
+ const partOk=relationship.match;
  const vehicleForSale=vehicle.test(title)||(engine.test(part)&&/\/auto\/annonce|\/voitures?\//.test(String(offer.url||''))&&!/^(moteur|motor|engine)/.test(title));
  const isCatalogue=catalogue.test(title);
  const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>x[0]);
@@ -43,13 +45,14 @@ export function evaluateAutoOffer(criteria,offer){
  const notes=[];
  if(!brandOk||!modelOk)notes.push('Marque ou modèle non documentés');
  if(!partOk)notes.push('Type de pièce non démontré');
+ if(relationship.componentOnly)notes.push('Composant seul : ne remplace pas un ensemble complet');
  if(vehicleForSale)notes.push('Annonce de véhicule complet / hors demande');
  if(isCatalogue)notes.push('Documentation, pas une offre de vente');
  if(!yearOk)notes.push('Année différente');
  if(!explicitRef)notes.push('Référence OEM non mentionnée');
  if(!engineOk)notes.push('Motorisation non démontrée');
  if(plausible)notes.push('Compatibilité et disponibilité à confirmer');
- return {plausible,variante:plausible&&(!explicitRef||!engineOk||!criteria.engine||!wantedRef),
+ return {plausible,variante:plausible&&(relationship.componentOnly||!explicitRef||!engineOk||!criteria.engine||!wantedRef),
   raisons:notes,compatibilite_confirmee:false,stock_confirme:false};
 }
 export function autoPricingFromConfirmedPiecePrice(price){
