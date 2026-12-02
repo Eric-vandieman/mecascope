@@ -64,11 +64,6 @@ function readPhoto(file){return new Promise((resolve,reject)=>{
 // Aucun appel à l'ancienne API de dépôt humain et aucun prélèvement ici.
 form.addEventListener('submit',event=>{
  event.preventDefault();
- const phoneValue=String(form.querySelector('[name="phone"]')?.value||'').replace(/[\s().-]/g,'');
- if(!(/^(0[67]\d{8}|(?:\+33|0033)[67]\d{8}|\+(?!33)[1-9]\d{7,14})$/.test(phoneValue))){
-  setStatus('Le numéro de téléphone portable est obligatoire. Pour la France, indiquez un 06 ou 07 valide.');
-  form.querySelector('[name="phone"]')?.focus();return;
- }
  updateIdentification();
  if(!form.reportValidity()||!checkFiles()){form.reportValidity();return;}
  const data=new FormData(form);
