@@ -81,6 +81,10 @@ export default async function handler(req,res){
   return body;
  };
  const operation=text(req.body?.action||'search',20);
+ if(operation==='history'){
+  try{return res.json({recherches:await rpc('meca_auto_mes_recherches',{p_limite:20})})}
+  catch(e){return reply(res,e.status===403?403:503,'Historique momentanément indisponible')}
+ }
  if(operation==='status'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
