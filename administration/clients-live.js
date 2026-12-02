@@ -170,12 +170,12 @@ window.mecaAdminClients=async function(main){
    const total=make('p');total.textContent=(p.orders.length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
    // Nouvelle demande depuis une fiche existante : rattachement par email.
    const createRequest=make('button',{type:'button',className:'mc-button'});
-   createRequest.textContent='＋ Créer un dossier / une demande de pièce';
+   createRequest.textContent='Ancienne création manuelle (désactivée dans Mécascope 2.0)';createRequest.hidden=true;createRequest.disabled=true;
    createRequest.style.cssText='margin:14px 0';
    const requestForm=make('form',{className:'mc-detail'});requestForm.hidden=true;
    const requestTitle=make('h3');requestTitle.textContent='Demande enregistrée pendant un appel téléphonique';
    const requestHint=make('p',{className:'mc-muted'});
-   requestHint.textContent='Complétez les informations dictées par le client. Aucun devis n’est envoyé automatiquement : vous vérifiez le dossier, choisissez la formule et rédigez votre proposition ensuite.';
+   requestHint.textContent='Ancien parcours archivé. Le client choisit désormais lui-même sa recherche dans Mécascope 2.0.';
    const fields={};
    const fieldGrid=make('div');fieldGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px';
    const specs=[
@@ -419,7 +419,15 @@ window.mecaAdminClients=async function(main){
       left.append(tracking);
     }
     const price=make('div');price.textContent=euro(revenue(d))+' encaissés';price.style.cssText='font-weight:700;margin-bottom:9px;text-align:right';
-    const btn=make('button',{type:'button',className:'mc-button'});btn.textContent=d.cloture_admin_le?'Consulter le dossier archivé':'Ouvrir le dossier';btn.onclick=()=>{sessionStorage.setItem('meca-dossier-selected',d.id);location.hash='#/admin/demandes?dossier='+encodeURIComponent(d.id)};
+    const btn=make('button',{type:'button',className:'mc-button'});btn.textContent='Afficher l’historique du dossier';
+    btn.onclick=()=>{
+      let hist=card.querySelector('.meca-legacy-history');
+      if(hist){hist.remove();return}
+      hist=make('div',{className:'meca-legacy-history mc-muted'});
+      hist.style.cssText='grid-column:1/-1;padding:13px;border:1px solid #617c91;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere';
+      hist.textContent='Référence : '+(d.reference||'—')+'\\nStatut historique : '+(d.statut||'—')+'\\nDemande : '+(d.cree_le?fmtDateTime(d.cree_le):'—')+'\\nPièce : '+(d.details?.part||'—')+'\\nVéhicule : '+[d.details?.brand,d.details?.model,d.details?.year].filter(Boolean).join(' ')+'\\nFormule historique : '+(d.offre||'non renseignée')+'\\nMontant encaissé : '+euro(revenue(d))+'\\nLes anciennes propositions ne sont plus modifiables depuis le parcours Mécascope 2.0.';
+      card.append(hist);
+    };
     right.append(price,btn);
     if(d.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(d,'unitaire',reopen);right.append(reopen)}
     card.append(left,right);detail.append(card);
