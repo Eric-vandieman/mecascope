@@ -265,7 +265,7 @@ export default async function handler(req,res){
   catch{return reply(res,409,'Le résultat doit être vérifié à nouveau avant toute demande de paiement')}
   if(prepared.deja_paye)return res.json({deja_paye:true,id});
   const price=Number(prepared.montant_centimes);
-  if(![3990,4490,6990,7490].includes(price))return reply(res,409,'Montant de prestation incorrect');
+  if(![2000,2500,3000,3500,3990,4490,5000,5500,6000,6500,6990,7490].includes(price))return reply(res,409,'Montant de prestation incorrect');
   if(prepared.stripe_session_id){
    // Never create a second unpaid payment session for the same order.
    try{
