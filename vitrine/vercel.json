@@ -8,5 +8,10 @@
       "path": "/api/unitaire?action=empreinte-relances",
       "schedule": "0 7 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "api/particulier-auth.mjs": {
+      "maxDuration": 60
+    }
+  }
 }
