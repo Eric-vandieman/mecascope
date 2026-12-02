@@ -193,7 +193,7 @@ export default async function handler(req,res){
  };
  const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
  const operation=text(req.body?.action||'search',20);
- if(user.is_anonymous&&(/^(human-|claim-)/.test(operation)))return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
+ if(user.is_anonymous&&(/^human-/.test(operation)))return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
  if(operation==='claim-submit'){
   const id=text(req.body?.id,40),type=text(req.body?.type_demande,35),
     reason=text(req.body?.explication,3000),details=text(req.body?.details,3000),
