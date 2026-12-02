@@ -85,6 +85,62 @@ export default async function handler(req,res){
   try{return res.json({recherches:await rpc('meca_auto_mes_recherches',{p_limite:20})})}
   catch(e){return reply(res,e.status===403?403:503,'Historique momentanément indisponible')}
  }
+ if(operation==='unlock'){
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
+  try{return res.json({resultats:await rpc('meca_auto_resultats_debloques',{p_recherche:id})})}
+  catch(e){return reply(res,e.status===403?403:503,'Impossible de vérifier le déblocage')}
+ }
+ if(operation==='checkout'){
+  if(process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED!=='true'
+    ||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true'
+    ||!/^sk_live_/.test(process.env.STRIPE_SECRET_KEY||'')){
+    return reply(res,503,'Le paiement automatique est en préparation. Aucun débit possible actuellement.');
+  }
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
+  // Server-side authorization: only the verified owner's finished search can be charged.
+  let prepared;
+  try{
+   const r=await fetch(base+'/rest/v1/rpc/meca_auto_preparer_commande',{method:'POST',
+    headers:{apikey:admin,'Content-Type':'application/json',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+    body:JSON.stringify({p_recherche:id,p_utilisateur:user.id}),signal:AbortSignal.timeout(10000)});
+   const response=await parse(r);
+   if(!r.ok||!response||(!response.deja_paye&&!response.commande_id))throw Error('Aucune offre vérifiée disponible pour un paiement');
+   prepared=response;
+  }catch{return reply(res,409,'La pièce, sa référence et sa disponibilité doivent être vérifiées avant paiement.')}
+  if(prepared.deja_paye)return res.json({deja_paye:true,id});
+  if(![990,1990].includes(prepared.montant_centimes))return reply(res,409,'Montant non conforme');
+  const body=new URLSearchParams({
+    mode:'payment','payment_method_types[0]':'card',
+    'line_items[0][price_data][currency]':'eur',
+    'line_items[0][price_data][unit_amount]':String(prepared.montant_centimes),
+    'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — déblocage de recherche de pièce',
+    'line_items[0][quantity]':'1',
+    'metadata[service]':'mecascope_auto',
+    'metadata[recherche_id]':id,
+    'metadata[utilisateur]':user.id,
+    'metadata[commande_id]':prepared.commande_id,
+    'metadata[montant_centimes]':String(prepared.montant_centimes),
+    customer_email:String(user.email||''),
+    success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
+    cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
+  });
+  const sessionResp=await fetch('https://api.stripe.com/v1/checkout/sessions',{
+   method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded',
+     'Idempotency-Key':'meca-auto-'+prepared.commande_id},
+   body,signal:AbortSignal.timeout(18000)
+  }).catch(()=>null);
+  const session=sessionResp?await parse(sessionResp):null;
+  if(!sessionResp?.ok||!session?.id||!/^cs_live_/.test(session.id)||!session.url)return reply(res,503,'Paiement momentanément indisponible. Aucun résultat débloqué.');
+  const attached=await fetch(base+'/rest/v1/rpc/meca_auto_attacher_session',{method:'POST',
+   headers:{apikey:admin,'Content-Type':'application/json',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
+   body:JSON.stringify({p_commande:prepared.commande_id,p_utilisateur:user.id,p_session:session.id}),
+   signal:AbortSignal.timeout(10000)
+  }).catch(()=>null);
+  if(!attached?.ok||await parse(attached)!==true)return reply(res,503,'Impossible de sécuriser la session de paiement. Aucun accès débloqué.');
+  return res.json({checkout_url:session.url});
+ }
  if(operation==='status'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
