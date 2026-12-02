@@ -2,6 +2,9 @@
 (()=>{
  const form=document.getElementById('meca-auto-search');
  if(!form)return;
+ const directParams=new URLSearchParams(location.search);
+ const directHumanMode=directParams.get('humain')==='direct';
+ const directHumanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
  const steps=['vehicle','search','verify','pay'];
  function markStep(value){
   const n=steps.indexOf(value);
@@ -639,15 +642,26 @@
    humanPhone?.reportValidity();
    humanPhone?.focus();return;
   }
-  if(!lastSearchId||humanRequestBusy||!humanConsent.checked){
+  if(humanRequestBusy||!humanConsent.checked){
    humanStatus.textContent='Cochez votre accord sur le paiement conditionnel avant de confirmer.';return;
   }
   const selected=humanRadios.find(x=>x.checked)?.value;
   if(!['ciblee','expert'].includes(selected))return;
+  if(!lastSearchId&&!directHumanMode){
+   humanStatus.textContent='Validez d’abord votre recherche pour constituer votre dossier.';return;
+  }
   humanRequestBusy=true;updateHumanButton();
   try{
    const options=selectedHumanOptions();
-   const data=await request({action:'human-select',id:lastSearchId,formule:selected,express:options.express,reservation:options.reservation,acceptConditions:true,telephone:humanPhone.value.trim()});
+   const isDirect=!lastSearchId&&directHumanMode;
+   if(!lastSearchId&&!isDirect)throw Error('Validez d’abord votre recherche pour constituer votre dossier.');
+   const payload=isDirect
+    ?{...Object.fromEntries(new FormData(form)),action:'human-direct',formule:selected,
+      express:options.express,reservation:options.reservation,acceptConditions:true,telephone:humanPhone.value.trim()}
+    :{action:'human-select',id:lastSearchId,formule:selected,express:options.express,
+      reservation:options.reservation,acceptConditions:true,telephone:humanPhone.value.trim()};
+   const data=await request(payload);
+   if(isDirect)lastSearchId=data.id;
    humanChoice=data.choix;
    let deliverySuffix='';
    try{
@@ -864,7 +878,7 @@
   if(!lastSearchId&&humanStatus){
    humanStatus.replaceChildren();
    const note=document.createElement('span');
-   note.textContent='Choisissez votre formule et vos options. Pour déposer et suivre votre demande humaine, connectez-vous à votre compte particulier. ';
+   note.textContent='Recherche humaine directe : remplissez le téléphone, choisissez les options et confirmez. Un compte particulier connecté est nécessaire. ';
    const link=document.createElement('a');link.href='/connexion.html';link.textContent='Se connecter ou créer un compte';link.style.color='#ffca8e';
    humanStatus.append(note,link);
   }
@@ -879,8 +893,15 @@
   e.preventDefault();
   if(!form.reportValidity())return;
   showDashboard();
-  dashboard?.scrollIntoView({behavior:'smooth',block:'start'});
-  if(planStatus)planStatus.textContent='Vérifiez votre résumé, puis choisissez la formule à 4,90 € ou 9,90 € pour lancer la recherche.';
+  if(directHumanMode){
+   const selected=document.getElementById('meca-auto-human-'+directHumanFormula);
+   if(selected){selected.checked=true;selected.dispatchEvent(new Event('change',{bubbles:true}));}
+   humanDirect?.click();
+   if(planStatus)planStatus.textContent='Recherche humaine directe : aucune recherche automatique n’est nécessaire. Compte particulier et téléphone requis pour déposer le dossier.';
+  }else{
+   dashboard?.scrollIntoView({behavior:'smooth',block:'start'});
+   if(planStatus)planStatus.textContent='Vérifiez votre résumé, puis choisissez la formule à 4,90 € ou 9,90 € pour lancer la recherche.';
+  }
  });
  /* ancien parcours à deux formulaires supprimé */
 async function checkUnlocked(id){
@@ -963,5 +984,15 @@ if(params.get('paiement')==='retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||
   if(paymentStatus)paymentStatus.textContent='Confirmation Stripe non encore reçue. Vos annonces restent protégées tant que le paiement n’est pas confirmé. Actualisez cette page pour vérifier.';
  })().catch(e=>message(e.message));
 }
-loadHistory().catch(()=>{});
+if(directHumanMode){
+  const hero=document.querySelector('.meca-auto-hero');
+  if(hero){
+   const notice=document.createElement('p');notice.className='meca-auto-small';
+   notice.style.cssText='padding:13px;border:1px solid #d6a25f;border-radius:10px;background:#30251e;color:#ffe1b3';
+   notice.textContent='Demande directe '+(directHumanFormula==='expert'?'Investigation Expert · 69,90 €':'Recherche humaine ciblée · 39,90 €')+
+    ' : renseignez votre véhicule et votre pièce puis continuez. Aucune recherche automatique ne sera lancée.';
+   hero.append(notice);
+  }
+ }
+ loadHistory().catch(()=>{});
 })();
