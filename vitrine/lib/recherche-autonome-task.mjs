@@ -613,8 +613,21 @@ export default async function handler(req,res){
    if(!reset?.ok||await parse(reset)!==true)return reply(res,409,'La session de paiement vient de changer. Réessayez.');
   }
   if(operation==='checkout-resume')return res.json({coordonnees_requises:true});
-  const contact=validateCheckoutContact(req.body?.coordonnees||{});
+  const coordonnees=req.body?.coordonnees||{};
+  if(coordonnees.acceptLegal!==true)return reply(res,400,'Veuillez accepter les CGU et CGV avant le paiement.');
+  const contact=validateCheckoutContact(coordonnees);
   if(contact.error)return reply(res,400,contact.error);
+  if(coordonnees.marketingConsent===true&&contact.email){
+   // Consentement à la publicité indépendant des conditions générales et du paiement.
+   const consent=await fetch(base+'/rest/v1/meca_auto_consentements_marketing?on_conflict=email',{
+    method:'POST',headers:{...serviceHeaders,Prefer:'resolution=merge-duplicates,return=minimal'},
+    body:JSON.stringify({email:contact.email,consentement_email_sms:true,
+     preuve_consentement_texte:'J’accepte de recevoir par e-mail les actualités et promotions Mécascope (facultatif ; désinscription possible).',
+     origine:'paiement_recherche_web_2026_12',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()}),
+    signal:AbortSignal.timeout(9000)
+   }).catch(()=>null);
+   if(!consent?.ok)return reply(res,503,'Impossible d’enregistrer votre accord marketing. Aucun paiement lancé.');
+  }
   const attachWithContact=(session,commande,panier=null)=>rpc('meca_auto_attacher_contact_session',{
    p_recherche:id,p_commande:commande,p_panier:panier,p_session:session,p_contact:contact
   }).catch(()=>false);
