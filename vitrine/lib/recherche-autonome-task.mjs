@@ -202,6 +202,85 @@ export default async function handler(req,res){
    return res.json({choix,paiement_demande:false});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
+ if(operation==='human-unlock'){
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
+  try{return res.json({resultats:await rpc('meca_human_offre_debloquee',{p_recherche:id})})}
+  catch(e){return reply(res,e.status===403?403:503,'Impossible de consulter l’offre')}
+ }
+ if(operation==='human-checkout'){
+  if(process.env.MECASCOPE_HUMAN_PAYMENTS_ENABLED!=='true'
+   ||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true'
+   ||!/^sk_live_/.test(process.env.STRIPE_SECRET_KEY||'')){
+   return reply(res,503,'Le paiement conditionnel est en préparation. Aucun débit possible actuellement.');
+  }
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
+  let human;
+  try{human=await rpc('meca_auto_statut_recherche_humaine',{p_recherche:id})}
+  catch{return reply(res,403,'Recherche humaine non accessible')}
+  if(!human?.id||!human.resultat_valide||human.statut!=='piece_trouvee')return reply(res,409,'Aucune pièce conforme et disponible confirmée pour votre recherche humaine');
+  if(human.paiement_confirme===true)return res.json({deja_paye:true,id});
+  const adminHeaders={apikey:admin,'Content-Type':'application/json',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
+  const serverRpc=async(name,args)=>{
+   const r=await fetch(base+'/rest/v1/rpc/'+name,{method:'POST',headers:adminHeaders,
+    body:JSON.stringify(args),signal:AbortSignal.timeout(10000)});
+   const body=await parse(r);
+   if(!r.ok)throw Error('Enregistrement bancaire indisponible');
+   return body;
+  };
+  let prepared;
+  try{prepared=await serverRpc('meca_human_preparer_commande',{p_human:human.id,p_utilisateur:user.id})}
+  catch{return reply(res,409,'Le résultat doit être vérifié à nouveau avant toute demande de paiement')}
+  if(prepared.deja_paye)return res.json({deja_paye:true,id});
+  const price=Number(prepared.montant_centimes);
+  if(![3990,4490,6990,7490].includes(price))return reply(res,409,'Montant de prestation incorrect');
+  if(prepared.stripe_session_id){
+   // Never create a second unpaid payment session for the same order.
+   try{
+    const existingResp=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(prepared.stripe_session_id),{
+     headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(12000)});
+    const existing=await parse(existingResp);
+    if(existingResp.ok&&existing.status==='open'&&typeof existing.url==='string')return res.json({checkout_url:existing.url});
+    if(existingResp.ok&&existing.payment_status==='paid')return reply(res,409,'Paiement reçu, confirmation en cours. Consultez le statut de votre demande.');
+    return reply(res,409,'La session de paiement a expiré. Contactez Mécascope pour son renouvellement sécurisé.');
+   }catch{return reply(res,503,'Vérification de la session existante indisponible')}
+  }
+  const form=new URLSearchParams({
+    mode:'payment','payment_method_types[0]':'card',
+    'line_items[0][price_data][currency]':'eur',
+    'line_items[0][price_data][unit_amount]':String(price),
+    'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — recherche humaine réussie',
+    'line_items[0][quantity]':'1',
+    'metadata[service]':'mecascope_human_2',
+    'metadata[commande_id]':prepared.commande_id,
+    'metadata[recherche_humaine_id]':human.id,
+    'metadata[utilisateur]':user.id,
+    'metadata[montant_centimes]':String(price),
+    'payment_intent_data[metadata][service]':'mecascope_human_2',
+    'payment_intent_data[metadata][commande_id]':prepared.commande_id,
+    'payment_intent_data[metadata][montant_centimes]':String(price),
+    'customer_email':String(user.email||''),
+    'success_url':'https://'+req.headers.host+'/recherche-automatique.html?paiement=humain-retour&id='+encodeURIComponent(id),
+    'cancel_url':'https://'+req.headers.host+'/recherche-automatique.html?paiement=humain-annule&id='+encodeURIComponent(id)
+  });
+  const stripeResp=await fetch('https://api.stripe.com/v1/checkout/sessions',{
+   method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,
+    'Content-Type':'application/x-www-form-urlencoded',
+    'Idempotency-Key':'meca-human-2-'+prepared.commande_id},
+   body:form,signal:AbortSignal.timeout(18000)
+  }).catch(()=>null);
+  const session=stripeResp?await parse(stripeResp):null;
+  if(!stripeResp?.ok||!/^cs_live_/.test(session?.id||'')||!session?.url){
+   return reply(res,503,'Paiement momentanément indisponible. Aucun résultat débloqué.');
+  }
+  let attached;
+  try{attached=await serverRpc('meca_human_attacher_session',{
+   p_commande:prepared.commande_id,p_utilisateur:user.id,p_session:session.id})}
+  catch{return reply(res,503,'Session Stripe non sécurisée. Aucun accès débloqué.')}
+  if(attached!==true)return reply(res,503,'Session Stripe non sécurisée.');
+  return res.json({checkout_url:session.url});
+ }
  if(operation==='human-status'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
