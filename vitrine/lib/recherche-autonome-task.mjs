@@ -1,3 +1,4 @@
+import { exactListedOem, requiresExactOem } from './auto-exact-reference.mjs';
 'use strict';
 import {createHash} from 'node:crypto';
 import {evaluateAutoOffer,autoPricingFromConfirmedPiecePrice,HUMAN_PRICE_PLANS} from './auto-eligibility.mjs';
@@ -248,15 +249,16 @@ export default async function handler(req,res){
   if(!response.ok)throw Object.assign(Error(body?.message||'Recherche indisponible'),{status:response.status});
   return body;
  };
+ const serviceHeaders={apikey:admin,'Content-Type':'application/json',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
  const publicPreview=async (p,criteria)=>{
   let pistes=[];
   try{const data=await rpc('meca_auto_apercu_pistes',{p_id:p.id});pistes=Array.isArray(data)?data:[];}catch{}
   const eligible=Array.isArray(p?.annonces_eligibles)?p.annonces_eligibles.map((x,i)=>({
-    id:x.id,titre:'Pièce documentée · annonce vérifiée n°'+(i+1),
+    id:x.id,titre:'Annonce retenue n°'+(i+1),
     etoiles:x.etoiles,correspondance:x.correspondance,
     points_a_verifier:x.points_a_verifier,stock_verifie_le:x.stock_verifie_le
    })):[];
-   return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,catalogue_externe:p?.statut==='terminee'?recambiofacilCatalogue(criteria):null,paiement_disponible:!!(p?.paiement_documentaire&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
+   return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,catalogue_externe:p?.statut==='terminee'?recambiofacilCatalogue(criteria||{ref:p?.reference_stricte,vehicleType:p?.type_vehicule,zone:Number(p?.prix_prestation_eur)===9.9?'monde':'france'}):null,paiement_disponible:!!(p?.paiement_documentaire&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
  };
  const vehicleTypes=['automobile','moto','scooter','quad','agricole','collection'];
  const currentYear=new Date().getUTCFullYear();
@@ -728,6 +730,7 @@ export default async function handler(req,res){
  criteria.zone=criteria.formule_voulue==='990'?'france':'monde'; // Enforced server-side, not controlled by caller.
  criteria.moteur_version=shouldSearchMotuvo(criteria)?'motuvo-20261202':'alias-piece-pays-20261202';
  if(recambiofacilCatalogue(criteria))criteria.moteur_version+='-catalogue-externe-v1';
+ criteria.moteur_version+='-reference-exacte-v1';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
@@ -737,12 +740,11 @@ export default async function handler(req,res){
   const preview=await rpc('meca_auto_recherche_apercu',{p_id:reserved.id});
   return res.json({apercu:await publicPreview(preview,criteria),cache:true});
  }
- // Supabase service API keys are not JWTs; persisting with the verified user's
- // JWT prevents a 403 and guarantees the dossier belongs to that session.
- // The SQL RPC checks auth.uid() against p_utilisateur and the reserved dossier.
+ // Search results are produced server-side for the verified session owner.
+ // Only the service role can attest documentary matching evidence.
  const save=async(statut,resultats)=>{
   const response=await fetch(base+'/rest/v1/rpc/meca_auto_recherche_finaliser',{
-   method:'POST',headers:{...headers,Prefer:'return=representation'},
+   method:'POST',headers:{...serviceHeaders,Prefer:'return=representation'},
    body:JSON.stringify({p_id:reserved.id,p_utilisateur:user.id,p_statut:statut,p_resultats:resultats}),
    signal:AbortSignal.timeout(9000)
   });
@@ -761,7 +763,9 @@ export default async function handler(req,res){
    enrichSupplierEvidence(result.pistes,criteria),
    searchOemDocumentation(criteria,result.pistes)
   ]);
+  const strictOem=requiresExactOem(criteria);
   for(const candidate of result.pistes){
+   if(strictOem)candidate.oem_exact_annonce=exactListedOem(criteria,candidate);
    const rating=scoreAutoResult(criteria,candidate);
    candidate.pertinence_etoiles=rating.etoiles;
    candidate.pertinence_label=rating.raison;
@@ -769,7 +773,7 @@ export default async function handler(req,res){
   }
   result.pistes.sort((a,b)=>(b.pertinence_etoiles||0)-(a.pertinence_etoiles||0));
 
-  const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible');
+  const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!strictOem||x.oem_exact_annonce));
   const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
   preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
   preuveBilan.extraction_fournisseurs_statut=pageReview.statut;
@@ -780,15 +784,15 @@ export default async function handler(req,res){
   const matches=relevant.length;
   const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
    appels_api:{tavily_recherche:result.requêtes,tavily_extraction:pageReview.statut==='aucune_offre'?0:1,tavily_oem:oemDocument.recherches||0},
-   moteur_revision:'auto2-preuves-v2',
+   moteur_revision:'auto2-oem-exact-v1',
    variantes_a_confirmer:hasVariantRisk,
    prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
    offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
    paiement_disponible:false,
    sources:[{nom:'Tavily',nombre:result.pistes.length}],
    message:matches
-    ?(hasVariantRisk?'Des pistes existent et des références possibles ont été relevées. La motorisation/OEM doit être confirmée avant une proposition.':'Des prix ou disponibilités peuvent apparaître dans les annonces. Compatibilité, prix et stock restent à confirmer avant paiement.')
-    :'Aucune offre suffisamment pertinente détectée dans cette recherche. Une investigation humaine peut être nécessaire.'};
+    ?(strictOem?'La référence est mentionnée dans les annonces retenues. Stock, prix et montage restent à confirmer auprès du vendeur.':hasVariantRisk?'Des pistes existent et des références possibles ont été relevées. La motorisation/OEM doit être confirmée avant une proposition.':'Des prix ou disponibilités peuvent apparaître dans les annonces. Compatibilité, prix et stock restent à confirmer avant paiement.')
+    :strictOem?'Aucune annonce admissible ne mentionne clairement la référence OEM exacte. Aucun paiement demandé.':'Aucune offre suffisamment pertinente détectée. Aucun paiement demandé.'};
   await save('terminee',report);
   return res.json({apercu:await publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id}),criteria),cache:false});
  }catch(e){

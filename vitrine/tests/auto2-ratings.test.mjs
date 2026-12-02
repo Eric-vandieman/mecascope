@@ -25,8 +25,8 @@ test('une annonce indisponible ne peut pas prétendre être vendable',()=>{
  const r=scoreAutoResult(request,{...base,stock_declare:'annonce_indisponible'});
  assert.equal(r.etoiles,1);
 });
-test('formule 9,90 = trois liens 4/5 ; formule 19,90 = dix liens 3/5',()=>{
- assert.deepEqual(autoPlanRules(990),{maximum:3,minStars:4,selectionClient:true});
- assert.deepEqual(autoPlanRules(1990),{maximum:10,minStars:3,selectionClient:false});
+test('France 4,90 € : trois liens 4/5 ; Monde 9,90 € : dix liens 3/5',()=>{
+ assert.deepEqual(autoPlanRules(490),{maximum:3,minStars:4,selectionClient:false});
+ assert.deepEqual(autoPlanRules(990),{maximum:10,minStars:3,selectionClient:false});
  assert.equal(autoPlanRules(3990),null);
 });

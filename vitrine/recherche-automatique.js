@@ -138,14 +138,15 @@
   const raw=Array.isArray(data.pistes_masquees)?data.pistes_masquees:[];
   const france=Number(data.prix_prestation_eur||0)===4.9 || (!data.prix_prestation_eur&&selectedAutoPlan==='990');
   const limit=france?3:10,minimumStars=france?4:3;
-  const offers=raw.filter(p=>Number(p.qualite_etoiles??p.etoiles??0)>=minimumStars).slice(0,limit);
+  const offers=raw.filter(p=>Number(p.qualite_etoiles??p.etoiles??0)>=minimumStars)
+   .sort((a,b)=>Number(b.qualite_etoiles??b.etoiles??0)-Number(a.qualite_etoiles??a.etoiles??0)).slice(0,limit);
   const title=document.getElementById('meca-auto-prospects-title');
   if(title)title.textContent='Résultats de la recherche '+(france?'en France':'mondiale')+' · '+offers.length+' piste(s) affichée(s)';
   prospects.hidden=false;
   prospectsList.replaceChildren();
   if(!offers.length){
    const empty=document.createElement('p');empty.className='meca-auto-empty-results';
-   empty.textContent=raw.length?'Des pistes ont été analysées, mais aucune ne satisfait la qualité de recherche requise pour cette formule. Aucun paiement ne vous est proposé.':'Aucune annonce suffisamment pertinente n’a été retrouvée. Aucun paiement n’est demandé. Vous pouvez solliciter une recherche humaine.';
+   empty.textContent=data.reference_stricte?'Aucune annonce admissible ne mentionne clairement la référence '+data.reference_stricte+'. Vous ne payez rien. Vous pouvez modifier vos critères ou demander une recherche humaine.':raw.length?'Des pistes ont été analysées, mais aucune ne satisfait la qualité de recherche requise pour cette formule. Aucun paiement ne vous est proposé.':'Aucune annonce suffisamment pertinente n’a été retrouvée. Aucun paiement n’est demandé. Vous pouvez solliciter une recherche humaine.';
    prospectsList.append(empty);return;
   }
   const wrap=document.createElement('div');wrap.className='meca-auto-table-scroll';wrap.tabIndex=0;
@@ -165,7 +166,7 @@
    const stars=Math.max(1,Math.min(5,Number(p.qualite_etoiles??p.etoiles)||1));
    const refs=Array.isArray(p.references_annonce)?p.references_annonce.filter(Boolean).join(', '):'';
    const price=p.prix_indicatif_eur!==null&&p.prix_indicatif_eur!==undefined&&Number.isFinite(Number(p.prix_indicatif_eur))?Number(p.prix_indicatif_eur).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}):missing;
-   const stock={stock_declare_par_la_page:'Stock annoncé (à confirmer)',annonce_indisponible:'Annonce indiquée indisponible',inconnue:'Non indiqué'};
+   const stock={stock_declare_par_la_page:'Stock annoncé (à confirmer)',stock_declare_par_page_fournisseur:'Stock annoncé (à confirmer)',annonce_indisponible:'Annonce indiquée indisponible',inconnue:'Non indiqué'};
    const add=(value,kind='')=>{
     const td=document.createElement('td');if(kind)td.className=kind;
     if(value instanceof Node)td.append(value);else td.textContent=String(value??missing);
@@ -174,7 +175,7 @@
    add(index+1,'meca-result-number');
    const vehicle=document.createElement('div');vehicle.className='meca-result-part';
    const name=document.createElement('strong');name.textContent=String(p.designation_annonce||p.piece||'Désignation non indiquée');
-   const model=document.createElement('small');model.textContent=String(p.vehicule||'Véhicule non indiqué');
+   const model=document.createElement('small');model.textContent='Recherche : '+String(p.vehicule||'véhicule non indiqué');
    const engine=document.createElement('small');engine.textContent='Motorisation : '+String(p.motorisation||'Non précisée')+(p.transmission&&p.transmission!=='Non précisée'?' · Boîte : '+p.transmission:'');
    vehicle.append(name,model,engine);
    if(p.equivalence_documentaire){
@@ -315,7 +316,7 @@
     if(consentField)consentField.checked=h.marketingConsent===true||h.marketingConsent==='oui';
     const note=document.createElement('p');
     note.className='meca-auto-warning';
-    note.textContent=directHumanMode?'Votre formulaire de recherche de pièce a été repris sans nouvelle saisie. Vous accédez directement à la demande humaine ; un compte particulier est nécessaire pour confirmer le dossier.':'Vos informations véhicule et pièce saisies sur l’accueil ont été reprises. Vérifiez-les puis lancez la recherche. Une session visiteur sécurisée suffit. Vos coordonnées serviront au suivi et seront enregistrées dans la fiche contact lors du lancement, sans création de compte.'
+    note.textContent=directHumanMode?'Votre formulaire de recherche de pièce a été repris sans nouvelle saisie. Vous accédez directement à la demande humaine ; vous pouvez confirmer le dossier sans créer de compte.':'Vos critères ont été repris. Choisissez France ou Monde pour lancer l’aperçu gratuit.'
       +(h.photoCount>0?' Les photos sélectionnées sur l’accueil ne sont pas analysées par le moteur automatique.':'');
     form.insertBefore(note,form.querySelector('.meca-auto-fields'));
    }
@@ -747,17 +748,20 @@
    :'Résultats indicatifs : la référence OEM, la compatibilité exacte, le stock et le prix doivent encore être vérifiés.';
   warn.classList.toggle('meca-auto-safe',!data.variantes_a_confirmer);
   sources.textContent=Array.isArray(data.sources)?'Moteurs consultés : '+data.sources.map(x=>String(x.nom||'Source')+' ('+(x.nombre||0)+' piste(s))').join(' · '):'';
-  const ev=data.preuves_synthese||{};
   if(evidenceBox){
    evidenceBox.replaceChildren();
-   const title=document.createElement('strong');title.textContent='Vérification documentaire automatique :';
+   const title=document.createElement('strong');title.textContent='Ce que les annonces indiquent';
    const details=document.createElement('p');details.style.cssText='margin:5px 0';
-   details.textContent=(ev.pages_fournisseurs_consultees||0)+' page(s) fournisseur examinée(s) · '+
-    (ev.references_mentionnees||0)+' référence(s) potentielle(s) · '+
-    (ev.prix_releves_a_confirmer||0)+' prix trouvé(s) · '+
-    (ev.stock_declare||0)+' disponibilité(s) déclarée(s) par les annonces.';
+   const n=Math.max(0,Number(data.liens_disponibles||0));
+   const prices=Math.max(0,Number(data.prix_releves_retenus||0));
+   const exact=Math.max(0,Number(data.references_exactes_retenues||0));
+   details.textContent=data.statut!=='terminee'?'Analyse en cours…':[
+    n+' lien'+(n===1?'':'s')+' retenu'+(n===1?'':'s'),
+    data.reference_stricte?exact+' mention'+(exact===1?'':'s')+' de la référence OEM exacte':null,
+    prices+' prix indiqué'+(prices===1?'':'s'), 'aucun stock confirmé'
+   ].filter(Boolean).join(' · ');
    const caveat=document.createElement('p');caveat.style.cssText='margin:5px 0;color:#ffdbab';
-   caveat.textContent='Ces éléments ne prouvent pas la compatibilité ni un stock disponible au moment de votre commande. Aucun lien fournisseur ni paiement sans validation supplémentaire.';
+   caveat.textContent='Le forfait ouvre les liens, il n’achète pas la pièce. Confirmez le stock, le prix et la compatibilité auprès du vendeur.';
    evidenceBox.append(title,details,caveat);
   }
 
@@ -932,6 +936,9 @@
   humanSection.hidden=false;
   humanSection.scrollIntoView({behavior:'smooth',block:'start'});
  });
+ form.addEventListener('invalid',event=>{
+  for(let d=event.target.closest('details');d;d=d.parentElement.closest('details'))d.open=true;
+ },true);
  form.addEventListener('submit',e=>{
   e.preventDefault();
   if(!form.reportValidity())return;

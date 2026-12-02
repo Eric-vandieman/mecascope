@@ -5,6 +5,8 @@ if(!form)return;
 const directParams=new URLSearchParams(location.search);
 let humanDirect=directParams.get('humain')==='direct';
 let humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
+const contactInput=form.querySelector('[name="contact"]');
+const contactDetails=form.querySelector('.meca-home-contact-details');
 const phoneInput=form.querySelector('[name="phone"]');
 const emailInput=form.querySelector('[name="email"]');
 const yearInput=form.querySelector('[name="year"]');
@@ -18,7 +20,6 @@ let sendingHuman=false;
 const status=document.getElementById('meca-request-save-status');
 const humanChoice=document.getElementById('meca-home-human-choice');
 const humanPrices=document.getElementById('meca-home-human-prices');
-const formSummary=form.querySelector('.meca-home-send-note .meca-home-v2-note');
 const formBottom=form.querySelector('.meca-home-bottom-note');
 const refund=form.querySelector('.meca-home-refund-warning');
 const equivalence=form.querySelector('.meca-compatible-details');
@@ -27,7 +28,7 @@ const vinLabel=form.querySelector('[name="vin"]')?.closest('.field')?.querySelec
 const submitLabel=submitButton?.querySelector('span');
 const homeTitle=document.querySelector('#demande legend, #demande .form-title, #demande h2');
 const originalDisplay={
- summary:formSummary?.textContent||'',bottom:formBottom?.textContent||'',
+ bottom:formBottom?.textContent||'',
  refund:refund?.innerHTML||'',vin:vinLabel?.textContent||'',title:homeTitle?.textContent||''
 };
 const humanNote=document.createElement('p');
@@ -45,12 +46,9 @@ function syncMode(){
  if(humanChoice){
   humanChoice.dataset.selected=humanDirect?'true':'false';
   const label=humanChoice.querySelector('span');
-  if(label)label.textContent=humanDirect?'Confirmer ma demande humaine avec Mécascope':'Demander une recherche humaine avec Mécascope';
+  if(label)label.textContent=humanDirect?'Confirmer ma demande humaine avec Mécascope':'Préférer une recherche humaine';
  }
- if(submitLabel)submitLabel.textContent='Faire ma recherche rapide web avec Mécascope 2.0';
- if(formSummary)formSummary.textContent=humanDirect
-  ?'Choisissez une prestation humaine ci-dessous. Le dossier sera transmis directement à Mécascope sans lancer de recherche web automatique.'
-  :originalDisplay.summary;
+ if(submitLabel)submitLabel.textContent=humanDirect?'Revenir à la recherche web':'Voir mon aperçu gratuit';
  if(formBottom)formBottom.textContent=humanDirect
   ?'La prestation humaine est due uniquement si la pièce est trouvée selon la formule choisie ; en cas de recherche infructueuse dans le délai imparti, aucun montant de cette prestation n’est dû.'
   :originalDisplay.bottom;
@@ -64,6 +62,14 @@ function syncMode(){
  humanNote.hidden=!humanDirect;
  humanNote.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
   ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. Aucune recherche automatique ni aucun paiement au dépôt du dossier.';
+ if(contactDetails){
+  if(humanDirect)contactDetails.open=true;
+  contactDetails.querySelector('summary').textContent=humanDirect?'Coordonnées obligatoires pour la recherche humaine':'Ajouter des coordonnées (facultatif pour le web)';
+ }
+ if(contactInput){
+  contactInput.required=humanDirect;
+  contactInput.closest('.field').querySelector('label').textContent=humanDirect?'Nom / contact *':'Nom / contact (facultatif pour le web)';
+ }
  if(emailInput){
   emailInput.type='email';
   emailInput.required=humanDirect;
@@ -98,9 +104,13 @@ form.querySelectorAll('input[name="homeHumanPlan"]').forEach(radio=>{
  radio.addEventListener('change',()=>{humanFormula=radio.value;syncMode()});
  if(humanDirect)radio.checked=radio.value===humanFormula;
 });
-submitButton?.addEventListener('click',()=>{
- if(humanDirect){humanDirect=false;syncMode();}
+submitButton?.addEventListener('click',event=>{
+ if(humanDirect){event.preventDefault();humanDirect=false;syncMode();setStatus('');}
 });
+// La validation native doit pouvoir rendre visible un champ invalide dans un détail replié.
+form.addEventListener('invalid',event=>{
+ for(let d=event.target.closest('details');d;d=d.parentElement.closest('details'))d.open=true;
+},true);
 phoneInput?.addEventListener('input',()=>{
  if(humanDirect)phoneInput.setCustomValidity(phoneValid()?'':'Renseignez un numéro de téléphone valide pour la recherche humaine.');
 });

@@ -20,10 +20,10 @@ test('années différentes ne sont pas déclarées compatibles',()=>{
  assert.equal(evaluateAutoOffer(request,{titre:'Moteur Alfa Romeo Giulietta 2015',extrait:''}).plausible,false);
 });
 test('règle du seuil de 200 euros et des deux tarifs',()=>{
- assert.equal(autoPricingFromConfirmedPiecePrice(100).prix_centimes,990);
- assert.equal(autoPricingFromConfirmedPiecePrice(200).prix_centimes,990);
- assert.equal(autoPricingFromConfirmedPiecePrice(200.01).prix_centimes,1990);
- assert.equal(autoPricingFromConfirmedPiecePrice(1200).prix_centimes,1990);
+ assert.equal(autoPricingFromConfirmedPiecePrice(100).prix_centimes,490);
+ assert.equal(autoPricingFromConfirmedPiecePrice(200).prix_centimes,490);
+ assert.equal(autoPricingFromConfirmedPiecePrice(200.01).prix_centimes,990);
+ assert.equal(autoPricingFromConfirmedPiecePrice(1200).prix_centimes,990);
  for(const invalid of [null,NaN,0,-1])assert.equal(autoPricingFromConfirmedPiecePrice(invalid),null);
  assert.equal(HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes,3990);
  assert.equal(HUMAN_PRICE_PLANS.investigation_expert.prix_centimes,6990);
