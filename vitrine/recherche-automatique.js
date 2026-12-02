@@ -337,7 +337,15 @@
  const count=document.getElementById('meca-auto-count'),targeted=document.getElementById('meca-auto-targeted');
  const warn=document.getElementById('meca-auto-warning'),sources=document.getElementById('meca-auto-sources');
  const evidenceBox=document.getElementById('meca-auto-evidence');
- const paymentStatus=document.getElementById('meca-auto-payment-status'),pay=document.getElementById('meca-auto-pay'),checkUnlock=document.getElementById('meca-auto-unlock-check'),unlocked=document.getElementById('meca-auto-unlocked');
+ const paymentBox=document.getElementById('meca-auto-payment');
+ const paymentTitle=document.getElementById('meca-auto-payment-title');
+ const paymentDescription=document.getElementById('meca-auto-payment-description');
+ const paymentStatus=document.getElementById('meca-auto-payment-status'),
+   pay=document.getElementById('meca-auto-pay'),
+   unlocked=document.getElementById('meca-auto-unlocked');
+ // Les actions sont placées immédiatement sous le tableau documentaire.
+ if(prospects&&paymentBox)prospects.after(paymentBox);
+ if(paymentBox&&humanCta)paymentBox.after(humanCta);
  const claims=document.getElementById('meca-auto-claims');
  const claimStatus=document.getElementById('meca-auto-claims-status');
  const claimForm=document.getElementById('meca-auto-claims-form');
@@ -402,8 +410,10 @@
   lastRankPreview=preview;
   const offers=Array.isArray(preview.annonces_eligibles)?preview.annonces_eligibles:[];
   const limit=Number(preview.limite_liens||0),selectable=preview.selection_requise===true;
-  rankBox.hidden=!limit;
-  rankChoices.hidden=!selectable||!offers.length||preview.paiement_confirme===true;
+  // Les achats de pistes documentaires n'imposent plus une sélection
+  // manuelle d'annonces "certifiées" qui n'existent pas dans ce moteur.
+  rankBox.hidden=preview.paiement_documentaire===true||!limit;
+  rankChoices.hidden=rankBox.hidden||!selectable||!offers.length||preview.paiement_confirme===true;
   rankList.replaceChildren();
   if(!limit)return;
   rankTitle.textContent=selectable?'Votre sélection : jusqu’à 3 annonces ★★★★ et ★★★★★':
@@ -702,20 +712,33 @@
   // Le client choisit librement de voir les prestations humaines.
   humanSection.hidden=true;
   if(data.statut==='terminee')refreshHumanChoice(newResearchId).catch(()=>{});
-  const planMatches=(!selectedAutoPlan||Math.round(Number(data.prix_prestation_eur||0)*100)===Number(selectedAutoPlan));
-  pay.hidden=!data.paiement_disponible||data.paiement_confirme===true||!planMatches;
-  pay.textContent='Payer '+(data.prix_prestation_eur||'')+' € et débloquer les résultats';
-  paymentStatus.textContent=data.paiement_disponible===true&&!planMatches
-   ?'Cette recherche n’est pas encore éligible à la formule que vous avez choisie. Aucun paiement d’un autre montant ne sera proposé. Vous pouvez demander une investigation humaine.'
-   :data.paiement_confirme===true
-   ?'Votre paiement est confirmé. Vous pouvez consulter les liens des offres vérifiées ci-dessous.'
-   :data.paiement_disponible===true
-   ?'Les annonces de votre formule sont vérifiées. Le montant est communiqué avant paiement, puis les liens seront débloqués.'
-   :data.offre_verifiee===true&&!data.selection_complete
-   ?(data.selection_requise?'Sélectionnez de 1 à 3 annonces notées 4 ou 5 étoiles avant paiement.':'La formule à 19,90 € donne accès à jusqu’à 10 annonces vérifiées. '+Number(data.liens_disponibles||0)+' annonce(s) vérifiée(s) actuellement. Le paiement ne peut être proposé que lorsque l’offre et les contrôles requis sont validés.')
-   :data.offre_verifiee===true
-   ?'Résultats vérifiés. Le paiement automatique n’est pas encore ouvert.'
-   :'Aucune offre n’est encore validée pour le paiement. La recherche initiale reste gratuite ; vous pouvez demander une investigation humaine.';
+  const foundCount=Math.max(0,Number(data.liens_disponibles||0));
+  const servicePrice=Number(data.prix_prestation_eur||0);
+  const frenchPlan=servicePrice===9.9 || (!servicePrice&&selectedAutoPlan==='990');
+  const label=frenchPlan?'Recherche ciblée':'Recherche approfondie';
+  const displayPrice=frenchPlan?'9,90 €':'19,90 €';
+  const billable=foundCount>0&&data.statut==='terminee'&&data.paiement_disponible===true;
+  if(paymentBox)paymentBox.hidden=!(foundCount>0||data.paiement_confirme===true);
+  if(paymentTitle)paymentTitle.textContent=data.paiement_confirme===true
+   ?'Vos annonces sont débloquées !'
+   :'Vos résultats sont prêts !';
+  if(paymentDescription)paymentDescription.textContent=data.paiement_confirme===true
+   ?'Retrouvez les liens et coordonnées disponibles ci-dessous.'
+   :foundCount+' annonce'+(foundCount>1?'s':'')+' correspondant au niveau de votre formule '+label+
+    ' '+displayPrice+' '+(foundCount>1?'ont été trouvées.':'a été trouvée.')+
+    ' Débloquez les liens, les noms des fournisseurs et leurs coordonnées lorsqu’elles sont présentes.';
+  pay.hidden=!billable||data.paiement_confirme===true;
+  pay.textContent='Payer '+displayPrice+' — '+label+' : débloquer mes annonces';
+  if(data.paiement_confirme===true){
+   paymentStatus.textContent='Paiement confirmé par Stripe : accès aux annonces débloqué.';
+  }else if(billable){
+   paymentStatus.textContent='Accès aux liens d’annonces documentaires · Paiement unique de '+displayPrice+
+    ' · Jusqu’à '+(frenchPlan?'3':'10')+' liens. Aucune disponibilité ni compatibilité garantie.';
+  }else if(foundCount){
+   paymentStatus.textContent='Des pistes sont affichées, mais le paiement est momentanément indisponible. Aucun débit effectué.';
+  }else{
+   paymentStatus.textContent='Aucune annonce correspondant au niveau de cette formule. Aucun paiement demandé.';
+  }
   unlocked.replaceChildren();
   if(data.paiement_confirme===true)checkUnlocked(data.id).catch(()=>{});
 
@@ -875,18 +898,18 @@ async function checkUnlocked(id){
  }catch(e){unlocked.textContent=e.message}
 }
 pay?.addEventListener('click',async()=>{
- if(!lastSearchId)return;
+ if(!lastSearchId||pay.disabled)return;
  pay.disabled=true;
+ paymentStatus.textContent='Ouverture du paiement sécurisé Stripe…';
  try{
   const data=await request({action:'checkout',id:lastSearchId});
   if(data.deja_paye){await checkUnlocked(lastSearchId);return}
   const u=new URL(String(data.checkout_url||''));
-  if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Page de paiement non vérifiée');
+  if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Page de paiement Stripe non vérifiée');
   location.assign(u.href);
- }catch(e){paymentStatus.textContent=e.message}
+ }catch(e){paymentStatus.textContent='Paiement non ouvert : '+e.message+' Aucun débit effectué.'}
  finally{pay.disabled=false}
 });
-checkUnlock?.addEventListener('click',()=>checkUnlocked(lastSearchId));
 const params=new URLSearchParams(location.search);
 if(params.get('paiement')==='express-annule')message('Le paiement Express a été annulé. Le délai prioritaire ne commence pas sans paiement confirmé.');
 if(params.get('paiement')==='express-retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
@@ -901,7 +924,20 @@ if(params.get('paiement')==='annule')message('Paiement annulé : aucun montant n
 
 if(params.get('paiement')==='retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
  lastSearchId=params.get('id');
- request({action:'status',id:lastSearchId}).then(result=>result.apercu&&show(result.apercu)).catch(e=>message(e.message));
+ (async()=>{
+  for(let n=0;n<6;n++){
+   try{
+    const response=await request({action:'status',id:lastSearchId});
+    if(response.apercu){
+     show(response.apercu);
+     if(response.apercu.paiement_confirme===true)return;
+     if(paymentStatus)paymentStatus.textContent='Retour Stripe reçu. Confirmation du paiement en cours…';
+    }
+   }catch(e){if(n===5)message('Retour de paiement : '+e.message)}
+   if(n<5)await new Promise(resolve=>setTimeout(resolve,1300));
+  }
+  if(paymentStatus)paymentStatus.textContent='Confirmation Stripe non encore reçue. Vos annonces restent protégées tant que le paiement n’est pas confirmé. Actualisez cette page pour vérifier.';
+ })().catch(e=>message(e.message));
 }
 loadHistory().catch(()=>{});
 })();
