@@ -198,7 +198,7 @@ export default async function handler(req,res){
     reason=text(req.body?.explication,3000),details=text(req.body?.details,3000),
     oem=text(req.body?.oem_complementaire,75),vin=text(req.body?.vin_complementaire,17).toUpperCase();
   if(!validUUID.test(id)||!['remboursement_commercial','credit_humain','droit_consommateur'].includes(type)
-     ||reason.length<35||(vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))){
+     ||reason.length<(type==='droit_consommateur'?8:35)||(vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))){
    return reply(res,400,'Renseignez le motif, le dossier et la référence éventuelle.');
   }
   try{
