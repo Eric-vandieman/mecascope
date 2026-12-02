@@ -95,10 +95,12 @@
 <label>Motorisation / code moteur<input name="engine" maxlength="90" placeholder="Ex. 1.6 JTDM 105"></label>
 <label class="span-2">Pièce recherchée *<input name="part" maxlength="140" placeholder="Ex. moteur complet, boîte de vitesses, radiateur…" required></label>
 <label>Référence OEM si connue<input name="ref" maxlength="75" placeholder="Facultatif"></label>
+<label>Numéro VIN (17 caractères)<input name="vin" maxlength="17" minlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" placeholder="Ex. VF1..." autocapitalize="characters" autocomplete="off"></label>
+<label class="span-2">Description technique précise de la pièce<input name="description_precise" maxlength="1800" placeholder="Position, dimensions, références, caractéristiques, particularités à respecter…"></label>
 <label>Carburant<select name="fuel"><option value="">Non précisé</option><option>Essence</option><option>Diesel</option><option>Électrique</option><option>Hybride</option><option>GPL</option></select></label>
 <label>Zone géographique<select name="zone"><option value="france">France (priorité)</option><option value="europe">Europe</option><option value="monde">Monde entier</option></select></label>
 </div>
-<p class="meca-auto-help">Si la motorisation ou l’OEM manque, nous signalerons les variantes à confirmer au lieu de déclarer une pièce compatible à tort. La plaque d’immatriculation et le VIN ne sont pas transmis aux moteurs de recherche.</p>
+<p class="meca-auto-help">Si la motorisation ou la référence OEM manque, nous signalerons les variantes à confirmer. Le VIN est conservé dans votre dossier, mais n’est pas transmis au moteur de recherche. Pour une éventuelle garantie commerciale de remboursement, renseignez dès la recherche initiale le VIN ou l’OEM, ainsi qu’une description technique d’au moins 80 caractères. Cela ne limite pas vos droits légaux.</p>
 <button class="meca-auto-button" id="meca-auto-submit" type="submit">Rechercher les pièces</button>
 <p id="meca-auto-status" class="meca-auto-status" role="status" aria-live="polite"></p>
 </form>
