@@ -72,6 +72,7 @@
  const claimFeedback=document.getElementById('meca-auto-claim-feedback');
  let claimLoading=false;
  claimType?.addEventListener('change',()=>{
+  document.getElementById('meca-auto-claim-reason').minLength=claimType.value==='droit_consommateur'?8:35;
   claimConditions.textContent=claimType.value==='remboursement_commercial'
    ?'Pour la garantie commerciale, les informations initialement transmises doivent inclure un VIN ou un OEM et une description technique précise (80 caractères). Les droits légaux restent accessibles séparément.'
    :claimType.value==='credit_humain'
