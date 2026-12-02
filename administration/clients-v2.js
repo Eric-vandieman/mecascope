@@ -33,12 +33,14 @@ window.mecaAdminClientsV2=async function(root){
    const {dossier}=await api('auto-client-detail',{id:entry.id});if(!dossier)throw Error('Dossier introuvable');
    const history=Array.isArray(dossier.preuves)?dossier.preuves:[];
    const first=history.find(x=>x.phase==='depot')||history[0];
-   panel.append(el('h3','Coordonnées et formulaire au lancement'));
+   const paymentContact=dossier.coordonnees_paiement;
+   panel.append(el('h3',paymentContact?'Coordonnées renseignées au paiement':'Coordonnées et formulaire au lancement'));
    const details=document.createElement('dl');
    for(const [label,value] of [
-    ['Nom',first?.coordonnees?.nom??entry.nom],
-    ['E-mail',first?.coordonnees?.email??entry.email],
-    ['Téléphone',first?.coordonnees?.telephone??entry.telephone]
+    ['Nom',paymentContact?paymentContact.nom:first?.coordonnees?.nom??entry.nom],
+    ...(paymentContact?[['Prénom',paymentContact.prenom]]:[]),
+    ['E-mail',paymentContact?paymentContact.email:first?.coordonnees?.email??entry.email],
+    ['Téléphone',paymentContact?paymentContact.telephone:first?.coordonnees?.telephone??entry.telephone]
    ]){
     const row=document.createElement('div');const dt=el('dt',label+' : ');const dd=el('dd',value||'Non renseigné');
     dt.style.cssText='display:inline;font-weight:700';dd.style.cssText='display:inline;margin:0;overflow-wrap:anywhere';
@@ -80,7 +82,7 @@ window.mecaAdminClientsV2=async function(root){
   const q=filter.value.trim().toLocaleLowerCase('fr-FR');
   const matched=records.filter(r=>!q||[r.nom,r.email,r.telephone,r.id,r.criteres?.brand,r.criteres?.model,r.criteres?.part,r.criteres?.ref,r.criteres?.vin].some(x=>String(x||'').toLocaleLowerCase('fr-FR').includes(q)));
   const groups=new Map();
-  for(const record of matched){const k=String(record.email||'').toLowerCase().trim()||String(record.utilisateur);
+  for(const record of matched){const k=String(record.email||'').toLowerCase().trim()||String(record.telephone||'').replace(/\D/g,'')||String(record.utilisateur);
    if(!groups.has(k))groups.set(k,[]);groups.get(k).push(record)}
   stats.replaceChildren();for(const [name,n] of [
    ['Clients / visiteurs',groups.size],['Recherches',matched.length],

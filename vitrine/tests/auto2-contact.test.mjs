@@ -15,3 +15,19 @@ test('conserve le numéro si le client le renseigne',()=>{
  assert.equal(validateAutoContact({...data,phone:'+33 6 00 00 00 00'}).telephone,'+33 6 00 00 00 00');
  assert.ok(validateAutoContact({...data,phone:'123&23'}).error);
 });
+
+test('paiement : nom et prénom séparés et un moyen de contact',async()=>{
+ const {validateCheckoutContact}=await import('../lib/auto-contact.mjs');
+ const identity={nom:'Martin',prenom:'Inès'};
+ assert.ok(validateCheckoutContact({...identity}).error);
+ assert.ok(validateCheckoutContact({nom:'Martin',email:'test@example.invalid'}).error);
+ assert.ok(validateCheckoutContact({prenom:'Inès',email:'test@example.invalid'}).error);
+ assert.deepEqual(validateCheckoutContact({...identity,telephone:'+33 6 00 00 00 00'}),{
+  ...identity,email:'',telephone:'+33 6 00 00 00 00'
+ });
+ assert.deepEqual(validateCheckoutContact({...identity,email:'TEST@EXAMPLE.INVALID'}),{
+  ...identity,email:'test@example.invalid',telephone:''
+ });
+ assert.ok(validateCheckoutContact({...identity,email:'test@example.invalid',telephone:'123'}).error);
+ assert.ok(validateCheckoutContact({...identity,email:'visiteur-123@sessions.mecascope.fr'}).error);
+});

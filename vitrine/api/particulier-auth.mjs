@@ -123,6 +123,13 @@ async function ensureGuestToken(req,res,allowCreate){
  return {user:signed.user,token:signed.access_token};
 }
 async function guestAutoInit(req,res){
+ if(req.body?.apercuSansCoordonnees===true){
+  try{
+   const session=await ensureGuestToken(req,res,true);
+   if(!session?.user?.id)throw Error('Session indisponible');
+   return res.status(200).json({session_visiteur:true,compte_requis:false,coordonnees_enregistrees:false});
+  }catch(e){return res.status(e.status||503).json({message:e.status===429?e.message:'Impossible de préparer l’aperçu gratuit. Aucun paiement lancé.'})}
+ }
  const contact=validateAutoContact(req.body||{});
  if(contact.error)return res.status(400).json({message:contact.error});
  const {nom:name,email,telephone:phone}=contact;

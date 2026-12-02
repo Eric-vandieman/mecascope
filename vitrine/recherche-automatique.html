@@ -225,7 +225,7 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 .meca-auto-payment-button:hover:not(:disabled){filter:brightness(1.09);transform:translateY(-2px)}
 .meca-auto-payment-button:focus-visible{outline:3px solid #fff;outline-offset:4px}
 .meca-auto-payment-button:disabled{opacity:.62;cursor:progress}
-.meca-auto-payment-button[hidden],.meca-auto-payment-tile[hidden]{display:none!important}
+.meca-auto-payment-button[hidden],.meca-auto-payment-tile[hidden],#meca-auto-checkout-contact[hidden]{display:none!important}
 .meca-auto-payment-subtext{margin:8px auto;max-width:740px;font-size:13px;line-height:1.45;color:#ffe0b6}
 .meca-auto-payment-disclaimer{margin:11px auto 0;max-width:740px;font-size:11px;color:#f4dfc7}
 .meca-auto-unlocked-details{margin-top:16px;text-align:left;overflow-wrap:anywhere}
@@ -245,10 +245,7 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 <h1>Récapitulatif de votre recherche</h1>
 <p id="meca-auto-criteria-summary" class="meca-auto-criteria-summary"></p>
 <div class="meca-recap-grid">
-<section class="meca-recap-section">
-<h2><span aria-hidden="true">👤</span> Vos coordonnées</h2>
-<dl id="meca-auto-customer-details" class="meca-recap-list"></dl>
-</section>
+
 <section class="meca-recap-section">
 <h2><span aria-hidden="true">🚗</span> Votre véhicule</h2>
 <dl id="meca-auto-vehicle-details" class="meca-recap-list"></dl>
@@ -321,22 +318,12 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 </nav>
 <section class="meca-auto-form">
 <h2>Votre véhicule et votre pièce</h2>
-<p class="meca-auto-small">Aucun compte à créer pour la recherche automatique. Vos coordonnées sont utilisées pour le suivi de la recherche et de son paiement. Une adresse e-mail incomplète n’empêche pas l’analyse, mais limite les notifications et peut devoir être corrigée au paiement. La recherche humaine peut être demandée directement, sans lancer de recherche automatique préalable.</p>
+<p class="meca-auto-small">Aucun compte ni coordonnées pour voir l’aperçu gratuit.</p>
 <form id="meca-auto-search"><p class="meca-auto-small">Aperçu gratuit, sans compte. Si des annonces correspondent, vous choisissez ensuite de payer ou non pour ouvrir les liens.</p>
 <div class="meca-auto-fields"><label class="span-2">Type de véhicule *<select id="meca-auto-vehicle-type" name="vehicleType" required="">
 <option value="automobile">Automobile</option><option value="moto">Moto</option><option value="scooter">Scooter</option>
 <option value="quad">Quad / SSV</option><option value="agricole">Véhicule agricole</option><option value="collection">Véhicule ancien / collection</option>
-</select></label><label>Marque du véhicule *<input autocomplete="off" list="meca-auto-brand-list" maxlength="75" name="brand" placeholder="Ex. Alfa Romeo" required=""/><datalist id="meca-auto-brand-list"></datalist></label><label>Modèle *<input autocomplete="off" list="meca-auto-model-list" maxlength="90" name="model" placeholder="Ex. Giulietta" required=""/><datalist id="meca-auto-model-list"></datalist></label><label>Année (facultative)<input max="2026" min="1900" name="year" placeholder="2011" type="number"/></label><label class="span-2">Pièce recherchée *<input maxlength="140" name="part" placeholder="Ex. moteur complet, boîte de vitesses, radiateur…" required=""/></label><label>Référence OEM (identifiant pour garantie commerciale)<input maxlength="75" name="ref" placeholder="Numéro de référence constructeur"/></label><details class="meca-auto-form-refine"><summary>Affiner ma recherche</summary><div class="meca-auto-fields"><label>Motorisation / code moteur<input maxlength="90" name="engine" placeholder="Ex. 1.6 JTDM 105"/></label><label>Référence de boîte de vitesses (le cas échéant)<input maxlength="100" name="gearbox_ref" placeholder="Numéro sur la boîte ou le carter"/></label><label>Numéro VIN (17 caractères)<input autocapitalize="characters" autocomplete="off" maxlength="17" minlength="17" name="vin" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" placeholder="Ex. VF1..."/></label><label class="span-2">Description technique précise (facultative, recommandée sans identifiant)<input maxlength="1800" name="description_precise" placeholder="Position, dimensions, références, caractéristiques, particularités à respecter…"/></label><label class="span-2 meca-auto-compatible"><strong>🔧 Acceptez-vous une recherche de pièces compatibles ?</strong><select name="acceptCompatible"><option value="non">Non — uniquement la pièce recherchée</option><option value="oui">Oui — inclure les équivalences documentées</option></select><small>Avec « Oui », les pièces d’autres modèles dont la compatibilité est documentée peuvent être proposées. La provenance d’un autre modèle ne suffit alors pas à justifier un remboursement commercial si la compatibilité demandée est respectée ; les erreurs et incompatibilités réelles restent examinées. Vos droits légaux sont préservés.</small></label><label>Carburant<select name="fuel"><option value="">Non précisé</option><option>Essence</option><option>Diesel</option><option>Électrique</option><option>Hybride</option><option>GPL</option></select></label><label>Zone géographique<select name="zone"><option value="france">France (priorité)</option><option value="europe">Europe</option><option value="monde">Monde entier</option></select></label></div></details></div><fieldset class="meca-auto-guest-contact" aria-labelledby="meca-auto-contact-title">
-<legend id="meca-auto-contact-title">Vos coordonnées de suivi</legend>
-<p class="meca-auto-small">Aucun compte à créer. Le nom et l’e-mail permettent de retrouver votre recherche et de vous répondre en cas de réclamation.</p>
-<div class="meca-auto-contact-fields">
-<label>Nom et prénom / Garage *<input name="contact" required minlength="2" maxlength="120" autocomplete="name" placeholder="Nom ou garage"></label>
-<label>Adresse e-mail *<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="vous@exemple.fr"></label>
-<label>Téléphone (facultatif pour la recherche web)<input name="phone" type="tel" maxlength="22" autocomplete="tel" placeholder="Facultatif · 06 12 34 56 78"></label>
-</div>
-<label class="meca-auto-marketing"><input type="checkbox" name="marketingConsent" value="oui"> Je souhaite recevoir des nouveautés et offres de Mécascope par e-mail ou SMS (facultatif, désinscription possible).</label>
-<p class="meca-auto-small">Sans cette case, vos coordonnées servent uniquement à la gestion et au suivi de votre demande. <a href="/legal.html#confidentialite">Confidentialité</a></p>
-</fieldset>
+</select></label><label>Marque du véhicule *<input autocomplete="off" list="meca-auto-brand-list" maxlength="75" name="brand" placeholder="Ex. Alfa Romeo" required=""/><datalist id="meca-auto-brand-list"></datalist></label><label>Modèle *<input autocomplete="off" list="meca-auto-model-list" maxlength="90" name="model" placeholder="Ex. Giulietta" required=""/><datalist id="meca-auto-model-list"></datalist></label><label>Année (facultative)<input max="2026" min="1900" name="year" placeholder="2011" type="number"/></label><label class="span-2">Pièce recherchée *<input maxlength="140" name="part" placeholder="Ex. moteur complet, boîte de vitesses, radiateur…" required=""/></label><label>Référence OEM (identifiant pour garantie commerciale)<input maxlength="75" name="ref" placeholder="Numéro de référence constructeur"/></label><details class="meca-auto-form-refine"><summary>Affiner ma recherche</summary><div class="meca-auto-fields"><label>Motorisation / code moteur<input maxlength="90" name="engine" placeholder="Ex. 1.6 JTDM 105"/></label><label>Référence de boîte de vitesses (le cas échéant)<input maxlength="100" name="gearbox_ref" placeholder="Numéro sur la boîte ou le carter"/></label><label>Numéro VIN (17 caractères)<input autocapitalize="characters" autocomplete="off" maxlength="17" minlength="17" name="vin" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" placeholder="Ex. VF1..."/></label><label class="span-2">Description technique précise (facultative, recommandée sans identifiant)<input maxlength="1800" name="description_precise" placeholder="Position, dimensions, références, caractéristiques, particularités à respecter…"/></label><label class="span-2 meca-auto-compatible"><strong>🔧 Acceptez-vous une recherche de pièces compatibles ?</strong><select name="acceptCompatible"><option value="non">Non — uniquement la pièce recherchée</option><option value="oui">Oui — inclure les équivalences documentées</option></select><small>Avec « Oui », les pièces d’autres modèles dont la compatibilité est documentée peuvent être proposées. La provenance d’un autre modèle ne suffit alors pas à justifier un remboursement commercial si la compatibilité demandée est respectée ; les erreurs et incompatibilités réelles restent examinées. Vos droits légaux sont préservés.</small></label><label>Carburant<select name="fuel"><option value="">Non précisé</option><option>Essence</option><option>Diesel</option><option>Électrique</option><option>Hybride</option><option>GPL</option></select></label><label>Zone géographique<select name="zone"><option value="france">France (priorité)</option><option value="europe">Europe</option><option value="monde">Monde entier</option></select></label></div></details></div>
 <p class="meca-auto-help"><strong>Identification de la pièce :</strong> indiquez la marque, le modèle et la pièce recherchée. Ajoutez un VIN, une référence OEM ou une référence de boîte. Sans identifiant, vous pouvez toujours lancer la recherche ; une description détaillée est recommandée pour améliorer les résultats, sans ouvrir droit à la garantie commerciale de remboursement. Un identifiant fiable est requis pour prétendre à cette garantie commerciale, sous réserve d’examen. Vos droits légaux restent applicables. Le VIN reste dans votre dossier et n’est pas transmis au moteur.</p>
 <button class="meca-auto-button" id="meca-auto-submit" type="submit">Rechercher les pièces</button>
 <p id="meca-auto-status" class="meca-auto-status" role="status" aria-live="polite"></p>
@@ -395,6 +382,18 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <p class="meca-auto-small">Même véhicule et même zone de recherche que la formule principale. Maximum 8 pièces supplémentaires. Une piste documentaire ne garantit pas la disponibilité réelle ni la compatibilité : contactez le fournisseur avant achat.</p>
 </section>
 <button type="button" class="meca-auto-payment-button" id="meca-auto-pay" hidden>Payer pour débloquer mes annonces</button>
+<form id="meca-auto-checkout-contact" class="meca-auto-guest-contact" hidden>
+<h4>Vos coordonnées pour le suivi</h4>
+<p class="meca-auto-small"><strong>Nom, prénom et au moins un e-mail ou un téléphone sont nécessaires.</strong> Ces coordonnées nous permettent de retrouver votre recherche et de vous répondre en cas de réclamation ou de demande de remboursement.</p>
+<div class="meca-auto-contact-fields">
+<label>Nom *<input name="nom" required maxlength="100" autocomplete="family-name"></label>
+<label>Prénom *<input name="prenom" required maxlength="100" autocomplete="given-name"></label>
+<label>Adresse e-mail<input name="email" type="email" maxlength="254" autocomplete="email"></label>
+<label>Téléphone<input name="telephone" type="tel" maxlength="22" autocomplete="tel"></label>
+</div>
+<p class="meca-auto-small"><a href="/legal.html#confidentialite">Utilisation de vos données</a></p>
+<button type="submit" class="meca-auto-payment-button" id="meca-auto-checkout-continue">Continuer vers le paiement Stripe</button>
+</form>
 <p id="meca-auto-payment-status" class="meca-auto-payment-subtext" role="status" aria-live="polite"></p>
 <p class="meca-auto-payment-disclaimer">Paiement sécurisé par Stripe · Les prix, disponibilités et compatibilités des pièces restent à confirmer auprès des vendeurs.</p>
 <div id="meca-auto-unlocked" aria-live="polite" class="meca-auto-unlocked-details"></div><div id="meca-auto-complement-unlocked" class="meca-auto-unlocked-details" aria-live="polite"></div>
@@ -427,7 +426,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 <div class="meca-auto-human-cta" id="meca-auto-human-cta" hidden>
 <h3>Le résultat ne correspond pas à votre besoin ?</h3>
-<p>Demandez une recherche personnalisée à Mécascope. Un spécialiste peut approfondir les pistes et contacter des fournisseurs. Un compte est nécessaire pour le suivi.</p>
+<p>Demandez une recherche personnalisée à Mécascope. Un spécialiste peut approfondir les pistes et contacter des fournisseurs. Aucun compte n’est nécessaire pour la demande.</p>
 <button type="button" class="meca-auto-button" id="meca-auto-open-human">Demander une recherche personnalisée</button>
 <p class="meca-auto-small">Si vous avez déjà payé une recherche automatique, vous pouvez demander que ce montant soit pris en compte après examen : la déduction n’est pas automatique.</p>
 </div>
@@ -435,6 +434,10 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <h3 id="meca-auto-human-title">Poursuivre avec une recherche humaine</h3>
 <p>Votre recherche automatique n'a pas permis de confirmer une pièce disponible et compatible ? <strong>Choisissez librement votre niveau d'investigation.</strong></p>
 <div class="meca-auto-human-contact" style="border:1px solid #87acc5;background:#162c3e;border-radius:12px;padding:15px;margin:12px 0 17px">
+<div class="meca-auto-contact-fields">
+<label>Nom et prénom / Garage *<input id="meca-auto-human-name" autocomplete="name" maxlength="120" minlength="2" required></label>
+<label>Adresse e-mail *<input id="meca-auto-human-email" type="email" autocomplete="email" maxlength="254" required></label>
+</div>
 <label for="meca-auto-human-phone" style="display:block;font-weight:800;margin-bottom:8px">Numéro de téléphone pour la recherche humaine <strong style="color:#ffb98a">*</strong></label>
 <input id="meca-auto-human-phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="22" placeholder="Ex. 06 12 34 56 78" style="box-sizing:border-box;width:100%;padding:12px;background:#0e1b29;border:1px solid #aac2d6;color:#fff;border-radius:9px">
 <p class="meca-auto-small" style="margin:8px 0 0">Obligatoire uniquement si vous confiez votre recherche à un spécialiste Mécascope. Vous n’avez pas besoin de le communiquer pour une recherche automatique.</p>
@@ -500,7 +503,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 
 </main><footer class="footer meca-footer v15-footer"><div class="footer-ray" aria-hidden="true"></div><div class="footer-inner"><div class="footer-brand"><img src="/logo-mecascope-corrige.webp" alt="Mécascope"><div><strong>Mécascope</strong><p>La recherche de pièces auto introuvables, pour passionnés et professionnels.</p></div></div><div class="footer-contact"><a href="mailto:contact@m%C3%A9cascope.fr"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m3 6 9 7 9-7"></path></svg>   contact@mécascope.fr</a><a href="tel:+33769531685"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 4 5c-2 3 5 13 10 16 2 1 5-1 7-4l-5-4-3 3c-3-2-5-4-6-7l3-2z"></path></svg>   07 69 53 16 85</a></div><div class="footer-legal" aria-label="Informations légales"><a href="/legal.html#mentions">Mentions légales</a><a href="/legal.html#cgu">CGU</a><a href="/legal.html#cgv">CGV</a><a href="/legal.html#confidentialite">Confidentialité</a><a href="/legal.html#cookies">Cookies</a><a href="/legal.html#retractation">Rétractation</a><a href="/legal.html#mediation">Médiation</a></div></div><p class="footer-demo">Mécascope 2.0 · Résultats accessibles après paiement sécurisé du forfait indiqué.</p><a href="/faq.html">Questions fréquentes</a> · <a href="/conseils-solutions.html">Conseils &amp; solutions</a><p style="font-size:12px;opacity:.78;margin:12px 0"><a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Vehicle data by VehiclesDB</a> (CC BY 4.0) · Catalogue enrichi Mécascope</p></footer>
-<script src="/recherche-automatique.js?v=20261202-coordonnees-v2" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
+<script src="/recherche-automatique.js?v=20261202-coordonnees-paiement-v3" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
 <style id="meca-auto-complements-v1">
 .meca-auto-complement-section{margin:19px auto;padding:18px;border:2px solid #85b8c2;border-radius:15px;background:linear-gradient(125deg,#203a46,#233343);text-align:left;color:#f0f7fb}
 .meca-auto-complement-section[hidden]{display:none!important}

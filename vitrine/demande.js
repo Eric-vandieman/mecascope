@@ -5,6 +5,7 @@ if(!form)return;
 const directParams=new URLSearchParams(location.search);
 let humanDirect=directParams.get('humain')==='direct';
 let humanFormula=directParams.get('formule')==='expert'?'expert':'ciblee';
+const homeContact=form.querySelector('.meca-home-contact-card');
 const phoneInput=form.querySelector('[name="phone"]');
 const yearInput=form.querySelector('[name="year"]');
 if(yearInput){
@@ -59,6 +60,11 @@ function syncMode(){
  humanNote.hidden=!humanDirect;
  humanNote.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
   ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. Aucune recherche automatique ni aucun paiement au dépôt du dossier.';
+ if(homeContact){
+  homeContact.hidden=!humanDirect;
+  homeContact.disabled=!humanDirect;
+  for(const name of ['contact','email'])homeContact.querySelector('[name="'+name+'"]').required=humanDirect;
+ }
  if(phoneInput){
   phoneInput.required=humanDirect;phoneInput.minLength=humanDirect?9:0;
   phoneInput.setAttribute('aria-required',humanDirect?'true':'false');
@@ -159,7 +165,7 @@ form.addEventListener('submit',async event=>{
  event.preventDefault();
  updateIdentification();
  if(phoneInput){
-  const hasPhone=String(phoneInput.value||'').trim().length>0;
+  const hasPhone=humanDirect&&String(phoneInput.value||'').trim().length>0;
   phoneInput.setCustomValidity((humanDirect||hasPhone)&&!phoneValid()?'Indiquez un numéro de téléphone valide.':'');
  }
  if(!form.reportValidity()||!checkFiles()){form.reportValidity();return;}

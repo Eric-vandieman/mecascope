@@ -55,6 +55,9 @@
  const planButtons=[...document.querySelectorAll('[data-meca-plan]')];
  const prospects=document.getElementById('meca-auto-prospects');
  const prospectsList=document.getElementById('meca-auto-prospects-list');
+const checkoutContact=document.getElementById('meca-auto-checkout-contact');
+const checkoutContinue=document.getElementById('meca-auto-checkout-continue');
+const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContact?.elements.telephone;
  const humanCta=document.getElementById('meca-auto-human-cta');
  const humanOpen=document.getElementById('meca-auto-open-human');
  let selectedAutoPlan='';
@@ -69,7 +72,6 @@
    const stored=JSON.parse(sessionStorage.getItem('meca2_home_prefill_v1')||'null');
    if(stored?.fields&&Date.now()-Number(stored.createdAt)<2*60*60*1000)carried=stored.fields;
   }catch{}
-  const customer=document.getElementById('meca-auto-customer-details');
   const vehicle=document.getElementById('meca-auto-vehicle-details');
   const fixed=(value)=>String(value??'').trim();
   const showValue=value=>fixed(value)||'Non renseigné';
@@ -84,14 +86,8 @@
     wrapper.append(dt,dd);target.append(wrapper);
    }
   }
-  const userName=values.contact??carried.contact??'';
   const title=[values.brand,values.model,values.year].filter(Boolean).join(' · ');
   dashboardSummary.textContent=title+' — '+(values.part||'Pièce à préciser');
-  addFields(customer,[
-   ['Nom / prénom',userName],
-   ['Adresse e-mail',values.email??carried.email],
-   ['Téléphone',values.phone??carried.phone]
-  ]);
   addFields(vehicle,[
    ['Catégorie',displayType[values.vehicleType]||values.vehicleType],
    ['Marque',values.brand],['Modèle',values.model],
@@ -312,6 +308,12 @@
      const input=form.elements.namedItem(name);
      if(input&&typeof value==='string')input.value=value;
     }
+    const humanNameField=document.getElementById('meca-auto-human-name');
+    const humanEmailField=document.getElementById('meca-auto-human-email');
+    const humanPhoneField=document.getElementById('meca-auto-human-phone');
+    if(humanNameField)humanNameField.value=h.contact||'';
+    if(humanEmailField)humanEmailField.value=h.email||'';
+    if(humanPhoneField)humanPhoneField.value=h.phone||'';
     const consentField=form.elements.namedItem('marketingConsent');
     if(consentField)consentField.checked=h.marketingConsent===true||h.marketingConsent==='oui';
     const note=document.createElement('p');
@@ -491,6 +493,8 @@
  const humanRadios=[...document.querySelectorAll('input[name="humanPlan"]')];
  const expressRadios=[...document.querySelectorAll('input[name="humanExpress"]')];
  const humanReservation=document.getElementById('meca-auto-human-reservation');
+ const humanName=document.getElementById('meca-auto-human-name');
+ const humanEmail=document.getElementById('meca-auto-human-email');
  const humanPhone=document.getElementById('meca-auto-human-phone');
  function phoneIsValid(value){
   const digits=String(value||'').replace(/\D/g,'');
@@ -652,6 +656,7 @@
    humanPhone?.reportValidity();
    humanPhone?.focus();return;
   }
+  if(!humanName?.reportValidity()||!humanEmail?.reportValidity())return;
   if(humanRequestBusy||!humanConsent.checked){
    humanStatus.textContent='Cochez votre accord sur le paiement conditionnel avant de confirmer.';return;
   }
@@ -666,12 +671,13 @@
    const isDirect=!lastSearchId&&directHumanMode;
    if(!lastSearchId&&!isDirect)throw Error('Validez d’abord votre recherche pour constituer votre dossier.');
    const livraison=deliveryOption?.checked===true;
+   const contacts={contact:humanName.value.trim(),email:humanEmail.value.trim(),phone:humanPhone.value.trim()};
    const payload=isDirect
-    ?{...Object.fromEntries(new FormData(form)),action:'human-direct',formule:selected,
+    ?{...Object.fromEntries(new FormData(form)),...contacts,action:'human-direct',formule:selected,
       express:options.express,reservation:options.reservation,livraison,acceptConditions:true,telephone:humanPhone.value.trim()}
     :{action:'human-select',id:lastSearchId,formule:selected,express:options.express,
       reservation:options.reservation,livraison,acceptConditions:true,telephone:humanPhone.value.trim()};
-   if(isDirect)await initiateGuestSearch(humanPhone.value.trim());
+   await initiateGuestSearch(contacts);
    const data=await request(payload);
    if(isDirect)lastSearchId=data.id;
    humanChoice=data.choix;
@@ -792,7 +798,9 @@
    :foundCount+' annonce'+(foundCount>1?'s':'')+' correspondant au niveau de votre formule '+label+
     ' '+displayPrice+' '+(foundCount>1?'ont été trouvées.':'a été trouvée.')+
     ' Débloquez les liens, les noms des fournisseurs et leurs coordonnées lorsqu’elles sont présentes.';
-  pay.hidden=!billable||data.paiement_confirme===true;
+  const editingContact=!!(checkoutContact&&!checkoutContact.hidden&&checkoutContact.dataset.recherche===data.id&&billable&&!data.paiement_confirme);
+  if(checkoutContact&&!editingContact){checkoutContact.hidden=true;checkoutContact.reset();checkoutPhone?.setCustomValidity('');}
+  pay.hidden=!billable||data.paiement_confirme===true||editingContact;
   pay.textContent='Payer '+displayPrice+' — '+label+' : débloquer mes annonces';
   if(data.paiement_confirme===true){
    paymentStatus.textContent='Paiement confirmé par Stripe : accès aux annonces débloqué.';
@@ -810,19 +818,15 @@
 
   results.scrollIntoView({behavior:'smooth',block:'start'});
  }
- async function initiateGuestSearch(telephone){
-  const data=new FormData(form);
-  const contact=String(data.get('contact')||'').trim();
-  const email=String(data.get('email')||'').trim();
-  const phone=String(telephone??data.get('phone')??'').trim();
+ async function initiateGuestSearch(contacts){
+  const payload=contacts||{apercuSansCoordonnees:true};
   const response=await fetch('/api/particulier-auth?action=invite-auto',{
    method:'POST',credentials:'same-origin',cache:'no-store',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({contact,email,phone,marketingConsent:data.get('marketingConsent')==='oui'})
+   headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
   });
   const result=await response.json().catch(()=>({}));
   if(!response.ok){const e=new Error(result.message||'Impossible de préparer la session visiteur');e.status=response.status;throw e}
-  if(!result.coordonnees_enregistrees)throw Error('Enregistrement des coordonnées non confirmé');
+  if(!result.session_visiteur||(contacts&&!result.coordonnees_enregistrees))throw Error('Enregistrement de la session non confirmé.');
   return result;
  }
  async function request(payload){
@@ -841,16 +845,6 @@
   const required=[['brand','marque'],['model','modèle'],['part','pièce recherchée']];
   const missing=required.filter(([field])=>!String(snapshot[field]||'').trim()).map(([,label])=>label);
   if(missing.length){planStatus.textContent='Informations manquantes : '+missing.join(', ')+'. Cliquez sur « Modifier mes critères ».';return}
-  const name=String(snapshot.contact||'').trim();
-  const email=String(snapshot.email||'').trim();
-  if(name.length<2||!form.elements.email.checkValidity()||!email){
-   document.body.classList.remove('meca-result-flow');
-   if(dashboard)dashboard.hidden=true;
-   form.reportValidity();
-   (name.length<2?form.elements.contact:form.elements.email)?.focus();
-   message('Indiquez votre nom et une adresse e-mail valide pour lancer l’aperçu gratuit.');
-   return;
-  }
   busy=true;button.disabled=true;results.hidden=false;markStep('search');
   showExternalCatalogue(null);
   if(dashboard&&prospects&&!dashboard.contains(results)){
@@ -894,7 +888,7 @@
   if(selectedZone)selectedZone.value=payload.zone;
   showDashboard();
   try{
-   const publicFields=['contact','email','phone','vehicleType','brand','model','year','engine','fuel','gearbox','gearbox_ref','part','ref','vin','zone','acceptCompatible','description_precise'];
+   const publicFields=['vehicleType','brand','model','year','engine','fuel','gearbox','gearbox_ref','part','ref','vin','zone','acceptCompatible','description_precise'];
    sessionStorage.setItem('meca_auto_last_summary_v1',JSON.stringify(Object.fromEntries(publicFields.map(x=>[x,String(payload[x]||'')]))));
   }catch{}
   try{
@@ -1044,8 +1038,9 @@ async function refreshComplementCart(parent,preview){
  }
  complementTotal.textContent='Total à régler en une seule fois : '+formatEuro(basket.montant_total_centimes)+
   ' ('+formatEuro(basket.montant_base_centimes)+' + '+items.length+' × 3,00 €).';
- if(pay&&!paid&&!pay.hidden){
+ if(pay&&!paid&&(!pay.hidden||!checkoutContact?.hidden)){
   pay.textContent='Payer '+formatEuro(basket.montant_total_centimes)+' — débloquer '+(1+items.length)+' recherche(s)';
+  if(checkoutContinue&&!checkoutContact.hidden)checkoutContinue.textContent='Payer '+formatEuro(basket.montant_total_centimes)+' sur Stripe';
  }
  if(basket.paiement_verrouille){
   complementStatus.textContent='Le panier est verrouillé dès l’ouverture de la page de paiement Stripe.';
@@ -1115,18 +1110,34 @@ async function renderComplementPaid(parent){
  }
 }
 
-pay?.addEventListener('click',async()=>{
- if(!lastSearchId||pay.disabled)return;
- pay.disabled=true;
+for(const el of [checkoutEmail,checkoutPhone])el?.addEventListener('input',()=>checkoutPhone?.setCustomValidity(''));
+pay?.addEventListener('click',()=>{
+ if(!lastSearchId||pay.disabled||!checkoutContact)return;
+ checkoutContact.hidden=false;
+ checkoutContact.dataset.recherche=lastSearchId;
+ const shown=pay.textContent.match(/^[^—]+/u)?.[0].trim();
+ checkoutContinue.textContent=(shown||'Continuer')+' sur Stripe';
+ pay.hidden=true;
+ checkoutContact.elements.nom.focus();
+});
+checkoutContact?.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(!lastSearchId||lastSearchId!==checkoutContact.dataset.recherche||checkoutContinue.disabled)return;
+ const coordonnees=Object.fromEntries(new FormData(checkoutContact));
+ if(!String(coordonnees.email||'').trim()&&!String(coordonnees.telephone||'').trim()){
+  checkoutPhone.setCustomValidity('Indiquez un e-mail ou un téléphone.');
+  checkoutPhone.reportValidity();checkoutPhone.focus();return;
+ }
+ checkoutContinue.disabled=true;
  paymentStatus.textContent='Ouverture du paiement sécurisé Stripe…';
  try{
-  const data=await request({action:'checkout',id:lastSearchId});
-  if(data.deja_paye){await checkUnlocked(lastSearchId);return}
+  const data=await request({action:'checkout',id:lastSearchId,coordonnees});
+  if(data.deja_paye){checkoutContact.hidden=true;await checkUnlocked(lastSearchId);return}
   const u=new URL(String(data.checkout_url||''));
   if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Page de paiement Stripe non vérifiée');
   location.assign(u.href);
  }catch(e){paymentStatus.textContent='Paiement non ouvert : '+e.message+' Aucun débit effectué.'}
- finally{pay.disabled=false}
+ finally{checkoutContinue.disabled=false}
 });
 const params=new URLSearchParams(location.search);
 if(params.get('paiement')==='express-annule')message('Le paiement Express a été annulé. Le délai prioritaire ne commence pas sans paiement confirmé.');

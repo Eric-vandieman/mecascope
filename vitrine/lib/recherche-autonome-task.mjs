@@ -1,3 +1,4 @@
+import { validateCheckoutContact } from './auto-contact.mjs';
 import { exactListedOem, requiresExactOem } from './auto-exact-reference.mjs';
 'use strict';
 import {createHash} from 'node:crypto';
@@ -584,6 +585,11 @@ export default async function handler(req,res){
   }
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
+  const contact=validateCheckoutContact(req.body?.coordonnees||{});
+  if(contact.error)return reply(res,400,contact.error);
+  const attachWithContact=(session,commande,panier=null)=>rpc('meca_auto_attacher_contact_session',{
+   p_recherche:id,p_commande:commande,p_panier:panier,p_session:session,p_contact:contact
+  }).catch(()=>false);
   // Server-side authorization: only the verified owner's finished search can be charged.
   let prepared;
   try{
@@ -608,13 +614,6 @@ export default async function handler(req,res){
    if(expected!==basket.total_centimes||basket.base_centimes!==prepared.montant_centimes
     ||Number(basket.complements)<1||Number(basket.complements)>8)
     return reply(res,409,'Total du panier incohérent. Aucun paiement lancé.');
-   let customerEmail='';
-   if(guestSession){
-    const lookup=await fetch(base+'/rest/v1/meca_auto_visiteurs?utilisateur=eq.'+encodeURIComponent(user.id)+'&select=email&limit=1',{
-     headers:{apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
-     signal:AbortSignal.timeout(8000)}).catch(()=>null);
-    if(lookup?.ok){const rows=await parse(lookup);customerEmail=String(rows?.[0]?.email||'');}
-   }
    const data=new URLSearchParams({
     mode:'payment','allowed_payment_method_types[0]':'card',
     'line_items[0][price_data][currency]':'eur',
@@ -634,7 +633,7 @@ export default async function handler(req,res){
     'payment_intent_data[metadata][panier_id]':basket.panier_id,
     'payment_intent_data[metadata][commande_id]':prepared.commande_id,
     'payment_intent_data[metadata][montant_centimes]':String(basket.total_centimes),
-    ...( /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)?{customer_email:customerEmail}:{} ),
+    ...(contact.email?{customer_email:contact.email}:{}),
     success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
     cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
    });
@@ -647,23 +646,9 @@ export default async function handler(req,res){
    const session=paid?await parse(paid):null;
    if(!paid?.ok||!session?.id||!/^cs_live_/.test(session.id)||!session.url)
     return reply(res,503,'Paiement groupé momentanément indisponible. Aucun débit effectué.');
-   const attached=await rpc('meca_auto_panier_attacher',{
-    p_panier:basket.panier_id,p_utilisateur:user.id,p_session:session.id
-   }).catch(()=>false);
+   const attached=await attachWithContact(session.id,prepared.commande_id,basket.panier_id);
    if(attached!==true)return reply(res,503,'Panier non confirmé en base : aucun accès débloqué.');
    return res.json({checkout_url:session.url,panier:true,total_centimes:basket.total_centimes});
-  }
-  // Le contact d'un visiteur est enregistré côté serveur, pas en paramètres d'URL.
-  let visitorEmail='';
-  if(guestSession){
-   const lookup=await fetch(base+'/rest/v1/meca_auto_visiteurs?utilisateur=eq.'+encodeURIComponent(user.id)+'&select=email&limit=1',{
-    headers:{apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},
-    signal:AbortSignal.timeout(8000)
-   }).catch(()=>null);
-   if(!lookup?.ok)return reply(res,503,'Informations de contact non retrouvées pour ce paiement.');
-   const rows=await parse(lookup);
-   visitorEmail=Array.isArray(rows)?String(rows[0]?.email||''):'';
-   // Le contact peut avoir saisi une adresse non valide : Stripe la demandera au paiement.
   }
   const body=new URLSearchParams({
     mode:'payment','allowed_payment_method_types[0]':'card',
@@ -680,7 +665,7 @@ export default async function handler(req,res){
     'payment_intent_data[metadata][recherche_id]':id,
     'payment_intent_data[metadata][commande_id]':prepared.commande_id,
     'payment_intent_data[metadata][montant_centimes]':String(prepared.montant_centimes),
-    ...( /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(visitorEmail)?{customer_email:visitorEmail}:{} ),
+    ...(contact.email?{customer_email:contact.email}:{}),
     success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
     cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
   });
@@ -691,12 +676,8 @@ export default async function handler(req,res){
   }).catch(()=>null);
   const session=sessionResp?await parse(sessionResp):null;
   if(!sessionResp?.ok||!session?.id||!/^cs_live_/.test(session.id)||!session.url)return reply(res,503,'Paiement momentanément indisponible. Aucun résultat débloqué.');
-  const attached=await fetch(base+'/rest/v1/rpc/meca_auto_attacher_session',{method:'POST',
-   headers,
-   body:JSON.stringify({p_commande:prepared.commande_id,p_utilisateur:user.id,p_session:session.id}),
-   signal:AbortSignal.timeout(10000)
-  }).catch(()=>null);
-  if(!attached?.ok||await parse(attached)!==true)return reply(res,503,'Impossible de sécuriser la session de paiement. Aucun accès débloqué.');
+  const attached=await attachWithContact(session.id,prepared.commande_id);
+  if(attached!==true)return reply(res,503,'Impossible de sécuriser la session de paiement. Aucun accès débloqué.');
   return res.json({checkout_url:session.url});
  }
  if(operation==='status'){
