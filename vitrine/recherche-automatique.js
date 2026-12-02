@@ -682,7 +682,7 @@
    :data.paiement_disponible===true
    ?'Les annonces de votre formule sont vérifiées. Le montant est communiqué avant paiement, puis les liens seront débloqués.'
    :data.offre_verifiee===true&&!data.selection_complete
-   ?(data.selection_requise?'Sélectionnez de 1 à 3 annonces notées 4 ou 5 étoiles avant paiement.':'La formule à 19,90 € exige 10 résultats vérifiés. '+Number(data.liens_disponibles||0)+' sur 10 sont disponibles : aucun paiement possible tant que les 10 ne sont pas réunis.')
+   ?(data.selection_requise?'Sélectionnez de 1 à 3 annonces notées 4 ou 5 étoiles avant paiement.':'La formule à 19,90 € donne accès à jusqu’à 10 annonces vérifiées. '+Number(data.liens_disponibles||0)+' annonce(s) vérifiée(s) actuellement. Le paiement ne peut être proposé que lorsque l’offre et les contrôles requis sont validés.')
    :data.offre_verifiee===true
    ?'Résultats vérifiés. Le paiement automatique n’est pas encore ouvert.'
    :'Aucune offre n’est encore validée pour le paiement. La recherche initiale reste gratuite ; vous pouvez demander une investigation humaine.';
@@ -833,6 +833,11 @@ async function checkUnlocked(id){
     (offer.correspondance?' · '+offer.correspondance:'');
    if(stars===3)detail.textContent+=' · Attention : correspondance proche, compatibilité à vérifier';
    box.append(detail);
+   const contacts=document.createElement('p');contacts.className='meca-auto-small';
+   contacts.textContent='Téléphone de l’annonce : '+String(offer.telephone||'Non indiqué')+
+    ' · E-mail de l’annonce : '+String(offer.email||'Non indiqué')+
+    ' · Fournisseur : '+String(offer.domaine||'Non indiqué');
+   box.append(contacts);
    try{const u=new URL(String(offer.url||''));if(['https:','http:'].includes(u.protocol)){
     const a=document.createElement('a');a.textContent='Consulter l’offre du fournisseur';a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';
     a.style.color='#ffc68b';box.append(a)
