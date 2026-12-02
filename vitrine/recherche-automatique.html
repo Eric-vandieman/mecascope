@@ -135,8 +135,25 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <strong class="meca-auto-human-price">69,90 €</strong>
 </label>
 </div>
+<fieldset id="meca-auto-express-options" style="border:1px solid #6f8395;border-radius:10px;padding:12px 14px;margin:12px 0">
+<legend style="font-weight:750;padding:0 6px">Options Express (facultatives)</legend>
+<label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="radio" name="humanExpress" value="aucune" checked>Sans Express — 0 €</label>
+<label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="radio" name="humanExpress" value="48h">Express 48 h — +20 €</label>
+<label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="radio" name="humanExpress" value="24h">Express 24 h — +50 €</label>
+<p class="meca-auto-human-note" style="margin:8px 0 2px">Le délai Express commence uniquement après validation de la demande et confirmation du paiement de l'option. Supplément Express prépayé, remboursé si le délai Express convenu n'est pas respecté. <strong>Aucun paiement Express n'est déclenché par cet écran.</strong></p>
+</fieldset>
+<label class="meca-auto-human-consent" style="background:#1b2b3c;padding:11px;border-radius:9px">
+<input type="checkbox" id="meca-auto-human-reservation">
+<span><strong>Réservation fournisseur 24 h — +5 €</strong><small style="display:block;color:#cad9e9">Facturée uniquement si la pièce est trouvée et qu'une réservation de 24 h a effectivement été confirmée par le fournisseur. Ce n'est pas une garantie de réservation.</small></span>
+</label>
+<div style="padding:13px;border:1px solid #9a7b59;border-radius:10px;margin:12px 0">
+<p style="margin:0 0 5px">Recherche humaine due uniquement si la pièce est trouvée : <strong id="meca-human-service-price">39,90 €</strong></p>
+<p style="margin:0 0 5px">Option Express à prépayer séparément : <strong id="meca-human-express-price">0 €</strong></p>
+<p style="margin:0 0 5px">Réservation éventuelle sous condition : <strong id="meca-human-reservation-price">0 €</strong></p>
+<p style="margin:9px 0 0;font-weight:800;color:#ffca91">Total maximal des prestations et options sélectionnées : <span id="meca-human-total-price">39,90 €</span></p>
+</div>
 <p class="meca-auto-human-note"><strong>Vous ne payez que si nous trouvons une pièce conforme, actuelle et disponible.</strong> Le prix de la pièce et les éventuels frais de livraison restent distincts. Les délais et nombres de fournisseurs sont des limites d'investigation, pas des garanties de résultat ni un minimum de contacts.</p>
-<label class="meca-auto-human-consent"><input type="checkbox" id="meca-auto-human-consent"><span>Je choisis cette formule et accepte de devoir le tarif indiqué <strong>uniquement si une offre conforme et disponible est trouvée et vérifiée</strong>. Aucun débit maintenant. Je comprends que le paiement devra être autorisé séparément lorsque la prestation sera éligible.</span></label>
+<label class="meca-auto-human-consent"><input type="checkbox" id="meca-auto-human-consent"><span>Je choisis cette formule et ces options. La <strong>recherche humaine et la réservation confirmée</strong> ne seront facturées que dans les conditions indiquées. Si j’ai choisi Express, son supplément sera <strong>prépayé séparément après autorisation</strong> et remboursé en cas de non-respect du délai Express convenu. <strong>Aucun débit n’est effectué maintenant.</strong></span></label>
 <button class="meca-auto-button" id="meca-auto-human-submit" type="button">Demander la recherche ciblée à 39,90 €</button>
 <p id="meca-auto-human-status" role="status" aria-live="polite"></p>
 </section>
@@ -151,5 +168,5 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 <footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
 </main>
-<script src="/recherche-automatique.js?v=20261202-humain-v1" defer></script>
+<script src="/recherche-automatique.js?v=20261202-human-options-v2" defer></script>
 </body></html>
