@@ -86,7 +86,10 @@ async function ouvrir(payload){
         p.textContent=name+' : '+String(e?.message||e||'indisponible');
         main.append(p);
       };
-      if(path==='/admin/statistiques-pieces'){
+      if(path==='/admin/demandes'){
+        tasks.push(Promise.resolve().then(()=>window.mecaAdminDemandesV2?.(main))
+          .catch(e=>showError('Demandes Mécascope 2.0',e)));
+      }else if(path==='/admin/statistiques-pieces'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminStatistiquesPieces?.(main))
           .catch(e=>showError('Statistiques pièces',e)));
       }else if(path==='/admin/sms'){
