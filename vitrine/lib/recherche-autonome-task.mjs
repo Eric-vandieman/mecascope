@@ -251,6 +251,15 @@ export default async function handler(req,res){
    return res.json({choix,paiement_demande:false});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
+ if(operation==='human-delivery-option'){
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id)||typeof req.body?.souhaite!=='boolean')return reply(res,400,'Choix de livraison invalide');
+  try{
+   const saved=await rpc('meca_auto_souhait_livraison',{p_recherche:id,p_souhaite:req.body.souhaite});
+   if(saved!==true)return reply(res,409,'Le dossier humain doit être créé avant de pouvoir enregistrer cette option');
+   return res.json({enregistre:true,devis_separe:true,paiement_automatique:false});
+  }catch(e){return reply(res,e.status===403?403:503,'Impossible d’enregistrer le choix de gestion de livraison')}
+ }
  if(operation==='human-express-status'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Dossier invalide');
