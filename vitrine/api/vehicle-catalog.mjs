@@ -94,7 +94,9 @@ async function carqueryEngines(type,brand,model,year){
    const targetModel=engineCompare(model);
    if(!sourceModel||!(sourceModel===targetModel||sourceModel.startsWith(targetModel+'ii')||sourceModel.startsWith(targetModel+'iii')))continue;
    const label=engineLabel(row);
-   if(!label||(!row.model_engine_cc&&!row.model_engine_l&&!row.model_trim))continue;
+   const displacement=Number(row.model_engine_cc||0)>0||Number(row.model_engine_l||0)>0;
+   const engineInTrim=/\b(?:dci|hdi|tdi|tsi|tce|jtd|jtdm|multijet|bluehdi|diesel|essence|turbo|cm3|cc|\d[.,]\d\s*l)\b/i.test(String(row.model_trim||''));
+   if(!label||(!displacement&&!engineInTrim))continue;
    const key=engineCompare(label);
    if(!known.has(key)){
     const rawTransmission=safeValue(row.model_transmission_type,40);
