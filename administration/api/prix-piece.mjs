@@ -1,6 +1,7 @@
 'use strict';
 import {searchEbay} from '../lib/ebay-browse.mjs';
 import {searchTavily} from '../lib/tavily-search.mjs';
+import {searchSerpApi} from '../lib/serpapi-search.mjs';
 import {createHash} from 'node:crypto';
 export const config={maxDuration:60};
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -26,7 +27,7 @@ export default async function handler(req,res){
   // Vérification des droits admin effectuée dans ces fonctions SQL SECURITY DEFINER.
   const context=await rpc('meca_admin_contexte_piece',{p_type:'particulier',p_dossier:id});
   const saved=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null});
-  if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===3&&saved.date_recherche===new Date().toISOString().slice(0,10))return res.status(200).json({estimation:saved,enregistre:true});
+  if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===4&&saved.api_fournisseurs?.serpapi==='ok'&&saved.date_recherche===new Date().toISOString().slice(0,10))return res.status(200).json({estimation:saved,enregistre:true});
   if(!process.env.OPENAI_API_KEY)return respond(res,503,'Recherche de prix indisponible : clé IA absente');
   const details=context?.details||{};
   const piece={
@@ -88,9 +89,9 @@ export default async function handler(req,res){
    return parsed;
   };
   // Trois zones cherchées en parallèle pour rester sous la durée maximale de la fonction.
-  const [results,ebay,tavily]=await Promise.all([Promise.allSettled(rotated.map(search)),searchEbay(piece),searchTavily(piece)]);
+  const [results,ebay,tavily,serpapi]=await Promise.all([Promise.allSettled(rotated.map(search)),searchEbay(piece),searchTavily(piece),searchSerpApi(piece)]);
   const errors=results.filter(r=>r.status==='rejected').map(r=>String(r.reason?.message||r.reason).slice(0,90));
-  if(results.every(r=>r.status==='rejected')&&!ebay.sources.length&&!tavily.sources.length&&!previous?.sources?.length&&!previous?.tavily_resultats?.length)throw Error('Recherches internet indisponibles : '+errors.slice(0,3).join(' ; '));
+  if(results.every(r=>r.status==='rejected')&&!ebay.sources.length&&!tavily.sources.length&&!serpapi.sources.length&&!previous?.sources?.length&&!previous?.tavily_resultats?.length&&!previous?.serpapi_resultats?.length)throw Error('Recherches internet indisponibles : '+errors.slice(0,3).join(' ; '));
   // Tavily fournit des pistes, jamais des preuves. Filtre sémantique restrictif sur les offres.
   const filterTavily=async()=>{
    if(!tavily.sources.length)return [];
@@ -178,6 +179,11 @@ export default async function handler(req,res){
   const oldTavily=previous?.filtrage_tavily==='strict-v1'||previous?.filtrage_tavily==='strict-v2'?(previous.tavily_resultats||[]):[];
   const tvMap=new Map();for(const x of oldTavily){const k=urlKey(x);if(k)tvMap.set(k,{...x,historique:true,stock_annonce:'non confirme'});}for(const x of filteredTavily){const k=urlKey(x);if(k)tvMap.set(k,{...x,historique:false,date_decouverte:new Date().toISOString()});}
   const allTavily=[...tvMap.values()];
+  // New API keeps its own result set: never overwrite the existing V8/Tavily/eBay sources.
+  const serpMap=new Map();
+  for(const x of (previous?.serpapi_resultats||[])){const k=urlKey(x);if(k)serpMap.set(k,{...x,historique:true,stock_annonce:'non confirme'});}
+  for(const x of serpapi.sources){const k=urlKey(x);if(k)serpMap.set(k,{...x,historique:false,date_decouverte:new Date().toISOString()});}
+  const allSerpApi=[...serpMap.values()];
   const exact=sources.filter(x=>x.comparabilite==='exacte'&&x.alerte==='aucune'&&x.prix_eur!=null);
   // À défaut d'annonce de bloc strictement identique, fournir séparément les prix
   // de moteurs portant le même OEM, sans les présenter comme le prix du bloc nu.
@@ -204,11 +210,11 @@ export default async function handler(req,res){
    points_attention:errors.length?'Certaines zones ont échoué : '+errors.slice(0,2).join('; '):'Vérifier la référence constructeur, composition, disponibilité et livraison.',
    methode:fallback?'Repères de blocs de même OEM, état et pièces incluses non confirmés':prices.length<2?'Prix isolé, pas de moyenne fiable':'Moyenne et médiane des offres strictement comparables',
    alertes:sources.filter(x=>x.alerte!=='aucune'||x.comparabilite!=='exacte').slice(0,6).map(x=>({titre:x.titre,prix_eur:x.prix_eur,motif:x.alerte!=='aucune'?x.alerte:'Référence ou type à vérifier'})),
-   sources:currentSources,historique_annonces:[...history.values()],recherche_empreinte:fingerprint,tavily_resultats:allTavily,tavily_resultats_bruts:tavily.sources.length,filtrage_tavily:'strict-v2',fusion_version:3,api_fournisseurs:{ebay:ebay.status,tavily:tavily.status},tavily_credits:tavily.credits,stock_confirme:false,sources_cibles:searchGroups.flatMap(g=>g.sites.split(', ')),zones_reussies:results.filter(r=>r.status==='fulfilled').length,zones_total:searchGroups.length,diagnostic_web:results.map((r,i)=>({zone:rotated[i].zone,statut:r.status,...(r.status==='fulfilled'?r.value.diagnostic:{erreur:String(r.reason?.message||r.reason).slice(0,120)})})),
+   sources:currentSources,historique_annonces:[...history.values()],recherche_empreinte:fingerprint,tavily_resultats:allTavily,tavily_resultats_bruts:tavily.sources.length,filtrage_tavily:'strict-v2',fusion_version:4,serpapi_resultats:allSerpApi,serpapi_resultats_bruts:serpapi.bruts||0,serpapi_recherches:serpapi.searches,api_fournisseurs:{ebay:ebay.status,tavily:tavily.status,serpapi:serpapi.status},tavily_credits:tavily.credits,stock_confirme:false,sources_cibles:searchGroups.flatMap(g=>g.sites.split(', ')),zones_reussies:results.filter(r=>r.status==='fulfilled').length,zones_total:searchGroups.length,diagnostic_web:results.map((r,i)=>({zone:rotated[i].zone,statut:r.status,...(r.status==='fulfilled'?r.value.diagnostic:{erreur:String(r.reason?.message||r.reason).slice(0,120)})})),
    date_recherche:new Date().toISOString().slice(0,10)
   };
   const persisted=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimate});
-  return res.status(200).json({estimation:{...estimate,...(persisted||{}),historique_annonces:estimate.historique_annonces,tavily_resultats:estimate.tavily_resultats},enregistre:true});
+  return res.status(200).json({estimation:{...estimate,...(persisted||{}),historique_annonces:persisted?.historique_annonces||estimate.historique_annonces,tavily_resultats:estimate.tavily_resultats,serpapi_resultats:estimate.serpapi_resultats},enregistre:true});
  }catch(e){
   if(e.status===401||e.status===403)return respond(res,e.status,'Accès administrateur refusé');
   console.error('meca-piece-price',{message:String(e.message||e).slice(0,170)});
