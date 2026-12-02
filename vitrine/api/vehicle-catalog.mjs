@@ -59,12 +59,65 @@ async function remoteVpic(action,type,make){
    .filter(x=>x.name&&(action==='models'||/^[0-9]{1,7}$/.test(x.id)));
  }finally{clearTimeout(timeout)}
 }
+
+// Motorisations documentées via CarQuery (catalogue tiers non exhaustif).
+// Pas de proposition supposée compatible : l'année et le modèle sont revérifiés.
+const safeValue=(v,n=85)=>String(v||'').trim().slice(0,n);
+const legitYear=v=>/^((18|19|20)\d{2})$/.test(String(v||''));
+const engineCompare=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const engineLabel=row=>{
+ const cc=Number(row.model_engine_cc||0),liters=cc>=200?cc/1000:Number(row.model_engine_l||0);
+ const modelTrim=safeValue(row.model_trim,75);
+ const displacement=liters>=0.2&&liters<=12?(Math.round(liters*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' L':'';
+ const fuel=safeValue(row.model_engine_fuel,30);
+ const horsepower=Number(row.model_engine_power_ps||0);
+ const detail=[modelTrim,displacement,fuel,horsepower>=15&&horsepower<=2000?Math.round(horsepower)+' ch':''].filter(Boolean).join(' · ');
+ return safeValue(detail,140);
+};
+async function carqueryEngines(type,brand,model,year){
+ if(!['automobile','collection','moto','scooter','quad','agricole'].includes(type)||!brand||!model||!legitYear(year))return [];
+ const u=new URL('https://www.carqueryapi.com/api/0.3/');
+ u.searchParams.set('cmd','getTrims');u.searchParams.set('make',brand);u.searchParams.set('model',model);
+ u.searchParams.set('year',year);u.searchParams.set('full_results','1');
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6500);
+ try{
+  const response=await fetch(u,{signal:controller.signal,headers:{Accept:'application/json'},cache:'no-store'});
+  if(!response.ok)return [];
+  const raw=await response.text();
+  if(raw.length>1500000)return [];
+  const data=JSON.parse(raw.replace(/^\s*[a-zA-Z_$][a-zA-Z0-9_$]*\s*\(/,'').replace(/\);?\s*$/,''));
+  const trims=Array.isArray(data.Trims)?data.Trims:[];
+  const known=new Map();
+  for(const row of trims){
+   if(String(row.model_year||'')!==String(year))continue;
+   const sourceModel=engineCompare(row.model_name);
+   const targetModel=engineCompare(model);
+   if(!sourceModel||!(sourceModel===targetModel||sourceModel.startsWith(targetModel+'ii')||sourceModel.startsWith(targetModel+'iii')))continue;
+   const label=engineLabel(row);
+   if(!label||(!row.model_engine_cc&&!row.model_engine_l&&!row.model_trim))continue;
+   const key=engineCompare(label);
+   if(!known.has(key)){
+    const rawTransmission=safeValue(row.model_transmission_type,40);
+    known.set(key,{id:label,name:label,transmission:rawTransmission,year:Number(year)});
+   }
+  }
+  return [...known.values()].sort((a,b)=>alphabet(a.name,b.name)).slice(0,120);
+ }catch{return []}
+ finally{clearTimeout(timeout)}
+}
 export default async function handler(req,res){
  res.setHeader('Cache-Control','public, s-maxage=86400, stale-while-revalidate=86400');
  if(req.method!=='GET')return res.status(405).json({error:'Méthode interdite'});
  const type=String(req.query.type||'automobile'),action=String(req.query.action||'makes');
  const make=String(req.query.make||'');
- if(!Object.hasOwn(VEHICLE_TYPES,type)||!['makes','models'].includes(action))return res.status(400).json({error:'Catégorie ou action inconnue'});
+ const model=safeValue(req.query.model,85),year=safeValue(req.query.year,4);
+ if(!Object.hasOwn(VEHICLE_TYPES,type)||!['makes','models','engines'].includes(action))return res.status(400).json({error:'Catégorie ou action inconnue'});
+ if(action==='engines'){
+  const brand=safeValue(make,85).replace(/^local:/,'');
+  if(!brand||!model||!legitYear(year))return res.status(200).json({items:[],source:'Catalogue moteur',complete:false,manualEntryAllowed:true,reason:'Choisissez marque, modèle et année pour les suggestions de motorisations.'});
+  const items=await carqueryEngines(type,brand,model,year);
+  return res.status(200).json({items,source:items.length?'CarQuery : fiches techniques documentées':'Aucune fiche moteur vérifiable pour cette sélection',complete:false,manualEntryAllowed:true});
+ }
  if(action==='makes'){
   const local=[...catalog[type].values()].map(x=>({id:'local:'+x.name,name:x.name}));
   if(!NHTSA_TYPES[type]){
