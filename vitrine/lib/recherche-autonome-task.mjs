@@ -278,7 +278,7 @@ export default async function handler(req,res){
    }catch{return reply(res,503,'Vérification de la session existante indisponible')}
   }
   const form=new URLSearchParams({
-    mode:'payment','payment_method_types[0]':'card',
+    mode:'payment','allowed_payment_method_types[0]':'card',
     'line_items[0][price_data][currency]':'eur',
     'line_items[0][price_data][unit_amount]':String(price),
     'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — recherche humaine réussie',
@@ -349,7 +349,7 @@ export default async function handler(req,res){
   if(prepared.deja_paye)return res.json({deja_paye:true,id});
   if(![990,1990].includes(prepared.montant_centimes))return reply(res,409,'Montant non conforme');
   const body=new URLSearchParams({
-    mode:'payment','payment_method_types[0]':'card',
+    mode:'payment','allowed_payment_method_types[0]':'card',
     'line_items[0][price_data][currency]':'eur',
     'line_items[0][price_data][unit_amount]':String(prepared.montant_centimes),
     'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — déblocage de recherche de pièce',
