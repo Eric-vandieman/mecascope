@@ -51,6 +51,20 @@ export default async function handler(req,res){
     });
     return res.status(200).json({validation});
   }
+  if(action==='auto-confirm-starred'){
+    const id=String(req.body?.recherche_id||'');
+    const url=String(req.body?.url||'');
+    const price=Number(req.body?.prix_piece_centimes);
+    const ref=String(req.body?.reference_oem||'').trim();
+    const why=String(req.body?.justification||'').trim();
+    if(!uuid.test(id)||!url.startsWith('https://')||!Number.isInteger(price)||price<100||price>100000000||why.length<30){
+     return respond(res,400,'Renseignez le lien, le prix et la preuve de vérification');
+    }
+    const validation=await rpc('meca_admin_auto_confirmer_lien',{
+     p_recherche:id,p_url:url,p_prix_piece_centimes:price,p_reference_oem:ref,p_justification:why
+    });
+    return res.status(200).json({validation});
+  }
   if(action==='auto-confirm'){
     const r=String(req.body?.recherche_id||'');
     const url=String(req.body?.url||'');
