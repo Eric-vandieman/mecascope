@@ -21,4 +21,4 @@ jobs:
         with:
           node-version: '22'
       - name: Tests de non-régression sans secrets ni appels API
-        run: node --test vitrine/tests/auto2-*.test.mjs vitrine/tests/stripe2-webhooks.test.mjs
+        run: node --test vitrine/tests/auto2-*.test.mjs vitrine/tests/stripe2-webhooks.test.mjs vitrine/tests/stripe2-pro-webhook.test.mjs
