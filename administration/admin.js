@@ -7,7 +7,7 @@ async function ouvrir(payload){
     const r=await appeler(payload);
     if(!r.ok){const status=document.querySelector('[role=status]');if(status)status.textContent=(await r.json().catch(()=>({}))).message||'Connexion impossible.';return;}
     const data=await r.json();
-    const layoutResponse=await fetch('/console.json?v=20261130-analytics-v12',{cache:'no-store'});
+    const layoutResponse=await fetch('/console.json?v=20261202-pro-tarifs-v1',{cache:'no-store'});
     if(!layoutResponse.ok) throw new Error('Interface indisponible');
     const layout=await layoutResponse.json();
     window.mecaEnhanceAdminLayout?.(layout);
