@@ -176,6 +176,20 @@
  }catch{ /* Une recherche manuelle doit rester accessible si le stockage est bloqué. */ }
 
 
+ // Après retour Stripe, retrouver le résumé sans afficher un formulaire vide.
+ const paymentLanding=new URLSearchParams(location.search);
+ if(['retour','annule','express-retour','humain-retour','humain-annule'].includes(paymentLanding.get('paiement'))){
+  try{
+   const stored=JSON.parse(sessionStorage.getItem('meca_auto_last_summary_v1')||'null');
+   if(stored&&typeof stored==='object'){
+    for(const [name,value] of Object.entries(stored)){
+     const field=form.elements.namedItem(name);
+     if(field&&typeof value==='string')field.value=value;
+    }
+   }
+  }catch{}
+  showDashboard();
+ }
  if(new URLSearchParams(location.search).get('origine')==='accueil'){
   // Le formulaire a déjà été validé sur l’accueil : afficher directement le récapitulatif.
   showDashboard();
@@ -591,6 +605,10 @@
   const payload=Object.fromEntries(new FormData(form));
   payload.action='search';
   payload.formule_voulue=selectedAutoPlan;
+  try{
+   const publicFields=['vehicleType','brand','model','year','engine','gearbox','part','ref','vin','zone','acceptCompatible'];
+   sessionStorage.setItem('meca_auto_last_summary_v1',JSON.stringify(Object.fromEntries(publicFields.map(x=>[x,String(payload[x]||'')]))));
+  }catch{}
   try{
    await initiateGuestSearch();
    const response=await request(payload);
