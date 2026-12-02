@@ -757,7 +757,8 @@ window.mecaAdminLive=async function(main,path){
        ...(estimate.sources||[]).map(s=>({...s,origine:s.fournisseur==='eBay Browse'?'eBay API':'Web / V8',historique:!!s.historique})),
        ...(estimate.historique_annonces||[]).map(s=>({...s,origine:'Historique',historique:true})),
        ...(['strict-v1','strict-v2'].includes(estimate.filtrage_tavily)?estimate.tavily_resultats||[]:[]).map(s=>({...s,origine:'Tavily',historique:!!s.historique})),
-       ...(estimate.serpapi_resultats||[]).map(s=>({...s,origine:'SerpApi',historique:!!s.historique}))
+       ...(estimate.serpapi_resultats||[]).map(s=>({...s,origine:'SerpApi',historique:!!s.historique})),
+       ...(estimate.offres_archive||[]).map(s=>({...s,origine:(s.origines_archive||[]).join(' + ')||'Archive permanente',historique:true}))
      ];
      const unique=new Map();
      for(const s of all){
@@ -842,7 +843,17 @@ window.mecaAdminLive=async function(main,path){
      if(!row||row.type_dossier==='professionnel'){estimateBox.hidden=true;return}
      estimateBox.hidden=false;
      if(activePriceRequest===row.id)return;
-     if(!force){renderPriceEstimate(row.estimation_prix_piece||null);return;}
+     if(!force){
+       renderPriceEstimate(row.estimation_prix_piece||null);
+       if(!Array.isArray(row.estimation_prix_piece?.offres_archive)){
+         const dossierId=row.id;
+         try{
+           const r=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:dossierId,archive_only:true}),cache:'no-store'});
+           if(r.ok){const data=await r.json();if(data.estimation){row.estimation_prix_piece=data.estimation;if(select.value===dossierId)renderPriceEstimate(data.estimation);}}
+         }catch(e){console.warn('Archive des annonces indisponible',e)}
+       }
+       return;
+     }
      activePriceRequest=row.id;
      const id=row.id;estimateRefresh.disabled=true;
      if(row.estimation_prix_piece)renderPriceEstimate(row.estimation_prix_piece);
