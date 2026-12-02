@@ -527,16 +527,18 @@ export default async function handler(req,res){
   const preview=await rpc('meca_auto_recherche_apercu',{p_id:reserved.id});
   return res.json({apercu:await publicPreview(preview),cache:true});
  }
- const adminHeaders={apikey:admin,'Content-Type':'application/json',Prefer:'return=representation',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
+ // Supabase service API keys are not JWTs; persisting with the verified user's
+ // JWT prevents a 403 and guarantees the dossier belongs to that session.
+ // The SQL RPC checks auth.uid() against p_utilisateur and the reserved dossier.
  const save=async(statut,resultats)=>{
   const response=await fetch(base+'/rest/v1/rpc/meca_auto_recherche_finaliser',{
-   method:'POST',headers:adminHeaders,
+   method:'POST',headers:{...headers,Prefer:'return=representation'},
    body:JSON.stringify({p_id:reserved.id,p_utilisateur:user.id,p_statut:statut,p_resultats:resultats}),
    signal:AbortSignal.timeout(9000)
   });
   const result=await parse(response);
   if(!response.ok||result!==true){
-   console.error('meca-auto-persistence',{httpStatus:response.status,rpcResult:result===true?'true':result===false?'false':result===null?'null':'unexpected',state:statut});
+   console.error('meca-auto-persistence',{httpStatus:response.status,rpcResult:result===true?'true':result===false?'false':result===null?'null':'unexpected',errorCode:String(result?.code||'').slice(0,40),errorMessage:String(result?.message||'').slice(0,140),state:statut});
    throw Error('Enregistrement de la recherche non confirmé (serveur '+response.status+'). Aucun paiement effectué.');
   }
  };
