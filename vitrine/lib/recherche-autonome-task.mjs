@@ -233,6 +233,80 @@ export default async function handler(req,res){
    return res.json({choix,paiement_demande:false});
   }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
  }
+ if(operation==='human-express-status'){
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Dossier invalide');
+  try{const express=await rpc('meca_express_statut_client',{p_recherche:id});return res.json({express:express?
+   {...express,paiement_disponible:express.paiement_possible&&process.env.MECASCOPE_EXPRESS_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true'}:null})}
+  catch(e){return reply(res,e.status===403?403:503,'Impossible de consulter votre option Express')}
+ }
+ if(operation==='human-express-checkout'){
+  if(process.env.MECASCOPE_EXPRESS_PAYMENTS_ENABLED!=='true'
+    ||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true'
+    ||!/^sk_live_/.test(process.env.STRIPE_SECRET_KEY||'')){
+    return reply(res,503,'Le paiement Express sécurisé est en préparation. Aucun débit possible actuellement.');
+  }
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Dossier invalide');
+  const current=await rpc('meca_auto_statut_recherche_humaine',{p_recherche:id});
+  if(!current?.id||!['24h','48h'].includes(current.express_option)
+    ||current.statut==='piece_trouvee')return reply(res,409,'Option Express non éligible sur ce dossier');
+  const headers={apikey:admin,'Content-Type':'application/json',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
+  const serverRpc=async(name,args)=>{
+   const r=await fetch(base+'/rest/v1/rpc/'+name,{method:'POST',headers,
+    body:JSON.stringify(args),signal:AbortSignal.timeout(11000)});
+   const value=await parse(r);
+   if(!r.ok)throw Error('Paiement Express indisponible');
+   return value;
+  };
+  let prepared;
+  try{prepared=await serverRpc('meca_express_preparer_commande',{p_human:current.id,p_user:user.id})}
+  catch{return reply(res,409,'L’option Express doit être revalidée par Mécascope')}
+  if(prepared.deja_paye)return res.json({deja_paye:true,id});
+  if(![2000,5000].includes(prepared.montant_centimes))return reply(res,409,'Montant Express incorrect');
+  if(prepared.stripe_session_id){
+   try{
+    const r=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(prepared.stripe_session_id),{
+     headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(12000)});
+    const existing=await parse(r);
+    if(r.ok&&existing.status==='open'&&typeof existing.url==='string')return res.json({checkout_url:existing.url});
+    return reply(res,409,'Session Express existante terminée ou expirée. Contactez Mécascope pour son renouvellement.');
+   }catch{return reply(res,503,'Session Express existante indisponible')}
+  }
+  const form=new URLSearchParams({
+   mode:'payment','allowed_payment_method_types[0]':'card',
+   'line_items[0][price_data][currency]':'eur',
+   'line_items[0][price_data][unit_amount]':String(prepared.montant_centimes),
+   'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — Supplément Express '+current.express_option,
+   'line_items[0][quantity]':'1',
+   'metadata[service]':'mecascope_express_2',
+   'metadata[commande_id]':prepared.commande_id,
+   'metadata[recherche_humaine_id]':current.id,
+   'metadata[utilisateur]':user.id,
+   'metadata[montant_centimes]':String(prepared.montant_centimes),
+   'payment_intent_data[metadata][service]':'mecascope_express_2',
+   'payment_intent_data[metadata][commande_id]':prepared.commande_id,
+   'customer_email':String(user.email||''),
+   'success_url':'https://'+req.headers.host+'/recherche-automatique.html?paiement=express-retour&id='+encodeURIComponent(id),
+   'cancel_url':'https://'+req.headers.host+'/recherche-automatique.html?paiement=express-annule&id='+encodeURIComponent(id)
+  });
+  const sr=await fetch('https://api.stripe.com/v1/checkout/sessions',{
+   method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,
+    'Content-Type':'application/x-www-form-urlencoded',
+    'Idempotency-Key':'meca-express-2-'+prepared.commande_id},
+   body:form,signal:AbortSignal.timeout(18000)
+  }).catch(()=>null);
+  const session=sr?await parse(sr):null;
+  if(!sr?.ok||!/^cs_live_/.test(session?.id||'')||!session?.url){
+   return reply(res,503,'Paiement Express momentanément indisponible');
+  }
+  let attached;
+  try{attached=await serverRpc('meca_express_attacher_session',{
+   p_commande:prepared.commande_id,p_user:user.id,p_session:session.id})}
+  catch{return reply(res,503,'Session Express non sécurisée')}
+  if(attached!==true)return reply(res,503,'Session Express non sécurisée');
+  return res.json({checkout_url:session.url});
+ }
  if(operation==='human-unlock'){
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
