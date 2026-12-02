@@ -156,6 +156,12 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <label class="meca-auto-human-consent"><input type="checkbox" id="meca-auto-human-consent"><span>Je choisis cette formule et ces options. La <strong>recherche humaine et la réservation confirmée</strong> ne seront facturées que dans les conditions indiquées. Si j’ai choisi Express, son supplément sera <strong>prépayé séparément après autorisation</strong> et remboursé en cas de non-respect du délai Express convenu. <strong>Aucun débit n’est effectué maintenant.</strong></span></label>
 <button class="meca-auto-button" id="meca-auto-human-submit" type="button">Demander la recherche ciblée à 39,90 €</button>
 <p id="meca-auto-human-status" role="status" aria-live="polite"></p>
+<div id="meca-auto-human-payment" hidden style="margin-top:14px;padding:14px;border:1px solid #90b4d6;border-radius:10px">
+<p id="meca-auto-human-pay-status">Une offre a été trouvée et validée.</p>
+<button type="button" class="meca-auto-button" id="meca-auto-human-pay" hidden>Payer après pièce trouvée</button>
+<button type="button" class="meca-auto-button" id="meca-auto-human-unlock" style="background:#b4d4e5;margin-top:8px">Consulter mes résultats après paiement</button>
+<div id="meca-auto-human-unlocked" aria-live="polite"></div>
+</div>
 </section>
 <div class="meca-auto-cta"><p>Vous préférez déposer une demande traditionnelle ?</p>
 <a href="/#demande">Contacter Mécascope</a></div>
@@ -168,5 +174,5 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 <footer class="meca-auto-small" style="margin-top:30px"><a href="/legal.html#confidentialite" style="color:#ffcb91">Confidentialité</a> · <a href="/">Mécascope</a></footer>
 </main>
-<script src="/recherche-automatique.js?v=20261202-human-options-v2" defer></script>
+<script src="/recherche-automatique.js?v=20261202-human-checkout-v3" defer></script>
 </body></html>
