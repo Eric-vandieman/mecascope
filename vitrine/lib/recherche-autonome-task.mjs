@@ -232,13 +232,85 @@ async function enrichSupplierEvidence(offers,criteria){
   return {pistes:offers,extractions:extracts,statut:extracts?'pages_consultees':'aucune_page_exploitable'};
  }catch{return {pistes:offers,extractions:0,statut:'extraction_indisponible'}}
 }
+
+// Unique moteur Mécascope 2.0 : partagé entre recherches publiques et vérifications admin.
+export async function computeAutoReport(criteria){
+ const result=await searchTavily(criteria);
+ if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
+ // Les vérifications sont indépendantes : leur parallélisation évite un timeout Vercel
+ // avant la sauvegarde de la recherche.
+ const [pageReview,oemDocument]=await Promise.all([
+  enrichSupplierEvidence(result.pistes,criteria),
+  searchOemDocumentation(criteria,result.pistes)
+ ]);
+ const strictOem=requiresExactOem(criteria);
+ for(const candidate of result.pistes){
+  if(strictOem)candidate.oem_exact_annonce=exactListedOem(criteria,candidate);
+  const rating=scoreAutoResult(criteria,candidate);
+  candidate.pertinence_etoiles=rating.etoiles;
+  candidate.pertinence_label=rating.raison;
+  candidate.points_a_verifier=rating.points_a_verifier||[];
+ }
+ result.pistes.sort((a,b)=>(b.pertinence_etoiles||0)-(a.pertinence_etoiles||0));
+
+ const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!strictOem||x.oem_exact_annonce));
+ const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
+ preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
+ preuveBilan.extraction_fournisseurs_statut=pageReview.statut;
+ preuveBilan.recherche_documentaire_oem=oemDocument.statut;
+ preuveBilan.catalogues_interroges=oemDocument.recherches;
+ preuveBilan.referents_documentaires=oemDocument.references;
+ const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1||new Set(oemDocument.references.map(x=>x.reference)).size>1;
+ const matches=relevant.length;
+ const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
+  appels_api:{tavily_recherche:result.requêtes,tavily_extraction:pageReview.statut==='aucune_offre'?0:1,tavily_oem:oemDocument.recherches||0},
+  moteur_revision:'auto2-oem-exact-v1',
+  variantes_a_confirmer:hasVariantRisk,
+  prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
+  offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
+  paiement_disponible:false,
+  sources:[{nom:'Tavily',nombre:result.pistes.length}],
+  message:matches
+   ?(strictOem?'La référence est mentionnée dans les annonces retenues. Stock, prix et montage restent à confirmer auprès du vendeur.':hasVariantRisk?'Des pistes existent et des références possibles ont été relevées. La motorisation/OEM doit être confirmée avant une proposition.':'Des prix ou disponibilités peuvent apparaître dans les annonces. Compatibilité, prix et stock restent à confirmer avant paiement.')
+   :strictOem?'Aucune annonce admissible ne mentionne clairement la référence OEM exacte. Aucun paiement demandé.':'Aucune offre suffisamment pertinente détectée. Aucun paiement demandé.'};
+ return report;
+}
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private,no-store');
  if(req.method!=='POST')return reply(res,405,'Méthode non autorisée');
- if(!originOk(req))return reply(res,403,'Origine non autorisée');
+ const adminEngine=req.body?.action==='admin-engine-search';
+ if(!adminEngine&&!originOk(req))return reply(res,403,'Origine non autorisée');
  const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,''),
    pub=process.env.SUPABASE_PUBLISHABLE_KEY,admin=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!base||!pub||!admin)return reply(res,503,'Service de recherche non configuré');
+
+ // Appel serveur-à-serveur depuis l'administration, autorisé uniquement si
+ // le JWT administrateur peut lire le dossier via la RPC sécurisée.
+ if(adminEngine){
+  const bearer=String(req.headers.authorization||'').match(/^Bearer (.+)$/i)?.[1]||'';
+  const dossier=String(req.body?.id||'');
+  if(!bearer||!validUUID.test(dossier))return reply(res,401,'Accès administrateur requis');
+  try{
+   const r=await fetch(base+'/rest/v1/rpc/meca_admin_contexte_piece',{
+    method:'POST',headers:{apikey:pub,Authorization:'Bearer '+bearer,'Content-Type':'application/json'},
+    body:JSON.stringify({p_type:'particulier',p_dossier:dossier}),signal:AbortSignal.timeout(10000)
+   });
+   const context=await parse(r);
+   if(!r.ok||!context?.details||typeof context.details!=='object')return reply(res,403,'Dossier non autorisé');
+   const d=context.details;
+   const criteria={
+    vehicleType:text(d.vehicleType||'automobile',20),brand:text(d.brand,75),model:text(d.model,90),
+    year:text(d.year,4),part:text(d.part,140),engine:text(d.engine,120),
+    gearbox:text(d.gearbox,100),gearbox_ref:text(d.gearbox_ref,100),fuel:text(d.fuel,40),
+    ref:text(d.ref,75),vin:text(d.vin||d.VIN||d.vehicleVin,17),zone:'monde',
+    formule_voulue:'1990',acceptCompatible:d.acceptCompatible==='oui'?'oui':'non'
+   };
+   if(!criteria.brand||!criteria.model||!criteria.part)return reply(res,400,'Marque, modèle et pièce nécessaires');
+   const report=await computeAutoReport(criteria);
+   return res.status(200).json({moteur:'mecascope-auto2',revision:report.moteur_revision,
+    criteres:criteria,resultats:report});
+  }catch(e){return reply(res,503,'Moteur commun indisponible : '+String(e.message||'erreur').slice(0,120))}
+ }
  const access=findToken(req.headers.cookie);
  if(!access)return reply(res,401,'Connectez-vous à votre compte particulier pour rechercher une pièce.');
  const headers={apikey:pub,Authorization:'Bearer '+access,'Content-Type':'application/json'};
@@ -776,44 +848,7 @@ export default async function handler(req,res){
   }
  };
  try{
-  const result=await searchTavily(criteria);
-  if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
-  // Les vérifications sont indépendantes : leur parallélisation évite un timeout Vercel
-  // avant la sauvegarde de la recherche.
-  const [pageReview,oemDocument]=await Promise.all([
-   enrichSupplierEvidence(result.pistes,criteria),
-   searchOemDocumentation(criteria,result.pistes)
-  ]);
-  const strictOem=requiresExactOem(criteria);
-  for(const candidate of result.pistes){
-   if(strictOem)candidate.oem_exact_annonce=exactListedOem(criteria,candidate);
-   const rating=scoreAutoResult(criteria,candidate);
-   candidate.pertinence_etoiles=rating.etoiles;
-   candidate.pertinence_label=rating.raison;
-   candidate.points_a_verifier=rating.points_a_verifier||[];
-  }
-  result.pistes.sort((a,b)=>(b.pertinence_etoiles||0)-(a.pertinence_etoiles||0));
-
-  const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!strictOem||x.oem_exact_annonce));
-  const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
-  preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
-  preuveBilan.extraction_fournisseurs_statut=pageReview.statut;
-  preuveBilan.recherche_documentaire_oem=oemDocument.statut;
-  preuveBilan.catalogues_interroges=oemDocument.recherches;
-  preuveBilan.referents_documentaires=oemDocument.references;
-  const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1||new Set(oemDocument.references.map(x=>x.reference)).size>1;
-  const matches=relevant.length;
-  const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
-   appels_api:{tavily_recherche:result.requêtes,tavily_extraction:pageReview.statut==='aucune_offre'?0:1,tavily_oem:oemDocument.recherches||0},
-   moteur_revision:'auto2-oem-exact-v1',
-   variantes_a_confirmer:hasVariantRisk,
-   prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
-   offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
-   paiement_disponible:false,
-   sources:[{nom:'Tavily',nombre:result.pistes.length}],
-   message:matches
-    ?(strictOem?'La référence est mentionnée dans les annonces retenues. Stock, prix et montage restent à confirmer auprès du vendeur.':hasVariantRisk?'Des pistes existent et des références possibles ont été relevées. La motorisation/OEM doit être confirmée avant une proposition.':'Des prix ou disponibilités peuvent apparaître dans les annonces. Compatibilité, prix et stock restent à confirmer avant paiement.')
-    :strictOem?'Aucune annonce admissible ne mentionne clairement la référence OEM exacte. Aucun paiement demandé.':'Aucune offre suffisamment pertinente détectée. Aucun paiement demandé.'};
+  const report=await computeAutoReport(criteria);
   await save('terminee',report);
   return res.json({apercu:await publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id}),criteria),cache:false});
  }catch(e){
