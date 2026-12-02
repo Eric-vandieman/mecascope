@@ -26,6 +26,11 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 <p id="meca-claims-status" class="muted" role="status" aria-live="polite"></p>
 <div id="meca-claims-list" class="cards"></div>
 </section>
+<section class="intro" id="express-payments-panel">
+<h2 style="margin:0 0 8px">Options Express — paiements et échéances</h2>
+<p class="muted">Les délais commencent après paiement Stripe confirmé. Si le résultat est obtenu après l’échéance, le supplément Express doit être remboursé. Aucun remboursement n'est déclenché par cette page.</p>
+<div id="express-payments-list" class="cards"></div>
+</section>
 <section class="intro" id="human-requests-panel">
 <h2 style="margin:0 0 8px">Demandes de recherches humaines — Mécascope 2.0</h2>
 <p class="muted">Choix libre du client ; facturation conditionnée à une offre de pièce conforme, actuelle et disponible. Aucun encaissement automatique à ce stade.</p>
@@ -37,6 +42,7 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 const entries=document.getElementById('entries'),status=document.getElementById('status'),reload=document.getElementById('reload');
 const metrics=document.getElementById('metrics');
 const humanRequestsList=document.getElementById('human-requests-list');
+const expressPaymentsList=document.getElementById('express-payments-list');
 const claimsList=document.getElementById('meca-claims-list'),claimsStatus=document.getElementById('meca-claims-status');
 const claimsRefresh=document.getElementById('meca-claims-refresh');
 async function loadClaims(){
@@ -146,6 +152,29 @@ async function load(){
  try{
   const result=await call('auto-list'),items=Array.isArray(result.recherches)?result.recherches:[];
   const humanRequests=Array.isArray(result.recherches_humaines)?result.recherches_humaines:[];
+  expressPaymentsList.replaceChildren();
+  const paidExpress=Array.isArray(result.commandes_express)?result.commandes_express:[];
+  if(!paidExpress.length)expressPaymentsList.textContent='Aucun paiement Express Mécascope 2.0 enregistré.';
+  for(const entry of paidExpress){
+   const el=document.createElement('article'),r=entry.criteres||{};
+   el.append(label('h3',[r.brand,r.model,r.part].filter(Boolean).join(' · ')||'Recherche humaine'));
+   const state=label('p','Express '+entry.express_option+' · '+(entry.montant_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})+' · Statut '+entry.statut);
+   el.append(state);
+   if(entry.echeance_le)el.append(label('p','Paiement : '+new Date(entry.payee_le).toLocaleString('fr-FR')+
+    ' · Échéance : '+new Date(entry.echeance_le).toLocaleString('fr-FR')));
+   if(entry.remboursement_necessaire){
+    const warn=label('p','DÉLAI EXPRESS DÉPASSÉ — rembourser le supplément dans Stripe et vérifier la confirmation.');
+    warn.className='notice';el.append(warn);
+   }
+   if(/^pi_[A-Za-z0-9_]+$/.test(String(entry.stripe_payment_intent_id||''))){
+    const link=document.createElement('a');
+    link.href='https://dashboard.stripe.com/payments/'+encodeURIComponent(entry.stripe_payment_intent_id);
+    link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent='Voir ce paiement Express dans Stripe';el.append(link);
+   }
+   expressPaymentsList.append(el);
+  }
+
   humanRequestsList.replaceChildren();
   if(!humanRequests.length){humanRequestsList.textContent='Aucune recherche humaine 2.0 demandée pour le moment.'}
   for(const h of humanRequests){
