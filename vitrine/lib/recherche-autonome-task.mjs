@@ -192,6 +192,21 @@ export default async function handler(req,res){
  };
  const publicPreview=p=>({...p,paiement_disponible:!!(p?.offre_verifiee&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')});
  const operation=text(req.body?.action||'search',20);
+ if(operation==='human-select'){
+  const id=text(req.body?.id,40),formule=text(req.body?.formule,20);
+  if(!validUUID.test(id)||!['ciblee','expert'].includes(formule)||req.body?.acceptConditions!==true)
+   return reply(res,400,'Sélectionnez une formule et acceptez les conditions avant de confirmer.');
+  try{
+   const choix=await rpc('meca_auto_choisir_recherche_humaine',{p_recherche:id,p_formule:formule,p_consentement:true});
+   return res.json({choix,paiement_demande:false});
+  }catch(e){return reply(res,e.status===403?403:409,String(e.message||'Sélection indisponible').slice(0,170))}
+ }
+ if(operation==='human-status'){
+  const id=text(req.body?.id,40);
+  if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
+  try{return res.json({choix:await rpc('meca_auto_statut_recherche_humaine',{p_recherche:id})})}
+  catch(e){return reply(res,e.status===403?403:503,'Impossible de consulter votre formule')}
+ }
  if(operation==='history'){
   try{return res.json({recherches:await rpc('meca_auto_mes_recherches',{p_limite:20})})}
   catch(e){return reply(res,e.status===403?403:503,'Historique momentanément indisponible')}
