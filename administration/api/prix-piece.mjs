@@ -2,6 +2,7 @@
 import {searchEbay} from '../lib/ebay-browse.mjs';
 import {searchTavily} from '../lib/tavily-search.mjs';
 import {searchSerpApi} from '../lib/serpapi-search.mjs';
+import {categorizePieceOffer} from '../lib/piece-match.mjs';
 import {createHash} from 'node:crypto';
 export const config={maxDuration:60};
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -27,7 +28,10 @@ export default async function handler(req,res){
   // Vérification des droits admin effectuée dans ces fonctions SQL SECURITY DEFINER.
   const context=await rpc('meca_admin_contexte_piece',{p_type:'particulier',p_dossier:id});
   const saved=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null});
-  if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===4&&saved.api_fournisseurs?.serpapi==='ok'&&saved.date_recherche===new Date().toISOString().slice(0,10))return res.status(200).json({estimation:saved,enregistre:true});
+  if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===4&&saved.api_fournisseurs?.serpapi==='ok'&&saved.date_recherche===new Date().toISOString().slice(0,10)){
+    const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]);
+    return res.status(200).json({estimation:{...saved,offres_archive},enregistre:true});
+  }
   if(!process.env.OPENAI_API_KEY)return respond(res,503,'Recherche de prix indisponible : clé IA absente');
   const details=context?.details||{};
   const piece={
@@ -171,7 +175,9 @@ export default async function handler(req,res){
    if(result.status!=='fulfilled')continue;
    for(const x of (Array.isArray(result.value?.sources)?result.value.sources:[]))addSource(x);
   }
-  sources.sort((a,b)=>(a.comparabilite==='exacte'?0:1)-(b.comparabilite==='exacte'?0:1));
+  // Same conservative relevance applies to prices, not only to presentation.
+  for(let i=0;i<sources.length;i++)sources[i]=categorizePieceOffer(sources[i],piece);
+  sources.sort((a,b)=>(b.etoiles||0)-(a.etoiles||0)||(a.prix_eur??Infinity)-(b.prix_eur??Infinity));
   const currentSources=[...sources];
   const urlKey=x=>{try{const u=new URL(x.url);return u.hostname.replace(/^www\./,'')+u.pathname.replace(/\/$/,'').toLowerCase()}catch{return ''}};
   const history=new Map();
@@ -214,7 +220,8 @@ export default async function handler(req,res){
    date_recherche:new Date().toISOString().slice(0,10)
   };
   const persisted=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimate});
-  return res.status(200).json({estimation:{...estimate,...(persisted||{}),historique_annonces:persisted?.historique_annonces||estimate.historique_annonces,tavily_resultats:estimate.tavily_resultats,serpapi_resultats:estimate.serpapi_resultats},enregistre:true});
+  const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(err=>{console.warn('meca-offres-archive',{message:String(err.message||err).slice(0,120)});return []});
+  return res.status(200).json({estimation:{...estimate,...(persisted||{}),historique_annonces:persisted?.historique_annonces||estimate.historique_annonces,tavily_resultats:estimate.tavily_resultats,serpapi_resultats:estimate.serpapi_resultats,offres_archive},enregistre:true});
  }catch(e){
   if(e.status===401||e.status===403)return respond(res,e.status,'Accès administrateur refusé');
   console.error('meca-piece-price',{message:String(e.message||e).slice(0,170)});
