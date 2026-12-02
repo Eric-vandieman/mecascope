@@ -474,6 +474,8 @@ export default async function handler(req,res){
    ||!criteria.brand||!criteria.model||!criteria.part||(criteria.year&&!/^(19|20)\d{2}$/.test(criteria.year))
    ||!['france','europe','monde'].includes(criteria.zone))
    return reply(res,400,'Renseignez la marque, le modèle, la pièce et la zone de recherche (année facultative)');
+ if(!criteria.ref&&!criteria.vin&&!criteria.gearbox_ref&&criteria.description_precise.trim().length<80)
+  return reply(res,400,'Sans VIN, référence OEM ou référence de boîte, décrivez la pièce avec au moins 80 caractères pour lancer la recherche.');
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
  try{reserved=await rpc('meca_auto_recherche_reserver',{p_criteres:criteria,p_empreinte:fingerprint})}
