@@ -82,7 +82,8 @@
     const info=document.createElement('div');
     const heading=document.createElement('strong');heading.textContent=[item.vehicule,item.piece].filter(Boolean).join(' · ');
     const detail=document.createElement('div');detail.className='meca-auto-small';
-    detail.textContent=(item.statut||'À consulter')+' · '+(item.nombre_pistes||0)+' piste(s) · '+new Date(item.date_recherche).toLocaleDateString('fr-FR')+(item.variantes_a_confirmer?' · Compatibilité à confirmer':'');
+    const paymentLabel=item.commande_statut==='payee'?' · Paiement confirmé':item.commande_statut==='remboursee'?' · Prestation remboursée':item.commande_statut==='en_attente'?' · Paiement en attente':'';
+    detail.textContent=(item.statut||'À consulter')+' · '+(item.nombre_pistes||0)+' piste(s) · '+new Date(item.date_recherche).toLocaleDateString('fr-FR')+(item.variantes_a_confirmer?' · Compatibilité à confirmer':'')+paymentLabel;
     info.append(heading,detail);
     const open=document.createElement('button');open.type='button';open.textContent='Voir le bilan';open.style.cssText='padding:8px 12px;border-radius:7px;cursor:pointer;background:#ffb664;color:#25190e;border:0;font-weight:700';
     open.onclick=async()=>{
@@ -208,6 +209,8 @@ pay?.addEventListener('click',async()=>{
 });
 checkUnlock?.addEventListener('click',()=>checkUnlocked(lastSearchId));
 const params=new URLSearchParams(location.search);
+if(params.get('paiement')==='annule')message('Paiement annulé : aucun montant n’a été confirmé et vos résultats restent conservés. Vous pouvez reprendre la recherche plus tard.');
+
 if(params.get('paiement')==='retour'&&/^[a-f0-9-]{36}$/i.test(params.get('id')||'')){
  lastSearchId=params.get('id');
  request({action:'status',id:lastSearchId}).then(result=>result.apercu&&show(result.apercu)).catch(e=>message(e.message));
