@@ -194,7 +194,12 @@ export default async function handler(req,res){
  const publicPreview=async p=>{
   let pistes=[];
   try{const data=await rpc('meca_auto_apercu_pistes',{p_id:p.id});pistes=Array.isArray(data)?data:[];}catch{}
-  return {...p,pistes_masquees:pistes,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
+  const eligible=Array.isArray(p?.annonces_eligibles)?p.annonces_eligibles.map((x,i)=>({
+    id:x.id,titre:'Pièce documentée · annonce vérifiée n°'+(i+1),
+    etoiles:x.etoiles,correspondance:x.correspondance,
+    points_a_verifier:x.points_a_verifier,stock_verifie_le:x.stock_verifie_le
+   })):[];
+   return {...p,annonces_eligibles:eligible,pistes_masquees:pistes,paiement_disponible:!!(p?.offre_verifiee&&p?.selection_complete&&process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true')};
  };
  const operation=text(req.body?.action||'search',20);
  if(user.is_anonymous&&(/^human-/.test(operation)))return reply(res,403,'Pour demander une recherche humaine ou une réclamation avec suivi, créez un compte particulier. La recherche automatique et son paiement restent accessibles sans inscription.');
