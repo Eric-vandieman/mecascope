@@ -101,10 +101,13 @@ export default async function handler(req,res){
  }
  const adminHeaders={apikey:admin,'Content-Type':'application/json',Prefer:'return=minimal',...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})};
  const save=async(statut,resultats)=>{
-  const u=base+'/rest/v1/recherches_autonomes?id=eq.'+encodeURIComponent(reserved.id)+'&utilisateur=eq.'+encodeURIComponent(user.id);
-  // Private schema must be explicitly selected for PostgREST writes.
-  const response=await fetch(u,{method:'PATCH',headers:{...adminHeaders,'Content-Profile':'mecascope_interne'},body:JSON.stringify({statut,resultats,modifie_le:new Date().toISOString()}),signal:AbortSignal.timeout(9000)});
-  if(!response.ok)throw Error('Sauvegarde de la recherche indisponible');
+  const response=await fetch(base+'/rest/v1/rpc/meca_auto_recherche_finaliser',{
+   method:'POST',headers:adminHeaders,
+   body:JSON.stringify({p_id:reserved.id,p_utilisateur:user.id,p_statut:statut,p_resultats:resultats}),
+   signal:AbortSignal.timeout(9000)
+  });
+  const result=await parse(response);
+  if(!response.ok||result!==true)throw Error('Sauvegarde serveur de la recherche indisponible');
  };
  try{
   const result=await searchTavily(criteria);
