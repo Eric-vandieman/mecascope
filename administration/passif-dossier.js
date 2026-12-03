@@ -118,6 +118,33 @@
     body.append(el('p',passif.statut==='paye'?'Paiement confirmé : 7,90 €.':'Proposition envoyée : paiement en attente.', 'muted'),paySection);
     if(sentLink)updateLink(sentLink,true);
     else paySection.hidden=true;
+    const historyPanel=el('section');historyPanel.style.cssText='padding:14px;border:1px solid #6b8aa1;border-radius:10px;margin-top:12px;background:#1d3447';
+    historyPanel.append(el('h4','Aperçus des e-mails du dossier'));
+    historyPanel.append(el('p','Les aperçus restent consultables après l’envoi ou le paiement. Ils n’envoient aucun e-mail et ne déclenchent aucun paiement.','muted'));
+    const viewer=el('div');viewer.hidden=true;
+    const viewerTitle=el('h4');
+    const viewerFrame=el('iframe');viewerFrame.title='Aperçu sécurisé du courrier Mécascope';
+    viewerFrame.setAttribute('sandbox','');viewerFrame.setAttribute('referrerpolicy','no-referrer');
+    viewerFrame.style.cssText='width:100%;height:650px;max-width:100%;border:0;border-radius:10px;background:#fff';
+    viewer.append(viewerTitle,viewerFrame);
+    const see=kind=>{
+     const action=kind==='paid'?'preview-after-payment':'preview-sent-offer';
+     const item=button(kind==='paid'?'👁 Voir l’e-mail après paiement':'👁 Revoir la proposition à 7,90 €');
+     item.onclick=async()=>{
+      item.disabled=true;status.textContent='Chargement de l’aperçu…';
+      try{
+       const data=await call({action,id:passif.id});
+       if(!isCurrent(id,rev))return;
+       viewerTitle.textContent=data.subject||'Aperçu Mécascope';
+       viewerFrame.srcdoc='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https://xn--mcascope-b1a.fr; style-src \'unsafe-inline\'">'+data.html.replace(/ href="[^"]*"/gi,'');
+       viewer.hidden=false;status.textContent='Aperçu affiché. Aucun message envoyé.';
+       viewer.scrollIntoView?.({behavior:'smooth',block:'nearest'});
+      }catch(error){status.textContent='Impossible d’afficher l’aperçu : '+String(error.message||error)}
+      finally{item.disabled=false}
+     };
+     return item;
+    };
+    historyPanel.append(see('offer'),see('paid'),viewer);body.append(historyPanel);
     return;
    }
    if(!dossier.email){body.append(el('p','Renseignez l’adresse e-mail du client dans son dossier avant de préparer une proposition.','muted'));return}
@@ -241,7 +268,7 @@
      token=draft.token;draftLink=target.href;recipient=draft.to;previewRecipient.textContent='À : '+recipient;
      subject.textContent=draft.subject;message.textContent=draft.text;
      // Sandboxed preview: strip destinations and block external requests; the send uses the original HTML.
-     frame.srcdoc=`<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`+draft.html.replace(/ href="[^"]*"/gi,'');
+     frame.srcdoc=`<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://xn--mcascope-b1a.fr; style-src 'unsafe-inline'">`+draft.html.replace(/ href="[^"]*"/gi,'');
      preview.hidden=false;
      updateLink(draftLink,false);send.hidden=false;enableSend();
      feedback('Aperçu prêt ci-dessous : vérifiez le message et cochez ensuite l’accord du client pour autoriser l’envoi.');
