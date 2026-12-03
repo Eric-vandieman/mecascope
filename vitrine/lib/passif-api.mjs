@@ -68,7 +68,7 @@ async function rememberContact(p,marketing){
  await db('meca_contacts_manuels?on_conflict=email',{method:'POST',prefer:'resolution=ignore-duplicates,return=minimal',body:{nom:p.nom,prenom:p.prenom,email:p.email,telephone:p.telephone}});
  if(marketing===true)await db('meca_auto_consentements_marketing?on_conflict=email',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{email:p.email,consentement_email_sms:true,origine:'recherche_passive',preuve_consentement_texte:'J’accepte de recevoir par e-mail les actualités et promotions Mécascope. Aucun consentement SMS présumé.',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()}});
 }
-const LOOKUP_PREFIX='?select=id,recherche_id,dossier_id,origine_dossier,nom,prenom,civilite,email,telephone,criteres,zone,statut,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le,paiement_confirme_le,proposition_envoyee_le,derniere_recherche_le,dernier_message_le,cree_le,duree_jours,expire_le,motif_cloture,pistes,lien_envoye_le,consentement_veille_le,correspondance_revision,correspondance_lue_revision';
+const LOOKUP_PREFIX='?select=id,recherche_id,dossier_id,origine_dossier,nom,prenom,civilite,email,telephone,criteres,zone,statut,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le,paiement_confirme_le,proposition_envoyee_le,derniere_recherche_le,dernier_message_le,cree_le,duree_jours,expire_le,motif_cloture,pistes,lien_envoye_le,consentement_veille_le,correspondance_revision,correspondance_lue_revision,contestation_recue_le,contestation_lue_le';
 const noCheckout='&paiement_confirme_le=is.null&stripe_session_id=is.null';
 const editable=noCheckout+'&statut=in.(veille,piste_a_verifier,contacte)';
 const checkCron=req=>{
@@ -222,7 +222,7 @@ export default async function handler(req,res){
    const existing=await db('meca_clients_passifs_messages?passif_id=eq.'+p.id+'&type=eq.contestation&select=envoye_le&order=envoye_le.desc&limit=1');
    if(existing?.[0]&&Date.now()-Date.parse(existing[0].envoye_le)<5*60*1000)return fail(res,429,'Votre précédent message est déjà enregistré. Réessayez dans quelques minutes.');
    await db('meca_clients_passifs_messages',{method:'POST',body:{passif_id:p.id,sujet:'Contestation / question du client après paiement',contenu:content,type:'contestation'}});
-   await update(p.id,{dernier_message_le:new Date().toISOString()});
+   await update(p.id,{dernier_message_le:new Date().toISOString(),contestation_recue_le:new Date().toISOString()});
    return res.json({ok:true,message:'Votre message a été transmis à Mécascope et ajouté à votre dossier. Nous vous répondrons par e-mail.'});
   }
   if(action==='pay'){
@@ -261,7 +261,7 @@ export default async function handler(req,res){
    if(!linked)return fail(res,409,'Session non reliée. Rechargez la proposition avant de payer.');
    return res.json({ok:true,checkout_url:session.url});
   }
-  if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link','badge','ack-match','offer-context','prepare-offer','preview-after-payment','preview-sent-offer'].includes(action))return fail(res,400,'Action inconnue');
+  if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link','badge','ack-match','offer-context','prepare-offer','preview-after-payment','preview-sent-offer','ack-contestation'].includes(action))return fail(res,400,'Action inconnue');
   if(req.method!=='POST')return fail(res,405,'Méthode interdite');
   if(!await adminAuthorized(req))return fail(res,403,'Accès administrateur refusé');
   if(action==='badge')return res.json(await db('rpc/meca_passif_badge',{method:'POST',body:{p_id:null,p_revision:null}}));
@@ -275,7 +275,15 @@ export default async function handler(req,res){
   }
   if(action==='list'){
    const entries=await db(table+LOOKUP_PREFIX+'&order=cree_le.desc&limit=400');
-   return res.json({clients:(entries||[]).map(p=>({...p,expire:Boolean(expired(p)),offre_directe:!p.consentement_veille_le&&Boolean(p.dossier_id),correspondance_non_lue:['veille','contacte'].includes(p.statut)&&!expired(p)&&Array.isArray(p.pistes)&&p.pistes.length>0&&Number(p.correspondance_revision)>Number(p.correspondance_lue_revision)}))});
+   return res.json({clients:(entries||[]).map(p=>({...p,expire:Boolean(expired(p)),offre_directe:!p.consentement_veille_le&&Boolean(p.dossier_id),correspondance_non_lue:['veille','contacte'].includes(p.statut)&&!expired(p)&&Array.isArray(p.pistes)&&p.pistes.length>0&&Number(p.correspondance_revision)>Number(p.correspondance_lue_revision),contestation_non_lue:!!p.contestation_recue_le&&(!p.contestation_lue_le||Date.parse(p.contestation_recue_le)>Date.parse(p.contestation_lue_le))}))});
+  }
+  if(action==='ack-contestation'){
+   const id=clean(req.body?.id,40);
+   if(!validId(id))return fail(res,400,'Dossier invalide');
+   const p=await row(id);
+   if(!p)return fail(res,404,'Dossier introuvable');
+   if(p.contestation_recue_le)await update(id,{contestation_lue_le:new Date().toISOString()});
+   return res.json({ok:true});
   }
   if(action==='preview-after-payment'||action==='preview-sent-offer'){
    const id=clean(req.body?.id,40);
