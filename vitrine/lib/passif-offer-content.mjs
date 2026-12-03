@@ -13,7 +13,13 @@ export function normalizeOfferDetails(raw,provider) {
   if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(price)||Number(price)<=0)throw Error('Indiquez un prix de pièce valide en euros (ex. 125,50).');
   result.price=Number(price).toFixed(2);
  }
- const choices={origin:['france','etranger'],delivery:['oui','non'],reference:['exacte','compatible'],year:['exacte','plage'],condition:['neuve','occasion','reconditionnee']};
+ const shipping=text(raw.deliveryPrice,16).replace(/[\s\u00a0\u202f]/g,'').replace(',','.');
+ if(raw.deliveryPrice&&raw.delivery!=='oui')throw Error('Indiquez le tarif de livraison uniquement si la livraison est proposée.');
+ if(raw.delivery==='oui'&&shipping){
+  if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(shipping)||Number(shipping)<0)throw Error('Indiquez un montant de livraison valide (ex. 15,90).');
+  result.deliveryPrice=Number(shipping).toFixed(2);
+ }
+  const choices={origin:['france','etranger'],delivery:['oui','non'],reference:['exacte','compatible'],year:['exacte','plage'],condition:['neuve','occasion','reconditionnee']};
  for(const [key,allowed] of Object.entries(choices)){
   if(!raw[key])continue;
   if(!allowed.includes(raw[key]))throw Error('Un choix de proposition est invalide.');
@@ -37,7 +43,7 @@ export function proposalFacts(d={}) {
  return [
   d.price&&'Prix annoncé de la pièce : '+money.format(Number(d.price))+' (hors éventuels frais de livraison).',
   d.origin==='france'?'Pays du fournisseur : France.':d.origin==='etranger'?'Pays du fournisseur : hors France.':'',
-  d.delivery==='oui'?'Livraison proposée par le fournisseur.':d.delivery==='non'?'Pas de livraison selon l’annonce.':'',
+  d.delivery==='oui'?(d.deliveryPrice!==undefined?'Livraison proposée : '+money.format(Number(d.deliveryPrice))+'.':'Livraison proposée (prix à confirmer auprès du vendeur).'):d.delivery==='non'?'Pas de livraison selon l’annonce.':'',
   d.reference==='exacte'?'Référence OEM / pièce : correspondance exacte.':d.reference==='compatible'?'Référence différente, équivalence vérifiée.':'',
   d.model&&'Modèle du véhicule : correspondance vérifiée.',
   d.year==='exacte'?'Année du véhicule : correspondance vérifiée.':d.year==='plage'?'Compatibilité vérifiée pour les modèles de '+d.yearStart+' à '+d.yearEnd+'.':'',
