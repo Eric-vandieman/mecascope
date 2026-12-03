@@ -36,3 +36,15 @@
 .meca-dossier-wrap{scroll-margin-top:100px}
 .meca-dossier-wrap #meca-piece-history-panel{margin-bottom:10px!important;padding-top:5px!important;padding-bottom:5px!important}
 .meca-dossier-wrap .meca-estimate-actions{margin-bottom:14px}
+.meca-dossier-intake{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;width:100%;margin:1px 0 3px}
+.meca-dossier-intake__col{min-width:0;padding:13px;border:1px solid #536a83;border-radius:10px;background:#1a2939;overflow-wrap:anywhere}
+.meca-dossier-intake__col h3{margin:0 0 8px;color:#ffd69c;font-size:1.04rem}
+.meca-dossier-intake__data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;margin:0;font-size:.88rem}
+.meca-dossier-intake__data>div{min-width:0;border-top:1px solid #3c5167;padding-top:6px}
+.meca-dossier-intake__data dt{color:#b5c7d9;font-weight:650;line-height:1.28}
+.meca-dossier-intake__data dd{margin:3px 0 1px;color:#f6f9fc;white-space:pre-wrap;line-height:1.45}
+.meca-dossier-intake__data a{color:#ffdcaa}
+.meca-dossier-intake__long,.meca-dossier-intake__contact>div{grid-column:1/-1}
+.meca-dossier-intake__tracking{margin:13px 0 9px;color:#c9d9e8;font-size:.86rem}
+@media(max-width:780px){.meca-dossier-intake{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:400px){.meca-dossier-intake__data{column-gap:8px}.meca-dossier-intake__col{padding:10px}}

@@ -102,6 +102,18 @@ phoneInput?.addEventListener('input',()=>{
  phoneInput.setCustomValidity('');
 });
 syncMode();
+form.addEventListener('meca:advisor-selection',event=>{
+ const plan=event.detail?.plan;
+ if(!['web-france','web-monde','humaine-france','expert'].includes(plan))return;
+ event.preventDefault();
+ humanDirect=plan==='humaine-france'||plan==='expert';
+ if(humanDirect){
+  humanFormula=plan==='expert'?'expert':'ciblee';
+  for(const radio of form.querySelectorAll('input[name="homeHumanPlan"]'))radio.checked=radio.value===humanFormula;
+ }
+ syncMode();
+ setStatus(humanDirect?'La formule humaine a été présélectionnée. Vérifiez vos critères et continuez quand vous êtes prêt.':'Formule Web '+(plan==='web-monde'?'Monde':'France')+' conseillée. Renseignez la pièce pour voir votre aperçu gratuit.');
+});
 const files=document.getElementById('meca-file-upload'),count=document.getElementById('meca-photo-count'),preview=document.getElementById('meca-photo-preview');
 const allowed=new Set(['image/jpeg','image/png','image/webp']);
 function checkFiles(){

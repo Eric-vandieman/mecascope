@@ -1,0 +1,119 @@
+'use strict';
+(()=>{
+ const hasValue=value=>typeof value==='boolean'||typeof value==='number'&&Number.isFinite(value)||typeof value==='string'&&value.trim().length>0;
+ const display=value=>value===true?'Oui':value===false?'Non':String(value??'').trim();
+ const first=(...values)=>values.find(hasValue);
+ const asObject=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+ const labels={
+  automobile:'Automobile',moto:'Moto',scooter:'Scooter',quad:'Quad / SSV',agricole:'Agricole',collection:'Collection',
+  france:'France',europe:'Europe',monde:'Monde',world:'Monde',international:'International',
+  delivery:'Livraison',pickup:'Retrait',both:'Livraison ou retrait',oui:'Oui',non:'Non',
+  neuf:'Neuf',occasion:'Occasion',indifferent:'Indifférent',reconditionne:'Reconditionné',equivalent:'Équivalent',
+  essence:'Essence',diesel:'Diesel',hybride:'Hybride',electrique:'Électrique',manuelle:'Manuelle',automatique:'Automatique'
+ };
+ const plainWords=value=>labels[display(value).toLowerCase()]||display(value);
+ const specs=[
+  ['Pièce recherchée',['part','piece','piece_recherchee','nom_piece']],
+  ['Référence de la pièce / OEM',['ref','oem','reference_piece','referencePart','reference']],
+  ['Type de véhicule',['vehicleType','type_vehicule','vehicle_type'],plainWords],
+  ['Marque',['brand','marque']],['Modèle',['model','modele']],['Année',['year','annee']],
+  ['Motorisation',['engine','motorisation','moteur']],['Code moteur',['engineCode','engine_code','code_moteur']],
+  ['Carburant',['fuel','carburant'],plainWords],['Finition / version',['trim','finition','version']],
+  ['Boîte de vitesses',['gearbox','boite','transmission'],plainWords],
+  ['Référence de boîte',['gearbox_ref','gearboxRef','reference_boite','code_boite']],
+  ['VIN / numéro de châssis',['vin','VIN','numero_chassis']],
+  ['Immatriculation',['registration','immatriculation','plate','plaque']],
+  ['Côté ou position',['side','position','cote']],
+  ['Dimensions ou mesures',['dimensions','mesures']],
+  ['Couleur souhaitée',['colourType','colorType','couleur_souhaitee','couleur'],plainWords],
+  ['Code couleur',['colourCode','colorCode','code_couleur']],
+  ['État recherché',['condition','etat','pieceCondition'],plainWords],
+  ['Budget maximal pour la pièce',['budget','budgetMax','budget_max']],
+  ['Zone de recherche',['searchZone','zone','region_recherche'],plainWords],
+  ['Origine autorisée',['sourceRegion','origine_autorisee'],plainWords],
+  ['Mode de récupération',['recoveryMethod','mode_recuperation'],plainWords],
+  ['Ville de retrait',['pickupCity','ville_retrait']],
+  ['Rayon de retrait (km)',['pickupRadiusKm','rayon_retrait']],
+  ['Pièces compatibles acceptées',['acceptCompatible','compatibles_acceptes'],plainWords]
+ ];
+ const noteFields=[
+  ['Description de la pièce',['description_precise','description','details_piece','problem','probleme','motif']],
+  ['Précisions du client',['notes','remarques','commentaire','message_client','informations','precisions']],
+  ['Démarches déjà effectuées',['previousSteps','dejaCherche','recherche_precedente','demarches']]
+ ];
+ function searchInfo(row){
+  const details=asObject(row?.details),original=asObject(details.saisie_formulaire);
+  const sources=[original,details,{
+   marque:row?.marque,modele:row?.modele,annee:row?.annee,
+   piece_recherchee:row?.piece_recherchee||row?.piece,reference_piece:row?.reference_piece
+  }];
+  const get=keys=>first(...sources.flatMap(source=>keys.map(key=>source[key])));
+  const fields=[];
+  for(const [label,keys,format=display] of specs){
+   const raw=get(keys);if(!hasValue(raw))continue;
+   fields.push({label,value:format(raw),long:false});
+  }
+  const seen=new Set(fields.map(f=>f.value));
+  for(const [label,keys] of noteFields){
+   for(const raw of [...new Set(sources.flatMap(source=>keys.map(key=>source[key])).filter(hasValue).map(display))]){
+    if(seen.has(raw))continue;seen.add(raw);fields.push({label,value:raw,long:true});
+   }
+  }
+  return fields;
+ }
+ function contactInfo(row){
+  const details=asObject(row?.details),contact=asObject(details.coordonnees);
+  const mainName=first(row?.contact,[row?.prenom,row?.nom].filter(hasValue).map(display).join(' '),contact.nom,details.contact);
+  const postalTown=[first(row?.code_postal,contact.code_postal),first(row?.ville,contact.ville)].filter(hasValue).map(display).join(' ');
+  return {
+   name:display(mainName),tel:display(first(row?.telephone,contact.telephone,details.telephone)),
+   email:display(first(row?.email,contact.email,details.email)),
+   address:[first(row?.adresse,contact.adresse),postalTown].filter(hasValue).map(display).join(' · ')
+  };
+ }
+ const title=(tag,name,css)=>{const n=document.createElement(tag);if(name)n.textContent=name;if(css)n.className=css;return n};
+ function create(onOpenMessages){
+  let current='';
+  const element=title('div',null,'meca-dossier-intake');
+  const enquiry=title('section',null,'meca-dossier-intake__col');
+  const contact=title('section',null,'meca-dossier-intake__col');
+  const entered=title('dl',null,'meca-dossier-intake__data');
+  const empty=title('p','Aucun critère enregistré pour ce dossier.','muted');
+  const coordinates=title('dl',null,'meca-dossier-intake__data meca-dossier-intake__contact');
+  const tracking=title('p','','meca-dossier-intake__tracking');
+  const openMessages=title('button','Ouvrir les échanges','btn dark small');
+  openMessages.type='button';openMessages.onclick=()=>onOpenMessages?.();
+  enquiry.append(title('h3','Ce que le client a demandé'),entered,empty);
+  contact.append(title('h3','Coordonnées du client'),coordinates,tracking,openMessages);
+  element.append(enquiry,contact);
+  function entry(name,value,{long=false,href}={}){
+   const block=title('div',null,long?'meca-dossier-intake__long':'');
+   const term=title('dt',name),description=title('dd');
+   if(href){const a=title('a',value);a.href=href;description.append(a);}
+   else description.textContent=value;
+   block.append(term,description);return block;
+  }
+  function setDossier(row){
+   const newId=row?.id||'';
+   if(newId!==current)tracking.textContent=newId?'Suivi des échanges en cours de chargement…':'';
+   current=newId;
+   const facts=searchInfo(row),c=contactInfo(row);
+   entered.replaceChildren(...facts.map(item=>entry(item.label,item.value,{long:item.long})));
+   empty.hidden=facts.length>0;
+   const phone=/^\+?[\d ().-]{8,24}$/.test(c.tel)&&c.tel.replace(/\D/g,'').length>=9?'tel:'+c.tel.replace(/[^+\d]/g,''):undefined;
+   const email=/^[^\s@<>?&]+@[^\s@<>?&]+\.[^\s@<>?&]+$/.test(c.email)?'mailto:'+encodeURIComponent(c.email).replace(/%40/i,'@'):undefined;
+   coordinates.replaceChildren(entry('Nom',c.name||'Non renseigné'),entry('Téléphone',c.tel||'Non renseigné',{href:phone}),
+    entry('E-mail',c.email||'Non renseigné',{href:email}),...(c.address?[entry('Adresse enregistrée',c.address)]:[]));
+  }
+  function setConversation(id,messages){
+   if(id!==current)return;
+   if(!Array.isArray(messages)){tracking.textContent='Suivi des échanges momentanément indisponible.';return;}
+   if(!messages.length){tracking.textContent='Aucun échange enregistré.';return;}
+   const dates=messages.map(m=>Date.parse(m?.cree_le||'')).filter(Number.isFinite);
+   tracking.textContent=dates.length?'Dernier échange le '+new Date(Math.max(...dates)).toLocaleString('fr-FR')+'.':'Des messages sont enregistrés dans le dossier.';
+  }
+  return {element,setDossier,setConversation};
+ }
+ if(typeof window!=='undefined')window.mecaDossierIntake=create;
+ if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,create};
+})();

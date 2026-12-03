@@ -488,7 +488,7 @@ window.mecaAdminLive=async function(main,path){
    const initial=document.createElement('option');initial.value='';initial.textContent='Choisir un dossier client';select.append(initial);
    for(const row of dossiers){const option=document.createElement('option');option.value=row.id;option.textContent=row.reference+' — '+row.contact+' ('+row.statut+')';select.append(option)}
    const wrap=document.createElement('div');wrap.className='panel';wrap.append(select);
-   let workspace=null,paymentSummary=null,notesHome=null,dossierDrawer=null,photosDrawer=null,backToRequests=null;
+   let workspace=null,dossierIntake=null,paymentSummary=null,notesHome=null,dossierDrawer=null,photosDrawer=null,backToRequests=null;
    const history=document.createElement('div');history.id='meca-live-history';history.style.cssText='white-space:pre-wrap;padding:12px;line-height:1.7';wrap.append(history);
    const photosPanel=document.createElement('section');photosPanel.style.cssText='margin-top:16px;padding:17px;border:1px solid #6f879b;border-radius:12px;background:#1a2936';
    const photosTitle=document.createElement('h3');photosTitle.textContent='📷 Photos envoyées par le client';
@@ -765,7 +765,7 @@ window.mecaAdminLive=async function(main,path){
    },25000);
    const fields=[['Type de véhicule','vehicleType'],['Marque','brand'],['Modèle','model'],['Année','year'],['Motorisation','engine'],['Carburant','fuel'],['Boîte','gearbox'],['Finition','trim'],['Pièce recherchée','part'],['Référence de pièce','ref'],['VIN','vin'],['Budget maximum d’achat de la pièce','budget'],['Remarques','notes'],['Mode de récupération (delivery=livraison, pickup=retrait, both=les deux)','recoveryMethod'],['Origine autorisée (france/europe/world)','sourceRegion'],['Ville de retrait','pickupCity'],['Rayon de retrait en km','pickupRadiusKm']];
    function showDossier(row){
-     if(!row){detail.textContent='Sélectionnez un dossier.';return}
+     if(!row){detail.textContent='Sélectionnez un dossier.';if(dossierIntake)detail.hidden=true;return}
      const lines=['DOSSIER '+(row.reference||row.id),'Statut : '+(row.statut==='refuse'?'Devis refusé — nouvelle proposition possible':row.statut||'—')+(row.statut==='devis_envoye'&&row.devis_decision==='accepte'?' (devis accepté, paiement initial attendu)':''),'Client : '+(row.contact||'—'),'E-mail : '+(row.email||'—'),'Créé le : '+(row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'),'Type : '+(row.garage_id||row.type_dossier==='professionnel'?'Professionnel — recherche à l’unité':'Particulier')];
      lines.push('Priorité déclarée : '+(row.urgent?'🚨 URGENTE — examiner dès que possible (Express à proposer seulement dans le devis)':'Normale'));
      lines.push('Téléphone : '+(String(row.telephone||'').trim()||'NON COMMUNIQUÉ — à demander au client'));
@@ -773,7 +773,8 @@ window.mecaAdminLive=async function(main,path){
      if(!budget)lines.push('Règle de réussite : une offre fournisseur compatible, disponible et au prix vérifié peut valider la recherche quel que soit le prix de la pièce, sans obligation d’achat.');
      lines.push('Budget maximum de la pièce : '+(budget?budget:'NON INDIQUÉ — pas de plafond communiqué ; prix fournisseur sans limite contractuelle si offre qualifiée (aucun achat sans accord)'));
      for(const [label,key] of fields){if(key==='budget')continue;const v=row.details?.[key];if(v!==null&&v!==undefined&&String(v).trim())lines.push(label+' : '+String(v))}
-     detail.textContent=lines.join('\n');
+     if(dossierIntake){detail.replaceChildren();detail.hidden=!row.initial_paid_at;}
+     else detail.textContent=lines.join('\n');
      if(path==='/admin/demandes'&&row.initial_paid_at){
        const supplierPanel=document.createElement('section');
        supplierPanel.className='meca-dossier-fournisseurs-payes';
@@ -1864,6 +1865,7 @@ window.mecaAdminLive=async function(main,path){
      const r=await call({action:'messages',id});
      if(select.value!==id||sequence!==historyRevision)return;
      const messages=Array.isArray(r.messages)?r.messages:[];
+     dossierIntake?.setConversation(id,messages);
      if(!messages.length){history.textContent='Aucun message échangé pour le moment.';return}
      for(const m of messages){
       const client=m.auteur==='client';
@@ -1877,7 +1879,10 @@ window.mecaAdminLive=async function(main,path){
      }
      history.scrollTop=history.scrollHeight;
      loadQuestionPhotos().catch(()=>{});
-    }catch(e){if(select.value===id&&sequence===historyRevision)history.textContent='Impossible de charger la conversation : '+e.message}
+    }catch(e){if(select.value===id&&sequence===historyRevision){
+      history.textContent='Impossible de charger la conversation : '+e.message;
+      dossierIntake?.setConversation(id,null);
+    }}
    }
 
    if(path==='/admin/demandes')window.mecaPieceHistory?.(main,select,dossiers);
@@ -2114,6 +2119,7 @@ window.mecaAdminLive=async function(main,path){
    };
    if(compactDemandes&&window.mecaCreateDossierWorkspace){
     workspace=window.mecaCreateDossierWorkspace();
+    dossierIntake=window.mecaDossierIntake?.(()=>workspace.select('messages',{focus:true}));
     paymentSummary=window.mecaDossierPayments?.();
     const card=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node};
     const disclosure=(text)=>{
@@ -2125,10 +2131,12 @@ window.mecaAdminLive=async function(main,path){
     const selectLabel=document.createElement('label');
     selectLabel.className='meca-dossier-switch';selectLabel.textContent='Changer de dossier';
     selectLabel.append(select);
-    dossierDrawer=disclosure('Coordonnées et détails de la demande');
-    dossierDrawer.append(detail,selectLabel,closeDossierButton,closeDossierInfo);
+    dossierDrawer=disclosure(dossierIntake?'Changer de dossier ou l’archiver':'Coordonnées et détails de la demande');
+    if(!dossierIntake)dossierDrawer.append(detail);
+    dossierDrawer.append(selectLabel,closeDossierButton,closeDossierInfo);
     if(backToRequests)shortcuts.append(backToRequests);
     shortcuts.append(contacts,dossierDrawer);
+    if(dossierIntake)workspace.header.append(dossierIntake.element);
     workspace.header.append(shortcuts,archivePanel);
     const quoteOverview=card('section','panel meca-dossier-quote-overview');
     const quoteOverviewTitle=document.createElement('h3');quoteOverviewTitle.textContent='Proposition et suivi du devis';
@@ -2155,10 +2163,11 @@ window.mecaAdminLive=async function(main,path){
      }
     };
     const originalSetDossier=workspace.setDossier;
-    workspace.setDossier=row=>{originalSetDossier(row);refreshContacts(row);updateQuoteOverview(row)};
+    workspace.setDossier=row=>{originalSetDossier(row);dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     const pieceHistory=main.querySelector('#meca-piece-history-panel');
     if(pieceHistory)workspace.panes.research.prepend(pieceHistory);
+    if(dossierIntake)workspace.panes.research.append(detail);
     photosDrawer=disclosure('Photos reçues du client');
     photosDrawer.append(photosPanel);
     workspace.panes.messages.append(chatPanel,questionTracking,conversationTitle,history,photosDrawer);

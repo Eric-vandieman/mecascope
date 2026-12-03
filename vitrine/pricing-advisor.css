@@ -1,0 +1,36 @@
+.meca-pricing-advisor{padding:25px;margin:27px 0;border-radius:17px;border:2px solid #d5ab70;background:linear-gradient(125deg,#222b35,#423324 55%,#1c3442);color:#f1f5f8}
+.meca-advisor-intro{display:flex;gap:16px;align-items:flex-start}
+.meca-advisor-symbol{display:grid;place-items:center;background:#ffcd7d;color:#473019;font-size:28px;font-weight:950;width:45px;height:45px;flex:0 0 45px;border-radius:50%}
+.meca-pricing-advisor h2{color:#ffdcaa;margin:0 0 9px;font-size:clamp(20px,2.4vw,27px);line-height:1.3}
+.meca-advisor-intro p{line-height:1.6;margin:0 0 18px;color:#e1e9ed;font-size:14px}
+.meca-advisor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.meca-advisor-form fieldset{min-width:0;margin:0;padding:16px;border:1px solid #718ea1;background:rgba(18,30,44,.7);border-radius:11px;display:grid;gap:11px}
+.meca-advisor-form fieldset legend{padding:0 5px;color:#ffdfaf;font-weight:850;font-size:14px;line-height:1.45}
+.meca-advisor-form fieldset label{display:flex;gap:10px;align-items:flex-start;line-height:1.45;cursor:pointer;font-size:13px;color:#ecf0f3}
+.meca-advisor-form input[type=radio]{flex:0 0 auto;accent-color:#ffab52;margin-top:3px}
+.meca-advisor-submit{grid-column:1/-1;display:flex;gap:11px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.meca-advisor-submit .btn{min-height:48px;white-space:normal;text-align:center;line-height:1.4}
+.meca-advisor-result{border:2px solid #f3c17b;border-radius:13px;margin-top:22px;padding:23px;background:linear-gradient(120deg,#1c3c45,#36332a);box-shadow:0 0 18px rgba(226,181,96,.16)}
+.meca-advisor-result[hidden]{display:none}
+.meca-advisor-result-label{color:#ffdfad;font-weight:850;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.meca-advisor-result h3{font-size:22px;line-height:1.3;color:#fff0d3;margin:10px 0}
+.meca-advisor-result-price{font-size:28px;font-weight:950;color:#ffd89f}
+.meca-advisor-result p{line-height:1.65}
+.meca-advisor-result-limit{color:#d2dde4;font-size:13px}
+.meca-advisor-result .btn{white-space:normal;line-height:1.4;text-align:center;max-width:100%}
+
+.meca-home-advice{min-width:0;margin:0 0 15px;border:1px solid #b58451;border-radius:14px;background:#1a2939;color:#eef6ff}
+.meca-home-advice>summary{cursor:pointer;line-height:1.45;min-height:44px;padding:13px 15px;color:#ffe1b4;font-weight:800}
+.meca-home-advice>summary small{font-weight:550;color:#d9e3ed;margin-left:.4em;font-size:.81rem}
+.meca-home-advice>.meca-pricing-advisor{margin:0;border:0;border-top:1px solid #6c5a48;border-radius:0 0 13px 13px;box-shadow:none;padding:17px}
+.meca-home-advice[hidden]{display:none!important}
+.meca-search-stack>.meca-home-advice:not([hidden]):not([open])+#demande{scroll-margin-top:165px}
+.meca-home-advice .meca-advisor-form fieldset label{min-height:44px;align-items:center;padding:5px;border-radius:7px}
+.meca-home-advice .meca-advisor-form fieldset label:has(input:checked){background:#ffffff17}
+.meca-home-advice .meca-advisor-form input[type=radio]{width:17px;height:17px;margin:0}
+.meca-home-advice .meca-advisor-form .btn:focus-visible,.meca-home-advice>summary:focus-visible{outline:2px solid #ffcc80;outline-offset:3px}
+.meca-home-advice+#demande .formhero-title{scroll-margin-top:100px}
+.meca-home-advice{scroll-margin-top:100px}
+@media(max-width:730px){.meca-advisor-form{grid-template-columns:minmax(0,1fr)}.meca-home-advice>summary small{display:block;margin-left:19px}}
+
+.meca-home-advice .meca-advisor-skip{min-height:44px;margin:0 0 16px;white-space:normal}
