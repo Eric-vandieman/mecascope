@@ -95,6 +95,6 @@ test('moteur complet applique référence exacte, côté et départ de France au
    assert.fail('Unexpected outbound call '+url);
   };
   const fallback=await computeAutoReport(criterion,{context:'admin'});
-  assert.equal(fallback.recherche_openai.statut,'indisponible');assert.equal(fallback.pistes.length,0);
+  assert.equal(fallback.recherche_openai.statut,'openai_http_429');assert.equal(fallback.pistes.length,0);
  }
 });

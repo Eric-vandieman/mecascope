@@ -77,11 +77,16 @@ export async function searchOpenAIWeb(criteria,context,{env=process.env,fetcher=
   requests=1;
   const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',redirect:'error',
    headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify(lookupPayload(criteria)),signal:AbortSignal.timeout(12500)});
-  if(!response.ok)return result('indisponible',[],requests);
+   body:JSON.stringify(lookupPayload(criteria)),signal:AbortSignal.timeout(17000)});
+  if(!response.ok){
+   const data=await response.json().catch(()=>null);
+   const name=response.status===429&&data?.error?.code==='insufficient_quota'?'quota_openai'
+    :[400,401,403,429].includes(response.status)?'openai_http_'+response.status:'indisponible';
+   return result(name,[],requests);
+  }
   const data=await response.json();
   if(!Array.isArray(data.output)||!data.output.some(a=>a?.type==='web_search_call'&&a?.status==='completed'))
-   return result('aucune_citation',[],requests);
+   return result('aucun_appel_web_confirme',[],requests);
   const citations=new Map();
   collect: for(const item of data.output.filter(x=>x.type==='message'&&x.role==='assistant')){
    for(const chunk of item.content||[])for(const a of chunk.annotations||[]){
