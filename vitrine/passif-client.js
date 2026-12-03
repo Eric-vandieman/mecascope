@@ -17,7 +17,7 @@
   const btn=form.querySelector('button[type=submit]');btn.disabled=true;feedback.textContent='Enregistrement de votre demande passive…';
   const fields=Object.fromEntries(new FormData(form));
   try{
-   const r=await fetch('/api/passif',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'register',recherche_id:activeId,prenom:fields.prenom,nom:fields.nom,email:fields.email,telephone:fields.telephone,consent:fields.consent==='on'})});
+   const r=await fetch('/api/particulier-auth?action=passif',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'register',recherche_id:activeId,prenom:fields.prenom,nom:fields.nom,email:fields.email,telephone:fields.telephone,consent:fields.consent==='on'})});
    const data=await r.json().catch(()=>({}));
    if(!r.ok||!data.ok)throw Error(data.message||'Inscription indisponible');
    feedback.textContent=data.message;
