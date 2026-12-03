@@ -1,3 +1,4 @@
+import {inspectCarecoFrance} from './auto-careco-product.mjs';
 import {attachFranceOrigin,franceProductSource,listingYearStatus} from './auto-france-proof.mjs';
 import {mergeDeliveryEvidence} from './auto-delivery-evidence.mjs';
 import {holdToken,holdTokenHash,humanDossierId,normalizeHumanHold,validHoldId} from './human-hold-intake.mjs';
@@ -262,10 +263,11 @@ export async function computeAutoReport(criteria){
   enrichSupplierEvidence(result.pistes,criteria),
   searchOemDocumentation(criteria,result.pistes)
  ]);
+ const productRecords=await inspectCarecoFrance(result.pistes,criteria);
  const strictOem=requiresExactOem(criteria);
  for(const candidate of result.pistes){
   if(isFranceQuery(criteria))candidate.preuves.port=attachFranceOrigin(candidate.preuves.port,secureURL(candidate.url),candidate.titre+' '+candidate.extrait);
-  if(strictOem)candidate.oem_exact_annonce=exactListedOem(criteria,candidate);
+  if(strictOem)candidate.oem_exact_annonce=candidate.oem_fiche_francaise||exactListedOem(criteria,candidate);
   const rating=scoreAutoResult(criteria,candidate);
   candidate.pertinence_etoiles=rating.etoiles;
   candidate.pertinence_label=rating.raison;
@@ -282,6 +284,7 @@ export async function computeAutoReport(criteria){
  const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!isFranceQuery(criteria)||x.preuves?.port?.dispatchFrance)&&(!strictOem||x.oem_exact_annonce));
  const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
  preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
+ preuveBilan.fiches_structurees_careco=productRecords;
  preuveBilan.extraction_fournisseurs_statut=pageReview.statut;
  preuveBilan.recherche_documentaire_oem=oemDocument.statut;
  preuveBilan.catalogues_interroges=oemDocument.recherches;
@@ -293,7 +296,7 @@ export async function computeAutoReport(criteria){
    tavily_france_ciblee:result.recherche_france_ciblée?1:0},
   // Ce marqueur active le garde-fou SQL OEM à l'aperçu et au paiement.
   moteur_revision:'auto2-oem-exact-v1',
-  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1',expedition_france_revision:'port-fr-v2'}:{}),
+  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1',expedition_france_revision:'port-fr-v3'}:{}),
   variantes_a_confirmer:hasVariantRisk,
   prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
   offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
@@ -865,7 +868,7 @@ export default async function handler(req,res){
  if(recambiofacilCatalogue(criteria))criteria.moteur_version+='-catalogue-externe-v1';
  criteria.moteur_version+='-reference-exacte-v1';
  criteria.moteur_version+='-port-v1-annees-gazole-v2';
- if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-preuves-v2';
+ if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-preuves-v3';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;

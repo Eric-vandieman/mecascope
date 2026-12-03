@@ -44,3 +44,16 @@ test('gazole et gasoil activent la même recherche du circuit et la poire seule 
  assert.equal(partIntent(part).kind,'diesel-low-pressure');
  assert.equal(partRelationship({part},'Poire amorçage Renault Scénic').componentOnly,true);
 });
+
+test('fiche Caréco structurée : vérifie référence, vendeur, stock et modèle au lieu du texte des suggestions',async()=>{
+ const {readCarecoProduct}=await import('../vitrine/lib/auto-careco-product.mjs');
+ const criteria={brand:'Peugeot',model:'308',year:'2018',part:'Compresseur air conditionné',ref:'9827529180'};
+ const product={'@type':'Product',name:'Compresseur air conditionne PEUGEOT 308 2018 occasion',description:'Compresseur PEUGEOT 308 2018 référence 9827529180',sku:'9827529180',offers:{'@type':'Offer',priceCurrency:'EUR',price:'159.84',url:url.href,availability:'https://schema.org/InStock'}};
+ const html=p=>'<script type="application/ld+json">'+JSON.stringify(p)+'</script><img alt="Pièce démontée et contrôlée en France">';
+ const exact=readCarecoProduct(html(product),url,criteria);
+ assert.equal(exact.price,159.84);assert.equal(exact.origin.dispatchFrance,true);assert.equal(exact.oem.reference,criteria.ref);
+ assert.equal(readCarecoProduct(html(product),url,{...criteria,ref:'9827529181'}).oem,null);
+ assert.equal(readCarecoProduct(html({...product,name:'Compresseur DACIA Duster 2018'}),url,criteria),null);
+ assert.equal(readCarecoProduct(html({...product,offers:{...product.offers,availability:'https://schema.org/OutOfStock'}}),url,criteria).origin.dispatchFrance,false);
+ assert.equal(readCarecoProduct(html({...product,offers:{...product.offers,url:'https://autre.fr/compresseur'}}),url,criteria),null);
+});
