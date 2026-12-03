@@ -301,7 +301,11 @@ export default async function handler(req,res){
    const p=await row(id);
    if(!p?.fournisseur_url||!p?.titre_piece||!p.preuve_verifiee_le)return fail(res,409,'Une pièce et un lien vérifiés sont nécessaires à cet aperçu.');
    if(action==='preview-sent-offer'&&!['offre_envoyee','paye'].includes(p.statut))return fail(res,409,'L’offre n’a pas encore été envoyée.');
-   if(action==='preview-after-payment')return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',html:renderPassivePaidMail(p)});
+   if(action==='preview-after-payment'){
+    const proof=p.paiement_confirme_le&&p.stripe_session_id?passiveClaimProof(p.id,p.stripe_session_id,process.env.STRIPE_WEBHOOK_SECRET):'';
+    const claimUrl=proof?'https://xn--mcascope-b1a.fr/passif-paiement.html?dossier='+p.id+'&preuve='+proof:'https://xn--mcascope-b1a.fr/passif-paiement.html';
+    return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',html:renderPassivePaidMail(p,{claimUrl})});
+   }
    const sample=offerTemplate(p,'0'.repeat(64));
    return res.json({ok:true,subject:sample.subject,html:renderMail(sample.subject,sample.body,sample.paymentUrl)});
   }
