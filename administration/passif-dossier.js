@@ -126,7 +126,13 @@
     const viewerFrame=el('iframe');viewerFrame.title='Aperçu sécurisé du courrier Mécascope';
     viewerFrame.setAttribute('sandbox','');viewerFrame.setAttribute('referrerpolicy','no-referrer');
     viewerFrame.style.cssText='width:100%;height:650px;max-width:100%;border:0;border-radius:10px;background:#fff';
-    viewer.append(viewerTitle,viewerFrame);
+    const viewerTextLabel=el('label','Texte intégral du courrier envoyé au client :');
+    viewerTextLabel.style.cssText='display:grid;gap:8px;margin:12px 0;font-weight:650';
+    const viewerText=el('textarea');viewerText.readOnly=true;viewerText.rows=13;viewerText.style.cssText='display:block;width:100%;min-height:240px;padding:13px;border:1px solid #6c849a;border-radius:8px;background:#fff;color:#20354b;box-sizing:border-box;font:14px/1.6 Arial,sans-serif;resize:vertical';
+    viewerTextLabel.append(viewerText);
+    const viewerLayout=el('div');viewerLayout.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:15px;align-items:start';
+    viewerLayout.append(viewerTextLabel,viewerFrame);
+    viewer.append(viewerTitle,viewerLayout);
     const see=kind=>{
      const action=kind==='paid'?'preview-after-payment':'preview-sent-offer';
      const item=button(kind==='paid'?'👁 Voir l’e-mail après paiement':'👁 Revoir la proposition à 7,90 €');
@@ -136,6 +142,7 @@
        const data=await call({action,id:passif.id});
        if(!isCurrent(id,rev))return;
        viewerTitle.textContent=data.subject||'Aperçu Mécascope';
+       viewerText.value=data.text||'Le texte intégral de cet e-mail est intégré à l’aperçu visuel.';
        viewerFrame.srcdoc='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https://xn--mcascope-b1a.fr; style-src \'unsafe-inline\'">'+data.html.replace(/ href="[^"]*"/gi,'');
        viewer.hidden=false;status.textContent='Aperçu affiché. Aucun message envoyé.';
        viewer.scrollIntoView?.({behavior:'smooth',block:'nearest'});
@@ -201,7 +208,16 @@
    const area=el('label','Ton message au client (facultatif, sans lien ni nom de vendeur)');
    area.style.cssText='display:grid;gap:5px;margin:9px 0;font-weight:650';
    const personal=el('textarea');personal.rows=3;personal.maxLength=900;personal.value=d.message||'';personal.style.cssText='width:100%;box-sizing:border-box;padding:9px';
-   area.append(personal);body.append(area,note.label);
+   const fullMailLabel=el('label','3. Texte complet de l’e-mail proposé au client (modifiable avant aperçu)');
+   fullMailLabel.style.cssText='display:grid;gap:8px;margin:18px 0;font-size:15px;font-weight:750;color:#ffddae';
+   const fullMail=el('textarea');fullMail.rows=17;fullMail.maxLength=5000;
+   fullMail.style.cssText='width:100%;box-sizing:border-box;min-height:330px;padding:16px;border:1px solid #87a7bf;border-radius:10px;background:#f8fafc;color:#20354a;font:14px/1.65 Arial,sans-serif;resize:vertical';
+   fullMail.placeholder='Le texte complet de la proposition se charge automatiquement depuis le modèle Mécascope…';
+   fullMail.value=d.fullText||'';
+   const fullMailHint=el('p',d.fullText?'Texte personnalisé du brouillon conservé.':'Le courrier complet est généré à partir de la fiche du client et des options sélectionnées. Tu peux modifier son texte.','muted');
+   const refreshMail=button('↻ Recalculer le texte à partir des champs');
+   fullMailLabel.append(fullMail,fullMailHint);
+   area.append(personal);body.append(area,note.label,fullMailLabel,refreshMail);
    const yearVisibility=()=>{
     for(const key of ['yearStart','yearEnd'])fields[key].label.style.display=fields.year.input.value==='plage'?'grid':'none';
     const shipping=fields.delivery.input.value==='oui';
@@ -217,8 +233,14 @@
    const previewRecipient=el('p');const subject=el('strong');
    const frame=el('iframe');frame.title='Rendu de l’e-mail Mécascope';frame.setAttribute('sandbox','');frame.setAttribute('referrerpolicy','no-referrer');
    frame.style.cssText='width:100%;height:570px;border:0;margin-top:12px;background:#edf1f4;border-radius:10px';
-   const plain=el('details');const message=el('p');message.style.whiteSpace='pre-wrap';plain.append(el('summary','Voir la version texte'),message);
-   preview.append(previewTitle,previewRecipient,subject,frame,plain);
+   const previewMailTextLabel=el('label','Texte intégral qui sera envoyé :');
+   previewMailTextLabel.style.cssText='display:grid;gap:8px;font-weight:750;margin:12px 0';
+   const previewMailText=el('textarea');previewMailText.rows=17;previewMailText.readOnly=true;
+   previewMailText.style.cssText='width:100%;box-sizing:border-box;min-height:350px;padding:14px;border:1px solid #a9bed0;border-radius:8px;background:#fff;color:#1c3143;font:14px/1.6 Arial,sans-serif;resize:vertical';
+   previewMailTextLabel.append(previewMailText);
+   const previewLayout=el('div');previewLayout.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:15px;align-items:start';
+   previewLayout.append(previewMailTextLabel,frame);
+   preview.append(previewTitle,previewRecipient,subject,previewLayout);
    body.append(el('p','L’aperçu ci-dessous reprendra exactement l’en-tête Mécascope, le nom du client, la pièce recherchée et sa référence si renseignée, le prix de la pièce, les frais de livraison et le bouton sécurisé de 7,90 €. Aucun e-mail n’est envoyé avant votre validation.','muted'));
    const prep=button('Préparer le lien et l’aperçu');const send=button('Envoyer la proposition à 7,90 €',true);send.hidden=true;send.disabled=true;
    const prepFeedback=el('p','','meca-passif-prep-feedback');prepFeedback.setAttribute('role','status');prepFeedback.setAttribute('aria-live','polite');
@@ -228,7 +250,21 @@
    let token='',passifId=passif?.id||'',recipient='';
    const copyInputs=[...Object.values(fields).map(f=>f.input),model.input,stock.input,personal];
    const inputs=[manualUrl.input,partTitle.input,note.input,verified.input,fill,refresh,...copyInputs];
-   const getDetails=()=>({...Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.input.disabled?'':f.input.value.trim()])),model:model.input.checked,stock:stock.input.checked,message:personal.value.trim()});
+   const getDetails=(withText=true)=>({...Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.input.disabled?'':f.input.value.trim()])),model:model.input.checked,stock:stock.input.checked,message:personal.value.trim(),...(withText&&fullMail.value.trim()?{fullText:fullMail.value.trim()}:{})});
+   let fullMailEdited=Boolean(d.fullText),textGeneration=0;
+   const refreshFullMail=async(force=false)=>{
+    if(!force&&fullMailEdited)return;
+    const generation=++textGeneration;
+    fullMailHint.textContent='Génération du texte complet…';
+    try{
+     const response=await call({action:'offer-copy',[standalone?'passif_id':'dossier_id']:id,titre:partTitle.input.value,details:getDetails(false)});
+     if(!isCurrent(id,rev)||generation!==textGeneration)return;
+     if(!fullMailEdited||force){fullMail.value=response.text||'';fullMailEdited=false;fullMailHint.textContent='Texte du courrier à vérifier et modifier si besoin. Recalcule-le si tu changes un champ.';}
+    }catch(error){if(!isCurrent(id,rev)||generation!==textGeneration)return;fullMailHint.textContent='Génération impossible : '+error.message+' · Tu peux néanmoins rédiger le texte ici.';}
+   };
+   refreshMail.onclick=()=>{fullMailEdited=false;void refreshFullMail(true)};
+   fullMail.addEventListener('input',()=>{fullMailEdited=true;invalidate(false);renderApproval();fullMailHint.textContent='Texte personnalisé : il sera repris à l’identique dans l’aperçu HTML et l’e-mail envoyé.';});
+   void refreshFullMail();
    const blockInputs=value=>{inputs.forEach(input=>input.disabled=value)};
    const enableSend=()=>{send.disabled=!token||!approval.input.checked;};
    function invalidate(resetVerification=true){
@@ -236,7 +272,11 @@
     approval.input.checked=false;enableSend();if(resetVerification)verified.input.checked=false;
    }
    for(const input of [manualUrl.input,partTitle.input,note.input])input.addEventListener('input',()=>invalidate());
-   for(const input of copyInputs)for(const event of ['change','input'])input.addEventListener(event,()=>{yearVisibility();invalidate(false);renderApproval()});
+   for(const input of copyInputs)for(const event of ['change','input'])input.addEventListener(event,()=>{
+    yearVisibility();invalidate(false);renderApproval();
+    if(!fullMailEdited){clearTimeout(refreshMail._debounce);refreshMail._debounce=setTimeout(()=>void refreshFullMail(),250);}
+    else fullMailHint.textContent='Un champ a changé. Vérifie ton texte personnalisé ou clique sur « Recalculer le texte ».';
+   });
    verified.input.onchange=()=>{if(!verified.input.checked)invalidate(false)};
    pick=(url)=>{
     if(!link(url)||prep.disabled)return;
@@ -251,6 +291,7 @@
     if(partTitle.input.value.trim().length<6)missing.push('une désignation de la pièce d’au moins 6 caractères');
     if(!verified.input.checked)missing.push('la case « J’ai vérifié la compatibilité et la disponibilité »');
     if(missing.length){feedback('Impossible de préparer : il manque '+missing.join(', ')+'.',true);return;}
+    if(!fullMail.value.trim()){feedback('Le texte complet n’est pas encore chargé. Cliquez sur « Recalculer le texte » ou rédigez-le avant de préparer.',true);return;}
     const selected={url:manualUrl.input.value.trim(),titre:partTitle.input.value.trim(),note:note.input.value.trim(),details:getDetails()};
     invalidate(false);prep.disabled=true;blockInputs(true);prep.textContent='Préparation en cours…';feedback('Enregistrement de la pièce et préparation de l’e-mail complet…');
     try{
@@ -266,7 +307,7 @@
      const target=checkout(draft.url);
      if(!target||target.searchParams.get('token')!==draft.token||!draft.subject||!draft.text||typeof draft.html!=='string'||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.to||''))throw Error('Le brouillon n’a pas été confirmé par le serveur.');
      token=draft.token;draftLink=target.href;recipient=draft.to;previewRecipient.textContent='À : '+recipient;
-     subject.textContent=draft.subject;message.textContent=draft.text;
+     subject.textContent=draft.subject;previewMailText.value=draft.text;
      // Sandboxed preview: strip destinations and block external requests; the send uses the original HTML.
      frame.srcdoc=`<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://xn--mcascope-b1a.fr; style-src 'unsafe-inline'">`+draft.html.replace(/ href="[^"]*"/gi,'');
      preview.hidden=false;
@@ -287,7 +328,27 @@
      await load(true);if(isCurrent(id,rev))onSent?.();
     }catch(error){if(isCurrent(id,rev)){status.textContent=error.message;prep.disabled=false;approval.input.disabled=false;blockInputs(false);enableSend()}}
    };
-   body.append(verified.label,prep,prepFeedback,preview,paySection);
+   const afterPreview=el('section');afterPreview.style.cssText='padding:14px;margin:18px 0;border:1px solid #6d8599;border-radius:10px;background:#1a3448';
+   afterPreview.append(el('h4','4. Aperçu du courrier APRÈS paiement de 7,90 €'));
+   afterPreview.append(el('p','Simulation accessible avant l’envoi : texte et rendu identiques au courrier post-paiement. Aucun paiement ni e-mail déclenché.','muted'));
+   const showAfter=button('👁 Voir le texte ET l’aperçu après paiement');
+   const afterText=el('textarea');afterText.readOnly=true;afterText.rows=14;afterText.style.cssText='display:block;width:100%;min-height:230px;padding:12px;background:#fff;color:#1d3448;border-radius:9px;box-sizing:border-box;font:14px/1.5 Arial,sans-serif';
+   const afterFrame=el('iframe');afterFrame.title='Simulation du mail envoyé après règlement';afterFrame.setAttribute('sandbox','');afterFrame.setAttribute('referrerpolicy','no-referrer');afterFrame.style.cssText='width:100%;height:650px;border:0;border-radius:9px;background:#fff';
+   const afterLayout=el('div');afterLayout.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:12px';afterLayout.append(afterText,afterFrame);afterLayout.hidden=true;
+   showAfter.onclick=async()=>{
+    showAfter.disabled=true;feedback('Chargement du texte et du modèle d’e-mail après paiement…');
+    try{
+     if(!UUID.test(passifId||''))throw Error('Prépare d’abord le lien et l’aperçu de la proposition : le dossier vérifié sera créé.');
+     const data=await call({action:'preview-after-payment',id:passifId});
+     afterText.value=data.text||'';
+     afterFrame.srcdoc='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https://xn--mcascope-b1a.fr; style-src \'unsafe-inline\'">'+data.html.replace(/ href="[^"]*"/gi,'');
+     afterLayout.hidden=false;feedback('Courrier de remerciement chargé. Ceci est une simulation, sans paiement réel.');
+     afterLayout.scrollIntoView?.({behavior:'smooth',block:'nearest'});
+    }catch(error){feedback('Impossible de prévisualiser le mail après paiement : '+error.message,true)}
+    finally{showAfter.disabled=false}
+   };
+   afterPreview.append(showAfter,afterLayout);
+   body.append(verified.label,prep,prepFeedback,preview,afterPreview,paySection);
    const confirmationSection=el('section');confirmationSection.append(approval.label,send);confirmationSection.hidden=true;body.append(confirmationSection);
    // Confirmation is visible only once an exact server-generated preview exists.
    const renderApproval=()=>{confirmationSection.hidden=send.hidden;};
