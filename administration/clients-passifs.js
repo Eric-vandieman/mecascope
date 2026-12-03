@@ -89,6 +89,7 @@ window.mecaAdminPassifs=async function(main){
   const section=title=>{const s=mk('section');s.append(mk('h3','',title));detail.append(s);return s};
   const composer=window.mecaCreatePassiveComposer?.({standalone:true,onSent:()=>selected===p.id&&load().then(()=>window.mecaUpdatePassiveBadge?.()).catch(e=>status.textContent=e.message)});
   composer?.setDossier(p);
+  if(composer&&(p.paiement_confirme_le||p.contestation_non_lue))composer.trigger.textContent=p.contestation_non_lue?'⚠️ Voir la conversation et la contestation':'👁 Voir la conversation et les aperçus';
   const research=section('Relancer le moteur Mécascope 2.0');
   research.append(mk('p','mp-muted','Dernier contrôle : '+when(p.derniere_recherche_le)+' · résultats jamais envoyés directement au client.'));
   const hits=mk('div');
@@ -138,6 +139,7 @@ window.mecaAdminPassifs=async function(main){
   human.append(mk('p','mp-muted','Le client choisit la formule et valide lui-même son empreinte. Préparer le lien ne déclenche aucun e-mail.'),btn('Préparer le lien de recherche humaine',async()=>{const d=await call({action:'human-link',id:p.id});let link;try{link=new URL(d.url||d.lien||d.human_url||d.human_link||d.lien_humain||'')}catch{throw Error('Le lien sécurisé n’a pas été retourné.')}if(link.protocol!=='https:'||!['xn--mcascope-b1a.fr','www.xn--mcascope-b1a.fr'].includes(link.hostname))throw Error('Lien de reprise invalide.');humanLink.hidden=false;insertLink.hidden=false;humanLink.value=link.href;humanLink.focus();humanLink.select();status.textContent='Lien prêt à copier. Aucun e-mail envoyé.'}),humanLink,insertLink);
   const payment=section('Proposition à 7,90 €');
   if(composer)payment.append(composer.trigger,composer.panel);
+  if(composer&&p.contestation_non_lue&&composer.panel.hidden)composer.trigger.click();
   payment.append(mk('p','mp-muted','Proposition envoyée : '+when(p.proposition_envoyee_le)+' · Paiement confirmé : '+when(p.paiement_confirme_le)));
   if(!p.paiement_confirme_le&&p.statut!=='cloture')detail.append(btn('Clôturer la veille',async()=>{if(!confirm('Clôturer ce dossier sans supprimer l’historique ?'))return;await call({action:'close',id:p.id});await load();void window.mecaUpdatePassiveBadge?.()}));
  }
