@@ -1,8 +1,14 @@
 // QP: only indexed public pages via the existing licensed search provider.
 // A directory/domain is a discovery source, not a seller or inventory guarantee.
 const sources={
+ careco:['careco.fr','Caréco',/^\/[a-z0-9-]+\/\d{4,}-[a-z0-9-]+\.html$/i],
+ marin:['ets-marin.fr','ETS Marin',/^\/[^/]+\/\d+-.+\.html$/i],
+ autopieces:['autopieces.fr','AutoPieces.fr',/^\/pieces-auto\/\d+\//i],
+ street:['street-moto-piece.fr','Street Moto Pièce',/^\/[^/]+\/\d+-.+\.html$/i],
+ avs:['avsmoto.fr','AVS Moto'],
+ mxquad:['mx-quad.fr','MX Quad',/^\/[^/]+\/\d+-.+\.html$/i],
  opisto:['opisto.fr','Opisto',/^\/fr\/auto\/fiche-produit\/\d+\//i],
- gpa:['gpa26.com','GPA'],
+ gpa:['gpa26.com','GPA',/^\/fr\/reference\/\d{4,}\/?$/i],
  francecasse:['boutique.francecasse.fr','France Casse',/\/\d{4,}-[^/]+\.html$/i],
  alberdi:['alberdi.fr','Alberdi'],
  oscaro:['oscaro.com','Oscaro'],
@@ -26,10 +32,10 @@ const sources={
  bretagne:['bretagneautoretro.fr','Bretagne Auto Rétro']
 };
 const byFamily={
- automobile:['opisto','gpa','francecasse','alberdi','oscaro','mister'],
- moto:['accimoto','bike','ox','p2r','loisirs'],
- scooter:['accimoto','becanerie','bike','p2r','loisirs'],
- quad:['p2r','ox','accimoto'],
+ automobile:['gpa','careco','opisto','francecasse','marin','autopieces','alberdi','oscaro','mister'],
+ moto:['street','avs','accimoto','bike','ox','p2r','loisirs'],
+ scooter:['street','accimoto','becanerie','bike','p2r','loisirs'],
+ quad:['mxquad','street','p2r','ox','accimoto'],
  agricole:['tracto','tractoocc','prodeal','agram'],
  collection:['merca','melun','bretagne','opisto','gpa']
 };
@@ -79,7 +85,7 @@ export function franceTargetedRequest(criteria){
 }
 export function frenchSupplierName(url){return sources[keyOf(url)]?.[1]||'';}
 export function frenchSearchIndexOnly(url){
- return !!keyOf(url)||permissionRequired.test(hostOf(url));
+ return (!!keyOf(url)&&!['careco','street','mxquad','marin','gpa'].includes(keyOf(url)))||permissionRequired.test(hostOf(url));
 }
 export function frenchResultSource(url,title,excerpt,country){
  const k=keyOf(url),host=hostOf(url);

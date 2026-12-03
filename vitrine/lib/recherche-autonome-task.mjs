@@ -1,3 +1,4 @@
+import {attachFranceOrigin,franceProductSource,listingYearStatus} from './auto-france-proof.mjs';
 import {mergeDeliveryEvidence} from './auto-delivery-evidence.mjs';
 import {holdToken,holdTokenHash,humanDossierId,normalizeHumanHold,validHoldId} from './human-hold-intake.mjs';
 import { autoCheckoutKey, checkoutUrl, classifyAutoCheckout, classifyConditionalCheckout } from './auto-checkout-resume.mjs';
@@ -112,8 +113,7 @@ export async function searchTavily(criteria){
    const partMatch=relationship.match;
    const isVehicle=/moteur hs|voiture complete|vehicule complet|voiture occasion|vehicle for sale|car for sale/.test(title)
     ||/\b(?:auto|vehicules?|voitures?)\b/.test(title)&&!partMatch;
-   const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(m=>m[0]);
-   const yearMatch=!criteria.year||!years.length||years.includes(criteria.year);
+   const yearMatch=listingYearStatus(x.title,criteria.year)!=='contradictoire';
    if(!brandMatch||!modelMatch||!partMatch||isVehicle)continue;
    const key=u.hostname.toLowerCase().replace(/^www\./,'')+u.pathname.replace(/\/$/,'');
    if(byLink.has(key))continue;
@@ -183,8 +183,12 @@ async function searchOemDocumentation(criteria,offers){
 // Direct page text is stronger evidence than a search snippet, but not a live
 // inventory confirmation or a manufacturer-approved fitment decision.
 async function enrichSupplierEvidence(offers,criteria){
+ const france=isFranceQuery(criteria);
  const targets=offers.filter(o=>o.annee_coherente&&o.preuves?.disponibilite!=='annonce_indisponible'
-  &&!frenchSearchIndexOnly(secureURL(o.url))).slice(0,3);
+  &&!frenchSearchIndexOnly(secureURL(o.url))&&(!france||o.fiche_fr_identifiee||
+    franceProductSource(secureURL(o.url)))).sort((a,b)=>france?
+   Number(!!franceProductSource(secureURL(b.url)))-Number(!!franceProductSource(secureURL(a.url)))+
+   Number(!!b.preuves?.reference_client_vue)-Number(!!a.preuves?.reference_client_vue):0).slice(0,france?5:3);
  if(!targets.length||!process.env.TAVILY_API_KEY)return {pistes:offers,extractions:0,statut:'aucune_offre'};
  try{
   const response=await fetch('https://api.tavily.com/extract',{
@@ -205,12 +209,12 @@ async function enrichSupplierEvidence(offers,criteria){
    const body=normalize(cleaned);
    const ok=[criteria.brand,criteria.model].every(v=>normalize(v).split(' ').filter(x=>x.length>=2).every(w=>body.includes(w)));
    if(!ok)continue;
-   const title=normalize(item.titre).split(' ').filter(x=>x.length>3).slice(0,6);
-   const content=normalize(cleaned);
-   let pos=-1;
-   for(const word of title){const idx=content.indexOf(word);if(idx>=0){pos=idx;break}}
    // Only the top of the vendor page, not its unrelated footer/recommendations.
-   const excerpt=cleaned.slice(0,Math.min(cleaned.length,3800));
+   // The heading is usually after large navigation menus. Only use a product
+   // section found by its own title, not a random footer or related offer.
+   const heading=cleaned.toLowerCase().indexOf(String(item.titre).toLowerCase());
+   if(france&&heading<0)continue;
+   const excerpt=france?cleaned.slice(heading,heading+2200):cleaned.slice(0,3800);
    const pageEvidence=collectAutoEvidence({titre:item.titre,extrait:excerpt},criteria);
    item.preuves_page={
     extrait_consulte:true,verification_le:new Date().toISOString(),
@@ -223,6 +227,8 @@ async function enrichSupplierEvidence(offers,criteria){
     confirmation_oem_constructeur:false
    };
    item.preuves.port=mergeDeliveryEvidence(item.preuves.port,pageEvidence.port);
+   if(france&&heading>=0)item.preuves.port=attachFranceOrigin(item.preuves.port,secureURL(item.url),excerpt);
+
    // Keep provenance and conflicting observations for the reviewer.
    if(item.preuves.prix_annonce_eur===null&&pageEvidence.prix_annonce_eur!==null){
      item.prix_eur=pageEvidence.prix_annonce_eur;
@@ -258,6 +264,7 @@ export async function computeAutoReport(criteria){
  ]);
  const strictOem=requiresExactOem(criteria);
  for(const candidate of result.pistes){
+  if(isFranceQuery(criteria))candidate.preuves.port=attachFranceOrigin(candidate.preuves.port,secureURL(candidate.url),candidate.titre+' '+candidate.extrait);
   if(strictOem)candidate.oem_exact_annonce=exactListedOem(criteria,candidate);
   const rating=scoreAutoResult(criteria,candidate);
   candidate.pertinence_etoiles=rating.etoiles;
@@ -286,7 +293,7 @@ export async function computeAutoReport(criteria){
    tavily_france_ciblee:result.recherche_france_ciblée?1:0},
   // Ce marqueur active le garde-fou SQL OEM à l'aperçu et au paiement.
   moteur_revision:'auto2-oem-exact-v1',
-  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1',expedition_france_revision:'port-fr-v1'}:{}),
+  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1',expedition_france_revision:'port-fr-v2'}:{}),
   variantes_a_confirmer:hasVariantRisk,
   prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
   offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
@@ -294,7 +301,8 @@ export async function computeAutoReport(criteria){
   sources:[{nom:'Tavily',nombre:result.pistes.length}],
   message:matches
    ?(strictOem?'La référence est mentionnée dans les annonces retenues. Stock, prix et montage restent à confirmer auprès du vendeur.':hasVariantRisk?'Des pistes existent et des références possibles ont été relevées. La motorisation/OEM doit être confirmée avant une proposition.':'Des prix ou disponibilités peuvent apparaître dans les annonces. Compatibilité, prix et stock restent à confirmer avant paiement.')
-   :strictOem?'Aucune annonce admissible ne mentionne clairement la référence OEM exacte. Aucun paiement demandé.':'Aucune offre suffisamment pertinente détectée. Aucun paiement demandé.'};
+   :strictOem?'Aucune annonce admissible ne mentionne clairement la référence OEM exacte. Aucun paiement demandé.':
+    isFranceQuery(criteria)&&result.pistes.length?'Des pistes existent, mais aucune ne réunit les preuves requises de compatibilité et de départ de France. Aucun paiement demandé. Si vous avez la référence OEM ou le code moteur, modifiez les critères pour relancer.':'Aucune offre suffisamment pertinente détectée. Aucun paiement demandé.'};
  return report;
 }
 export default async function handler(req,res){
@@ -856,8 +864,8 @@ export default async function handler(req,res){
  criteria.moteur_version=shouldSearchMotuvo(criteria)?'motuvo-20261202':'alias-piece-pays-20261202';
  if(recambiofacilCatalogue(criteria))criteria.moteur_version+='-catalogue-externe-v1';
  criteria.moteur_version+='-reference-exacte-v1';
- criteria.moteur_version+='-port-v1';
- if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-v1';
+ criteria.moteur_version+='-port-v1-annees-gazole-v2';
+ if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-preuves-v2';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;

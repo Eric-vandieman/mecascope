@@ -13,13 +13,13 @@ export function readDeliveryEvidence(value){
   if(condition.test(after)||/(?:promo|offre|hors)\s*$/i.test(before))continue;
   amounts.add(hit[1]?Number(hit[1].replace(',','.')):0);
  }
- const explicitFrom=/\b(?:expedie(?:e|s|es)?|expedition|envoi)\s+(?:directement\s+)?(?:depuis|au depart de)\s+(?:la\s+|le\s+|les\s+|l['’]\s*)?(france|belgique|allemagne|italie|espagne|pologne|royaume[- ]uni|pays[- ]bas|chine|portugal|suede|suisse|lituanie|etats[- ]unis|united kingdom|london)\b/gi;
+ const explicitFrom=/\b(?:(?:expedie(?:e|s|es)?|expedition|envoi)\s+(?:directement\s+)?(?:depuis|au depart de)|(?:shipped|ships|shipping|dispatch(?:ed|es)?)\s+from)\s+(?:la\s+|le\s+|les\s+|l['’]\s*)?(france|belgique|belgium|allemagne|germany|italie|italy|espagne|spain|pologne|poland|royaume[- ]uni|pays[- ]bas|netherlands|chine|china|portugal|suede|suisse|lituanie|lithuania|etats[- ]unis|united states|united kingdom|london)\b/gi;
  let france=false,overseas=false;
  for(const hit of normalized.matchAll(explicitFrom)){
   const before=normalized.slice(Math.max(0,hit.index-38),hit.index).split(/[.,;:|]/).at(-1);
   const after=normalized.slice(hit.index+hit[0].length,hit.index+hit[0].length+38);
-  if(/\b(?:ne|non|pas|jamais|rarement|si|peut etre)\b/i.test(before))continue;
-  if(hit[1].toLowerCase()!=='france'||/^\s+(?:ou|et)\b/i.test(after))overseas=true;
+  if(/\b(?:ne|non|pas|jamais|rarement|si|peut etre|not|never|may|might|if)\b/i.test(before))continue;
+  if(hit[1].toLowerCase()!=='france'||/^\s+(?:ou|et|or|and)\b/i.test(after))overseas=true;
   else france=true;
  }
  return {amount:amounts.size===1?[...amounts][0]:null,conflict:amounts.size>1,dispatchFrance:france&&!overseas,dispatchOutsideFrance:overseas};

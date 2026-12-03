@@ -1,3 +1,4 @@
+import {frenchDedicatedFitment,listingYearStatus} from './auto-france-proof.mjs';
 // Documentary fitment ranking. Never claim an OEM match is manufacturer certified.
 // Ratings measure evidence in the listing, not guaranteed compatibility or stock.
 const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -22,8 +23,7 @@ export function scoreAutoResult(criteria,offer){
  const engine=words(criteria.engine,3);
  const engineDocumented=!!engine.length&&all(engine,text);
  const year=String(criteria.year||'');
- const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>x[0]);
- const yearDocumented=!!year&&years.includes(year);
+ const yearDocumented=listingYearStatus(offer.titre,year)==='documentee';
  if(oemConflict)reasons.push('Référence OEM différente de la référence demandée');
  if(!engineDocumented)reasons.push('Motorisation exacte non démontrée');
  if(year&&!yearDocumented)reasons.push('Année exacte absente du titre');
@@ -40,6 +40,8 @@ export function scoreAutoResult(criteria,offer){
  // for this reason alone, and never an inventory/fitment certification.
  if(stars===3&&criteria.zone==='france'&&offer.fiche_fr_identifiee===true&&offer.oem_exact_annonce?.reference===requested
    &&!!requested&&!oemConflict&&!reasons.some(x=>/contradictoire|différente/.test(x))&&offer.composant_seul!==true)stars=4;
+ if(stars===3&&criteria.zone==='france'&&!reasons.some(x=>/contradictoire|différente/.test(x))&&
+   frenchDedicatedFitment(criteria,offer,yearDocumented))stars=4;
  if(oemConflict||offer.composant_seul===true)stars=3;
  if(offer.stock_confirme!==true)reasons.push('Stock à confirmer auprès du vendeur');
  return {etoiles:stars,raison:stars===5?'Référence et configuration documentées':stars===4?'Correspondance forte selon les documents':'Correspondance proche, contrôle nécessaire',classe:stars>=4?'pertinente':'proche',points_a_verifier:reasons.slice(0,6),compatibilite_certifiee:false};

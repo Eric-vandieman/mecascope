@@ -1,9 +1,9 @@
 // Noms alternatifs de pièces et vérification de leur périmètre.
 // Un composant seul n'est pas un ensemble complet : toujours le signaler.
-const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
+const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b(?:gazole|gas-oil)\b/g,'gasoil');
 const fuel=/(?:\b(?:gasoil|diesel|carburant|fuel)\b|\balimentation\b.*\b(?:basse pression|amor[cç]age)\b)/;
-const bulb=/\b(?:poire(?:\s+d\s+|\s+de\s+)?amorcage|pompe\s+(?:d\s+|de\s+)?amorcage\s+manuelle|primer\s+bulb|hand\s+primer|fuel\s+primer|ballon\s+amorcage|poire\s+gasoil)\b/;
-const circuit=/\b(?:circuit\s+(?:complet\s+)?(?:d\s+|de\s+)?alimentation|ligne\s+(?:d\s+|de\s+)?carburant|tuyau(?:terie|x)?\s+(?:d\s+|de\s+)?(?:gasoil|carburant|diesel)|durite(?:s)?\s+(?:gasoil|diesel|carburant)|fuel\s+(?:feed|supply|line|hose|pipe)|conduite\s+carburant|kit\s+(?:d\s+|de\s+)?amorcage)\b/;
+const bulb=/\b(?:poire\s+(?:(?:d|de)\s+)?amorcage|pompe\s+(?:d\s+|de\s+)?amorcage\s+manuelle|primer\s+bulb|hand\s+primer|fuel\s+primer|ballon\s+amorcage|poire\s+gasoil)\b/;
+const circuit=/\b(?:circuit\s+(?:complet\s+)?(?:d\s+|de\s+)?(?:alimentation|gasoil|diesel|carburant)|ligne\s+(?:d\s+|de\s+)?carburant|tuyau(?:terie|x)?\s+(?:d\s+|de\s+)?(?:gasoil|carburant|diesel)|durite(?:s)?\s+(?:gasoil|diesel|carburant)|fuel\s+(?:feed|supply|line|hose|pipe)|conduite\s+carburant|kit\s+(?:d\s+|de\s+)?amorcage)\b/;
 const assembly=/\b(?:complet|complete|ensemble|kit|assembly|set|avec\s+poire|with\s+primer)\b/;
 export function partIntent(raw){
  const q=norm(raw);

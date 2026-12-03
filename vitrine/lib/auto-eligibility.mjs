@@ -1,3 +1,4 @@
+import {listingYearStatus} from './auto-france-proof.mjs';
 import {partRelationship} from './auto-part-terms.mjs';
 // Mécascope 2.0: public search is informational until offer identity, price and
 // availability have been independently confirmed. Never derive a price from a
@@ -34,8 +35,7 @@ export function evaluateAutoOffer(criteria,offer){
  const partOk=relationship.match;
  const vehicleForSale=vehicle.test(title)||(engine.test(part)&&/\/auto\/annonce|\/voitures?\//.test(String(offer.url||''))&&!/^(moteur|motor|engine)/.test(title));
  const isCatalogue=catalogue.test(title);
- const years=[...title.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>x[0]);
- const yearOk=!criteria.year||!years.length||years.includes(String(criteria.year));
+ const yearOk=listingYearStatus(offer.titre,criteria.year)!=='contradictoire';
  const wantedRef=ref(criteria.ref);
  const explicitRef=!wantedRef||ref(title).includes(wantedRef);
  const engineWanted=normalize(criteria.engine);
