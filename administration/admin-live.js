@@ -488,6 +488,7 @@ window.mecaAdminLive=async function(main,path){
    const initial=document.createElement('option');initial.value='';initial.textContent='Choisir un dossier client';select.append(initial);
    for(const row of dossiers){const option=document.createElement('option');option.value=row.id;option.textContent=row.reference+' — '+row.contact+' ('+row.statut+')';select.append(option)}
    const wrap=document.createElement('div');wrap.className='panel';wrap.append(select);
+   let workspace=null,paymentSummary=null,notesHome=null,dossierDrawer=null,photosDrawer=null,backToRequests=null;
    const history=document.createElement('div');history.id='meca-live-history';history.style.cssText='white-space:pre-wrap;padding:12px;line-height:1.7';wrap.append(history);
    const photosPanel=document.createElement('section');photosPanel.style.cssText='margin-top:16px;padding:17px;border:1px solid #6f879b;border-radius:12px;background:#1a2936';
    const photosTitle=document.createElement('h3');photosTitle.textContent='📷 Photos envoyées par le client';
@@ -530,7 +531,7 @@ window.mecaAdminLive=async function(main,path){
       if(composerPanel){composerPanel.hidden=true;composerPanel.style.display='none'}
       main.querySelector('#list-content')?.scrollIntoView?.({block:'start',behavior:'smooth'});
     };
-    wrap.prepend(close);
+    backToRequests=close;wrap.prepend(close);
    }
    // Clôture administrative : archive les demandes sans réponse, sans supprimer l'historique.
    const closeDossierButton=document.createElement('button');
@@ -586,7 +587,12 @@ window.mecaAdminLive=async function(main,path){
    const bankPanel=document.createElement('section');bankPanel.className='panel meca-dossier-empreinte';
    bankPanel.style.cssText='padding:16px;margin:12px 0;border:1px solid #b78a50;border-radius:12px;background:#1a2631';
    bankPanel.hidden=true;deliveryBox.after(bankPanel);
-   let bankSeq=0;
+   let bankSeq=0, bankSnapshot=null;
+   function refreshSelectedPaymentSummary(row){
+     if(!row||workspace?.active()!=='payments')return;
+     const ledger=bankSnapshot?.id===row.id?{...row,...bankSnapshot}:row;
+     paymentSummary?.open(ledger);
+   }
    const bankCall=async payload=>{
      const response=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});
      const body=await response.json().catch(()=>({}));
@@ -601,6 +607,8 @@ window.mecaAdminLive=async function(main,path){
      if(seq!==bankSeq||select.value!==row.id)return;
      const record=Array.isArray(data.dossiers)?data.dossiers.find(x=>x.id===row.id):null;
      if(!record)return;
+     bankSnapshot=record;
+     refreshSelectedPaymentSummary(row);
      bankPanel.hidden=false;
      const heading=document.createElement('h3');heading.textContent='Empreinte bancaire — suivi de ce dossier';
      const info=document.createElement('p');
@@ -848,8 +856,8 @@ window.mecaAdminLive=async function(main,path){
    assessmentBody.hidden=path==='/admin/demandes';
    assessmentPanel.append(assessmentTitle,assessmentBody);
    const estimateBox=document.createElement('section');estimateBox.className='meca-estimation-prix-piece';
-   estimateBox.style.cssText='margin-top:18px;padding:15px;border:2px solid #ea5151;background:rgba(135,28,28,.14);border-radius:11px;overflow-wrap:anywhere;width:100%;box-sizing:border-box;min-width:0';
-   const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔎 Mécascope 2.0 — moteur commun au site public et à l’administration';estimateHeader.style.cssText='margin:0 0 8px;color:#ff7272;font-size:17px';
+   estimateBox.style.cssText='margin-top:12px;padding:15px;border:1px solid #607993;background:#172536;border-radius:11px;overflow-wrap:anywhere;width:100%;box-sizing:border-box;min-width:0';
+   const estimateHeader=document.createElement('h4');estimateHeader.textContent='🔎 Mécascope 2.0 — moteur commun au site public et à l’administration';estimateHeader.style.cssText='margin:0 0 8px;color:#f1d6af;font-size:17px';
    const estimateText=document.createElement('div');estimateText.setAttribute('role','status');estimateText.textContent='Sélectionnez un dossier puis lancez la recherche multisources.';
    estimateText.style.cssText='white-space:pre-wrap;line-height:1.6;font-size:14px';
    const estimateSources=document.createElement('div');estimateSources.style.cssText='display:block;width:100%;min-width:0;margin-top:10px';
@@ -859,8 +867,8 @@ window.mecaAdminLive=async function(main,path){
    const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn dark';estimateRefresh.textContent='Lancer la recherche multisources';
    estimateRefresh.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
    const estimateButtons=document.createElement('div');estimateButtons.className='meca-estimate-actions';
-   estimateButtons.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start';estimateButtons.append(estimateRefresh);
-   estimateBox.append(estimateHeader,estimateText,estimateSources,estimateFooter,estimateButtons);
+   estimateButtons.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:0 0 14px';estimateButtons.append(estimateRefresh);
+   estimateBox.append(estimateHeader,estimateButtons,estimateText,estimateSources,estimateFooter);
 
    // Internal preview of autonomous customer journey. No public API, charge or disclosure.
    const autonomousToggle=document.createElement('button');autonomousToggle.type='button';
@@ -871,8 +879,8 @@ window.mecaAdminLive=async function(main,path){
    estimateButtons.append(autonomousToggle);
    const passiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.():null;
    const deepProPassiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.():null;
-   if(passiveProposal){estimateButtons.append(passiveProposal.trigger);estimateBox.append(passiveProposal.panel);}
-   estimateBox.append(autonomousPreview);
+   if(passiveProposal){estimateButtons.append(passiveProposal.trigger);estimateBox.insertBefore(passiveProposal.panel,estimateText);}
+   estimateBox.insertBefore(autonomousPreview,estimateText);
    function renderAutonomousPreview(){
      autonomousPreview.replaceChildren();
      const dossier=dossiers.find(x=>x.id===select.value)||{};
@@ -986,6 +994,7 @@ window.mecaAdminLive=async function(main,path){
    function renderPriceEstimate(estimate){
      if(!autonomousPreview.hidden)renderAutonomousPreview();
      estimateSources.replaceChildren();
+     estimateFooter.hidden=true;
      if(!estimate){estimateText.textContent='Cliquez sur Lancer la recherche multisources.';return}
      const dossier=dossiers.find(x=>x.id===select.value)||{};
      const details=dossier.details||{};
@@ -1162,6 +1171,8 @@ window.mecaAdminLive=async function(main,path){
        return tokens.length>0&&tokens.some(x=>title.includes(x));
      }
      const rows=[...unique.values()].map(classify).sort((a,b)=>b.stars-a.stars||(a.price??Infinity)-(b.price??Infinity)||a.name.localeCompare(b.name,'fr'));
+     if(!rows.length){estimateText.textContent='Aucune annonce enregistrée pour cette recherche. Lancez une recherche multisources pour vérifier les offres disponibles.';return}
+     estimateFooter.hidden=false;
      const strong=rows.filter(x=>x.stars>=4),variants=rows.filter(x=>x.stars<4);
      const summary=document.createElement('div');summary.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
      for(const [label,value,color] of [['Total des offres',rows.length,'#263b53'],['Moteurs / pièces ciblés',strong.length,'#0e574a'],['Variantes et hors sujet',variants.length,'#6b3b20']]){
@@ -1195,7 +1206,6 @@ window.mecaAdminLive=async function(main,path){
        body.append(tr);
      }
      table.append(body);scrolling.append(table);estimateSources.append(scrolling);
-     if(!rows.length){const p=document.createElement('p');p.textContent='Aucune annonce enregistrée pour cette recherche.';estimateSources.append(p)}
      const foot=document.createElement('p');foot.className='muted';foot.style.cssText='margin-top:9px;font-size:12px';foot.textContent='Sources historiques conservées, liens de vente à revérifier. Les références extraites des annonces ne sont pas forcément des OEM constructeur. Les variations de motorisation (1.4 TB, 1.6 JTD, 2.0 JTDM) ne sont pas interchangeables sans validation.';estimateSources.append(foot);
    }
    async function estimateCurrentPrice(force=false){
@@ -1218,7 +1228,7 @@ window.mecaAdminLive=async function(main,path){
      activePriceRequest=row.id;
      const id=row.id;estimateRefresh.disabled=true;
      if(row.estimation_prix_piece)renderPriceEstimate(row.estimation_prix_piece);
-     else renderPriceEstimate(null);
+     else{renderPriceEstimate(null);estimateText.textContent='Recherche multisources en cours…';}
      if(force&&row.estimation_prix_piece)estimateText.textContent+='\n↻ Actualisation des comparables publics en cours…';
      try{
        const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,refresh:force}),cache:'no-store'});
@@ -1287,11 +1297,12 @@ window.mecaAdminLive=async function(main,path){
      mailPreviewButton.disabled=true;mailPreviewStatus.textContent='Préparation de l’aperçu…';
      try{
        const r=await call({action:'preview_quote',id:row.id,offre:offer,proposal,pricingMode:isRevision?revisionChoice.value:'formule',totalCentimes:isRevision?euroCents(revisionTotal.value):null});
+       if(select.value!==row.id)return;
        if(!r.html)throw Error('Le modèle HTML du devis est indisponible');
        mailPreviewFrame.srcdoc=r.html;
        mailPreviewFrame.hidden=false;
        mailPreviewStatus.textContent='Aperçu du modèle envoyé par e-mail. Boutons désactivés ici ; dans le message réel, ils ouvrent le dossier personnel sécurisé.';
-     }catch(e){mailPreviewFrame.hidden=true;mailPreviewStatus.textContent='Aperçu indisponible : '+e.message}
+     }catch(e){if(select.value===row.id){mailPreviewFrame.hidden=true;mailPreviewStatus.textContent='Aperçu indisponible : '+e.message}}
      finally{mailPreviewButton.disabled=false}
    };
    const quoteButton=document.createElement('button');quoteButton.type='button';quoteButton.className='btn orange';quoteButton.textContent='Envoyer ma proposition au client';quotePanel.append(quoteButton);
@@ -1543,7 +1554,11 @@ window.mecaAdminLive=async function(main,path){
    const notesStatus=document.createElement('p');notesStatus.setAttribute('role','status');notesStatus.style.cssText='font-size:13px;color:#cbd9e4;margin-top:10px';
    const notesLinks=document.createElement('div');notesLinks.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:10px;overflow-wrap:anywhere';
    notesPanel.append(notesTitle,notesHelp,notesText,notesActions,notesStatus,notesLinks);
-   questionTracking.after(notesPanel);
+   function returnNotesToDossier(){
+    if(notesHome)notesHome.append(notesPanel);
+    else questionTracking.after(notesPanel);
+   }
+   returnNotesToDossier();
    const notesCache=new Map();let activeNoteId='',notesSequence=0;
    const notesFmt=date=>date?new Date(date).toLocaleString('fr-FR'):'';
    const renderNoteLinks=value=>{
@@ -1840,11 +1855,14 @@ window.mecaAdminLive=async function(main,path){
 
 
    history.style.cssText='display:flex;flex-direction:column;gap:14px;min-height:130px;max-height:560px;overflow:auto;padding:18px;background:#111923;border:1px solid #65798b;border-radius:13px;white-space:normal;line-height:1.55';
+   let historyRevision=0;
    async function refreshHistory(){
+    const id=select.value,sequence=++historyRevision;
     history.replaceChildren();
-    if(!select.value){history.textContent='Sélectionnez une conversation.';return}
+    if(!id){history.textContent='Sélectionnez une conversation.';return}
     try{
-     const r=await call({action:'messages',id:select.value});
+     const r=await call({action:'messages',id});
+     if(select.value!==id||sequence!==historyRevision)return;
      const messages=Array.isArray(r.messages)?r.messages:[];
      if(!messages.length){history.textContent='Aucun message échangé pour le moment.';return}
      for(const m of messages){
@@ -1859,7 +1877,7 @@ window.mecaAdminLive=async function(main,path){
      }
      history.scrollTop=history.scrollHeight;
      loadQuestionPhotos().catch(()=>{});
-    }catch(e){history.textContent='Impossible de charger la conversation : '+e.message}
+    }catch(e){if(select.value===id&&sequence===historyRevision)history.textContent='Impossible de charger la conversation : '+e.message}
    }
 
    if(path==='/admin/demandes')window.mecaPieceHistory?.(main,select,dossiers);
@@ -1881,8 +1899,21 @@ window.mecaAdminLive=async function(main,path){
     const isCreditPro=row?.type_dossier==='professionnel';
     passiveProposal?.setDossier(isCreditPro?null:row);
     deepProPassiveProposal?.setDossier(isCreditPro?row:null);
+    const differentDossier=workspace&&workspace.element.dataset.dossierId!==(row?.id||'');
+    workspace?.setDossier(row);
+    if(workspace)workspace.element.dataset.dossierId=row?.id||'';
+    if(differentDossier){
+      if(dossierDrawer)dossierDrawer.open=false;if(photosDrawer)photosDrawer.open=false;
+      mailPreviewFrame.hidden=true;mailPreviewFrame.srcdoc='';mailPreviewStatus.textContent='';
+      chatPreviewFrame.srcdoc='';
+    }
+    refreshSelectedPaymentSummary(row);
+    if(workspace&&composerPanel){
+      const canPostResult=!!row?.initial_paid_at&&!row.cloture_admin_le;
+      composerPanel.hidden=!canPostResult;composerPanel.style.display=canPostResult?'':'none';
+    }
     form.elements.ref.value=row?.reference||'';
-    questionTracking.after(notesPanel);
+    returnNotesToDossier();
     archivePanel.hidden=!row?.cloture_admin_le;
     if(row?.cloture_admin_le){
       archiveText.textContent='Clôturé le '+new Date(row.cloture_admin_le).toLocaleString('fr-FR')+
@@ -1986,7 +2017,7 @@ window.mecaAdminLive=async function(main,path){
              const h=document.createElement('h2');h.textContent='Dossier professionnel '+(row.reference||'');
              const info=document.createElement('p');info.style.whiteSpace='pre-wrap';
              info.textContent='Établissement : '+(row.contact||'—')+'\\nVéhicule : '+vehicle+'\\nPièce recherchée : '+(row.details?.part||'—')+'\\nStatut : '+row.statut;
-             const close=document.createElement('button');close.className='btn dark';close.type='button';close.textContent='Fermer la fiche';close.onclick=()=>{questionTracking.after(notesPanel);notesPanel.hidden=true;panel.remove()};
+             const close=document.createElement('button');close.className='btn dark';close.type='button';close.textContent='Fermer la fiche';close.onclick=()=>{returnNotesToDossier();notesPanel.hidden=!select.value;if(select.value)loadNote(select.value).catch(()=>{});panel.remove()};
              panel.append(h,info,close);
              const passive=window.mecaCreatePassiveComposer?.();
              if(passive){panel.append(passive.trigger,passive.panel);passive.setDossier(row);}
@@ -2053,7 +2084,12 @@ window.mecaAdminLive=async function(main,path){
      await renderDemandesTable();
      if(dossiers.some(row=>row.id===current)){
        select.value=current;
-       showDossier(dossiers.find(row=>row.id===current));
+       const currentRow=dossiers.find(row=>row.id===current);
+       workspace?.setDossier(currentRow);
+       passiveProposal?.setDossier(currentRow?.type_dossier==='professionnel'?null:currentRow);
+       deepProPassiveProposal?.setDossier(currentRow?.type_dossier==='professionnel'?currentRow:null);
+       refreshSelectedPaymentSummary(currentRow);
+       showDossier(currentRow);
        showOptions();
        await refreshHistory();
      }
@@ -2076,6 +2112,70 @@ window.mecaAdminLive=async function(main,path){
     catch(e){status.textContent=e.message}
     finally{send.disabled=false}
    };
+   if(compactDemandes&&window.mecaCreateDossierWorkspace){
+    workspace=window.mecaCreateDossierWorkspace();
+    paymentSummary=window.mecaDossierPayments?.();
+    const card=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node};
+    const disclosure=(text)=>{
+      const group=card('details','meca-dossier-disclosure');
+      const title=document.createElement('summary');title.textContent=text;group.append(title);return group;
+    };
+    const shortcuts=card('div','meca-dossier-shortcuts');
+    const contacts=card('div','meca-dossier-contact-actions');
+    const selectLabel=document.createElement('label');
+    selectLabel.className='meca-dossier-switch';selectLabel.textContent='Changer de dossier';
+    selectLabel.append(select);
+    dossierDrawer=disclosure('Coordonnées et détails de la demande');
+    dossierDrawer.append(detail,selectLabel,closeDossierButton,closeDossierInfo);
+    if(backToRequests)shortcuts.append(backToRequests);
+    shortcuts.append(contacts,dossierDrawer);
+    workspace.header.append(shortcuts,archivePanel);
+    const quoteOverview=card('section','panel meca-dossier-quote-overview');
+    const quoteOverviewTitle=document.createElement('h3');quoteOverviewTitle.textContent='Proposition et suivi du devis';
+    const quoteOverviewStatus=document.createElement('p');quoteOverviewStatus.className='muted';
+    const recordedProposal=disclosure('Voir le texte du devis enregistré');
+    const recordedText=document.createElement('p');recordedText.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
+    recordedProposal.append(recordedText);quoteOverview.append(quoteOverviewTitle,quoteOverviewStatus,recordedProposal);
+    let quoteOverviewId='';
+    const updateQuoteOverview=row=>{
+     const id=row?.id||'';
+     if(quoteOverviewId!==id){recordedProposal.open=false;quoteOverviewId=id;}
+     const sent=row?.devis_email_envoye_le||row?.devis_envoye_le;
+     const text=typeof row?.proposition_texte==='string'?row.proposition_texte.trim():'';
+     const revision=row?.revision_demandee_le?' Le client a demandé une révision.':'';
+     quoteOverviewStatus.textContent=sent?'Devis envoyé le '+new Date(sent).toLocaleString('fr-FR')+'.'+revision:
+      'Le client choisit sa formule de recherche humaine dans son parcours. Pour lui demander des précisions avant le devis, utilisez l’onglet Échanges.'+revision;
+     recordedProposal.hidden=!text;recordedText.textContent=text;
+    };
+    const refreshContacts=row=>{
+     contacts.replaceChildren();
+     const tel=String(row?.telephone||'').trim();
+     if(/^[+]?[0-9 .()-]{9,24}$/.test(tel)){
+      const a=card('a','btn dark small');a.textContent='Appeler le client';a.href='tel:'+tel.replace(/[^+\d]/g,'');contacts.append(a);
+     }
+    };
+    const originalSetDossier=workspace.setDossier;
+    workspace.setDossier=row=>{originalSetDossier(row);refreshContacts(row);updateQuoteOverview(row)};
+    workspace.panes.research.append(assessmentPanel);
+    const pieceHistory=main.querySelector('#meca-piece-history-panel');
+    if(pieceHistory)workspace.panes.research.prepend(pieceHistory);
+    photosDrawer=disclosure('Photos reçues du client');
+    photosDrawer.append(photosPanel);
+    workspace.panes.messages.append(chatPanel,questionTracking,conversationTitle,history,photosDrawer);
+    if(composerPanel)workspace.panes.messages.append(composerPanel);
+    workspace.panes.quote.append(quoteOverview,quotePanel,deliveryBox);
+    if(paymentSummary?.element)workspace.panes.payments.append(paymentSummary.element);
+    workspace.panes.payments.append(bankPanel);
+    notesHome=workspace.panes.tools;
+    returnNotesToDossier();
+    workspace.onChange(tab=>{
+      if(tab!=='payments')return;
+      const row=dossiers.find(x=>x.id===select.value);
+      refreshSelectedPaymentSummary(row);
+    });
+    wrap.classList.add('meca-dossier-wrap');
+    wrap.append(workspace.element);
+   }
    const deep=new URLSearchParams(location.hash.split('?')[1]||'').get('dossier');
    const remembered=deep&&/^[a-f0-9-]{36}$/i.test(deep)?deep:sessionStorage.getItem('meca-dossier-selected');
    if(remembered&&dossiers.some(x=>x.id===remembered)){openTreatment(remembered);sessionStorage.removeItem('meca-dossier-selected')}

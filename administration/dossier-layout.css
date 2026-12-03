@@ -1,0 +1,37 @@
+.meca-dossier-wrap{max-width:1260px;margin:18px auto!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;min-width:0}
+.meca-dossier-wrap [hidden]{display:none!important}
+.meca-dossier-shortcuts,.meca-dossier-contact-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.meca-dossier-shortcuts{width:100%;margin-top:5px}
+.meca-dossier-shortcuts>.btn{margin:0!important;max-width:100%;white-space:normal}
+.meca-dossier-contact-actions:empty{display:none}
+.meca-dossier-disclosure{min-width:0;border:1px solid #53677d;background:#172534;border-radius:9px;padding:8px 11px;color:#e0eaf4}
+.meca-dossier-disclosure summary{cursor:pointer;line-height:1.55;font-weight:650}
+.meca-dossier-disclosure[open]{width:100%}
+.meca-dossier-shortcuts .meca-dossier-disclosure:not([open]){width:auto}
+.meca-dossier-disclosure .panel{font-size:.92em;max-width:100%;box-sizing:border-box}
+.meca-dossier-disclosure .meca-dossier-switch{display:grid;gap:6px;margin:10px 0;font-weight:650}
+.meca-dossier-switch select{max-width:100%;min-width:0}
+.meca-dossier-wrap [role=tabpanel]>*:first-child{margin-top:0!important}
+.meca-dossier-wrap [role=tabpanel]>h2{font-size:1.12rem;margin:20px 0 10px}
+.meca-dossier-wrap [role=tabpanel]>section,.meca-dossier-wrap [role=tabpanel] .meca-dossier-disclosure{min-width:0}
+.meca-dossier-wrap [role=tabpanel] .meca-dossier-disclosure{margin:12px 0}
+.meca-dossier-wrap #meca-piece-history-panel:not([hidden]){margin-top:12px}
+.meca-dossier-wrap .meca-estimate-actions{align-items:center!important}
+.meca-dossier-wrap .meca-estimate-actions>.btn{margin-top:7px!important}
+@media(max-width:640px){
+ .meca-dossier-wrap [role=tabpanel]>section{padding:12px!important}
+ .meca-dossier-wrap [role=tabpanel] textarea{min-height:145px!important}
+ .meca-dossier-wrap [role=tabpanel] iframe{min-height:420px!important;max-height:72vh}
+ .meca-dossier-wrap .meca-estimate-actions>.btn{width:100%;justify-content:center}
+ .meca-dossier-disclosure[open]{box-sizing:border-box}
+}
+.meca-dossier-payments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-bottom:12px}
+.meca-dossier-payments-card{min-width:0;padding:13px;border:1px solid #53677d;border-radius:10px;background:#1a2939;overflow-wrap:anywhere}
+.meca-dossier-payments-card h3{margin:0 0 10px;font-size:1rem;color:#ffd69c}
+.meca-dossier-payments-card dl{margin:0}
+.meca-dossier-payments-card dl>div{border-top:1px solid #364b60;padding:6px 0}
+.meca-dossier-payments-card dt{font-weight:650;font-size:.86rem;color:#dfeafa}
+.meca-dossier-payments-card dd{margin:3px 0 0;font-size:.86rem;color:#e5edf5}
+.meca-dossier-wrap{scroll-margin-top:100px}
+.meca-dossier-wrap #meca-piece-history-panel{margin-bottom:10px!important;padding-top:5px!important;padding-bottom:5px!important}
+.meca-dossier-wrap .meca-estimate-actions{margin-bottom:14px}
