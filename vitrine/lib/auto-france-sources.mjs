@@ -1,3 +1,4 @@
+import {gearboxCode} from './auto-search-fitment.mjs';
 // QP: only indexed public pages via the existing licensed search provider.
 // A directory/domain is a discovery source, not a seller or inventory guarantee.
 const sources={
@@ -64,7 +65,8 @@ export function searchTerms(value){
   .replace(/\s+/g,' ').trim();
 }
 export function searchReference(criteria){
- const value=String(criteria.ref||criteria.gearbox_ref||'').trim();
+ const value=String(criteria.ref||gearboxCode(criteria)||criteria.gearbox_ref||'').trim();
+ if(!criteria.ref&&value&&value===gearboxCode(criteria))return value;
  if(!/^[A-Z0-9][A-Z0-9 ._/-]{2,36}$/i.test(value)||!/[0-9]/.test(value))return '';
  if(lettersNumbers(value)===lettersNumbers(criteria.vin)||lettersNumbers(value)===lettersNumbers(criteria.registration))return '';
  if(digits(value).length===10&&/^0[1-9]\d{8}$/.test(value)&&digits(criteria.phone)===digits(value))return '';

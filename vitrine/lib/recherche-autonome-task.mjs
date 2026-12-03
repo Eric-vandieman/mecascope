@@ -1,3 +1,4 @@
+import {alternativePartQuery,gearboxEvidence,sideExplicitlyDocumented,wrongDocumentedSide} from './auto-search-fitment.mjs';
 import {inspectCarecoFrance} from './auto-careco-product.mjs';
 import {attachFranceOrigin,franceProductSource,listingYearStatus} from './auto-france-proof.mjs';
 import {mergeDeliveryEvidence} from './auto-delivery-evidence.mjs';
@@ -45,7 +46,7 @@ export async function searchTavily(criteria){
  // Ne transmettre ni VIN ni nom/contact ni immatriculation aux moteurs publics.
  const french=isFranceQuery(criteria);
  const frFamily={automobile:'auto',moto:'moto',scooter:'scooter',quad:'quad SSV',agricole:'tracteur agricole',collection:'voiture ancienne'}[criteria.vehicleType]||'pièce détachée';
- const geo=french?'pièce détachée '+frFamily+' en vente France':'auto spare part for sale worldwide Europe USA';
+ const geo=french?'pièce détachée '+frFamily+' en vente France':'vehicle spare part for sale Europe worldwide';
  const intent=partIntent(criteria.part);
  const vehicle=[criteria.brand,criteria.model,criteria.year,criteria.engine].map(searchTerms).filter(Boolean).join(' ');
  // Plusieurs recherches avec des désignations alternatives, au lieu de répéter
@@ -53,15 +54,26 @@ export async function searchTavily(criteria){
  const reference=searchReference(criteria);
  const technical=reference?'"'+reference+'"':'';
  const queries=[];
- const add=(partTerm)=>{const q=[technical,vehicle,searchTerms(partTerm),geo].filter(Boolean).join(' ').slice(0,320);if(!queries.includes(q))queries.push(q)};
+ const add=(partTerm,place=geo)=>{const q=[technical,vehicle,searchTerms(partTerm),place].filter(Boolean).join(' ').slice(0,320);if(!queries.includes(q))queries.push(q)};
  if(intent.kind==='diesel-low-pressure'){
   add(intent.variants[0]+' '+intent.variants[1]);
   add(intent.variants[2]+' '+intent.variants[3]);
   add(intent.variants[4]+' '+intent.variants[5]);
  }else{
   add(criteria.part);
+  const localAlias=alternativePartQuery(criteria.part,french?'fr':'en');
+  const extraAlias=!french?alternativePartQuery(criteria.part,'de'):'';
+  if(localAlias)add(localAlias);
+  if(extraAlias)add(extraAlias,'Ersatzteil kaufen Deutschland Europa');
   const simplified=normalize(searchTerms(criteria.part)).replace(/\b(?:complet|complete|ensemble|kit|avec|pour|origine|basse|haute)\b/g,' ').replace(/\s+/g,' ').trim();
   if(simplified&&simplified!==normalize(searchTerms(criteria.part)))add(simplified);
+ }
+ if(reference&&queries.length){
+  // Exact identifier query is intentionally shorter: sellers may omit the
+  // requested year or use a different wording. Qualification still validates
+  // the part, model, reference and requested country independently.
+  const short=[technical,searchTerms(criteria.brand),searchTerms(criteria.model),french?'pièce détachée occasion France':'OEM replacement part'].filter(Boolean).join(' ').slice(0,320);
+  if(!queries.includes(short))queries.splice(Math.min(2,queries.length),0,short);
  }
  const motuvo=shouldSearchMotuvo(criteria);
  const requests=queries.slice(0,3).map(query=>({query,kind:'generic'}));
@@ -89,6 +101,7 @@ export async function searchTavily(criteria){
   for(const entry of batch.value.results){
    let x=entry;
    let u=secureURL(x.url);if(!u||isRecambiofacilDomain(u))continue;
+   if(wrongDocumentedSide(criteria.part,x.title))continue;
    const isMotuvo=isMotuvoDomain(u);
    if(batch.value.kind==='motuvo'&&!isMotuvo)continue;
    if(batch.value.kind==='france'&&!batch.value.domains.includes(u.hostname.toLowerCase().replace(/^www\./,'')))continue;
@@ -108,8 +121,8 @@ export async function searchTavily(criteria){
     if(!fromFrance||frenchListingOppositeSide(criteria.part,x.title))continue;
    }
    const title=normalize(x.title),snippet=normalize(x.content),combined=title+' '+snippet;
-   const brandMatch=make.split(' ').filter(z=>z.length>=3).every(z=>combined.includes(z));
-   const modelMatch=model.split(' ').filter(z=>z.length>=2).every(z=>combined.includes(z));
+   const brandMatch=make.split(' ').filter(z=>z.length>=2).every(z=>(' '+combined+' ').includes(' '+z+' '));
+   const modelMatch=model.split(' ').filter(Boolean).every(z=>(' '+combined+' ').includes(' '+z+' '))||model.length>=3&&(' '+combined+' ').includes(' '+model.replace(/ /g,'')+' ');
    const relationship=partRelationship(criteria,x.title,x.content);
    const partMatch=relationship.match;
    const isVehicle=/moteur hs|voiture complete|vehicule complet|voiture occasion|vehicle for sale|car for sale/.test(title)
@@ -272,6 +285,17 @@ export async function computeAutoReport(criteria){
   candidate.pertinence_etoiles=rating.etoiles;
   candidate.pertinence_label=rating.raison;
   candidate.points_a_verifier=rating.points_a_verifier||[];
+  const codeBox=gearboxEvidence(criteria,candidate.titre,candidate.extrait);
+  if(codeBox==='non_demontre'){
+   candidate.pertinence_etoiles=Math.min(candidate.pertinence_etoiles,2);
+   candidate.pertinence_label='Code de boîte non confirmé dans l’annonce';
+   candidate.points_a_verifier.unshift('Le code de boîte demandé doit figurer dans l’annonce');
+  }else if(codeBox==='code_exact'&&candidate.annee_coherente&&candidate.stock_declare!=='annonce_indisponible'&&
+    !criteria.engine&&candidate.pertinence_etoiles>=3&&sideExplicitlyDocumented(criteria.part,candidate.titre)&&
+    !candidate.risques.some(v=>/différent|contradictoire|indisponible/i.test(v))){
+   candidate.pertinence_etoiles=Math.max(candidate.pertinence_etoiles,4);
+   candidate.pertinence_label='Code de boîte exact et véhicule documenté';
+  }
   // A French seller or delivery TO France does not prove dispatch FROM France.
   if(isFranceQuery(criteria)&&!candidate.preuves?.port?.dispatchFrance){
    candidate.pertinence_etoiles=Math.min(candidate.pertinence_etoiles,3);
@@ -279,9 +303,11 @@ export async function computeAutoReport(criteria){
    candidate.points_a_verifier.unshift('Départ de France non établi : piste non facturable en formule France');
   }
  }
- result.pistes.sort((a,b)=>(b.pertinence_etoiles||0)-(a.pertinence_etoiles||0));
+ result.pistes.sort((a,b)=>(b.pertinence_etoiles||0)-(a.pertinence_etoiles||0)||
+   Number(!!b.oem_exact_annonce)-Number(!!a.oem_exact_annonce)||
+   Number(b.stock_declare?.startsWith('stock_declare'))-Number(a.stock_declare?.startsWith('stock_declare')));
 
- const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!isFranceQuery(criteria)||x.preuves?.port?.dispatchFrance)&&(!strictOem||x.oem_exact_annonce));
+ const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!isFranceQuery(criteria)||x.preuves?.port?.dispatchFrance)&&(!strictOem||x.oem_exact_annonce)&&gearboxEvidence(criteria,x.titre,x.extrait)!=='non_demontre');
  const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
  preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
  preuveBilan.fiches_structurees_careco=productRecords;
@@ -296,7 +322,7 @@ export async function computeAutoReport(criteria){
    tavily_france_ciblee:result.recherche_france_ciblée?1:0},
   // Ce marqueur active le garde-fou SQL OEM à l'aperçu et au paiement.
   moteur_revision:'auto2-oem-exact-v1',
-  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1',expedition_france_revision:'port-fr-v3'}:{}),
+  ...(isFranceQuery(criteria)?{couverture_france_revision:'fournisseurs-fr-v1',expedition_france_revision:'port-fr-v3',correspondance_revision:'affinage-v4'}:{}),
   variantes_a_confirmer:hasVariantRisk,
   prix_min_eur:null,prix_max_eur:null,formule_automatique:autoPricingFromConfirmedPiecePrice(null),
   offres_humaines:{recherche_difficile_eur:HUMAN_PRICE_PLANS.recherche_humaine.prix_centimes/100,investigation_expert_eur:HUMAN_PRICE_PLANS.investigation_expert.prix_centimes/100},
@@ -867,7 +893,7 @@ export default async function handler(req,res){
  criteria.moteur_version=shouldSearchMotuvo(criteria)?'motuvo-20261202':'alias-piece-pays-20261202';
  if(recambiofacilCatalogue(criteria))criteria.moteur_version+='-catalogue-externe-v1';
  criteria.moteur_version+='-reference-exacte-v1';
- criteria.moteur_version+='-port-v1-annees-gazole-v2';
+ criteria.moteur_version+='-port-v1-annees-gazole-affinage-v4';
  if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-preuves-v3';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');

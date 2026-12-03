@@ -1,3 +1,4 @@
+import {partCategoryMatch} from './auto-search-fitment.mjs';
 // Noms alternatifs de pièces et vérification de leur périmètre.
 // Un composant seul n'est pas un ensemble complet : toujours le signaler.
 const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b(?:gazole|gas-oil)\b/g,'gasoil');
@@ -35,6 +36,8 @@ export function partRelationship(criteria,title,excerpt=''){
   const exact=!componentOnly&&circuitFound&&(!intent.wantsBulb||bulbFound);
   return {match:true,componentOnly,exact,reason:componentOnly?'Poire seule : ne constitue pas un circuit complet':'Type de pièce retrouvé sous une appellation alternative'};
  }
+ const specialized=partCategoryMatch(criteria.part,title);
+ if(specialized)return {match:specialized.match,componentOnly:false,exact:specialized.match,reason:specialized.match?'Désignation équivalente documentée dans le titre':'Type exact de pièce non documenté'};
  const source=name;
  const synonyms=[
   [/\bbloc moteur\b|\bbloc nu\b/,/\b(bloc moteur|bloc nu|engine block|motorblock|short block)\b/],

@@ -823,6 +823,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const servicePrice=Number(data.prix_prestation_eur||0);
   const frenchPlan=servicePrice===4.9 || (!servicePrice&&selectedAutoPlan==='990');
   showAlertOption(newResearchId,completed&&foundCount===0,frenchPlan?'france':'monde').catch(()=>{});
+  showRefinement(newResearchId,completed&&foundCount===0&&data.paiement_confirme!==true,frenchPlan?'france':'monde').catch(()=>{});
   const label=frenchPlan?'Recherche ciblée':'Recherche approfondie';
   const displayPrice=frenchPlan?'4,90 €':'9,90 €';
   const billable=foundCount>0&&data.statut==='terminee'&&data.paiement_disponible===true;
@@ -873,6 +874,75 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   if(!r.ok){const e=new Error(data.message||'Recherche indisponible');e.status=r.status;throw e}
   return data;
  }
+ const refinementPanel=document.getElementById('meca-refinement');
+ const refinementForm=document.getElementById('meca-refinement-form');
+ const refinementFeedback=document.getElementById('meca-refinement-feedback');
+ let refinement=null,ownedCriteria=null,guidedCarry=null;
+ function criteriaFor(id){
+  if(ownedCriteria?.id===id)return ownedCriteria.pending;
+  const entry={id,pending:null};
+  entry.pending=request({action:'edit-criteria',id}).then(r=>r.criteres).catch(error=>{
+   if(ownedCriteria===entry)ownedCriteria=null;
+   throw error;
+  });
+  ownedCriteria=entry;
+  return entry.pending;
+ }
+ function hideRefinement(){
+  if(!refinementPanel)return;
+  refinementPanel.hidden=true;refinement=null;
+  refinementForm.reset();refinementFeedback.textContent='';
+ }
+ async function showRefinement(id,eligible,scope){
+  if(!refinementPanel||!refinementForm||!window.MecaRefinement)return;
+  hideRefinement();
+  if(!id||!eligible)return;
+  try{
+   const criteria=await criteriaFor(id);
+   if(lastSearchId!==id||criteria?.searchZone!==scope)return;
+   const hint=window.MecaRefinement.choose(criteria);
+   if(!hint)return;
+   refinement={id,scope,criteria,hint};
+   const choice=refinementForm.elements.choice,val=refinementForm.elements.value,kind=refinementForm.elements.kind;
+   document.getElementById('meca-refinement-tip').textContent=hint.tip;
+   document.getElementById('meca-refinement-choice-field').hidden=!hint.options;
+   document.getElementById('meca-refinement-input-field').hidden=!!hint.options;
+   document.getElementById('meca-refinement-kind-field').hidden=!hint.kinds;
+   const help=document.getElementById('meca-refinement-help');help.hidden=!hint.help;if(hint.help)help.href=hint.help;
+   choice.disabled=!hint.options;val.disabled=!!hint.options;kind.disabled=!hint.kinds;
+   document.getElementById('meca-refinement-choice-label').textContent=hint.label;
+   document.getElementById('meca-refinement-label').textContent=hint.label;
+   document.getElementById('meca-refinement-submit').textContent=hint.button+' gratuitement';
+   val.placeholder=hint.placeholder||'';val.maxLength=hint.max||35;
+   choice.replaceChildren(new Option('Sélectionnez un côté',''),...(hint.options||[]).map(x=>new Option(x,x)));
+   kind.replaceChildren(...(hint.kinds||[]).map(([v,l])=>new Option(l,v)));
+   refinementPanel.hidden=false;
+  }catch{/* La reprise manuelle reste disponible. */}
+ }
+ refinementForm?.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(busy||!refinement||refinement.id!==lastSearchId)return;
+  const {criteria,hint,scope}=refinement;
+  const inputs=refinementForm.elements;
+  const edit=window.MecaRefinement.patch(criteria,hint,hint.options?inputs.choice.value:inputs.value.value,inputs.kind.value);
+  if(edit.error){refinementFeedback.textContent=edit.error;return;}
+  if(String(criteria[edit.field]||'').trim().toUpperCase()===edit.value.toUpperCase()){
+   refinementFeedback.textContent='Ce détail est déjà dans la recherche. Choisissez un autre critère à préciser.';return;
+  }
+  for(const name of ['vehicleType','brand','model','year','engine','vin','ref','gearbox_ref','fuel','gearbox','part','acceptCompatible','description_precise']){
+   const value=String(name===edit.field?edit.value:(name==='description_precise'?criteria.notes:criteria[name])??'');
+   if(name==='engine'&&value&&form.querySelector('input[name="engine"]')?.disabled)form.querySelector('.meca-guided-other:not([hidden])')?.click();
+   const field=form.querySelector('[name="'+name+'"]:not([disabled])');
+   if(field instanceof HTMLSelectElement&&value&&![...field.options].some(o=>o.value===value)){
+    field.add(new Option(value,value));
+   }
+   if(field)field.value=value;
+  }
+  guidedCarry={...criteria,[edit.field]:edit.value};
+  selectedAutoPlan=scope==='monde'?'1990':'990';
+  planButtons.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.mecaPlan===selectedAutoPlan)));
+  await launchSelectedPlan();
+ });
  const alertPanel=document.getElementById('meca-auto-alert');
  const alertForm=document.getElementById('meca-auto-alert-form');
  const alertStatus=document.getElementById('meca-auto-alert-status');
@@ -886,8 +956,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    if(!alertAvailability)alertAvailability=fetch(alertPath+'&lien=statut',{cache:'no-store'}).then(async response=>response.ok?await response.json():null).catch(()=>null);
    const options=await alertAvailability;
    if(options?.enabled!==true||!options.scopes?.includes(scope)||lastSearchId!==id)return;
-   const data=await request({action:'edit-criteria',id});
-   const c=data.criteres;
+   const c=await criteriaFor(id);
    const code=String(c?.ref||c?.gearbox_ref||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
    if(lastSearchId!==id||!c||c.searchZone!==scope||c.acceptCompatible==='oui'||!/^.{5,24}$/.test(code)||!/[0-9]/.test(code)||(!c.ref&&!/\bbo[iî]te\b/i.test(c.part)))return;
    alertContext={id,c,scope};
@@ -922,6 +991,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const missing=required.filter(([field])=>!String(snapshot[field]||'').trim()).map(([,label])=>label);
   if(missing.length){planStatus.textContent='Informations manquantes : '+missing.join(', ')+'. Cliquez sur « Modifier mes critères ».';return}
   busy=true;button.disabled=true;results.hidden=false;markStep('search');
+  hideRefinement();
   if(alertPanel){alertPanel.hidden=true;alertContext=null;}
   showExternalCatalogue(null);
   if(dashboard&&prospects&&!dashboard.contains(results)){
@@ -942,10 +1012,17 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const payload=Object.fromEntries(new FormData(form));
   // Conserver les informations initialement renseignées sur l'accueil pour
   // l'historique administrateur et la résolution de contestations.
-  let initialFields={};
+  let initialFields=guidedCarry||{};
+  const guided=!!guidedCarry;guidedCarry=null;
+  if(guided){
+   for(const name of ['vehicleType','brand','model','year','engine','vin','ref','gearbox_ref','fuel','gearbox','part','acceptCompatible']){
+    if(initialFields[name]!==undefined&&initialFields[name]!==null)payload[name]=String(initialFields[name]);
+   }
+   payload.description_precise=String(initialFields.notes||payload.description_precise||'');
+  }
   try{
    const isFromHome=new URLSearchParams(location.search).get('origine')==='accueil';
-   if(isFromHome||resumeAlertZone){
+   if(!guided&&(isFromHome||resumeAlertZone)){
     const prefill=JSON.parse(sessionStorage.getItem('meca2_home_prefill_v1')||'null');
     const backup=isFromHome?JSON.parse(sessionStorage.getItem('meca2_home_edit_backup_v1')||'null'):null;
     const original=prefill?.fields?prefill:backup;
@@ -983,6 +1060,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    markStep('vehicle');
    if(planStatus)planStatus.textContent='La recherche n’a pas pu être lancée : '+error.message;
    message(error.message);
+   if(guided&&lastSearchId)showRefinement(lastSearchId,true,selectedAutoPlan==='990'?'france':'monde').catch(()=>{});
    if(prospectsList){const errorBox=document.createElement('p');errorBox.className='meca-auto-search-error';errorBox.textContent='Recherche interrompue : '+error.message+' — aucune somme débitée.';prospectsList.replaceChildren(errorBox)}
   }finally{busy=false;button.disabled=false}
  }
