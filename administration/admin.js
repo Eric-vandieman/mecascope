@@ -87,7 +87,9 @@ async function ouvrir(payload){
         main.append(p);
       };
       if(path==='/admin/statistiques')tasks.push(Promise.resolve().then(()=>window.mecaAdminCharts?.(main)).catch(e=>showError('Graphiques',e)));
-      if(path==='/admin/marketing'){
+      if(path==='/admin/clients-passifs'){
+        tasks.push(Promise.resolve().then(()=>window.mecaAdminPassifs?.(main)).catch(e=>showError('Clients passifs',e)));
+      }else if(path==='/admin/marketing'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminMarketing?.(main))
           .catch(e=>showError('Marketing',e)));
       }else if(path==='/admin/statistiques-pieces'){
