@@ -7,15 +7,32 @@ import handleEmpreinte from '../lib/empreinte-webhook-handler.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 // Intégration préparée : ne fonctionne qu'après configuration secrets LIVE + migration SQL.
 export const config={api:{bodyParser:false}};
+const RAW_LIMIT=1024*1024;
 async function rawBody(req){
- if(Buffer.isBuffer(req.rawBody))return req.rawBody;
- if(typeof req.rawBody==='string')return Buffer.from(req.rawBody);
- if(Buffer.isBuffer(req.body))return req.body;
- // Ne jamais re-sérialiser un JSON déjà analysé pour la signature Stripe.
- if(req.body&&typeof req.body==='object')throw Error('Corps brut indisponible');
- const chunks=[];
- for await(const chunk of req){chunks.push(Buffer.from(chunk));if(chunks.reduce((sum,c)=>sum+c.length,0)>1024*1024)throw Error('Payload trop volumineux')}
- return Buffer.concat(chunks);
+ const raw=Buffer.isBuffer(req.rawBody)?req.rawBody:typeof req.rawBody==='string'?Buffer.from(req.rawBody):null;
+ if(raw){if(raw.length>RAW_LIMIT)throw Error('Payload trop volumineux');return raw}
+ if(Number(req.headers?.['content-length']||0)>RAW_LIMIT)throw Error('Payload trop volumineux');
+ // Standalone Vercel Node restores the original byte stream on data/end.
+ // Never touch the JSON req.body getter or reserialise a signed payload.
+ if(typeof req.on==='function')return new Promise((resolve,reject)=>{
+  const chunks=[];let total=0,settled=false;
+  const fail=error=>{if(!settled){settled=true;reject(error)}};
+  req.on('error',fail);req.on('aborted',()=>fail(Error('Requête interrompue')));
+  req.on('data',chunk=>{
+   if(settled)return;
+   const data=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);
+   total+=data.length;
+   if(total>RAW_LIMIT){fail(Error('Payload trop volumineux'));return}
+   chunks.push(data);
+  });
+  req.on('end',()=>{if(!settled){settled=true;resolve(Buffer.concat(chunks,total))}});
+ });
+ if(typeof req[Symbol.asyncIterator]==='function'){
+  const chunks=[];let total=0;
+  for await(const chunk of req){const data=Buffer.from(chunk);total+=data.length;if(total>RAW_LIMIT)throw Error('Payload trop volumineux');chunks.push(data)}
+  return Buffer.concat(chunks,total);
+ }
+ throw Error('Corps brut indisponible');
 }
 function signed(buf,signature,secret){
  const chunks=String(signature||'').split(',').map(x=>x.split('='));
