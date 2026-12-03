@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import handler from '../lib/passif-api.mjs';
+
+const id='41304801-003a-4f73-bba2-ac3a8b7b76b5', src='a1304c81-003a-4f73-bba2-ac3a8b7b76b5';
+const arr=v=>JSON.stringify(v);const R=(v,code=200)=>new Response(arr(v),{status:code});
+const base='https://mock-db.supabase.local', srcURL='https://vendeur.example.fr/piece';
+const fakeData={origine:'unitaire',nom:'Test',prenom:'Simulation',email:'mock@example.fr',telephone:'0612345678',criteres:{brand:'Renault',model:'Clio',part:'Étrier avant droit',searchZone:'france'}};
+async function simulate(t, mock){
+ const env={SUPABASE_URL:base,SUPABASE_SERVICE_ROLE_KEY:'fake-role',SUPABASE_PUBLISHABLE_KEY:'fake-pub',
+  STRIPE_SECRET_KEY:'sk_live_fake_not_a_real_key',MECASCOPE_ENABLE_LIVE_BILLING:'true',RESEND_API_KEY:'fake',MECASCOPE_MAIL_FROM:'Mecascop <mock@example.fr>',CRON_SECRET:'never-real'};
+ const old=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));Object.assign(process.env,env);
+ const saved=globalThis.fetch;
+ globalThis.fetch=async (url,options={})=>mock(new URL(url),options);
+ t.after(()=>{globalThis.fetch=saved;for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v});
+ return async (op,body={},opts={})=>{
+  const result={code:200};await handler({method:opts.method||'POST',query:{action:'passif',operation:op,...opts.query},body,
+    headers:{origin:'https://demo.mecascope.test',host:'demo.mecascope.test',...opts.headers}},{
+     setHeader(){},status(code){result.code=code;return this},json(out){result.body=out;return this}
+    });return result;
+ };
+}
+test('legacy dossier: free draft, separate express permission, no charge or message',async t=>{
+ let inserted;
+ const run=await simulate(t,(u,o)=>{
+  const p=u.pathname;
+  if(p.endsWith('/meca_admin_reporting'))return R({});
+  if(p.endsWith('/meca_passif_source'))return R(fakeData);
+  if(p.endsWith('/meca_clients_passifs')&&o.method==='POST'){inserted=JSON.parse(o.body);return R([{id,...inserted}])}
+  if(p.endsWith('/meca_clients_passifs'))return R([]);
+  assert.fail('Unexpected service: '+p);
+ });
+ assert.equal((await run('from-dossier',{dossier_id:src,duree:'7'},{headers:{authorization:'Bearer fake-admin'}})).code,400);
+ assert.deepEqual((await run('from-dossier',{dossier_id:src,offre_directe:true},{headers:{authorization:'Bearer fake-admin'}})).body,{ok:true,id});
+ assert.equal(inserted.statut,'contacte');assert.equal(inserted.dossier_id,src);assert.equal(inserted.consentement_veille_le,undefined);
+ await run('from-dossier',{dossier_id:src,duree:'7',consent:true},{headers:{authorization:'Bearer fake-admin'}});
+ assert.equal(inserted.duree_jours,7);assert.equal(inserted.statut,'veille');assert.ok(Date.parse(inserted.expire_le)>Date.now());
+});
+test('public registration preserves dossier, selected duration and does not infer marketing',async t=>{
+ let inserted=null,marketing=0;const now=Date.now();
+ const run=await simulate(t,(u,o)=>{
+  const p=u.pathname;
+  if(p==='/auth/v1/user')return R({id});
+  if(p.endsWith('/meca_auto_recherche_apercu'))return R({statut:'terminee',liens_disponibles:0});
+  if(p.endsWith('/meca_auto_reprendre_dossier'))return R(fakeData.criteres);
+  if(p.endsWith('/meca_contacts_manuels'))return R({});
+  if(p.endsWith('/meca_auto_consentements_marketing')){marketing++;return R({})}
+  if(p.endsWith('/meca_clients_passifs')&&o.method==='POST'){inserted=JSON.parse(o.body);return R([])}
+  if(p.endsWith('/meca_clients_passifs'))return R([]);
+  assert.fail('Unexpected service: '+p);
+ });
+ const options={headers:{cookie:'__Host-mecascope-particulier=audience'}};
+ const info={recherche_id:src,nom:'Client',prenom:'Test',email:'mock@example.fr',telephone:'0612345678',consent:true};
+ assert.equal((await run('register',{...info,duree:'0'},options)).code,400);
+ assert.equal((await run('register',{...info,duree:'15'},options)).body.ok,true);
+ assert.equal(inserted.recherche_id,src);assert.equal(inserted.duree_jours,15);assert.equal(marketing,0);
+ assert.ok(Math.abs(Date.parse(inserted.expire_le)-now-15*86400000)<3000);
+ assert.equal((await run('register',{...info,duree:'illimitee',marketing:true},options)).body.ok,true);
+ assert.equal(inserted.expire_le,null);assert.equal(marketing,1);
+});
+test('checkout is fixed at 790 cents and source stays hidden until confirmed',async t=>{
+ const token='a'.repeat(64), tokenHash=createHash('sha256').update(token).digest('hex');
+ let status='offre_envoyee',paid=null, linkCount=0, checkoutCount=0;
+ const run=await simulate(t,(u,o)=>{
+  if(u.hostname==='api.stripe.com'){
+   checkoutCount++;
+   assert.equal(o.body.get('line_items[0][price_data][unit_amount]'),'790');
+   assert.equal(o.body.get('line_items[0][price_data][currency]'),'eur');
+   assert.equal(o.body.get('metadata[passif_id]'),id);
+   assert.equal(o.body.get('invoice_creation[enabled]'),'true');
+   return R({id:'cs_live_fake',url:'https://checkout.stripe.com/c/pay/fake'});
+  }
+  if(o.method==='PATCH'){assert.equal(u.searchParams.get('proposition_jeton_hash'),'eq.'+tokenHash);linkCount++;return R([{id}])}
+  assert.equal(u.searchParams.get('proposition_jeton_hash'),'eq.'+tokenHash);
+  return R([{id,statut:status,paiement_confirme_le:paid,fournisseur_url:srcURL,preuve_verifiee_le:'date',prenom:'Test',titre_piece:'Étrier avant droit',email:'mock@example.fr'}]);
+ });
+ assert.equal((await run('offer-status',{}, {method:'GET',query:{token}})).body.lien,undefined);
+ assert.equal((await run('pay',{token})).code,400);
+ assert.equal((await run('pay',{token,acceptLegal:true})).body.checkout_url,'https://checkout.stripe.com/c/pay/fake');
+ assert.equal(checkoutCount,1);assert.equal(linkCount,1);
+ status='paye';paid='date';
+ assert.equal((await run('offer-status',{}, {method:'GET',query:{token}})).body.lien,srcURL);
+ assert.equal((await run('pay',{token,acceptLegal:true})).body.paye,true);
+ assert.equal(checkoutCount,1);
+});
+test('cron is protected and claims only a bounded daily batch',async t=>{
+ let claims=0;const run=await simulate(t,(u,o)=>{assert.ok(u.pathname.endsWith('/meca_passif_claim'));assert.equal(JSON.parse(o.body).p_limit,4);claims++;return R([])});
+ assert.equal((await run('cron',{}, {method:'GET'})).code,401);
+ assert.equal((await run('cron',{}, {method:'GET',headers:{authorization:'Bearer never-real'}})).body.verifies,0);
+ assert.equal(claims,1);
+});

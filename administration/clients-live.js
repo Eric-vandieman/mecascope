@@ -455,6 +455,7 @@ window.mecaAdminClients=async function(main){
       card.append(hist);
     };
     right.append(price,btn);
+    right.append(window.mecaPassiveDossierButton?.({...d,telephone:d.telephone||p.phone},'mc-button')||document.createDocumentFragment());
     if(d.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(d,'unitaire',reopen);right.append(reopen)}
     card.append(left,right);detail.append(card);
    }
@@ -464,6 +465,7 @@ window.mecaAdminClients=async function(main){
     const meta=make('small',{className:'mc-muted'});meta.textContent=fmtDateTime(r.cree_le)+' · '+(r.cloture_admin_le?'📁 DOSSIER CLÔTURÉ':r.statut||'Enregistrée')+' · Recherche liée au forfait/crédit Pro';
     left.append(ref,line,meta);
     const right=make('div');const btn=make('button',{type:'button',className:'mc-button'});btn.textContent='Voir la recherche';btn.onclick=()=>{location.hash='#/admin/demandes?source=professionnel&dossier='+encodeURIComponent(r.id)};right.append(btn);
+    right.append(window.mecaPassiveDossierButton?.({...r,telephone:r.telephone||p.phone},'mc-button')||document.createDocumentFragment());
     if(!r.cloture_admin_le){
      const proActions=r.statut==='nouvelle'?[['engager','Engager · 2 crédits']]:
       ['en_cours','en_attente'].includes(r.statut)?[['succes','Clôturer : pièce trouvée'],['echec','Clôturer : restituer 1 crédit']]:[];

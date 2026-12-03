@@ -1870,6 +1870,12 @@ window.mecaAdminLive=async function(main,path){
    let sendButton=null;
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
+    if(path==='/admin/demandes'){
+     questionTracking.parentElement?.querySelector('.meca-passif-current-dossier')?.remove();
+     if(row&&window.mecaPassiveDossierButton){
+      const choice=document.createElement('div');choice.className='meca-passif-current-dossier';choice.append(window.mecaPassiveDossierButton(row));questionTracking.before(choice);
+     }
+    }
     form.elements.ref.value=row?.reference||'';
     questionTracking.after(notesPanel);
     archivePanel.hidden=!row?.cloture_admin_le;
@@ -1997,7 +2003,9 @@ window.mecaAdminLive=async function(main,path){
              panel.scrollIntoView?.({block:'start',behavior:'smooth'});
            }else openTreatment(row.id)
          };
-         action.append(open);tr.append(action);table.append(tr);
+         action.append(open);
+         action.append(window.mecaPassiveDossierButton?.(row)||document.createDocumentFragment());
+         tr.append(action);table.append(tr);
        }
        if(!items.length){const empty=document.createElement('p');empty.className='empty meca-demandes-empty';empty.textContent='Aucune demande ne correspond aux filtres.';host.querySelector('.tablewrap')?.append(empty)}
        const pages=Math.max(1,Number(result.total_pages)||1),total=Math.max(0,Number(result.total)||0);

@@ -1,5 +1,9 @@
-import {createHash,randomBytes} from 'node:crypto';
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {computeAutoReport} from './recherche-autonome-task.mjs';
+import {safePassiveProviderUrl} from './passif-payment-webhook.mjs';
+import {exactListedOem} from './auto-exact-reference.mjs';
+import {gearboxEvidence} from './auto-search-fitment.mjs';
+import {shipsFromFrance} from './piece-alert-rules.mjs';
 
 const base=()=>String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
 const key=()=>process.env.SUPABASE_SERVICE_ROLE_KEY||'';
@@ -18,13 +22,74 @@ async function db(path,{method='GET',body,prefer}={}){
 }
 const row=async id=>(await db(table+'?id=eq.'+encodeURIComponent(id)+'&select=*&limit=1'))?.[0]||null;
 const byToken=async token=>/^[a-f0-9]{64}$/i.test(token||'')?(await db(table+'?proposition_jeton_hash=eq.'+hash(token)+'&select=*&limit=1'))?.[0]||null:null;
-async function update(id,values){const rows=await db(table+'?id=eq.'+id,{method:'PATCH',body:{...values,modifie_le:new Date().toISOString()},prefer:'return=representation'});return rows?.[0]||null}
+async function update(id,values,guard=''){const rows=await db(table+'?id=eq.'+id+guard,{method:'PATCH',body:{...values,modifie_le:new Date().toISOString()},prefer:'return=representation'});return rows?.[0]||null}
+const cookieToken=req=>{
+ const encoded=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-mecascope-particulier='))?.slice('__Host-mecascope-particulier='.length)||'';
+ try{return decodeURIComponent(encoded)}catch{return ''}
+};
+const tokenHeaders=t=>({apikey:pub(),Authorization:'Bearer '+t,'Content-Type':'application/json'});
 async function auth(req){
- const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-mecascope-particulier='))?.split('=').slice(1).join('=')||'';
- const token=decodeURIComponent(cookie);
- if(!token)return null;
- const r=await fetch(base()+'/auth/v1/user',{headers:{apikey:pub(),Authorization:'Bearer '+token},signal:AbortSignal.timeout(8000)});
+ const token=cookieToken(req);if(!token)return null;
+ const r=await fetch(base()+'/auth/v1/user',{headers:tokenHeaders(token),signal:AbortSignal.timeout(8000)});
  return r.ok?j(r):null;
+}
+const isEmail=x=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x)&&!/@(?:sessions\.mecascope\.fr|invalid\.local)$/i.test(x);
+const isPhone=x=>/^\+?[0-9().\s-]{8,23}$/.test(x)&&x.replace(/\D/g,'').length>=9&&x.replace(/\D/g,'').length<=15;
+const dateRange=(raw,now=new Date())=>{
+ const choice=String(raw??'');
+ if(!['7','15','30','illimitee'].includes(choice))return null;
+ const duree_jours=choice==='illimitee'?null:Number(choice);
+ return {duree_jours,expire_le:duree_jours?new Date(now.getTime()+duree_jours*86400000).toISOString():null,consentement_veille_le:now.toISOString()};
+};
+const waiting=p=>['veille','piste_a_verifier','contacte'].includes(p.statut);
+const expired=p=>p.motif_cloture==='expiration'||(waiting(p)&&p.expire_le&&Date.parse(p.expire_le)<=Date.now());
+const effectiveZone=c=>((c?.searchZone||c?.zone)==='monde'?'monde':'france');
+function normalCriteria(input){
+ const c=input&&typeof input==='object'&&!Array.isArray(input)?input:{};
+ const normalized={};
+ for(const [k,n] of Object.entries({vehicleType:20,brand:75,model:90,part:140,year:4,ref:75,vin:17,gearbox_ref:75,engine:120,gearbox:100,fuel:40,trim:150,colourCode:40,registration:20,notes:1000,searchZone:10,zone:10})){
+  const value=c[k];if(typeof value==='string'||typeof value==='number')normalized[k]=clean(value,n);
+ }
+ normalized.vehicleType=normalized.vehicleType||'automobile';
+ normalized.brand=normalized.brand||clean(c.marque,75);
+ normalized.model=normalized.model||clean(c.modele,90);
+ normalized.part=normalized.part||clean(c.piece||c.description,140);
+ normalized.ref=normalized.ref||clean(c.oem||c.reference_piece,75);
+ normalized.notes=normalized.notes||clean(c.description_precise||c.problem||c.informations,1000);
+ normalized.acceptCompatible=c.acceptCompatible==='oui'?'oui':'non';
+ normalized.searchZone=effectiveZone(normalized);delete normalized.zone;
+ return normalized;
+}
+const validCriteria=c=>c.brand?.length>=2&&c.model&&c.part?.length>=3;
+async function rememberContact(p,marketing){
+ // Insert only if missing. A passive signup must never overwrite a verified contact or withdraw an earlier opt-in.
+ await db('meca_contacts_manuels?on_conflict=email',{method:'POST',prefer:'resolution=ignore-duplicates,return=minimal',body:{nom:p.nom,prenom:p.prenom,email:p.email,telephone:p.telephone}});
+ if(marketing===true)await db('meca_auto_consentements_marketing?on_conflict=email',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{email:p.email,consentement_email_sms:true,origine:'recherche_passive',preuve_consentement_texte:'J’accepte de recevoir par e-mail les actualités et promotions Mécascope. Aucun consentement SMS présumé.',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()}});
+}
+const LOOKUP_PREFIX='?select=id,recherche_id,dossier_id,origine_dossier,nom,prenom,email,telephone,criteres,zone,statut,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le,paiement_confirme_le,proposition_envoyee_le,derniere_recherche_le,dernier_message_le,cree_le,duree_jours,expire_le,motif_cloture,pistes,lien_envoye_le,consentement_veille_le';
+const noCheckout='&paiement_confirme_le=is.null&stripe_session_id=is.null';
+const editable=noCheckout+'&statut=in.(veille,piste_a_verifier,contacte)';
+const checkCron=req=>{
+ const key=process.env.CRON_SECRET;
+ if(!key)return false;
+ const a=Buffer.from('Bearer '+key),b=Buffer.from(String(req.headers.authorization||''));
+ return a.length===b.length&&timingSafeEqual(a,b);
+};
+async function runSearch(p){
+ const c=normalCriteria(p.criteres);
+ if(!validCriteria(c))return [];
+ const criteria={...c,zone:p.zone,formule_voulue:p.zone==='france'?'990':'1990',acceptCompatible:'non'};
+ const report=await computeAutoReport(criteria);
+ const pistes=(report.pistes||[]).filter(x=>{
+  if(!safePassiveProviderUrl(x.url)||Number(x.pertinence_etoiles)<4||x.composant_seul||x.variantes_a_confirmer||x.preuves?.erreurs?.length||x.preuves_page?.erreurs?.length)return false;
+  if(criteria.ref&&!exactListedOem(criteria,x))return false;
+  if(criteria.gearbox_ref&&gearboxEvidence(criteria,x.titre,x.extrait)!=='code_exact')return false;
+  if(!criteria.ref&&!criteria.gearbox_ref&&(Number(x.pertinence_etoiles)<5||x.annee_coherente!==true))return false;
+  if(p.zone==='france'&&(x.pays_annonce!=='France'||!(x.preuves?.port?.dispatchFrance===true||shipsFromFrance(x.extrait))))return false;
+  return ['stock_declare_par_la_page','stock_declare_par_page_fournisseur'].includes(x.stock_declare);
+ }).slice(0,12).map(x=>({titre:clean(x.titre||x.title,200),url:x.url,etoiles:x.pertinence_etoiles,prix:x.prix_eur||null,points_a_verifier:x.points_a_verifier||[]}));
+ await update(p.id,{derniere_recherche_le:new Date().toISOString(),moteur_revision:report.moteur_revision||null,pistes},editable);
+ return pistes;
 }
 async function adminAuthorized(req){
  const token=String(req.headers.authorization||'').match(/^Bearer (.+)$/i)?.[1];
@@ -35,10 +100,10 @@ async function adminAuthorized(req){
  return r.ok;
 }
 const safe=v=>clean(v,5000).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function mail(to,subject,content,button){
+async function mail(to,subject,content,button,idempotencyKey){
  if(!process.env.RESEND_API_KEY||!process.env.MECASCOPE_MAIL_FROM)throw Error('E-mail Mécascope non configuré');
  const html='<div style="background:#edf1f4;padding:26px 8px;font-family:Arial,sans-serif"><div style="max-width:620px;margin:auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #d6e0e8"><div style="background:#172d40;color:#fff;padding:22px 30px"><div style="font-size:23px;font-weight:800;letter-spacing:1px;color:#ffba66">MÉCASCOPE</div><div style="font-size:12px;margin-top:8px;color:#b9d1e4">Recherche de pièces mécaniques difficiles à trouver</div></div><div style="padding:28px 30px;color:#213345;font-size:15px;line-height:1.75"><h2 style="margin-top:0;color:#173b57">'+safe(subject)+'</h2>'+safe(content).replace(/\n/g,'<br>')+(button?'<p style="margin-top:25px"><a href="'+safe(button)+'" style="background:#e8a24d;color:#162636;text-decoration:none;padding:14px 19px;border-radius:9px;font-weight:800;display:inline-block">Consulter ma proposition · 7,90 €</a></p>':'')+'<p style="color:#647b8b;font-size:13px;margin-top:24px">Vous ne payez rien tant qu’aucune pièce n’a été identifiée et que vous n’avez pas choisi de poursuivre. Le prix de 7,90 € donne accès au lien vérifié, pas à l’achat de la pièce chez le fournisseur.</p></div><div style="background:#172d40;color:#bcd0df;font-size:12px;text-align:center;padding:17px">Mécascope · Service de recherche de pièces</div></div></div>';
- const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MECASCOPE_MAIL_FROM,to:[to],subject:'Mécascope — '+subject,html}),signal:AbortSignal.timeout(12000)});
+ const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},body:JSON.stringify({from:process.env.MECASCOPE_MAIL_FROM,to:[to],subject:'Mécascope — '+subject,html}),signal:AbortSignal.timeout(12000)});
  const d=await j(r);if(!r.ok||!d?.id)throw Error('E-mail non confirmé par Resend');return d.id;
 }
 const publicUrl='https://xn--mcascope-b1a.fr';
@@ -51,42 +116,62 @@ export default async function handler(req,res){
   try{if(new URL(req.headers.origin).host!==req.headers.host)return fail(res,403,'Origine non autorisée')}catch{return fail(res,403,'Origine non autorisée')}
  }
  try{
+  if(action==='cron'){
+   if(req.method!=='GET'||!checkCron(req))return fail(res,401,'Accès planificateur refusé');
+   const jobs=await db('rpc/meca_passif_claim',{method:'POST',body:{p_limit:4}});
+   const results=await Promise.allSettled(jobs.map(async p=>{
+    try{return (await runSearch(p)).length}
+    catch(e){await update(p.id,{prochaine_recherche_le:new Date(Date.now()+45*60000).toISOString()},editable).catch(()=>{});throw e}
+   }));
+   return res.json({ok:true,verifies:results.filter(x=>x.status==='fulfilled').length,pistes:results.reduce((a,x)=>a+(x.status==='fulfilled'?x.value:0),0),a_reprendre:results.filter(x=>x.status==='rejected').length});
+  }
   if(action==='register'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
    const user=await auth(req);
    if(!user?.id)return fail(res,401,'Session de recherche expirée');
    const id=clean(req.body?.recherche_id,40),nom=clean(req.body?.nom,90),prenom=clean(req.body?.prenom,90),
-   email=clean(req.body?.email,254).toLowerCase(),telephone=clean(req.body?.telephone,24);
-   if(!validId(id)||nom.length<2||prenom.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[+0-9().\s-]{9,24}$/.test(telephone)||req.body?.consent!==true)
-    return fail(res,400,'Renseignez le prénom, nom, e-mail, téléphone et votre accord explicite.');
-   // Le dossier de recherche est en schéma interne ; vérifier l'appartenance AVANT d'enregistrer.
-   const own=await fetch(base()+'/rest/v1/rpc/meca_auto_recherche_apercu',{method:'POST',
-    headers:{apikey:pub(),Authorization:'Bearer '+String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-mecascope-particulier='))?.split('=').slice(1).join('=')||'','Content-Type':'application/json'},
-    body:JSON.stringify({p_id:id}),signal:AbortSignal.timeout(9000)});
+   email=clean(req.body?.email,254).toLowerCase(),telephone=clean(req.body?.telephone,24), duration=dateRange(req.body?.duree);
+   if(!validId(id)||nom.length<2||!isEmail(email)||!isPhone(telephone)||!duration||req.body?.consent!==true)
+    return fail(res,400,'Renseignez le prénom, nom, e-mail, téléphone, la durée et votre accord explicite.');
+   const userHeaders=tokenHeaders(cookieToken(req));
+   const own=await fetch(base()+'/rest/v1/rpc/meca_auto_recherche_apercu',{method:'POST',headers:userHeaders,body:JSON.stringify({p_id:id}),signal:AbortSignal.timeout(9000)});
    const preview=await j(own);
    if(!own.ok||!preview||preview.statut!=='terminee'||Number(preview.liens_disponibles||0)>0)return fail(res,409,'Cette recherche ne peut pas être inscrite en veille passive.');
-   const original=await fetch(base()+'/rest/v1/rpc/meca_auto_reprendre_dossier',{method:'POST',headers:{apikey:pub(),Authorization:'Bearer '+String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-mecascope-particulier='))?.split('=').slice(1).join('=')||'','Content-Type':'application/json'},body:JSON.stringify({p_id:id,p_usage:'criteres'}),signal:AbortSignal.timeout(9000)});
-   const criteres=await j(original);
-   if(!original.ok||!criteres||typeof criteres!=='object')return fail(res,403,'Les critères ne sont pas accessibles');
-   const zone=criteres.searchZone==='monde'?'monde':'france';
-   const existing=(await db(table+'?recherche_id=eq.'+id+'&select=id,statut'))?.[0];
-   if(existing)return res.json({ok:true,deja_inscrit:true,message:'Votre demande passive est déjà enregistrée. Mécascope vous contactera si une piste vérifiée apparaît.'});
-   const saved=await db(table,{method:'POST',prefer:'return=representation',body:{recherche_id:id,utilisateur:user.id,prenom,nom,email,telephone,criteres,zone,statut:'veille'}});
-   if(!saved?.[0]?.id)return fail(res,503,'Demande non enregistrée');
-   return res.json({ok:true,message:'Votre demande passive est enregistrée gratuitement. Nous pourrons vous contacter si une pièce apparaît. Aucun paiement à ce stade.'});
+   const original=await fetch(base()+'/rest/v1/rpc/meca_auto_reprendre_dossier',{method:'POST',headers:userHeaders,body:JSON.stringify({p_id:id,p_usage:'criteres'}),signal:AbortSignal.timeout(9000)});
+   const criteres=normalCriteria(await j(original));
+   if(!original.ok||!validCriteria(criteres))return fail(res,403,'Les critères ne sont pas accessibles');
+   const existing=(await db(table+'?recherche_id=eq.'+id+'&select=id,statut,expire_le,motif_cloture'))?.[0];
+   if(existing){
+    if(existing.statut==='cloture'||expired(existing))return fail(res,409,'Cette veille est terminée. Relancez une recherche pour vous inscrire à nouveau.');
+    return res.json({ok:true,deja_inscrit:true,message:'Votre recherche est déjà inscrite en veille. Aucun paiement à ce stade.'});
+   }
+   const data={recherche_id:id,utilisateur:user.id,prenom,nom,email,telephone,criteres,zone:effectiveZone(criteres),statut:'veille',origine_dossier:'web',...duration};
+   await rememberContact(data,req.body?.marketing===true);
+   await db(table+'?on_conflict=recherche_id',{method:'POST',prefer:'resolution=ignore-duplicates,return=minimal',body:data});
+   return res.json({ok:true,message:'Votre veille est enregistrée gratuitement. Nous vous appellerons si une correspondance est vérifiée pendant le délai choisi.'});
+  }
+  if(action==='human-criteria'){
+   if(req.method!=='GET')return fail(res,405,'Méthode interdite');
+   const token=clean(req.query?.token,80);
+   if(!/^[a-f0-9]{64}$/.test(token))return fail(res,404,'Lien de reprise indisponible');
+   const p=(await db(table+'?humain_jeton_hash=eq.'+hash(token)+'&humain_expire_le=gt.'+encodeURIComponent(new Date().toISOString())+'&select=nom,prenom,email,telephone,criteres&limit=1'))?.[0];
+   if(!p)return fail(res,404,'Lien de reprise indisponible ou expiré');
+   return res.json({ok:true,criteres:normalCriteria(p.criteres),contact:{nom:p.nom,prenom:p.prenom,email:p.email,telephone:p.telephone}});
   }
   if(action==='offer-status'){
    const token=clean(req.query?.token||req.body?.token,80),p=await byToken(token);
    if(!p||!['offre_envoyee','paye'].includes(p.statut))return fail(res,404,'Proposition indisponible');
-   return res.json({ok:true,statut:p.statut,titre:p.titre_piece||'',prix_centimes:790,client:p.prenom,...(p.paiement_confirme_le?{lien:p.fournisseur_url,site:new URL(p.fournisseur_url).hostname,description:p.fournisseur_note||''}:{})});
+   const supplier=p.statut==='paye'&&p.paiement_confirme_le?safePassiveProviderUrl(p.fournisseur_url):null;
+   return res.json({ok:true,statut:p.statut,titre:p.titre_piece||'',prix_centimes:790,client:p.prenom,...(supplier?{lien:supplier.href,site:supplier.hostname,description:p.fournisseur_note||''}:{})});
   }
   if(action==='pay'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
+   if(req.body?.acceptLegal!==true)return fail(res,400,'Acceptez les CGV avant de régler la prestation.');
    const token=clean(req.body?.token,80),p=await byToken(token);
    if(!p)return fail(res,404,'Proposition expirée ou inconnue');
    if(p.paiement_confirme_le)return res.json({ok:true,paye:true});
-   if(p.statut!=='offre_envoyee'||!p.fournisseur_url||!p.preuve_verifiee_le)return fail(res,409,'Lien non vérifié ou offre non prête');
-   if(!/^sk_live_/.test(process.env.STRIPE_SECRET_KEY||'')||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true')return fail(res,503,'Paiement non activé');
+   if(p.statut!=='offre_envoyee'||!safePassiveProviderUrl(p.fournisseur_url)||!p.preuve_verifiee_le)return fail(res,409,'Lien non vérifié ou offre non prête');
+   if(!/^(?:sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY||'')||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true')return fail(res,503,'Paiement non activé');
    if(p.stripe_session_id){
     const old=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(p.stripe_session_id),{headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(10000)});
     const prior=await j(old);
@@ -94,7 +179,8 @@ export default async function handler(req,res){
     if(prior?.payment_status==='paid')return fail(res,409,'Paiement reçu : synchronisation en cours. Aucun nouveau paiement lancé.');
     // Ne jamais créer une seconde session si Stripe est indisponible ou si un règlement est encore en cours.
     if(!old.ok||prior?.status!=='expired')return fail(res,409,'La session précédente doit être confirmée ou expirée par Stripe avant un nouveau paiement.');
-    await update(p.id,{stripe_session_id:null,checkout_revision:Number(p.checkout_revision||0)+1});
+    const reset=await update(p.id,{stripe_session_id:null,checkout_revision:Number(p.checkout_revision||0)+1},'&statut=eq.offre_envoyee&paiement_confirme_le=is.null&stripe_session_id=eq.'+encodeURIComponent(p.stripe_session_id));
+    if(!reset)return fail(res,409,'La session a changé. Rechargez la proposition.');
     p.checkout_revision=Number(p.checkout_revision||0)+1;
    }
    const params=new URLSearchParams({
@@ -110,57 +196,101 @@ export default async function handler(req,res){
    const r=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'meca-passif-v1-'+p.id+'-'+(p.checkout_revision||0)+'-'+hash(token).slice(0,16)},body:params,signal:AbortSignal.timeout(14000)});
    const session=await j(r);
    if(!r.ok||!session?.id?.startsWith('cs_live_')||!session?.url?.startsWith('https://checkout.stripe.com/'))return fail(res,503,'Stripe ne confirme pas la session. Aucun débit effectué.');
-   await update(p.id,{stripe_session_id:session.id});
+   const linked=await update(p.id,{stripe_session_id:session.id},'&statut=eq.offre_envoyee&paiement_confirme_le=is.null&proposition_jeton_hash=eq.'+hash(token)+'&checkout_revision=eq.'+(p.checkout_revision||0)+'&or=(stripe_session_id.is.null,stripe_session_id.eq.'+encodeURIComponent(session.id)+')');
+   if(!linked)return fail(res,409,'Session non reliée. Rechargez la proposition avant de payer.');
    return res.json({ok:true,checkout_url:session.url});
   }
-  if(!['list','search','save-offer','send-offer','message','close'].includes(action))return fail(res,400,'Action inconnue');
+  if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link'].includes(action))return fail(res,400,'Action inconnue');
+  if(req.method!=='POST')return fail(res,405,'Méthode interdite');
   if(!await adminAuthorized(req))return fail(res,403,'Accès administrateur refusé');
   if(action==='list'){
-   const entries=await db(table+'?select=id,recherche_id,nom,prenom,email,telephone,criteres,zone,statut,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le,paiement_confirme_le,proposition_envoyee_le,derniere_recherche_le,dernier_message_le,cree_le&order=cree_le.desc&limit=400');
-   return res.json({clients:entries||[]});
+   const entries=await db(table+LOOKUP_PREFIX+'&order=cree_le.desc&limit=400');
+   return res.json({clients:(entries||[]).map(p=>({...p,expire:Boolean(expired(p)),offre_directe:!p.consentement_veille_le&&Boolean(p.dossier_id)}))});
+  }
+  if(action==='from-dossier'){
+   const dossier=clean(req.body?.dossier_id,40),direct=req.body?.offre_directe===true;
+   if(!validId(dossier))return fail(res,400,'Dossier invalide');
+   const prior=(await db(table+'?or=(dossier_id.eq.'+dossier+',recherche_id.eq.'+dossier+')&select=id,statut,expire_le,motif_cloture,consentement_veille_le&limit=1'))?.[0];
+   const priorActive=prior&&!expired(prior)&&prior.statut!=='cloture';
+   if(priorActive&&(direct||prior.consentement_veille_le||!waiting(prior)))return res.json({ok:true,id:prior.id});
+   const duration=direct?{}:dateRange(req.body?.duree);
+   if(!direct&&(!duration||req.body?.consent!==true))return fail(res,400,'Confirmez l’accord téléphonique du client et choisissez la durée.');
+   const source=await db('rpc/meca_passif_source',{method:'POST',body:{p_id:dossier}});
+   if(!source)return fail(res,404,'Dossier introuvable');
+   const nom=clean(source.nom,90)||'Client Mécascope',prenom=clean(source.prenom,90),email=clean(source.email,254).toLowerCase();
+   const existingPhone=clean(source.telephone,24),telephone=isPhone(existingPhone)?existingPhone:clean(req.body?.telephone,24);
+   const criteres=normalCriteria(source.criteres);
+   if(!isEmail(email))return fail(res,409,'Une adresse e-mail valide doit être renseignée dans le dossier avant de proposer le paiement.');
+   if(!direct&&(!isPhone(telephone)||!validCriteria(criteres)))return fail(res,409,'La veille nécessite un téléphone valide ainsi que la marque, le modèle et la pièce du dossier.');
+   const data={dossier_id:dossier,origine_dossier:source.origine,utilisateur:source.utilisateur||null,recherche_id:source.origine==='web'?dossier:null,
+    nom,prenom,email,telephone,criteres,zone:effectiveZone(criteres),statut:direct?'contacte':'veille',...duration};
+   if(priorActive){
+    const transitioned=await update(prior.id,{telephone,...duration,prochaine_recherche_le:new Date().toISOString(),...(prior.statut==='contacte'?{statut:'veille'}:{})},editable+'&consentement_veille_le=is.null');
+    if(!transitioned)return fail(res,409,'Le dossier a évolué. Rechargez-le avant de le reprendre.');
+    return res.json({ok:true,id:transitioned.id});
+   }
+   if(prior){
+    const reset=await update(prior.id,{...data,expire_le:duration.expire_le||null,duree_jours:duration.duree_jours||null,consentement_veille_le:duration.consentement_veille_le||null,motif_cloture:null,pistes:[],fournisseur_url:null,titre_piece:null,preuve_verifiee_le:null,fournisseur_note:null,proposition_jeton_hash:null,proposition_envoyee_le:null,derniere_recherche_le:null,prochaine_recherche_le:new Date().toISOString()},noCheckout+'&statut=in.(veille,piste_a_verifier,contacte,cloture)');
+    if(!reset)return fail(res,409,'Le dossier a évolué. Rechargez-le avant de le reprendre.');
+    return res.json({ok:true,id:reset.id});
+   }
+   const saved=await db(table,{method:'POST',prefer:'return=representation',body:data});
+   return res.json({ok:true,id:saved[0].id});
   }
   const id=clean(req.body?.id,40),p=validId(id)?await row(id):null;
   if(!p)return fail(res,404,'Client passif introuvable');
+  if(action==='human-link'){
+   if(!validCriteria(normalCriteria(p.criteres)))return fail(res,409,'Critères incomplets : complétez la recherche du dossier avant de préparer la reprise.');
+   const token=randomBytes(32).toString('hex');
+   await update(id,{humain_jeton_hash:hash(token),humain_expire_le:new Date(Date.now()+7*86400000).toISOString()});
+   return res.json({ok:true,url:publicUrl+'/recherche-automatique.html?passif_humain='+token});
+  }
   if(action==='search'){
-   if(p.paiement_confirme_le)return fail(res,409,'Recherche déjà soldée');
-   const c=p.criteres||{};
-   const criteria={vehicleType:clean(c.vehicleType||'automobile',20),brand:clean(c.brand,75),model:clean(c.model,90),part:clean(c.part,140),year:clean(c.year,4),ref:clean(c.ref,75),vin:clean(c.vin,17),gearbox_ref:clean(c.gearbox_ref,100),engine:clean(c.engine,120),gearbox:clean(c.gearbox,100),fuel:clean(c.fuel,40),zone:p.zone,formule_voulue:p.zone==='france'?'990':'1990',acceptCompatible:c.acceptCompatible==='oui'?'oui':'non'};
-   if(!criteria.brand||!criteria.model||!criteria.part)return fail(res,400,'Critères de pièce incomplets');
-   const report=await computeAutoReport(criteria);
-   await update(id,{derniere_recherche_le:new Date().toISOString()});
-   return res.json({ok:true,moteur:report.moteur_revision,pistes:(report.pistes||[]).filter(x=>Number(x.pertinence_etoiles)>=4).slice(0,15).map(x=>({titre:clean(x.titre||x.title,200),url:x.url,etoiles:x.pertinence_etoiles,prix:x.prix_eur||null,points_a_verifier:x.points_a_verifier||[]})),message:report.message||''});
+   if(!waiting(p)||expired(p))return fail(res,409,'La veille n’est plus active.');
+   if(!validCriteria(normalCriteria(p.criteres)))return fail(res,400,'Critères de pièce incomplets');
+   const pistes=await runSearch(p);
+   return res.json({ok:true,pistes});
   }
   if(action==='save-offer'){
-   if(p.paiement_confirme_le)return fail(res,409,'Dossier payé, source figée');
-   if(p.stripe_session_id)return fail(res,409,'Une session Stripe existe déjà : attendre son expiration ou confirmer le paiement avant de changer la source.');
-   const source=clean(req.body?.url,1900),title=clean(req.body?.titre,220);
-   let u;try{u=new URL(source)}catch{}
-   if(u?.protocol!=='https:'||!u.hostname.includes('.')||/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)||title.length<6||req.body?.verifie!==true)return fail(res,400,'Lien HTTPS fournisseur, titre précis et contrôle manuel obligatoires');
-   const next=await update(id,{titre_piece:title,fournisseur_url:u.href,fournisseur_note:clean(req.body?.note,1200),preuve_verifiee_le:new Date().toISOString(),statut:'piste_a_verifier',stripe_session_id:null,proposition_jeton_hash:null,proposition_envoyee_le:null});
-   return res.json({ok:true,statut:next.statut,message:'Piste contrôlée enregistrée. Contactez d’abord le client pour confirmer qu’il cherche toujours la pièce.'});
+   if(!waiting(p)||expired(p))return fail(res,409,'La veille est terminée ou l’offre déjà envoyée.');
+   const u=safePassiveProviderUrl(clean(req.body?.url,1900)),title=clean(req.body?.titre,220);
+   if(!u||title.length<6||req.body?.verifie!==true)return fail(res,400,'Lien HTTPS fournisseur, titre précis et contrôle manuel obligatoires');
+   const next=await update(id,{titre_piece:title,fournisseur_url:u.href,fournisseur_note:clean(req.body?.note,1200),preuve_verifiee_le:new Date().toISOString(),statut:'piste_a_verifier'},editable);
+   if(!next)return fail(res,409,'Le dossier a changé. Rechargez-le.');
+   return res.json({ok:true,statut:next.statut,message:'Piste contrôlée enregistrée. Vérifiez que le client cherche toujours la pièce.'});
   }
   if(action==='message'){
    const subject=clean(req.body?.sujet,150),body=clean(req.body?.contenu,3000);
    if(subject.length<4||body.length<10)return fail(res,400,'Sujet ou message trop court');
    const resendId=await mail(p.email,subject,'Bonjour '+p.prenom+',\n\n'+body);
    await db('meca_clients_passifs_messages',{method:'POST',body:{passif_id:id,sujet:subject,contenu:body,type:'information',resend_id:resendId}});
-   await update(id,{dernier_message_le:new Date().toISOString(),statut:p.statut==='veille'?'contacte':p.statut});
+   await update(id,{dernier_message_le:new Date().toISOString()});
    return res.json({ok:true,message:'Message envoyé via Resend.'});
   }
   if(action==='send-offer'){
-   if(!p.preuve_verifiee_le||!p.fournisseur_url||p.paiement_confirme_le)return fail(res,409,'Une piste vérifiée et non facturée est nécessaire');
+   if(p.statut!=='piste_a_verifier'||expired(p)||!p.preuve_verifiee_le||!safePassiveProviderUrl(p.fournisseur_url)||p.paiement_confirme_le)return fail(res,409,'Une piste vérifiée et non facturée est nécessaire');
    if(req.body?.confirmation_client!==true)return fail(res,400,'Confirmez que le client recherche toujours la pièce avant de facturer.');
    const token=randomBytes(32).toString('hex'),paymentUrl=publicUrl+'/passif-paiement.html?token='+token;
    const subject='Votre pièce est peut-être disponible — proposition à 7,90 €';
    const body='Bonjour '+p.prenom+',\n\nSuite à notre échange, nous avons identifié une piste correspondant à votre recherche de '+(p.titre_piece||'pièce')+'.\n\nLa prestation de transmission du lien vérifié est facturée 7,90 € TTC, uniquement si vous choisissez de payer. Le lien du fournisseur n’est communiqué qu’après confirmation de votre paiement par Stripe. Le stock, le prix de la pièce et le montage doivent être confirmés auprès du vendeur.';
-   await update(id,{proposition_jeton_hash:hash(token),statut:'offre_envoyee',proposition_envoyee_le:new Date().toISOString(),stripe_session_id:null});
-   const resendId=await mail(p.email,subject,body,paymentUrl);
+   const offered=await update(id,{proposition_jeton_hash:hash(token),statut:'offre_envoyee',proposition_envoyee_le:null},noCheckout+'&statut=eq.piste_a_verifier&preuve_verifiee_le=eq.'+encodeURIComponent(p.preuve_verifiee_le));
+   if(!offered)return fail(res,409,'La proposition a déjà été ouverte ou le dossier a changé.');
+   let resendId;
+   try{resendId=await mail(p.email,subject,body,paymentUrl,'meca-passif-offre-'+id+'-'+hash(token).slice(0,16))}
+   catch(error){
+    await update(id,{proposition_jeton_hash:null,statut:'piste_a_verifier'},noCheckout+'&statut=eq.offre_envoyee&proposition_jeton_hash=eq.'+hash(token)).catch(()=>{});
+    throw error;
+   }
+   const sent=new Date().toISOString();
+   await update(id,{proposition_envoyee_le:sent},'&proposition_jeton_hash=eq.'+hash(token));
    await db('meca_clients_passifs_messages',{method:'POST',body:{passif_id:id,sujet:subject,contenu:body,type:'offre',resend_id:resendId}});
    return res.json({ok:true,message:'Proposition à 7,90 € envoyée au client par e-mail. Aucun débit effectué.'});
   }
   if(action==='close'){
-   if(p.paiement_confirme_le)return fail(res,409,'Dossier déjà payé');
-   await update(id,{statut:'cloture'});return res.json({ok:true});
+   if(!waiting(p))return fail(res,409,'Impossible de clôturer une proposition déjà envoyée ou payée.');
+   const closed=await update(id,{statut:'cloture',motif_cloture:'admin'},editable);
+   if(!closed)return fail(res,409,'Le dossier a changé.');
+   return res.json({ok:true});
   }
- }catch(e){console.error('passif API',clean(e?.message,220));return fail(res,e?.status>=400&&e.status<500?e.status:503,'Impossible de terminer cette action : '+clean(e?.message,130))}
+ }catch(e){console.error('passif API',clean(e?.message,220));return fail(res,e?.status===409?409:503,'Impossible de terminer cette action. Veuillez réessayer ou vérifier le dossier.')}
 }

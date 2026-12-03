@@ -11,6 +11,22 @@
     {
       "path": "/api/particulier-auth?action=piece-alert-cron",
       "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/particulier-auth?action=passif&operation=cron&lot=1",
+      "schedule": "20 8 * * *"
+    },
+    {
+      "path": "/api/particulier-auth?action=passif&operation=cron&lot=2",
+      "schedule": "20 10 * * *"
+    },
+    {
+      "path": "/api/particulier-auth?action=passif&operation=cron&lot=3",
+      "schedule": "20 12 * * *"
+    },
+    {
+      "path": "/api/particulier-auth?action=passif&operation=cron&lot=4",
+      "schedule": "20 14 * * *"
     }
   ],
   "functions": {

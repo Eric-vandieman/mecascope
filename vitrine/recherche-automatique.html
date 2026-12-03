@@ -2,12 +2,17 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<script src="/passif-resume.js?v=20261203-passif-resume-v1"></script>
 <title>Recherche automatique de pièces — Mécascope 2.0</title>
 <meta name="description" content="Recherchez automatiquement des pistes de pièces auto et consultez une première analyse de compatibilité.">
 <meta name="robots" content="noindex,follow">
 <link rel="icon" href="/logo-ms-officiel.webp" type="image/webp"><link rel="stylesheet" href="/site.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1017;color:#f8fafc;font:16px/1.6 system-ui,Arial,sans-serif}
+.meca-passif-resume-wait #meca-auto-search{display:none!important}
+.meca-passif-resume-wait #meca-passif-resume-status{display:block!important}
+#meca-passif-form input[type=checkbox]{width:auto;margin-right:.35rem}
 .meca-auto-shell{max-width:970px;margin:0 auto;padding:24px 18px 70px}
 .meca-auto-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:26px}
 .meca-auto-top img{max-width:220px;width:50vw;height:auto}.meca-auto-top a{color:#ffcb91}
@@ -239,6 +244,7 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 <style>#meca-refinement [hidden]{display:none!important}.meca-auto-form-refine{grid-column:1/-1;margin:7px 0;border:1px solid #7c94a3;border-radius:10px;padding:0 12px;color:#ffe2b7}.meca-auto-form-refine>summary{cursor:pointer;font-weight:750;padding:11px 0}.meca-auto-form-refine>div{padding-bottom:12px}</style><link rel="stylesheet" href="/meca-chrome.css?v=20261202a"></head>
 <body>
 <header class="top meca-top v15-top meca-new-top meca-common-top"><a class="brand meca-brand-horizontal" href="/" aria-label="Mécascope — accueil"><img class="meca-brand-full-logo" src="/logo-horizontal-metallic.webp" alt="Mécascope"></a><nav class="nav" aria-label="Navigation principale"><a href="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-8h6v8"/></svg><span>Accueil</span></a><a href="/qui-sommes-nous.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><span>Qui sommes-nous ?</span></a><a href="/tarifs.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="8" cy="8" r="1"/></svg><span>Tarifs</span></a><a class="current" aria-current="page" href="/#demande"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Rechercher une pièce</span></a><a href="/historique-pieces-rares.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v15H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Historique des pièces rares</span></a><a href="/compte.html#professionnel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg><span>Espace pro</span></a></nav><div class="topright"><a class="btn dark meca-login" href="/connexion.html"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Connexion</span></a><a class="btn orange meca-register" href="/inscription.html"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Créer un compte</span></a></div></header><main class="meca-auto-shell">
+<p id="meca-passif-resume-status" class="meca-auto-prospects" role="status" aria-live="polite" hidden>Chargement sécurisé des critères de votre recherche passive…</p>
 
 <section id="meca-auto-dashboard-intro" class="meca-auto-dashboard-intro" hidden>
 <div class="meca-auto-overline">MÉCASCOPE 2.0 · VOTRE ESPACE DE RÉSULTATS</div>
@@ -364,6 +370,31 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 </section><div id="meca-auto-evidence" class="meca-auto-small" style="border:1px solid #6c8499;border-radius:9px;padding:12px;margin:12px 0" aria-live="polite">
 Les indices de prix, de référence OEM et de disponibilité sont en cours de vérification documentaire. Aucune disponibilité n'est certifiée automatiquement.
 </div>
+<section id="meca-passif-offer" class="meca-auto-prospects" hidden style="margin:22px 0;padding:24px;border:2px solid #e7a451;border-radius:14px;background:linear-gradient(130deg,#172e43,#27384a)" aria-labelledby="meca-passif-title">
+<h3 id="meca-passif-title" style="color:#ffe0aa;margin-top:0">Vous n’avez pas trouvé votre pièce ? Passez en recherche passive</h3>
+<p><strong>Inscription gratuite, sans compte ni carte bancaire.</strong> Mécascope reprend les critères de votre recherche et relance le moteur chaque jour pendant la durée choisie. Nous ne vous appelons que si une correspondance est repérée et vérifiée.</p>
+<p>Si vous cherchez toujours la pièce, vous pourrez choisir de payer <strong>7,90 € TTC</strong> pour recevoir le lien fournisseur. Ce prix n’inclut ni la pièce ni sa livraison. <strong>Aucun paiement automatique.</strong> Vous ne payez rien si nous ne trouvons pas de piste ou si vous refusez la proposition.</p>
+<form id="meca-passif-form" class="meca-auto-fields" aria-describedby="meca-passif-duration-help" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:13px;margin-top:18px">
+<label>Prénom <input name="prenom" autocomplete="given-name" required minlength="2" maxlength="90"></label>
+<label>Nom <input name="nom" autocomplete="family-name" required minlength="2" maxlength="90"></label>
+<label>E-mail <input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label>Téléphone <input name="telephone" type="tel" autocomplete="tel" required minlength="9" maxlength="24"></label>
+<label style="grid-column:1/-1">Durée de la recherche <select name="duree" id="meca-passif-duration" required>
+<option value="" selected disabled>Choisir une durée</option>
+<option value="7">7 jours</option>
+<option value="15">15 jours</option>
+<option value="30">30 jours</option>
+<option value="illimitee">Sans date de fin</option>
+</select></label>
+<p id="meca-passif-duration-help" class="meca-auto-small" style="grid-column:1/-1;margin:0">Vous pouvez demander l’arrêt de la recherche à tout moment. Sans date de fin, la veille continue jusqu’à son arrêt ou à une correspondance vérifiée.</p>
+<label style="grid-column:1/-1;display:block"><input type="checkbox" name="consent" required> J’accepte que Mécascope conserve les critères de cette recherche et me contacte uniquement au sujet de cette pièce. Cet accord ne vaut pas inscription aux communications marketing.</label>
+<label style="grid-column:1/-1;display:block"><input type="checkbox" name="marketing"> J’accepte de recevoir par e-mail les actualités et promotions Mécascope (facultatif).</label>
+<button type="submit" class="meca-auto-button" id="meca-passif-save" style="grid-column:1/-1">Activer ma recherche passive gratuite</button>
+</form>
+<p class="meca-auto-small" id="meca-passif-feedback" role="status" aria-live="polite"></p>
+</section>
+<details id="meca-auto-alert-secondary" hidden style="margin:12px 0;color:#e8f0f7">
+<summary>Autre option : alerte par e-mail uniquement (référence exacte)</summary>
 <section id="meca-auto-alert" class="meca-auto-prospects" aria-labelledby="meca-auto-alert-title" hidden>
 <h3 id="meca-auto-alert-title">Prévenez-moi si une piste apparaît</h3>
 <p>Veille gratuite, sans compte : Mécascope vérifie quotidiennement pendant 30 jours si une annonce dans la zone choisie cite votre référence exacte et indique du stock. Nous vous prévenons une fois. Ce n’est ni une réservation ni une garantie de stock.</p>
@@ -375,20 +406,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </form>
 <p class="meca-auto-small" id="meca-auto-alert-status" role="status" aria-live="polite"></p>
 </section>
-<section id="meca-passif-offer" class="meca-auto-prospects" hidden style="margin:22px 0;padding:24px;border:2px solid #e7a451;border-radius:14px;background:linear-gradient(130deg,#172e43,#27384a)" aria-labelledby="meca-passif-title">
-<h3 id="meca-passif-title" style="color:#ffe0aa;margin-top:0">🔔 Vous n’avez pas trouvé votre pièce ? Activez la recherche passive</h3>
-<p><strong>Inscription gratuite, aucune carte bancaire demandée.</strong> Mécascope conserve votre recherche dans une liste de veille. Nous relançons régulièrement le moteur et vous contactons si une piste sérieuse apparaît.</p>
-<p>Si vous recherchez toujours la pièce, vous pourrez choisir de payer <strong>7,90 € TTC</strong> par Stripe pour recevoir le lien fournisseur vérifié. <strong>Rien à payer si aucune pièce n’est trouvée ou si vous refusez la proposition.</strong></p>
-<form id="meca-passif-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px;margin-top:18px">
-<label>Prénom *<input name="prenom" autocomplete="given-name" required minlength="2" maxlength="90"></label>
-<label>Nom *<input name="nom" autocomplete="family-name" required minlength="2" maxlength="90"></label>
-<label>E-mail *<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
-<label>Téléphone *<input name="telephone" type="tel" autocomplete="tel" required minlength="9" maxlength="24"></label>
-<label style="grid-column:1/-1"><input type="checkbox" name="consent" required> J’accepte que Mécascope conserve ma demande et me recontacte au sujet de cette pièce. Ce consentement ne vaut pas inscription aux communications marketing.</label>
-<button type="submit" class="meca-auto-button" id="meca-passif-save" style="grid-column:1/-1">Mettre ma pièce en recherche passive · Gratuit</button>
-</form>
-<p class="meca-auto-small" id="meca-passif-feedback" role="status" aria-live="polite"></p>
-</section>
+</details>
 <section id="meca-auto-ranked-results" hidden style="margin-top:16px;padding:15px;border-radius:12px;background:#1f3347;border:1px solid #7d9bb6">
 <h3 style="margin:0 0 8px" id="meca-auto-ranked-title">Annonces retenues pour votre formule</h3>
 <p id="meca-auto-ranked-explainer" class="meca-auto-small">Les étoiles évaluent la pertinence documentaire, pas la compatibilité certifiée.</p>
@@ -555,7 +573,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 
 </main><footer class="footer meca-footer v15-footer meca-common-footer"><div class="footer-ray" aria-hidden="true"></div><div class="footer-inner"><div class="footer-brand"><img src="/logo-mecascope-corrige.webp" alt="Mécascope"><div><strong>Mécascope</strong><p>La recherche de pièces auto introuvables, pour passionnés et professionnels.</p></div></div><div class="footer-contact"><a href="mailto:contact@m%C3%A9cascope.fr"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m3 6 9 7 9-7"></path></svg>   contact@mécascope.fr</a><a href="tel:+33769531685"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 4 5c-2 3 5 13 10 16 2 1 5-1 7-4l-5-4-3 3c-3-2-5-4-6-7l3-2z"></path></svg>   07 69 53 16 85</a></div><div class="footer-legal" aria-label="Informations légales"><a href="/legal.html#mentions">Mentions légales</a><a href="/legal.html#cgu">CGU</a><a href="/legal.html#cgv">CGV</a><a href="/legal.html#confidentialite">Confidentialité</a><a href="/legal.html#cookies">Cookies</a><a href="/legal.html#retractation">Rétractation</a><a href="/legal.html#mediation">Médiation</a></div></div><nav class="meca-footer-resources" aria-label="Ressources Mécascope"><a href="/comment.html">Comment ça marche</a><a href="/faq.html">Questions fréquentes</a><a href="/conseils-solutions.html">Conseils &amp; solutions</a></nav><p style="font-size:12px;opacity:.78;margin:12px 0"><a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Vehicle data by VehiclesDB</a> (CC BY 4.0) · Catalogue enrichi Mécascope</p><p class="footer-demo">Mécascope 2.0 · Résultats accessibles après paiement sécurisé du forfait indiqué.</p></footer>
-<script src="/auto-refinement.js?v=20261203-affinage-v1" defer></script><script src="/passif-client.js?v=20261203-passif-v1" defer></script><script src="/recherche-automatique.js?v=20261203-sources-v5" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
+<script src="/auto-refinement.js?v=20261203-affinage-v1" defer></script><script src="/passif-client.js?v=20261203-passif-v3" defer></script><script src="/recherche-automatique.js?v=20261203-sources-v5" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
 <style id="meca-auto-complements-v1">
 .meca-auto-complement-section{margin:19px auto;padding:18px;border:2px solid #85b8c2;border-radius:15px;background:linear-gradient(125deg,#203a46,#233343);text-align:left;color:#f0f7fb}
 .meca-auto-complement-section[hidden]{display:none!important}
