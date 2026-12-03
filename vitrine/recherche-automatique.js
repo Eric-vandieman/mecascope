@@ -825,6 +825,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   const servicePrice=Number(data.prix_prestation_eur||0);
   const frenchPlan=servicePrice===4.9 || (!servicePrice&&selectedAutoPlan==='990');
   showAlertOption(newResearchId,completed&&foundCount===0,frenchPlan?'france':'monde').catch(()=>{});
+  window.mecaPassiveShow?.(data);
   showRefinement(newResearchId,completed&&foundCount===0&&data.paiement_confirme!==true,frenchPlan?'france':'monde').catch(()=>{});
   const label=frenchPlan?'Recherche ciblée':'Recherche approfondie';
   const displayPrice=frenchPlan?'4,90 €':'9,90 €';
