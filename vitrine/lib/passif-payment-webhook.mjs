@@ -1,4 +1,4 @@
-import {renderPassivePaidMail} from './passif-paid-email.mjs';
+import {renderPassivePaidMail,passiveClaimProof} from './passif-paid-email.mjs';
 import { isIP } from 'node:net';
 
 // URL visible only after a Stripe payment; require a normal public HTTPS hostname.
@@ -56,7 +56,10 @@ export default async function handlePassivePayment(event,res,{key,url,admin}){
    throw Error('Paiement non rapproché du bon dossier');
   if(!paid.lien_envoye_le){
    if(!process.env.RESEND_API_KEY||!process.env.MECASCOPE_MAIL_FROM||!paid.email)throw Error('E-mail Mécascope non configuré');
-   const html=renderPassivePaidMail(paid);
+   const proof=passiveClaimProof(id,sessionId,process.env.STRIPE_WEBHOOK_SECRET);
+   if(!proof)throw Error('Lien de réclamation sécurisé indisponible');
+   const claimUrl='https://xn--mcascope-b1a.fr/passif-paiement.html?dossier='+encodeURIComponent(id)+'&preuve='+proof;
+   const html=renderPassivePaidMail(paid,{claimUrl});
    const msg=await fetch('https://api.resend.com/emails',{method:'POST',
     headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'meca-passif-link-'+sessionId},
     body:JSON.stringify({from:process.env.MECASCOPE_MAIL_FROM,to:[paid.email],subject:'Mécascope — votre lien fournisseur après paiement confirmé',html}),signal:AbortSignal.timeout(10000)});
