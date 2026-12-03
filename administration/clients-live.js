@@ -13,10 +13,13 @@ window.mecaAdminClients=async function(main){
  .mc-summary strong{display:block;font-size:25px;color:#f9b76a}
  .mc-summary small{color:#bed0dc}
  .mc-list{display:grid;gap:11px}
+ .mc-client-panel:not([hidden]){margin-top:8px}
+ .mc-client-panel>.mc-detail{margin-top:0}
  .mc-client{border:1px solid #546c80;border-radius:13px;background:#1a2835;padding:17px;display:grid;grid-template-columns:minmax(0,2fr) minmax(155px,1.1fr) minmax(105px,.7fr) auto;gap:16px;align-items:center}
  .mc-name{font-size:17px;font-weight:750;color:#f8fafc;overflow-wrap:anywhere}
  .mc-muted{font-size:13px;color:#bacbd7;margin-top:5px;overflow-wrap:anywhere}
  .mc-client a{color:#b7d8ff}
+ .mc-order a.mc-button{color:#16212b}
  .mc-button{border:0;padding:11px 16px;border-radius:9px;background:#efa143;color:#16212b;font-weight:750;cursor:pointer;white-space:nowrap}
  .mc-detail{margin-top:17px;border:1px solid #c38d4c;border-radius:13px;background:#182632;padding:20px}
  .mc-order{margin:11px 0;border:1px solid #546b7d;border-radius:10px;background:#202f3d;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:15px}
@@ -68,7 +71,7 @@ window.mecaAdminClients=async function(main){
  };
  root.append(createClientBtn,createClientForm);
  const summary=make('div',{className:'mc-summary'}),list=make('div',{className:'mc-list'}),detail=make('section',{className:'mc-detail'});
- detail.hidden=true;root.append(summary,list,detail);
+ root.append(summary,list);
  const fmtDate=x=>x?new Date(x).toLocaleDateString('fr-FR'):'—';
  const fmtDateTime=x=>x?new Date(x).toLocaleString('fr-FR'):'—';
  const euro=c=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(c)||0)/100);
@@ -157,10 +160,24 @@ window.mecaAdminClients=async function(main){
   }
   let selected=null;
   const all=[...groups.values()];
+  const panels=new Map();
+  const panelIds=new Map(all.map((p,i)=>[p.key,'meca-client-panel-'+(i+1)]));
+  function syncExpansion(){
+   for(const [key,{panel,button}] of panels){
+    const expanded=key===selected;
+    button.setAttribute('aria-expanded',String(expanded));
+    button.textContent=expanded?'Masquer le suivi':'Voir le suivi';
+    panel.hidden=!expanded;
+    if(expanded&&detail.parentNode!==panel)panel.append(detail);
+   }
+   if(!selected)detail.remove();
+  }
+
   function addStat(label,value){const box=make('div'),n=make('strong'),sub=make('small');n.textContent=value;sub.textContent=label;box.append(n,sub);summary.append(box)}
-  function showDetail(p){
-   selected=p.key;
-   detail.hidden=false;detail.replaceChildren();
+  function showDetail(p,{scroll=false}={}){
+   if(!panels.has(p.key))return;
+   selected=p.key;syncExpansion();
+   detail.replaceChildren();
    const h=make('h2');h.textContent='Suivi client — '+p.name;detail.append(h);
    const desc=make('p');desc.className='mc-muted';desc.textContent=(p.type==='professionnel'?'Compte professionnel':'Compte particulier')+' · '+(p.email||'E-mail non renseigné')+' · '+(p.phone||'Téléphone non communiqué');detail.append(desc);
    const requestPro=async payload=>{
@@ -411,7 +428,8 @@ window.mecaAdminClients=async function(main){
        groups.delete(p.key);
        const idx=all.findIndex(x=>x.key===p.key);
        if(idx>=0)all.splice(idx,1);
-       selected=null;detail.hidden=true;render();
+       if(selected===p.key)selected=null;
+       render();
      }catch(error){deleteStatus.textContent=error.message;hide.disabled=false;purge.disabled=false}
    }
    hide.onclick=()=>deleteClient('fiche');
@@ -425,7 +443,7 @@ window.mecaAdminClients=async function(main){
        const result=await response.json().catch(()=>({}));
        if(!response.ok||!result.ok)throw Error(result.message||'Réouverture impossible');
        d.cloture_admin_le=null;d.cloture_admin_motif=null;d.statut=result.statut||d.statut;
-       showDetail(p);
+       if(selected===p.key)showDetail(p);
      }catch(error){alert('Dossier non rouvert : '+error.message);button.disabled=false;button.textContent='↻ Rouvrir le dossier'}
    };
    if(!p.orders.length&&!p.pro.length){const t=make('p');t.textContent=p.profile?'Compte inscrit sans demande de pièce. Aucun dossier ni paiement enregistré.':p.manual?'Fiche créée manuellement ; aucune demande pour le moment.':'Aucune demande de pièce enregistrée pour cette fiche.';t.style.cssText='color:#ffc98c;font-weight:650';detail.append(t)}
@@ -455,7 +473,10 @@ window.mecaAdminClients=async function(main){
       card.append(hist);
     };
     right.append(price,btn);
-    right.append(window.mecaPassiveDossierButton?.({...d,telephone:d.telephone||p.phone},'mc-button')||document.createDocumentFragment());
+    if(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(d.id||'')){
+     const open=make('a',{href:'#/admin/demandes?dossier='+encodeURIComponent(d.id),className:'mc-button'});
+     open.textContent='Voir le dossier';open.style.cssText='display:inline-block;margin:8px 0 0 8px;text-decoration:none';right.append(open);
+    }
     if(d.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(d,'unitaire',reopen);right.append(reopen)}
     card.append(left,right);detail.append(card);
    }
@@ -465,7 +486,6 @@ window.mecaAdminClients=async function(main){
     const meta=make('small',{className:'mc-muted'});meta.textContent=fmtDateTime(r.cree_le)+' · '+(r.cloture_admin_le?'📁 DOSSIER CLÔTURÉ':r.statut||'Enregistrée')+' · Recherche liée au forfait/crédit Pro';
     left.append(ref,line,meta);
     const right=make('div');const btn=make('button',{type:'button',className:'mc-button'});btn.textContent='Voir la recherche';btn.onclick=()=>{location.hash='#/admin/demandes?source=professionnel&dossier='+encodeURIComponent(r.id)};right.append(btn);
-    right.append(window.mecaPassiveDossierButton?.({...r,telephone:r.telephone||p.phone},'mc-button')||document.createDocumentFragment());
     if(!r.cloture_admin_le){
      const proActions=r.statut==='nouvelle'?[['engager','Engager · 2 crédits']]:
       ['en_cours','en_attente'].includes(r.statut)?[['succes','Clôturer : pièce trouvée'],['echec','Clôturer : restituer 1 crédit']]:[];
@@ -480,7 +500,7 @@ window.mecaAdminClients=async function(main){
        try{
         const result=await requestPro({action:'pro_credit_transition',id:r.id,transition,reason});
         r.statut=result.statut;if(transition!=='engager'){r.cloture_admin_le=new Date().toISOString();r.cloture_admin_motif=reason;}
-        showDetail(p);const msg=make('p',{className:'mc-muted'});msg.textContent='Action confirmée. Solde du garage : '+result.solde+' crédit(s).';detail.prepend(msg);
+        if(selected===p.key){showDetail(p);const msg=make('p',{className:'mc-muted'});msg.textContent='Action confirmée. Solde du garage : '+result.solde+' crédit(s).';detail.prepend(msg);}
        }catch(e){creditNotice.textContent=e.message}
        finally{actionBtn.disabled=false;}
       };
@@ -490,7 +510,7 @@ window.mecaAdminClients=async function(main){
     }
 if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(r,'professionnel',reopen);right.append(reopen);const reason=make('small',{className:'mc-muted'});reason.textContent='Clôturé le '+fmtDateTime(r.cloture_admin_le)+(r.cloture_admin_motif?' · '+r.cloture_admin_motif:'');left.append(reason)}card.append(left,right);detail.append(card);
    }
-   detail.scrollIntoView?.({behavior:'smooth',block:'start'});
+   if(scroll)panels.get(p.key).button.scrollIntoView?.({block:'nearest'});
   }
   function render(){
    const q=lower(search.value),after=from.value,before=to.value;
@@ -503,7 +523,8 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
    matched.sort((a,b)=>mode==='spent'?b.spent-a.spent:mode==='low'?a.spent-b.spent:mode==='old'?String(a.first||'').localeCompare(String(b.first||'')):mode==='orders'?(b.orders.length+b.pro.length)-(a.orders.length+a.pro.length):mode==='name'?a.name.localeCompare(b.name,'fr'):String(b.latest||b.first||'').localeCompare(String(a.latest||a.first||'')));
    summary.replaceChildren();addStat('Clients visibles',String(matched.length));addStat('Inscrits sans demande',String(matched.filter(p=>p.profile&&!p.orders.length&&!p.pro.length).length));addStat('Demandes visibles',String(matched.reduce((n,p)=>n+p.orders.length+p.pro.length,0)));
    addStat('Encaissé à l’unité',euro(matched.reduce((n,p)=>n+p.spent,0)));
-   list.replaceChildren();
+   list.replaceChildren();panels.clear();
+   if(selected&&!matched.some(p=>p.key===selected))selected=null;
    if(!matched.length){showError('Aucun client ne correspond aux critères sélectionnés.');return}
    for(const p of matched){
     const card=make('article',{className:'mc-client'}),a=make('div'),b=make('div'),c=make('div'),d=make('div');
@@ -511,10 +532,12 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
     const latest=make('div',{className:'mc-muted'});latest.textContent=p.latest?'Dernière demande : '+fmtDate(p.latest):p.profile?'Compte inscrit · aucune demande':p.manual?'Fiche créée manuellement · aucune demande':'Aucune demande';a.append(title,type,latest);
     const mail=make('div');mail.textContent=p.email||'E-mail non renseigné';mail.style.overflowWrap='anywhere';const tel=make('div',{className:'mc-muted'});tel.textContent=p.phone||'Téléphone non communiqué';b.append(mail,tel);
     const spent=make('strong');spent.textContent=euro(p.spent);const n=make('div',{className:'mc-muted'});n.textContent=(p.orders.length+p.pro.length)+' demande(s)';c.append(spent,n);
-    const button=make('button',{type:'button',className:'mc-button'});button.textContent='Voir le suivi';button.onclick=()=>showDetail(p);d.append(button);
-    card.append(a,b,c,d);list.append(card);
+    const panelId=panelIds.get(p.key),row=make('div'),panel=make('div',{id:panelId,className:'mc-client-panel'});
+    const button=make('button',{type:'button',className:'mc-button','aria-controls':panelId,'aria-expanded':'false'});
+    button.onclick=()=>{if(selected===p.key){selected=null;syncExpansion()}else showDetail(p)};d.append(button);
+    card.append(a,b,c,d);row.append(card,panel);list.append(row);panels.set(p.key,{panel,button});
    }
-   if(selected){const p=matched.find(x=>x.key===selected);if(!p)detail.hidden=true}
+   syncExpansion();
   }
   for(const ctrl of [search,from,to,order])ctrl.addEventListener(ctrl===order?'change':'input',render);
   render();
@@ -522,7 +545,7 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
   if(emailToOpen){
     sessionStorage.removeItem('meca-client-open-after-create');
     const p=all.find(x=>lower(x.email)===lower(emailToOpen));
-    if(p)showDetail(p);
+    if(p)showDetail(p,{scroll:true});
   }
  }catch(error){showError('Impossible de charger le fichier clients : '+error.message)}
 };

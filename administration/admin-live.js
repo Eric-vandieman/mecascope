@@ -858,7 +858,9 @@ window.mecaAdminLive=async function(main,path){
    estimateFooter.textContent='Estimation indicative basée sur des prix PUBLICS demandés, pas des ventes confirmées. Pièce seule, hors main-d’œuvre et hors prestation Mécascope. Compatibilité, état et prix réel à vérifier.';
    const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn dark';estimateRefresh.textContent='Lancer la recherche multisources';
    estimateRefresh.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
-   estimateBox.append(estimateHeader,estimateText,estimateSources,estimateFooter,estimateRefresh);
+   const estimateButtons=document.createElement('div');estimateButtons.className='meca-estimate-actions';
+   estimateButtons.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start';estimateButtons.append(estimateRefresh);
+   estimateBox.append(estimateHeader,estimateText,estimateSources,estimateFooter,estimateButtons);
 
    // Internal preview of autonomous customer journey. No public API, charge or disclosure.
    const autonomousToggle=document.createElement('button');autonomousToggle.type='button';
@@ -866,7 +868,11 @@ window.mecaAdminLive=async function(main,path){
    autonomousToggle.style.cssText='margin-top:12px;max-width:100%;white-space:normal;border:1px solid #8fc1ee';
    const autonomousPreview=document.createElement('section');autonomousPreview.hidden=true;
    autonomousPreview.style.cssText='margin-top:12px;padding:18px;border:1px solid #7ba7c7;border-radius:12px;background:#111e2c;color:#f5f8fc;box-sizing:border-box;min-width:0';
-   estimateBox.append(autonomousToggle,autonomousPreview);
+   estimateButtons.append(autonomousToggle);
+   const passiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.():null;
+   const deepProPassiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.():null;
+   if(passiveProposal){estimateButtons.append(passiveProposal.trigger);estimateBox.append(passiveProposal.panel);}
+   estimateBox.append(autonomousPreview);
    function renderAutonomousPreview(){
      autonomousPreview.replaceChildren();
      const dossier=dossiers.find(x=>x.id===select.value)||{};
@@ -943,7 +949,9 @@ window.mecaAdminLive=async function(main,path){
      if(!autonomousPreview.hidden)renderAutonomousPreview();
    };
 
-   assessmentPanel.append(estimateBox);wrap.insertBefore(assessmentPanel,history);
+   assessmentPanel.append(estimateBox);
+   if(deepProPassiveProposal)assessmentPanel.append(deepProPassiveProposal.trigger,deepProPassiveProposal.panel);
+   wrap.insertBefore(assessmentPanel,history);
    let activePriceRequest=null;
    const oemDocumentRequests=new Map();
    const oemAutoRequested=new Set();
@@ -1870,12 +1878,9 @@ window.mecaAdminLive=async function(main,path){
    let sendButton=null;
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
-    if(path==='/admin/demandes'){
-     questionTracking.parentElement?.querySelector('.meca-passif-current-dossier')?.remove();
-     if(row&&window.mecaPassiveDossierButton){
-      const choice=document.createElement('div');choice.className='meca-passif-current-dossier';choice.append(window.mecaPassiveDossierButton(row));questionTracking.before(choice);
-     }
-    }
+    const isCreditPro=row?.type_dossier==='professionnel';
+    passiveProposal?.setDossier(isCreditPro?null:row);
+    deepProPassiveProposal?.setDossier(isCreditPro?row:null);
     form.elements.ref.value=row?.reference||'';
     questionTracking.after(notesPanel);
     archivePanel.hidden=!row?.cloture_admin_le;
@@ -1983,6 +1988,9 @@ window.mecaAdminLive=async function(main,path){
              info.textContent='Établissement : '+(row.contact||'—')+'\\nVéhicule : '+vehicle+'\\nPièce recherchée : '+(row.details?.part||'—')+'\\nStatut : '+row.statut;
              const close=document.createElement('button');close.className='btn dark';close.type='button';close.textContent='Fermer la fiche';close.onclick=()=>{questionTracking.after(notesPanel);notesPanel.hidden=true;panel.remove()};
              panel.append(h,info,close);
+             const passive=window.mecaCreatePassiveComposer?.();
+             if(passive){panel.append(passive.trigger,passive.panel);passive.setDossier(row);}
+
              // Bloc-notes privé également disponible pour les dossiers professionnels.
              panel.append(notesPanel);loadNote(row.id).catch(()=>{});
              if(['nouvelle','en_attente'].includes(row.statut)){
@@ -2004,7 +2012,6 @@ window.mecaAdminLive=async function(main,path){
            }else openTreatment(row.id)
          };
          action.append(open);
-         action.append(window.mecaPassiveDossierButton?.(row)||document.createDocumentFragment());
          tr.append(action);table.append(tr);
        }
        if(!items.length){const empty=document.createElement('p');empty.className='empty meca-demandes-empty';empty.textContent='Aucune demande ne correspond aux filtres.';host.querySelector('.tablewrap')?.append(empty)}

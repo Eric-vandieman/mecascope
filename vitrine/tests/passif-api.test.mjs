@@ -90,3 +90,58 @@ test('cron is protected and claims only a bounded daily batch',async t=>{
  assert.equal((await run('cron',{}, {method:'GET',headers:{authorization:'Bearer never-real'}})).body.verifies,0);
  assert.equal(claims,1);
 });
+test('opening inline composer reads authorized source and history without creating anything',async t=>{
+ let hasLinked=false, reads=0;
+ const run=await simulate(t,(u,o)=>{
+  const p=u.pathname;
+  if(p.endsWith('/meca_admin_reporting'))return R({});
+  if(p.endsWith('/meca_passif_source')){assert.deepEqual(JSON.parse(o.body),{p_id:src});reads++;return R(fakeData);}
+  assert.equal(o.method,'GET');
+  if(p.endsWith('/meca_clients_passifs_messages'))return R([{sujet:'Historique',contenu:'Test',type:'offre',envoye_le:'date'}]);
+  assert.match(u.searchParams.get('or'),new RegExp(src));
+  return R(hasLinked?[{id,statut:'piste_a_verifier'}]:[]);
+ });
+ assert.equal((await run('offer-context',{dossier_id:src})).code,403);
+ assert.equal(reads,0);
+ const admin={headers:{authorization:'Bearer fake-admin'}};
+ const first=await run('offer-context',{dossier_id:src},admin);
+ assert.equal(first.body.dossier.criteres.model,'Clio');assert.equal(first.body.passif,null);assert.deepEqual(first.body.messages,[]);
+ hasLinked=true;
+ const second=await run('offer-context',{dossier_id:src},admin);
+ assert.equal(second.body.passif.id,id);assert.equal(second.body.messages[0].sujet,'Historique');
+});
+test('draft hides public checkout, invalidates with updated source, and sends exact preview once explicitly confirmed',async t=>{
+ let sent=null, history=0;
+ const state={id,statut:'piste_a_verifier',preuve_verifiee_le:'2026-12-03T16:00:00Z',fournisseur_url:srcURL,
+  titre_piece:'Étrier avant droit',prenom:'Simulation',email:'mock@example.fr',proposition_jeton_hash:null};
+ const H=s=>createHash('sha256').update(s).digest('hex');
+ const admin={headers:{authorization:'Bearer fake-admin'}};
+ const run=await simulate(t,(u,o)=>{
+  const p=u.pathname;
+  if(p.endsWith('/meca_admin_reporting'))return R({});
+  if(u.hostname==='api.resend.com'){assert.equal(sent,null);sent=JSON.parse(o.body);return R({id:'msg-safe'});}
+  if(p.endsWith('/meca_clients_passifs_messages')){history++;return R({});}
+  const hashFilter=u.searchParams.get('proposition_jeton_hash');
+  if(hashFilter&&hashFilter!==(state.proposition_jeton_hash?'eq.'+state.proposition_jeton_hash:'is.null'))return R([]);
+  if(o.method==='PATCH')Object.assign(state,JSON.parse(o.body));
+  return R([state]);
+ });
+ const prepare=async()=> (await run('prepare-offer',{id},admin)).body;
+ const first=await prepare();
+ assert.equal(state.statut,'piste_a_verifier');assert.match(first.token,/^[0-9a-f]{64}$/);assert.equal(state.proposition_jeton_hash,H(first.token));
+ assert.equal(new URL(first.url).searchParams.get('token'),first.token);
+ assert.ok(first.text.includes(first.url));assert.ok(!first.text.includes(srcURL));assert.equal(sent,null);
+ assert.equal((await run('offer-status',{}, {method:'GET',query:{token:first.token}})).code,404);
+ assert.equal((await run('pay',{token:first.token,acceptLegal:true})).code,409);
+ assert.equal((await run('save-offer',{id,url:srcURL,titre:'Étrier arrière droit',verifie:true},admin)).code,200);
+ assert.equal(state.proposition_jeton_hash,null);
+ assert.equal((await run('send-offer',{id,draft_token:first.token,confirmation_client:true},admin)).code,409);
+ const next=await prepare();
+ assert.match(next.text,/Étrier arrière droit/);
+ assert.equal((await run('send-offer',{id,draft_token:next.token},admin)).code,400);
+ assert.equal(sent,null);assert.equal(history,0);
+ assert.equal((await run('send-offer',{id,draft_token:next.token,confirmation_client:true},admin)).code,200);
+ assert.equal(sent.subject,next.subject);assert.equal(sent.text,next.text);assert.deepEqual(sent.to,[next.to]);
+ assert.ok(sent.html.includes('href="'+next.url+'"'));assert.ok(!sent.html.includes(srcURL));assert.equal(history,1);
+ assert.equal((await run('offer-status',{}, {method:'GET',query:{token:next.token}})).body.lien,undefined);
+});

@@ -1,0 +1,222 @@
+'use strict';
+(()=>{
+ const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+ const checkoutOrigin='https://xn--mcascope-b1a.fr';
+ const el=(tag,text,className)=>{const o=document.createElement(tag);if(text!=null)o.textContent=text;if(className)o.className=className;return o};
+ const button=(text,primary=false)=>{const b=el('button',text,'btn '+(primary?'orange':'dark'));b.type='button';return b};
+ const checked=(text)=>{
+  const label=el('label');label.style.cssText='display:flex;align-items:flex-start;gap:8px;margin:12px 0;line-height:1.55';
+  const input=el('input');input.type='checkbox';input.style.cssText='width:18px;height:18px;flex-shrink:0;margin-top:3px';
+  label.append(input,el('span',text));return {label,input};
+ };
+ const field=(title,value='',type='text')=>{
+  const label=el('label',title);label.style.cssText='display:grid;gap:5px;margin:9px 0;font-weight:650';
+  const input=el('input');input.type=type;input.value=value;input.style.cssText='width:100%;box-sizing:border-box;padding:9px';
+  label.append(input);return {label,input};
+ };
+ const call=async payload=>{
+  const r=await fetch('/api/passif',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.ok!==true)throw Error(d.message||'La proposition est momentanément indisponible.');
+  return d;
+ };
+ const link=value=>{
+  try{const u=new URL(String(value||''));return u.protocol==='https:'&&u.hostname.includes('.')&&!u.username&&!u.password?u:null}
+  catch{return null}
+ };
+ const checkout=value=>{
+  const u=link(value);return u?.origin===checkoutOrigin&&u.pathname==='/passif-paiement.html'&&/^[a-f0-9]{64}$/.test(u.searchParams.get('token')||'')?u:null;
+ };
+ const options=items=>{
+  const list=new Map();
+  for(const item of items){
+   const u=link(item?.url);
+   const name=String(item?.titre||item?.title||'').trim();
+   if(u&&name.length>=6){u.hash='';if(!list.has(u.href))list.set(u.href,name)}
+  }
+  return [...list].slice(0,30);
+ };
+ const formatDate=value=>{
+  const date=new Date(value||'');return Number.isFinite(date.getTime())?date.toLocaleString('fr-FR'):'';
+ };
+ let sequence=0;
+ window.mecaCreatePassiveComposer=function(){
+  let row=null,generation=0,loadedId=null,context=null,sentLink='',draftLink='';
+  const trigger=button('Proposer le lien à 7,90 €',true);
+  trigger.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
+  trigger.hidden=true;trigger.style.display='none';trigger.setAttribute('aria-expanded','false');
+  const panel=el('section',null,'meca-passif-dossier-composer');panel.hidden=true;
+  panel.id='meca-passif-dossier-'+(++sequence);panel.style.cssText='margin:14px 0;padding:16px;border:1px solid #d5aa6d;border-radius:12px;background:#1f2936;overflow-wrap:anywhere;box-sizing:border-box';
+  trigger.setAttribute('aria-controls',panel.id);
+  const title=el('h3','Conversation client : proposition du lien à 7,90 €');title.tabIndex=-1;
+  const status=el('p','','muted');status.setAttribute('role','status');
+  const body=el('div');panel.append(title,status,body);
+  const isCurrent=(id,rev)=>row?.id===id&&rev===generation;
+  const setDossier=value=>{
+   const next=UUID.test(value?.id||'')?value:null;
+   if(next?.id===row?.id){row=next;return}
+   row=next;generation++;context=null;sentLink='';draftLink='';loadedId=null;body.replaceChildren();status.textContent='';
+   panel.hidden=true;trigger.hidden=!row;trigger.style.display=row?'':'none';trigger.setAttribute('aria-expanded','false');
+  };
+  async function load(preserveNotice=false){
+   const id=row?.id,rev=generation;if(!id)return;
+   if(!preserveNotice)status.textContent='Chargement de la conversation et des pistes…';
+   try{
+    const result=await call({action:'offer-context',dossier_id:id});
+    if(!isCurrent(id,rev))return;
+    if(!result.dossier?.id)throw Error('Dossier introuvable.');
+    context=result;loadedId=id;
+    if(!preserveNotice)status.textContent='';
+    render(id,rev);
+   }catch(error){if(isCurrent(id,rev)){loadedId=null;status.textContent=error.message;const retry=button('Réessayer');retry.onclick=()=>load();body.replaceChildren(retry)}}
+  }
+  trigger.onclick=()=>{
+   if(!row)return;
+   panel.hidden=!panel.hidden;trigger.setAttribute('aria-expanded',String(!panel.hidden));
+   if(panel.hidden)return;
+   title.focus({preventScroll:true});panel.scrollIntoView?.({block:'nearest',behavior:'smooth'});
+   if(loadedId!==row.id)load();
+  };
+  function render(id,rev){
+   const {dossier,messages=[],passif}=context;
+   const localRow=row;
+   body.replaceChildren();
+   const person=[dossier.prenom,dossier.nom].filter(Boolean).join(' ');
+   body.append(el('p','Destinataire : '+[person,dossier.email].filter(Boolean).join(' · ')));
+   if(/^[+]?[0-9 .()-]{9,24}$/.test(dossier.telephone||'')){
+    const a=el('a','Appeler le client : '+dossier.telephone);a.href='tel:'+dossier.telephone.replace(/[^+\d]/g,'');body.append(a);
+   }
+   const history=el('section',null,'meca-passif-dossier-history');
+   history.append(el('h4','Historique de cette proposition'));
+   if(!messages.length)history.append(el('p','Aucun e-mail envoyé pour cette proposition.','muted'));
+   for(const m of messages){
+    const bubble=el('article');bubble.style.cssText='margin:7px 0;padding:10px;border:1px solid #61778e;border-radius:8px;background:#21374e';
+    bubble.append(el('strong',m.sujet||'Message Mécascope'),el('small',' '+formatDate(m.envoye_le)));
+    const text=el('p',m.contenu||'');text.style.whiteSpace='pre-wrap';bubble.append(text);history.append(bubble);
+   }
+   body.append(history);
+   const paySection=el('section');paySection.style.cssText='padding:12px;border:1px solid #6b8aa1;border-radius:8px;margin-top:12px';paySection.hidden=true;
+   const updateLink=(url,sent)=>{
+    paySection.hidden=false;paySection.replaceChildren(el('h4','Lien de paiement client : 7,90 €'));
+    const target=checkout(url);
+    paySection.append(el('p',sent?'Lien de règlement envoyé. La pièce n’est pas comprise dans les 7,90 €.':'Brouillon : le lien ne permet pas de payer avant l’envoi de l’offre.','muted'));
+    if(target){
+     const visible=field('Adresse du lien de paiement',target.href);visible.input.readOnly=true;paySection.append(visible.label);
+     if(sent){
+      const copy=button('Copier le lien de paiement');
+      copy.onclick=async()=>{try{await navigator.clipboard.writeText(target.href);status.textContent='Lien de paiement copié.'}catch{visible.input.focus();visible.input.select();status.textContent='Le lien est sélectionné pour copie.'}};
+      paySection.append(copy);
+     }
+    }
+   };
+   if(passif?.statut==='paye'||passif?.statut==='offre_envoyee'){
+    body.append(el('p',passif.statut==='paye'?'Paiement confirmé : 7,90 €.':'Proposition envoyée : paiement en attente.', 'muted'),paySection);
+    if(sentLink)updateLink(sentLink,true);
+    else paySection.hidden=true;
+    return;
+   }
+   if(!dossier.email){body.append(el('p','Renseignez l’adresse e-mail du client dans son dossier avant de préparer une proposition.','muted'));return}
+   body.append(el('h4','Choisir la pièce dans les résultats'));
+   const manualUrl=field('Lien HTTPS de l’annonce fournisseur',passif?.fournisseur_url||'','url');
+   const partTitle=field('Désignation de la pièce',passif?.titre_piece||dossier.criteres?.part||localRow.details?.part||'');
+   const note=field('Précision au client, communiquée après le paiement (facultatif)',passif?.fournisseur_note||'');
+   manualUrl.input.maxLength=1900;partTitle.input.maxLength=220;note.input.maxLength=1200;
+   const estimate=localRow.estimation_prix_piece||{};
+   const fill=el('select');fill.style.cssText='width:100%;padding:8px';
+   fill.setAttribute('aria-label','Reprendre une annonce des recherches');
+   const selectHint=el('label','Reprendre une annonce des recherches');
+   selectHint.style.cssText='display:grid;gap:5px;margin:9px 0';
+   selectHint.append(fill);
+   function populate(){
+    const report=row?.estimation_prix_piece||estimate;
+    const available=options([...(passif?.pistes||[]),...(dossier.pistes||[]),...['sources','offres_archive','historique_annonces','tavily_resultats','serpapi_resultats'].flatMap(k=>Array.isArray(report[k])?report[k]:[])]);
+    fill.replaceChildren(new Option(available.length?'Sélectionner une annonce à vérifier':'Aucun lien dans les résultats chargés : collez l’annonce ci-dessous',''));
+    for(const [url,name] of available)fill.append(new Option(name+' · '+new URL(url).hostname,url));
+    fill.onchange=()=>{
+     const found=available.find(x=>x[0]===fill.value);
+     if(found){manualUrl.input.value=found[0];partTitle.input.value=found[1];invalidate()}
+    };
+   }
+   populate();
+   const refresh=button('Actualiser les annonces chargées');refresh.onclick=populate;
+   body.append(selectHint,refresh,manualUrl.label,partTitle.label,note.label);
+   const verified=checked('J’ai vérifié la compatibilité et la disponibilité annoncée par le fournisseur.');
+   const approval=checked('Le client a confirmé qu’il cherche toujours la pièce et accepte de recevoir la proposition à 7,90 €.');
+   const preview=el('section');preview.hidden=true;preview.style.cssText='padding:13px;border:1px solid #66859b;border-radius:8px;background:#152536;margin-top:12px';
+   const previewTitle=el('h4','Aperçu du message avant envoi');
+   const previewRecipient=el('p');const subject=el('strong');const message=el('p');message.style.whiteSpace='pre-wrap';
+   preview.append(previewTitle,previewRecipient,subject,message);
+   const prep=button('Préparer le lien et l’aperçu');const send=button('Envoyer la proposition à 7,90 €',true);send.hidden=true;send.disabled=true;
+   let token='',passifId=passif?.id||'',recipient='';
+   const inputs=[manualUrl.input,partTitle.input,note.input,verified.input,fill,refresh];
+   const blockInputs=value=>{inputs.forEach(input=>input.disabled=value)};
+   const enableSend=()=>{send.disabled=!token||!approval.input.checked;};
+   function invalidate(resetVerification=true){
+    token='';recipient='';draftLink='';preview.hidden=true;paySection.hidden=true;send.hidden=true;
+    approval.input.checked=false;enableSend();if(resetVerification)verified.input.checked=false;
+   }
+   for(const input of [manualUrl.input,partTitle.input,note.input])input.addEventListener('input',()=>invalidate());
+   verified.input.onchange=()=>{if(!verified.input.checked)invalidate(false)};
+   approval.input.onchange=enableSend;
+   prep.onclick=async()=>{
+    if(!link(manualUrl.input.value)||partTitle.input.value.trim().length<6||!verified.input.checked){
+     status.textContent='Choisissez un lien HTTPS, une désignation précise et confirmez la vérification.';return;
+    }
+    const selected={url:manualUrl.input.value.trim(),titre:partTitle.input.value.trim(),note:note.input.value.trim()};
+    invalidate(false);prep.disabled=true;blockInputs(true);status.textContent='Préparation du brouillon, aucun envoi…';
+    try{
+     const found=await call({action:'from-dossier',dossier_id:id,offre_directe:true});if(!isCurrent(id,rev))return;
+     if(!UUID.test(found.id||''))throw Error('Le dossier passif n’a pas été confirmé.');
+     passifId=found.id;
+     await call({action:'save-offer',id:passifId,...selected,verifie:true});
+     if(!isCurrent(id,rev))return;
+     const draft=await call({action:'prepare-offer',id:passifId});
+     if(!isCurrent(id,rev))return;
+     const target=checkout(draft.url);
+     if(!target||target.searchParams.get('token')!==draft.token||!draft.subject||!draft.text||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.to||''))throw Error('Le brouillon n’a pas été confirmé par le serveur.');
+     token=draft.token;draftLink=target.href;recipient=draft.to;previewRecipient.textContent='À : '+recipient;
+     subject.textContent=draft.subject;message.textContent=draft.text;preview.hidden=false;
+     updateLink(draftLink,false);send.hidden=false;enableSend();status.textContent='Brouillon prêt. Aucun e-mail ni paiement lancé.';
+    }catch(error){if(isCurrent(id,rev))status.textContent=error.message}
+    finally{if(isCurrent(id,rev)){prep.disabled=false;blockInputs(false)}}
+   };
+   send.onclick=async()=>{
+    if(!token||!approval.input.checked||!confirm('Envoyer à '+recipient+' la proposition affichée à 7,90 € ?'))return;
+    const approvedToken=token,approvedLink=draftLink;
+    send.disabled=true;prep.disabled=true;approval.input.disabled=true;blockInputs(true);status.textContent='Envoi de la proposition…';
+    try{
+     const result=await call({action:'send-offer',id:passifId,draft_token:approvedToken,confirmation_client:true});
+     if(!isCurrent(id,rev))return;
+     sentLink=approvedLink;token='';send.hidden=true;status.textContent=result.message||'Proposition envoyée. Aucun débit effectué.';
+     await load(true);
+    }catch(error){if(isCurrent(id,rev)){status.textContent=error.message;prep.disabled=false;approval.input.disabled=false;blockInputs(false);enableSend()}}
+   };
+   body.append(verified.label,prep,preview,paySection);
+   const confirmationSection=el('section');confirmationSection.append(approval.label,send);confirmationSection.hidden=true;body.append(confirmationSection);
+   // Confirmation is visible only once an exact server-generated preview exists.
+   const renderApproval=()=>{confirmationSection.hidden=send.hidden;};
+   const prepHandler=prep.onclick;prep.onclick=async()=>{const promise=prepHandler();renderApproval();await promise;renderApproval()};
+   for(const input of [manualUrl.input,partTitle.input,note.input,fill,verified.input])input.addEventListener('change',renderApproval);
+   for(const input of [manualUrl.input,partTitle.input,note.input])input.addEventListener('input',renderApproval);
+   if(row.telephone||dossier.telephone||!passif){
+    const watch=el('details');watch.style.marginTop='16px';watch.append(el('summary','Pas encore de pièce ? Activer une veille gratuite'));
+    const dur=el('select');dur.setAttribute('aria-label','Durée de veille convenue');
+    for(const [key,label] of [['7','7 jours'],['15','15 jours'],['30','30 jours'],['illimitee','Illimitée']])dur.append(new Option(label,key));
+    const consent=checked('Le client a accepté la veille et la durée choisie.');
+    const activate=button('Activer la veille');
+    const override=field('Numéro de téléphone confirmé par le client','','tel');
+    if(dossier.telephone)override.label.hidden=true;
+    watch.append(dur,override.label,consent.label,activate);body.append(watch);
+    activate.onclick=async()=>{
+     if(!consent.input.checked){status.textContent='Confirmez l’accord du client pour la veille.';return}
+     activate.disabled=true;
+     try{
+      await call({action:'from-dossier',dossier_id:id,duree:dur.value,consent:true,...(override.input.value.trim()?{telephone:override.input.value.trim()}:{})});
+      if(isCurrent(id,rev)){status.textContent='Veille enregistrée ou déjà active. Aucun message envoyé.';watch.open=false;}
+     }catch(error){if(isCurrent(id,rev))status.textContent=error.message}
+     finally{activate.disabled=false}
+    };
+   }
+  }
+  return {trigger,panel,setDossier};
+ };
+})();
