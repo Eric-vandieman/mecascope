@@ -1,6 +1,19 @@
 'use strict';
 (()=>{
- const endpoint='/api/push',vapidID='meca-push-vapid';
+ const endpoint='/api/push',settingsLink='#/admin/notifications';
+ const passiveEvents=new Set(['passif_correspondance','passif_paiement']);
+ const hrefFor=n=>{
+  const id=typeof n?.dossier_id==='string'?n.dossier_id:'';
+  if(passiveEvents.has(n?.event_type))return '#/admin/clients-passifs'+(id?'?passif='+encodeURIComponent(id):'');
+  if(n?.event_type==='web_paiement')return '/recherches-autonomes.html';
+  return '#/admin/demandes'+(id?'?dossier='+encodeURIComponent(id)+(n.source_type==='professionnel'?'&source=professionnel':''):'');
+ };
+ function openRoute(href){
+  if(href.startsWith('#')){
+   if(location.hash===href)window.dispatchEvent(new HashChangeEvent('hashchange'));
+   else location.hash=href;
+  }else location.assign(href);
+ }
  const isSupported=()=>('serviceWorker'in navigator)&&('PushManager'in window)&&('Notification'in window);
  let registration=null,config=null,interval=null;
  let urgentSoundEnabled=false,urgentAudio=null,urgentBaseline=false;
@@ -39,9 +52,10 @@
   await registration.update();
   return registration;
  }
- let centerBusy=false;
+ let centerBusy=false,pendingCenterRead=null;
  async function fetchCenter(host,button,markViewed=false){
-  const details=host.querySelector('.meca-push-items');if(!details||centerBusy)return;
+  const details=host.querySelector('.meca-push-items');if(!details)return;
+  if(centerBusy){if(markViewed)pendingCenterRead={host,button};return;}
   centerBusy=true;
   try{
    let data=await api({action:'center'});
@@ -53,7 +67,8 @@
     }
     data=await api({action:'center'});
    }
-   button.textContent='🔔 '+Number(data.unread||0);
+   const unread=Math.max(0,Number(data.unread)||0);
+   button.textContent='🔔 '+unread;button.setAttribute('aria-label','Notifications : '+unread+' non lue'+(unread===1?'':'s'));
    details.replaceChildren();
    const items=data.notifications||[];
    for(const n of items){
@@ -67,33 +82,61 @@
     const entry=document.createElement('button');entry.type='button';
     entry.className='meca-push-item'+(!n.lu_le?' unread':'');
     const date=new Date(n.cree_le).toLocaleString('fr-FR');
-    entry.textContent=(n.event_type==='demande_urgente'?'🚨 URGENT · ':'')+(n.lu_le?'':'● ')+n.titre+' — '+n.message+' · '+n.reference+' · '+date;
+    entry.textContent=(n.event_type==='demande_urgente'?'🚨 URGENT · ':'')+(n.lu_le?'':'● ')+[n.titre||'Notification',n.message,n.reference,date].filter(Boolean).join(' · ');
     if(n.event_type==='demande_urgente'){entry.style.border='2px solid #e88c3b';entry.style.background='rgba(152,64,29,.19)';}
     entry.onclick=async()=>{
      await api({action:'center',mark:n.id}).catch(()=>{});
      host.hidden=true;
-     const destination='/admin/demandes?dossier='+encodeURIComponent(n.dossier_id)+(n.source_type==='professionnel'?'&source=professionnel':'');
-     if(location.hash==='#'+destination)window.dispatchEvent(new HashChangeEvent('hashchange'));
-     else location.hash=destination;
+     button.setAttribute('aria-expanded','false');
+     openRoute(hrefFor(n));
     };
     details.append(entry);
    }
   }catch(e){details.textContent='Notifications indisponibles : '+e.message}
-  finally{centerBusy=false}
+  finally{
+   centerBusy=false;
+   const pending=pendingCenterRead;pendingCenterRead=null;
+   if(pending&&!pending.host.hidden&&pending.host.isConnected)fetchCenter(pending.host,pending.button,true);
+  }
+ }
+ function pushStyles(){
+  if(document.querySelector('#meca-push-responsive-style'))return;
+  const css=document.createElement('style');css.id='meca-push-responsive-style';
+  css.textContent='.meca-push-center[hidden]{display:none!important}.meca-push-center{overscroll-behavior:contain}.meca-push-center-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px}.meca-push-center-head h2{margin:8px 0}.meca-push-center-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.meca-push-center-controls :is(a,button){min-height:44px;padding:8px 11px;display:inline-flex;align-items:center;color:#fff4e0}.meca-push-prefs-groups{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.meca-push-prefs-group{border:1px solid #57616c;border-radius:12px;padding:0 12px}.meca-push-prefs-group h3{margin:13px 0;color:#ffca88;font-size:1.04rem}.meca-push-prefs-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(112px,auto));align-items:center;gap:7px;padding:8px 0;border-top:1px solid #ffffff27}.meca-push-prefs-row>span{padding-top:2px;overflow-wrap:anywhere}.meca-push-toggle{display:flex;justify-content:flex-start;align-items:center;gap:8px;min-height:44px;min-width:0;cursor:pointer;padding:7px;border-radius:8px;background:#ffffff0b;font-size:.88rem;color:#f5f6f7}.meca-push-toggle input{width:20px;height:20px;flex-shrink:0;margin:0;accent-color:#e99c43}.meca-push-prefs-row small{grid-column:1/-1;color:#f4cd9d;display:block}.meca-push-prefs-row small[hidden]{display:none}.meca-push-prefs-unavailable{margin-top:16px}.meca-push-prefs-unavailable summary{padding:10px 0;cursor:pointer}.meca-push-prefs-unavailable li{margin:4px 0}.meca-push-settings .meca-push-device-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin:12px 0}.meca-push-settings .meca-push-device-buttons button{width:100%;margin:0;min-height:44px;white-space:normal}@media(max-width:640px){.meca-push-center{position:fixed;left:8px;right:8px;width:auto;max-height:75vh;max-height:75dvh;padding:12px;box-sizing:border-box}.meca-push-prefs-row{grid-template-columns:repeat(2,minmax(0,1fr))}.meca-push-prefs-row>span{grid-column:1/-1;font-weight:650}.meca-push-items{max-height:49vh;max-height:49dvh}}';
+  document.head.append(css);
  }
  async function addCenter(){
   if(document.querySelector('#meca-push-bell'))return;
   const top=document.querySelector('.admin-top')||document.querySelector('header.top');
   if(!top)return;
+  pushStyles();
   const wrap=document.createElement('div');wrap.className='meca-push-bell-wrap';
   const button=document.createElement('button');button.type='button';button.id='meca-push-bell';
   button.className='meca-push-bell';button.textContent='🔔';button.title='Centre de notifications';
-  const panel=document.createElement('section');panel.className='meca-push-center';panel.hidden=true;
-  const title=document.createElement('h2');title.textContent='Notifications Mécascope';panel.append(title);
+  button.setAttribute('aria-label','Notifications');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','meca-push-center');
+  const panel=document.createElement('section');panel.id='meca-push-center';panel.className='meca-push-center';panel.hidden=true;
+  const head=document.createElement('div');head.className='meca-push-center-head';
+  const title=document.createElement('h2');title.id='meca-push-center-title';title.textContent='Notifications Mécascope';
+  panel.setAttribute('aria-labelledby',title.id);
+  const controls=document.createElement('div');controls.className='meca-push-center-controls';
+  const settings=document.createElement('a');settings.href=settingsLink;settings.textContent='Paramètres';
+  settings.className='btn dark';
+  const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Actualiser';refresh.className='btn dark';
+  refresh.onclick=()=>fetchCenter(panel,button);
+  controls.append(settings,refresh);head.append(title,controls);panel.append(head);
   const list=document.createElement('div');list.className='meca-push-items';panel.append(list);
-  const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Actualiser';
-  refresh.onclick=()=>fetchCenter(panel,button);panel.append(refresh);
-  button.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)fetchCenter(panel,button,true)};
+  const close=()=>{panel.hidden=true;button.setAttribute('aria-expanded','false')};
+  function documentClose(e){if(!wrap.isConnected){document.removeEventListener('click',documentClose);return}if(!panel.hidden&&!wrap.contains(e.target))close();}
+  function routeClose(){if(!wrap.isConnected){window.removeEventListener('hashchange',routeClose);return}close();}
+  document.addEventListener('click',documentClose);
+  window.addEventListener('hashchange',routeClose);
+  wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){close();button.focus()}});
+  settings.onclick=e=>{e.preventDefault();close();openRoute(settingsLink)};
+  button.onclick=()=>{
+   if(!panel.hidden){close();return}
+   panel.hidden=false;button.setAttribute('aria-expanded','true');
+   fetchCenter(panel,button,true);
+  };
   wrap.append(button,panel);top.append(wrap);
   fetchCenter(panel,button);
   if(interval)clearInterval(interval);
@@ -107,8 +150,14 @@
   ['Devis','devis_emis','Proposition envoyée au client'],
   ['Devis','devis_accepte','Devis accepté par le client'],
   ['Devis','devis_refuse','Devis refusé par le client'],
-  ['Paiements','paiement_initial','Acompte confirmé par Stripe'],
-  ['Paiements','solde_regle','Paiement du solde confirmé'],
+  ['Clients passifs','passif_correspondance','Correspondance repérée sur une recherche passive'],
+  ['Clients passifs','passif_paiement','Lien fournisseur payé · recherche passive'],
+  ['Paiements Web','web_paiement','Forfait de recherche Web payé'],
+  ['Recherche humaine','humaine_empreinte','Empreinte bancaire autorisée · aucun montant encaissé'],
+  ['Recherche humaine','humaine_capture','Paiement de la recherche humaine encaissé'],
+  ['Recherche humaine','humaine_annulation','Empreinte bancaire annulée, expirée ou échouée'],
+  ['Paiements historiques','paiement_initial','Acompte confirmé par Stripe'],
+  ['Paiements historiques','solde_regle','Paiement du solde confirmé'],
   ['Recherche','dossier_urgent','Option Express sélectionnée'],
   ['Recherche','piece_trouvee','Pièce trouvée / résultat fournisseur'],
   ['Recherche','recherche_infructueuse','Recherche clôturée sans résultat'],
@@ -130,54 +179,61 @@
   const section=document.createElement('section');section.className='panel';section.id='meca-notification-preferences';
   section.style.cssText='margin-top:18px';
   const title=document.createElement('h2');title.textContent='Mes préférences de notifications';
-  const desc=document.createElement('p');desc.className='muted';desc.textContent='Pour chaque situation, choisissez une alerte Push sur vos appareils et/ou un événement visible dans la cloche 🔔. Les réglages sont enregistrés dès que vous les modifiez. Les alertes masquées restent dans le journal technique pour l’audit.';
+  const desc=document.createElement('p');desc.className='muted';desc.textContent='Choisissez « Téléphone » pour vos appareils sur lesquels les alertes sont activées, ou « Cloche » pour la liste dans cette administration. Chaque changement est enregistré automatiquement.';
   const note=document.createElement('p');note.className='muted';note.setAttribute('role','status');note.textContent='Chargement des préférences…';
-  const tableWrap=document.createElement('div');tableWrap.style.cssText='overflow-x:auto;width:100%';
-  const table=document.createElement('table');table.className='table';table.style.cssText='width:100%;min-width:520px;border-collapse:collapse';
-  const thead=document.createElement('thead'),header=document.createElement('tr');
-  for(const label of ['Événement / situation','Push Android','Cloche 🔔','État']){
-   const cell=document.createElement('th');cell.textContent=label;cell.scope='col';cell.style.cssText='padding:12px 8px;text-align:left';header.append(cell);
-  }
-  thead.append(header);table.append(thead);
-  const tbody=document.createElement('tbody');table.append(tbody);tableWrap.append(table);
-  section.append(title,desc,note,tableWrap);area.after(section);
+  const groups=document.createElement('div');groups.className='meca-push-prefs-groups';
+  section.append(title,desc,note,groups);area.after(section);
   let data;
   try{data=await api({action:'preferences'});}catch(e){note.textContent='Impossible de charger les préférences : '+e.message;return}
-  const settings=new Map((data.preferences||[]).map(x=>[x.event_type,x]));
-  const renderGroup=(name,items,available)=>{
-   const group=document.createElement('tr'),h=document.createElement('th');h.colSpan=4;h.textContent=name;h.style.cssText='text-align:left;background:rgba(240,166,77,.12);padding:13px 8px;color:#f0b678';group.append(h);tbody.append(group);
-   for(const [,key,label] of items){
-    const saved=settings.get(key)||{push_enabled:true,center_enabled:true};
-    const tr=document.createElement('tr');tr.style.borderBottom='1px solid rgba(180,180,180,.18)';
-    const nameCell=document.createElement('td');nameCell.textContent=label;nameCell.style.padding='12px 8px';tr.append(nameCell);
+  const settings=new Map((Array.isArray(data?.preferences)?data.preferences:[]).filter(x=>typeof x?.event_type==='string'&&typeof x.push_enabled==='boolean'&&typeof x.center_enabled==='boolean').map(x=>[x.event_type,x]));
+  const available=catalog.filter(([,key])=>settings.has(key));
+  const unknown=catalog.filter(([,key])=>!settings.has(key));
+  for(const name of new Set(available.map(x=>x[0]))){
+   const group=document.createElement('section');group.className='meca-push-prefs-group';
+   const heading=document.createElement('h3');heading.textContent=name;group.append(heading);
+   for(const [,key,label] of available.filter(x=>x[0]===name)){
+    const row=document.createElement('div');row.className='meca-push-prefs-row';
+    const nameCell=document.createElement('span');nameCell.textContent=label;row.append(nameCell);
     const checks=[];
-    for(const [field,word] of [['push_enabled','Push'],['center_enabled','Cloche']]){
-     const cell=document.createElement('td');cell.style.cssText='text-align:center;padding:12px 8px';
-     const check=document.createElement('input');check.type='checkbox';check.checked=available?Boolean(saved[field]):false;check.disabled=!available;check.style.cssText='width:21px;height:21px;accent-color:#e99c43;cursor:pointer;margin:0';
+    for(const [field,word] of [['push_enabled','Téléphone'],['center_enabled','Cloche']]){
+     const cell=document.createElement('label');cell.className='meca-push-toggle';
+     const check=document.createElement('input');check.type='checkbox';check.checked=settings.get(key)[field];
      check.setAttribute('aria-label',word+' : '+label);
-     cell.append(check);tr.append(cell);checks.push(check);
+     const wording=document.createElement('span');wording.textContent=word;
+     cell.append(check,wording);row.append(cell);checks.push(check);
     }
-    const stateCell=document.createElement('td');stateCell.style.cssText='padding:12px 8px;font-size:13px';stateCell.textContent=available?'Actif':'À venir';tr.append(stateCell);
-    if(available){
-     for(const check of checks)check.onchange=async()=>{
-      checks.forEach(x=>x.disabled=true);stateCell.textContent='Enregistrement…';note.textContent='Sauvegarde des préférences en cours…';
-      try{
-       const v=await api({action:'save-preference',event_type:key,push_enabled:checks[0].checked,center_enabled:checks[1].checked});
-       settings.set(key,v.saved);stateCell.textContent='Enregistré ✓';note.textContent='Préférence « '+label+' » enregistrée.';
-       if(!checks[1].checked){const bell=document.querySelector('#meca-push-bell');if(bell)fetchCenter(bell.closest('.meca-push-bell-wrap').querySelector('.meca-push-center'),bell).catch(()=>{});}
-      }catch(e){
-       checks[0].checked=Boolean(settings.get(key)?.push_enabled??true);checks[1].checked=Boolean(settings.get(key)?.center_enabled??true);
-       stateCell.textContent='Erreur';note.textContent='Sauvegarde impossible : '+e.message;
-      }finally{checks.forEach(x=>x.disabled=false)}
-     };
-    }
-    tbody.append(tr);
+    const rowState=document.createElement('small');rowState.hidden=true;row.append(rowState);
+    for(const check of checks)check.onchange=async()=>{
+     const before=settings.get(key);
+     const submitted={event_type:key,push_enabled:checks[0].checked,center_enabled:checks[1].checked};
+     checks.forEach(x=>x.disabled=true);rowState.hidden=false;rowState.textContent='Enregistrement…';
+     try{
+      const data=await api({action:'save-preference',...submitted});
+      const saved=data?.saved;
+      if(typeof saved?.push_enabled!=='boolean'||typeof saved?.center_enabled!=='boolean')throw Error('Le serveur n’a pas confirmé le réglage.');
+      settings.set(key,saved);checks[0].checked=saved.push_enabled;checks[1].checked=saved.center_enabled;
+      rowState.hidden=true;note.textContent='Préférences enregistrées : '+label+'.';
+      if(before.center_enabled!==saved.center_enabled){
+       const bell=document.querySelector('#meca-push-bell'),center=document.querySelector('#meca-push-center');
+       if(bell&&center)fetchCenter(center,bell);
+      }
+     }catch(e){
+      checks[0].checked=before.push_enabled;checks[1].checked=before.center_enabled;
+      rowState.textContent='Non enregistré · '+e.message;note.textContent='Une préférence n’a pas été enregistrée.';
+     }finally{checks.forEach(x=>x.disabled=false)}
+    };
+    group.append(row);
    }
-  };
-  for(const name of [...new Set(catalog.map(x=>x[0]))])renderGroup(name,catalog.filter(x=>x[0]===name),true);
-  const titlePlanned=document.createElement('tr'),cellPlanned=document.createElement('th');cellPlanned.colSpan=4;cellPlanned.textContent='ÉVÉNEMENTS À RACCORDER — non configurables actuellement';cellPlanned.style.cssText='padding:14px 8px;text-align:left';titlePlanned.append(cellPlanned);tbody.append(titlePlanned);
-  for(const name of [...new Set(planned.map(x=>x[0]))])renderGroup(name,planned.filter(x=>x[0]===name),false);
-  note.textContent='Préférences chargées. Les notifications ne seront envoyées que pour les situations cochées et déjà raccordées.';
+   groups.append(group);
+  }
+  const unavailable=document.createElement('details');unavailable.className='meca-push-prefs-unavailable';
+  const label=document.createElement('summary');label.textContent='Événements non configurables pour le moment';
+  const list=document.createElement('ul');
+  for(const [, ,name] of [...unknown,...planned]){
+   const item=document.createElement('li');item.textContent=name;list.append(item);
+  }
+  unavailable.append(label,list);section.append(unavailable);
+  note.textContent=available.length?'Réglages chargés. Pour recevoir les alertes sur ce téléphone, activez-le ci-dessus.':'Aucun réglage de notification n’a été confirmé par le serveur.';
  }
  async function setup(main,path){
   addCenter();
@@ -206,11 +262,13 @@
   const status=document.createElement('p');status.className='meca-push-status';status.setAttribute('role','status');area.append(status);
   const enabled=document.createElement('button');enabled.className='btn orange';enabled.type='button';enabled.textContent='🔔 Activer les notifications sur ce téléphone';
   const disabled=document.createElement('button');disabled.className='btn dark';disabled.type='button';disabled.textContent='Désactiver sur ce téléphone';
-  const repair=document.createElement('button');repair.className='btn orange';repair.type='button';repair.textContent='🔧 Réparer les notifications sur ce téléphone';repair.style.marginLeft='8px';
+  const repair=document.createElement('button');repair.className='btn orange';repair.type='button';repair.textContent='🔧 Réparer les notifications sur ce téléphone';
   const test=document.createElement('button');test.className='btn dark';test.type='button';test.textContent='Envoyer une notification de test';
   const sound=document.createElement('button');sound.className='btn dark';sound.type='button';sound.textContent='🔊 Activer le signal sonore Urgence (administration ouverte)';
   const soundHint=document.createElement('p');soundHint.className='muted';soundHint.textContent='Le signal distinctif fonctionne uniquement quand cette page est ouverte et que vous l’avez activé. En arrière-plan sur Android, le son dépend du système et ne peut pas être personnalisé par le site.';
-  area.append(enabled,disabled,repair,test,sound,soundHint);
+  const deviceButtons=document.createElement('div');deviceButtons.className='meca-push-device-buttons';
+  deviceButtons.append(enabled,disabled,repair,test,sound);area.append(deviceButtons,soundHint);
+  enabled.disabled=true;disabled.disabled=true;repair.disabled=true;test.disabled=true;
   sound.onclick=()=>{
    if(urgentSoundEnabled){urgentSoundEnabled=false;sound.textContent='🔊 Activer le signal sonore Urgence (administration ouverte)';return}
    try{
@@ -226,38 +284,29 @@
   const target=main.querySelector('.pagehead')||main.firstElementChild;
   if(target)target.after(area);else main.prepend(area);
   preferencesTable(area).catch(e=>{const p=document.createElement('p');p.textContent='Préférences indisponibles : '+e.message;area.after(p)});
-  if(!isSupported()){state('Non compatible — Chrome Android récent requis',status,enabled,disabled);test.disabled=true;return}
-  if(Notification.permission==='denied'){state('Autorisation refusée — réactivez-la dans les paramètres du navigateur',status,enabled,disabled);test.disabled=true;return}
-  try{
-   config=await api({action:'config'});
-   if(!config?.ready||!config?.publicKey){state('Erreur de configuration — clés VAPID absentes',status,enabled,disabled);return}
-   await updateRegistration();
-   const sub=await registration.pushManager.getSubscription();
-   if(sub&&Notification.permission==='granted'){
-    await api({action:'subscribe',subscription:sub.toJSON()});
-    state('Activées — notifications enregistrées sur cet appareil',status,enabled,disabled);
-    test.disabled=false;
-   }else{state('Désactivées — cliquez pour autoriser les alertes',status,enabled,disabled);test.disabled=true}
-  }catch(e){state('Erreur de configuration : '+e.message,status,enabled,disabled)}
   enabled.onclick=async()=>{
    enabled.disabled=true;status.textContent='Activation…';
    try{
     // Cette demande de permission ne se produit qu'après un clic explicite.
     const permission=await Notification.requestPermission();
-    if(permission!=='granted'){state('Autorisation refusée — vérifiez Chrome Android',status,enabled,disabled);return}
+    if(permission!=='granted'){
+     state(permission==='denied'?'Autorisation refusée — vérifiez Chrome Android':'Désactivées — autorisation non accordée',status,enabled,disabled);return;
+    }
+    config=config||await api({action:'config'});
+    if(!config?.ready||!config?.publicKey){config=null;throw Error('Clés de notifications indisponibles')}
     const reg=registration||await updateRegistration();
-    const subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(config.publicKey)});
+    const subscription=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(config.publicKey)});
     await api({action:'subscribe',subscription:subscription.toJSON()});
     state('Activées — les alertes Android sont enregistrées',status,enabled,disabled);test.disabled=false;
    }catch(e){state('Activation impossible : '+e.message,status,enabled,disabled);enabled.disabled=false}
   };
   repair.onclick=async()=>{
-   repair.disabled=true;status.textContent='Réparation de l’abonnement Push Android…';
+   repair.disabled=true;test.disabled=true;status.textContent='Réparation de l’abonnement Push Android…';
    try{
     const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
     if(permission!=='granted')throw Error('Notifications refusées dans Chrome Android');
     config=config||await api({action:'config'});
-    if(!config?.ready||!config?.publicKey)throw Error('Clés de notifications indisponibles');
+    if(!config?.ready||!config?.publicKey){config=null;throw Error('Clés de notifications indisponibles');}
     const reg=registration||await updateRegistration();
     const previous=await reg.pushManager.getSubscription();
     if(previous){
@@ -266,10 +315,15 @@
     }
     const renewed=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(config.publicKey)});
     await api({action:'subscribe',subscription:renewed.toJSON()});
-    const check=await api({action:'test'});
-    status.textContent='Réparation effectuée. '+(check.message||'Test Push transmis au téléphone')+'. Vérifiez la notification Android.';
-    enabled.disabled=true;disabled.disabled=false;test.disabled=false;
-   }catch(e){status.textContent='Réparation incomplète : '+e.message+' — vérifiez les autorisations de notification du navigateur.'}
+    state('Activées — abonnement de cet appareil réparé',status,enabled,disabled);test.disabled=false;
+    if(previous?.endpoint&&previous.endpoint!==renewed.endpoint){
+     await api({action:'unsubscribe',endpoint:previous.endpoint}).catch(()=>{});
+    }
+    try{
+     const check=await api({action:'test',endpoint:renewed.endpoint});
+     status.textContent='Abonnement de cet appareil réparé. '+(check.message||'Test Push accepté')+' Vérifiez l’arrivée de la notification Android.';
+    }catch(error){status.textContent='Abonnement réparé et actif. Échec du test sur ce téléphone : '+error.message;}
+   }catch(e){state('Réparation incomplète : '+e.message+' — vérifiez les autorisations de notification du navigateur.',status,enabled,disabled)}
    finally{repair.disabled=false}
   };
   disabled.onclick=async()=>{
@@ -280,10 +334,33 @@
    }catch(e){status.textContent='Désactivation impossible : '+e.message;disabled.disabled=false}
   };
   test.onclick=async()=>{test.disabled=true;status.textContent='Envoi de test…';
-   try{const data=await api({action:'test'});status.textContent=data.message||'Test accepté par le service Push'}
-   catch(e){status.textContent='Test échoué : '+e.message}
-   finally{test.disabled=false}
+   let hasSubscription=false;
+   try{
+    const subscription=await (registration||await updateRegistration()).pushManager.getSubscription();
+    if(!subscription?.endpoint){
+     state('Désactivées — aucun abonnement sur cet appareil',status,enabled,disabled);return;
+    }
+    hasSubscription=true;
+    const data=await api({action:'test',endpoint:subscription.endpoint});
+    status.textContent=(data.message||'Test accepté par le service Push.')+' Vérifiez l’arrivée de la notification sur ce téléphone.';
+   }catch(e){status.textContent='Test échoué pour ce téléphone : '+e.message}
+   finally{test.disabled=!hasSubscription}
   };
+  if(!isSupported()){state('Non compatible — Chrome Android récent requis',status,enabled,disabled);test.disabled=true;return}
+  if(Notification.permission==='denied'){state('Autorisation refusée — réactivez-la dans les paramètres du navigateur',status,enabled,disabled);test.disabled=true;return}
+  status.textContent='Vérification des alertes Android…';
+  try{
+   config=await api({action:'config'});
+   if(!config?.ready||!config?.publicKey){config=null;state('Erreur de configuration — clés VAPID absentes',status,enabled,disabled);return}
+   await updateRegistration();
+   const sub=await registration.pushManager.getSubscription();
+   if(sub&&Notification.permission==='granted'){
+    await api({action:'subscribe',subscription:sub.toJSON()});
+    state('Activées — notifications enregistrées sur cet appareil',status,enabled,disabled);
+    test.disabled=false;
+   }else{state('Désactivées — cliquez pour autoriser les alertes',status,enabled,disabled);test.disabled=true}
+  }catch(e){state('Erreur de configuration : '+e.message,status,enabled,disabled)}
+  finally{repair.disabled=false}
  }
  window.mecaPushSetup=setup;
 })();

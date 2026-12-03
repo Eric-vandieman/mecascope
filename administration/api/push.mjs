@@ -36,7 +36,7 @@ async function authorized(req){
 const isOrigin=req=>{try{return new URL(req.headers.origin).host===req.headers.host}catch{return false}};
 function target(item){
  const u=new URL(item.endpoint);
- if(u.protocol!=='https:'||!(/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com)$/.test(u.hostname)||/\.push\.apple\.com$/.test(u.hostname)))throw Error('Destination Push non autorisée');
+ if(u.protocol!=='https:'||u.port||u.username||u.password||!(/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com)$/.test(u.hostname)||/\.push\.apple\.com$/.test(u.hostname)))throw Error('Destination Push non autorisée');
  return {endpoint:item.endpoint,keys:item.keys};
 }
 async function deliver(subscriptions,payload){
@@ -55,7 +55,11 @@ async function dispatch(id){
  const claimed=await rpc('meca_push_claim',{p_secret:secret(),p_id:id});
  if(!claimed?.claimed)return {ignored:true};
  const data=claimed;
- const url='/#/'+'admin/demandes?dossier='+encodeURIComponent(data.dossier_id);
+ const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.dossier_id||'')?encodeURIComponent(data.dossier_id):'';
+ const passive=['passif_correspondance','passif_paiement'].includes(data.event_type);
+ const url=passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
+  data.event_type==='web_paiement'?'/recherches-autonomes.html':
+  '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':''):'');
  const isUrgent=data.event_type==='demande_urgente';
  const eventLabels={
   devis_accepte:['✅ Mécascope — Devis accepté','Le client a accepté votre proposition ; paiement initial attendu.'],
@@ -69,7 +73,13 @@ async function dispatch(id){
   demande_pro_validee:['🏢 Mécascope — Demande Pro validée','La demande professionnelle est validée.'],
   nouvelle_demande_pro:['🏢 Mécascope — Nouvelle demande Pro','Un professionnel a déposé une recherche.'],
   nouvelle_demande:['🔧 Mécascope — Nouvelle demande','Un particulier a déposé une recherche.'],
-  message_client:['💬 Mécascope — Message client','Un nouveau message client est arrivé.']
+  message_client:['💬 Mécascope — Message client','Un nouveau message client est arrivé.'],
+  passif_correspondance:['🔎 Mécascope — Correspondance en veille','Une nouvelle annonce est à vérifier dans Clients passifs.'],
+  passif_paiement:['💳 Mécascope — Lien passif réglé','Stripe a confirmé le règlement de 7,90 €.'],
+  web_paiement:['💳 Mécascope — Recherche Web réglée','Une recherche Web a été réglée.'],
+  humaine_empreinte:['🔐 Mécascope — Empreinte autorisée','Une empreinte de recherche humaine a été autorisée, sans débit.'],
+  humaine_capture:['💳 Mécascope — Recherche humaine réglée','Le règlement d’une recherche humaine a été confirmé.'],
+  humaine_annulation:['🔓 Mécascope — Empreinte libérée','L’autorisation bancaire d’une recherche humaine a été annulée.']
  };
  const notification=eventLabels[data.event_type];
  const result=data.subscribers?.length===0?{success:0,expired:[],errors:[]}:await deliver(data.subscribers,{
@@ -78,9 +88,11 @@ async function dispatch(id){
   body:isUrgent?'Nouveau client en urgence : à examiner en priorité (Express non souscrit).':(notification?.[1]||data.reference+' : nouvelle activité à consulter.'),
   url,tag:'meca-'+data.id
  });
- const ok=result.success>0&&result.errors.length===0;
+ const nobodyEnabled=Array.isArray(data.subscribers)&&data.subscribers.length===0;
+ // An opt-out is not a failure and must not become a backlog sent after changing preferences.
+ const ok=nobodyEnabled||result.success>0&&result.errors.length===0;
  await rpc('meca_push_finish',{p_secret:secret(),p_id:id,p_success:ok,
-  p_error:result.success===0?'Aucun appareil livré : '+result.errors.join(', '):result.errors.join(', '),
+  p_error:nobodyEnabled?null:result.success===0?'Aucun appareil livré : '+result.errors.join(', '):result.errors.join(', '),
   p_expired:result.expired}).catch(()=>{});
  return {sent:result.success,errors:result.errors.length,expired:result.expired.length};
 }
@@ -148,8 +160,10 @@ export default async function handler(req,res){
    return json(res,200,{active:false});
   }
   if(b.action==='test'){
-   const subs=await rpc('meca_push_test_targets',{},token);
-   if(!subs?.length)return json(res,409,{message:'Aucun téléphone abonné'});
+   if(typeof b.endpoint!=='string'||b.endpoint.length>2200)return json(res,400,{message:'Aucun abonnement de cet appareil détecté'});
+   const targets=await rpc('meca_push_test_targets',{},token);
+   const subs=(Array.isArray(targets)?targets:[]).filter(s=>s.endpoint===b.endpoint);
+   if(!subs.length)return json(res,409,{message:'Cet appareil n’est pas encore abonné'});
    const sent=await deliver(subs,{id:'test-'+Date.now(),title:'🔔 Mécascope — Test',
     body:'Vos notifications administrateur sont configurées.',url:'/#/admin',tag:'meca-test-'+Date.now()});
    if(!sent.success)return json(res,502,{message:'Le service Push a refusé la notification de test'});

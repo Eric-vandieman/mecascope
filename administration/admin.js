@@ -45,13 +45,41 @@ async function ouvrir(payload){
       }catch{}
     }
     setInterval(()=>{if(document.visibilityState==='visible')updateDemandesBadge()},30000);
+    const passiveLink=document.querySelector('.side a[href="#/admin/clients-passifs"]');
+    let passiveBadgeSequence=0;
+    async function updatePassiveBadge(){
+      if(!passiveLink)return;
+      const sequence=++passiveBadgeSequence;
+      try{
+        const r=await fetch('/api/passif',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'badge'})});
+        if(!r.ok)return;
+        const response=await r.json();
+        if(sequence!==passiveBadgeSequence||response.ok!==true||!Number.isSafeInteger(response.count)||response.count<0)return;
+        const n=response.count;
+        let badge=passiveLink.querySelector('.meca-passif-unread');
+        if(!n){badge?.remove();passiveLink.href='#/admin/clients-passifs';passiveLink.setAttribute('aria-label','Clients passifs');return;}
+        if(!badge){
+          badge=document.createElement('span');
+          badge.className='meca-passif-unread';
+          badge.style.cssText='display:inline-flex;flex:none;margin-inline-start:auto;justify-content:center;min-width:1.75em;padding:2px 6px;border-radius:22px;background:#ffbc63;color:#1b2b35;font-size:12px;font-weight:800';
+          badge.setAttribute('aria-hidden','true');
+          passiveLink.append(badge);
+        }
+        badge.textContent=String(n);
+        passiveLink.href='#/admin/clients-passifs?vue=nouvelles';
+        passiveLink.setAttribute('aria-label','Clients passifs : '+n+(n===1?' dossier avec des correspondances à examiner':' dossiers avec des correspondances à examiner'));
+      }catch{/* Une indisponibilité ne doit pas masquer le dernier chiffre confirmé. */}
+    }
+    window.mecaUpdatePassiveBadge=updatePassiveBadge;
+    setInterval(()=>{if(document.visibilityState==='visible')updatePassiveBadge()},30000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updatePassiveBadge()});
     let renderSequence=0;
     const afficher=()=>{
       const sequence=++renderSequence;
       const requested=location.hash.slice(1).split('?')[0];
       const path=Object.hasOwn(layout.pages,requested)?requested:'/admin';
       document.querySelector('main').outerHTML=layout.pages[path];
-      document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('active',a.hash==='#'+path));
+      document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('active',a.hash.split('?')[0]==='#'+path));
       const main=document.querySelector('main');
       main.classList.add('meca-admin-hydrating');
       main.setAttribute('aria-busy','true');
@@ -68,6 +96,7 @@ async function ouvrir(payload){
         loading.remove();
       };
       updateDemandesBadge();
+      updatePassiveBadge();
       main.querySelectorAll('.metric .value,.stat-tile strong').forEach(value=>value.textContent='—');
       main.querySelectorAll('.note').forEach(element=>{
         element.textContent=element.textContent.replace(/démonstration|démo|fictif|fictifs/gi,'non connecté');

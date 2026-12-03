@@ -46,23 +46,33 @@ window.mecaAdminPassifs=async function(main){
  const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x};
  const head=mk('div','mp-head');head.append(mk('h2','', '🔔 Clients passifs — recherche en veille'),mk('p','mp-muted','Inscription gratuite, relance manuelle, contact personnalisé, proposition de 7,90 € uniquement après vérification.'));
  const summary=mk('div','mp-summary'),status=mk('p','mp-muted');head.append(summary);
- const filter=mk('select');[['','Tous sauf veille expirée'],['@all','Tous les dossiers'],['@expired','Veilles expirées'],['veille','En veille'],['piste_a_verifier','Piste vérifiée'],['contacte','Contactés'],['offre_envoyee','Offre envoyée'],['paye','Payés'],['cloture','Clôturés']].forEach(([v,l])=>filter.add(new Option(l,v)));
+ const filter=mk('select');filter.setAttribute('aria-label','Filtrer les dossiers passifs');status.setAttribute('role','status');[['','Tous sauf veille expirée'],['@new','Nouvelles correspondances'],['@all','Tous les dossiers'],['@expired','Veilles expirées'],['veille','En veille'],['piste_a_verifier','Piste vérifiée'],['contacte','Contactés'],['offre_envoyee','Offre envoyée'],['paye','Payés'],['cloture','Clôturés']].forEach(([v,l])=>filter.add(new Option(l,v)));
  const reload=mk('button','mp-btn','↻ Actualiser');head.append(filter,reload,status);shell.append(head);
  const layout=mk('div','mp-layout'),list=mk('div','mp-list'),detail=mk('div','mp-detail','Choisissez un client.');layout.append(list,detail);shell.append(layout);
- const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('passif');
+ const query=new URLSearchParams(location.hash.split('?')[1]||'');
+ const requested=query.get('passif');
+ if(query.get('vue')==='nouvelles')filter.value='@new';
  let clients=[],selected=/^[a-f0-9-]{36}$/i.test(requested||'')?requested:'',drafts=new Map();
  const expiry=p=>p.expire_le||p.expiration_le||p.echeance_le||p.veille_expire_le;
  const expired=p=>p.expire===true||p.statut==='expire'||p.statut==='expiree'||(!!expiry(p)&&Date.parse(expiry(p))<=Date.now()&&['veille','contacte','piste_a_verifier'].includes(p.statut)&&!p.offre_directe&&!p.paiement_confirme_le);
+ const unread=p=>p.correspondance_non_lue===true&&!expired(p)&&['veille','contacte'].includes(p.statut);
  const call=mecaPassifCall;
+ async function acknowledge(p){
+  const revision=Number(p.correspondance_revision);
+  const result=await call({action:'ack-match',id:p.id,...(p.correspondance_revision!=null&&Number.isSafeInteger(revision)?{revision}:{})});
+  if(result.ok!==true)throw Error('Impossible de confirmer la lecture des correspondances.');
+  p.correspondance_non_lue=false;
+  void window.mecaUpdatePassiveBadge?.();
+ }
  const when=x=>x?new Date(x).toLocaleString('fr-FR'):'—';
  const btn=(name,action)=>{const b=mk('button','mp-btn',name);b.type='button';b.onclick=async()=>{b.disabled=true;try{await action()}catch(e){status.textContent=e.message||String(e)}finally{b.disabled=false}};return b};
  const field=(title,value='',area=false)=>{const label=mk('label','',title),control=mk(area?'textarea':'input');if(!area)control.type='text';control.value=String(value||'');label.append(control);return [label,control]};
  function draw(){
   summary.replaceChildren();
-  [['Dossiers',clients.length],['En veille',clients.filter(x=>x.statut==='veille').length],['Pistes à traiter',clients.filter(x=>['piste_a_verifier','contacte'].includes(x.statut)).length],['Offres envoyées',clients.filter(x=>x.statut==='offre_envoyee').length],['Payés',clients.filter(x=>x.statut==='paye').length]].forEach(([k,v])=>summary.append(mk('b','',k+' : '+v)));
-  list.replaceChildren();let filtered=clients.filter(x=>filter.value==='@all'||(filter.value==='@expired'?expired(x):filter.value?x.statut===filter.value:!expired(x)));
-  if(!filtered.length)list.append(mk('p','mp-muted','Aucun client dans ce statut.'));
-  for(const p of filtered){const b=mk('button','',p.prenom+' '+p.nom+' — '+(p.criteres?.brand||'')+' '+(p.criteres?.model||'')+' — '+p.statut);b.setAttribute('aria-current',String(p.id===selected));b.onclick=()=>{selected=p.id;draw();show(p)};list.append(b)}
+  [['Dossiers',clients.length],['En veille',clients.filter(x=>x.statut==='veille').length],['Nouvelles correspondances',clients.filter(unread).length],['Offres envoyées',clients.filter(x=>x.statut==='offre_envoyee').length],['Payés',clients.filter(x=>x.statut==='paye').length]].forEach(([k,v])=>summary.append(mk('b','',k+' : '+v)));
+  list.replaceChildren();let filtered=clients.filter(x=>filter.value==='@all'||(filter.value==='@expired'?expired(x):filter.value==='@new'?unread(x):filter.value?x.statut===filter.value:!expired(x)));
+  if(!filtered.length)list.append(mk('p','mp-muted',filter.value==='@new'?'Aucune nouvelle correspondance à examiner.':'Aucun client dans ce statut.'));
+  for(const p of filtered){const b=mk('button','',p.prenom+' '+p.nom+' — '+(p.criteres?.brand||'')+' '+(p.criteres?.model||'')+' — '+p.statut+(unread(p)?' · Nouvelles correspondances':''));b.setAttribute('aria-current',String(p.id===selected));b.onclick=()=>{selected=p.id;draw();show(p)};list.append(b)}
  }
  async function load(){const d=await call({action:'list'});clients=Array.isArray(d.clients)?d.clients:[];draw();status.textContent=clients.length+' dossier(s) passif(s) chargé(s).';if(selected){const p=clients.find(x=>x.id===selected);if(p)show(p);else detail.textContent='Ce dossier passif est introuvable.'}}
  function show(p){
@@ -71,10 +81,10 @@ window.mecaAdminPassifs=async function(main){
   if(p.telephone){const phone=mk('a','',p.telephone);phone.href='tel:'+String(p.telephone).replace(/[^+\d]/g,'');detail.append(phone)}
   const c=p.criteres||{};detail.append(mk('p','mp-muted','Recherche : '+[c.brand,c.model,c.year,c.engine,c.part,'OEM '+(c.ref||c.gearbox_ref||'non indiqué'),'VIN '+(c.vin||'non indiqué')].filter(Boolean).join(' · ')));
   const section=title=>{const s=mk('section');s.append(mk('h3','',title));detail.append(s);return s};
-  const offer=section('1. Vérifier la pièce et le fournisseur');
+  const offer=section('1. Vérifier la pièce et le fournisseur');offer.className='mp-offer';
   const [ul,offerUrl]=field('Lien HTTPS fournisseur',p.fournisseur_url||''),[tl,offerTitle]=field('Désignation de la pièce',p.titre_piece||''),[nl,note]=field('Notes de vérification',p.fournisseur_note||'',true);offer.append(ul,tl,nl);
   const checkLabel=mk('label');const verified=mk('input');verified.type='checkbox';checkLabel.append(verified,document.createTextNode(' Je confirme avoir vérifié manuellement la pièce, le stock annoncé et sa compatibilité.'));offer.append(checkLabel);
-  const save=btn('Enregistrer la piste vérifiée',async()=>{if(!verified.checked)throw Error('Confirmez votre contrôle préalable.');const d=await call({action:'save-offer',id:p.id,url:offerUrl.value,titre:offerTitle.value,note:note.value,verifie:true});status.textContent=d.message;await load()});offer.append(save);
+  const save=btn('Enregistrer la piste vérifiée',async()=>{if(!verified.checked)throw Error('Confirmez votre contrôle préalable.');const d=await call({action:'save-offer',id:p.id,url:offerUrl.value,titre:offerTitle.value,note:note.value,verifie:true});let ackError='';if(unread(p)){try{await acknowledge(p)}catch(e){ackError=' Lecture des correspondances non confirmée : '+e.message;}}await load();void window.mecaUpdatePassiveBadge?.();status.textContent=(d.message||'Piste vérifiée enregistrée.')+ackError});offer.append(save);
   const research=section('2. Relancer le moteur Mécascope 2.0');
   research.append(mk('p','mp-muted','Dernier contrôle : '+when(p.derniere_recherche_le)+' · résultats jamais envoyés directement au client.'));
   const hits=mk('div');
@@ -93,11 +103,27 @@ window.mecaAdminPassifs=async function(main){
   showHits(Array.isArray(p.pistes)?p.pistes:[]);
   const refreshHits=btn('🔎 Rechercher de nouvelles annonces',async()=>{
    status.textContent='Recherche du moteur en cours…';const d=await call({action:'search',id:p.id});
-   const found=Array.isArray(d.pistes)?d.pistes:[];p.pistes=found;showHits(found);status.textContent=found.length+' piste(s) à contrôler.';
+   const found=Array.isArray(d.pistes)?d.pistes:[];p.pistes=found;showHits(found);
+   const pending=[offerUrl.value,offerTitle.value,note.value,verified.checked];
+   const current=selected===p.id;
+   try{await load();if(current&&selected===p.id){const fields=detail.querySelectorAll('.mp-offer input,.mp-offer textarea');if(fields.length===4){fields[0].value=pending[0];fields[1].value=pending[1];fields[2].value=pending[2];fields[3].checked=pending[3];}}}
+   finally{void window.mecaUpdatePassiveBadge?.();}
+   status.textContent=found.length+' piste(s) à contrôler.';
   });
   const blocked=expired(p)||p.statut==='cloture'||!!p.paiement_confirme_le;
   for(const b of [refreshHits,save])b.disabled=blocked;
   research.append(refreshHits,hits);
+  if(unread(p)){
+   research.append(mk('p','mp-warning','Nouvelles correspondances à examiner. Consultez les pistes et vérifiez leur compatibilité.'));
+   research.append(btn('Marquer ces correspondances comme examinées',async()=>{
+    await acknowledge(p);draw();
+    if(selected===p.id){
+     if(filter.value==='@new'){selected='';draw();detail.textContent='Correspondances examinées. Choisissez un autre dossier ou changez de filtre.';}
+     else show(p);
+    }
+    status.textContent='Correspondances marquées comme examinées. Aucun message envoyé.';
+   }));
+  }
   if(expired(p))research.append(mk('p','mp-warning','Veille expirée : ne relancez pas cette recherche ni son offre sans nouveau choix du client.'));
   const msg=section('3. Envoyer un message personnalisé');
   const [sl,subject]=field('Objet','Mécascope — suivi de votre recherche passive'),[bl,body]=field('Texte du message','Bonjour, nous avons une mise à jour sur votre recherche. Cherchez-vous toujours cette pièce ?',true);
@@ -113,8 +139,8 @@ window.mecaAdminPassifs=async function(main){
   payment.append(mk('p','mp-warning','N’envoyez cette proposition que si le client confirme rechercher toujours la pièce. Aucun lien fournisseur divulgué avant paiement confirmé.'));
   const accept=mk('label');const yes=mk('input');yes.type='checkbox';accept.append(yes,document.createTextNode(' Le client a confirmé vouloir recevoir cette proposition payante.'));payment.append(accept);
   const sendOffer=btn('Envoyer la proposition de paiement',async()=>{if(!yes.checked)throw Error('Confirmez la demande actuelle du client.');if(!confirm('Envoyer une proposition à 7,90 € par e-mail ?'))return;const d=await call({action:'send-offer',id:p.id,confirmation_client:true});status.textContent=d.message;await load()});sendOffer.disabled=blocked||!p.preuve_verifiee_le||!p.fournisseur_url;payment.append(sendOffer,mk('p','mp-muted','Proposition envoyée : '+when(p.proposition_envoyee_le)+' · Paiement confirmé : '+when(p.paiement_confirme_le)));
-  if(!p.paiement_confirme_le&&p.statut!=='cloture')detail.append(btn('Clôturer la veille',async()=>{if(!confirm('Clôturer ce dossier sans supprimer l’historique ?'))return;await call({action:'close',id:p.id});await load()}));
+  if(!p.paiement_confirme_le&&p.statut!=='cloture')detail.append(btn('Clôturer la veille',async()=>{if(!confirm('Clôturer ce dossier sans supprimer l’historique ?'))return;await call({action:'close',id:p.id});await load();void window.mecaUpdatePassiveBadge?.()}));
  }
- filter.onchange=draw;reload.onclick=()=>load().catch(e=>status.textContent=e.message);
+ filter.onchange=()=>{const url=new URL(location.href);const params=new URLSearchParams(url.hash.split('?')[1]||'');if(filter.value==='@new')params.set('vue','nouvelles');else params.delete('vue');url.hash='/admin/clients-passifs'+(params.size?'?'+params:'');history.replaceState(history.state,'',url);const p=clients.find(x=>x.id===selected);if(filter.value==='@new'&&p&&!unread(p)){selected='';detail.textContent='Choisissez un client.';}draw()};reload.onclick=()=>load().then(()=>window.mecaUpdatePassiveBadge?.()).catch(e=>status.textContent=e.message);
  await load().catch(e=>status.textContent='Chargement impossible : '+e.message);
 };

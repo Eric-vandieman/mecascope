@@ -1,11 +1,14 @@
-const CACHE_VERSION='meca-admin-push-v4-urgence';
+const CACHE_VERSION='meca-admin-push-v5-2-0';
+const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
+const allowedUrl=new RegExp('^/#/admin(?:/demandes(?:[?]dossier='+uuid+'(?:&source=professionnel)?)?|/clients-passifs(?:[?]passif='+uuid+')?)?$','i');
+const allowed=url=>typeof url==='string'&&(url==='/recherches-autonomes.html'||allowedUrl.test(url));
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('push',event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
  const id=String(data.id||'notification').slice(0,80);
  const urgent=data.urgent===true;
- const url=typeof data.url==='string'&&/^\/#\/admin(?:\/[a-z-]+)?(?:\?dossier=[a-f0-9-]+)?$/.test(data.url)?data.url:'/#/admin';
+ const url=allowed(data.url)?data.url:'/#/admin';
  event.waitUntil(self.registration.showNotification(String(data.title||'Mécascope — Notification').slice(0,100),{
   body:String(data.body||'Un événement vous attend dans votre administration.').slice(0,160),
   icon:'/logo-ms-officiel.webp',badge:'/badge-96.png',color:'#ff951f',tag:String(data.tag||id).slice(0,95),
@@ -14,7 +17,7 @@ self.addEventListener('push',event=>{
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
- const destination=new URL(event.notification.data?.url||'/#/admin',self.location.origin);
+ const destination=new URL(allowed(event.notification.data?.url)?event.notification.data.url:'/#/admin',self.location.origin);
  if(destination.origin!==self.location.origin)return;
  event.waitUntil((async()=>{
   const pages=await self.clients.matchAll({type:'window',includeUncontrolled:true});
