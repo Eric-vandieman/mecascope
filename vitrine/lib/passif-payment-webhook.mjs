@@ -1,3 +1,4 @@
+import {renderPassivePaidMail} from './passif-paid-email.mjs';
 import { isIP } from 'node:net';
 
 // URL visible only after a Stripe payment; require a normal public HTTPS hostname.
@@ -34,7 +35,7 @@ export default async function handlePassivePayment(event,res,{key,url,admin}){
   if(session.payment_status!=='paid')throw Error('Paiement non confirmé à 7,90 €');
   const headers={apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json'};
   const ref=url.replace(/\/$/,'')+'/rest/v1/meca_clients_passifs?id=eq.'+encodeURIComponent(id)+'&stripe_session_id=eq.'+encodeURIComponent(sessionId);
-  const fields='statut,paiement_confirme_le,lien_envoye_le,lien_resend_id,prenom,email,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le';
+  const fields='statut,paiement_confirme_le,lien_envoye_le,lien_resend_id,prenom,nom,civilite,email,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le';
   const query=async(path,body)=>{
    const response=await fetch(ref+path,{headers:{...headers,...(body?{Prefer:'return=representation'}:{})},
     ...(body?{method:'PATCH',body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});
@@ -55,8 +56,7 @@ export default async function handlePassivePayment(event,res,{key,url,admin}){
    throw Error('Paiement non rapproché du bon dossier');
   if(!paid.lien_envoye_le){
    if(!process.env.RESEND_API_KEY||!process.env.MECASCOPE_MAIL_FROM||!paid.email)throw Error('E-mail Mécascope non configuré');
-   const safe=v=>String(v||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-   const html='<div style="font-family:Arial,sans-serif;background:#edf2f6;padding:25px"><div style="max-width:620px;margin:auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:#172d40;color:#ffbe72;font-size:23px;font-weight:bold;padding:23px">MÉCASCOPE</div><div style="padding:28px;line-height:1.75;color:#263a49"><h2>Paiement de 7,90 € confirmé</h2><p>Bonjour '+safe(paid.prenom)+',</p><p>Votre paiement de la prestation de recherche passive est confirmé. Voici le lien fournisseur vérifié pour votre pièce :</p><p><strong>'+safe(paid.titre_piece)+'</strong></p><p><a href="'+safe(provider.href)+'" style="color:#144d78;font-weight:bold;word-break:break-all">'+safe(provider.href)+'</a></p><p>'+safe(paid.fournisseur_note||'Vérifiez la compatibilité et le stock auprès du vendeur avant commande.')+'</p><p>Le paiement de 7,90 € couvre la transmission de cette piste et non l’achat de la pièce chez le fournisseur.</p></div><div style="background:#172d40;color:#c5d5e0;font-size:12px;text-align:center;padding:17px">Mécascope · Service de recherche de pièces</div></div></div>';
+   const html=renderPassivePaidMail(paid);
    const msg=await fetch('https://api.resend.com/emails',{method:'POST',
     headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'meca-passif-link-'+sessionId},
     body:JSON.stringify({from:process.env.MECASCOPE_MAIL_FROM,to:[paid.email],subject:'Mécascope — votre lien fournisseur après paiement confirmé',html}),signal:AbortSignal.timeout(10000)});
