@@ -80,7 +80,11 @@ export async function searchOpenAIWeb(criteria,context,{env=process.env,fetcher=
    body:JSON.stringify(lookupPayload(criteria)),signal:AbortSignal.timeout(17000)});
   if(!response.ok){
    const data=await response.json().catch(()=>null);
-   const name=response.status===429&&data?.error?.code==='insufficient_quota'?'quota_openai'
+   const errorCodes=[data?.error?.code,data?.error?.type];
+   const quota=errorCodes.includes('insufficient_quota')||errorCodes.includes('credit_balance_exhausted');
+   const rate=errorCodes.includes('rate_limit_exceeded')||errorCodes.includes('rate_limit_reached');
+   const name=response.status===429&&quota?'quota_openai'
+    :response.status===429&&rate?'cadence_openai'
     :[400,401,403,429].includes(response.status)?'openai_http_'+response.status:'indisponible';
    return result(name,[],requests);
   }

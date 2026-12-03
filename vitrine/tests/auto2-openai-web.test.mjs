@@ -98,3 +98,11 @@ test('moteur complet applique référence exacte, côté et départ de France au
   assert.equal(fallback.recherche_openai.statut,'openai_http_429');assert.equal(fallback.pistes.length,0);
  }
 });
+
+test('billing failure gets a bounded diagnostic without exposing OpenAI message',async()=>{
+ const fetcher=async url=>url.endsWith('reserver')?json(true):json({error:{
+  code:'credit_balance_exhausted',message:'private detail',
+ }},429);
+ const r=await searchOpenAIWeb(criterion,'admin',{env,fetcher});
+ assert.deepEqual(r,{statut:'quota_openai',results:[],requetes:1});
+});
