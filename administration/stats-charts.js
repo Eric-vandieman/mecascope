@@ -20,7 +20,7 @@ window.mecaAdminCharts=async function(main){
   {id:"auto_humaines_eur",title:"Encaissements prestations humaines (€)",description:"Montants réglés des prestations humaines",unit:"eur"},
   {id:"auto_express_eur",title:"Encaissements options Express (€)",description:"Options Express encaissées",unit:"eur"},
   {id:"auto_complements_eur",title:"Encaissements compléments (€)",description:"Pièces supplémentaires réellement payées",unit:"eur"},
-  {id:"visiteurs",title:"Navigateurs distincts par jour",description:"Un navigateur par jour depuis le 3 décembre"},
+  {id:"visiteurs",title:"Visiteurs uniques par jour",description:"Jusqu’à la correction du 3 décembre : par onglet ; ensuite : par navigateur"},
   {id:"pages",title:"Pages consultées",description:"Total de pages vues par jour"},
   {id:"demandes",title:"Nouvelles demandes de recherche humaine",description:"Tous les nouveaux dossiers humains créés depuis le 25 novembre 2026"},
   {id:"demandes_pro",title:"Demandes professionnelles",description:"Recherches des garages"},
@@ -73,7 +73,7 @@ window.mecaAdminCharts=async function(main){
  const dayLabel=s=>{const d=new Date(s+"T12:00:00");return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"short"}).format(d)};
  const usable=r=>r.mesure===true;
  function draw(card,m,index){
-  const series=rows.map(r=>usable(r)&&r[m.id]!=null?Math.max(0,Number(r[m.id])||0):null);
+  const series=rows.map(r=>usable(r)?Math.max(0,Number(r[m.id])||0):null);
   const known=series.filter(v=>v!==null);
   const total=known.reduce((a,b)=>a+b,0);
   const top=card.querySelector(".meca-chart-total");top.textContent=known.length?(m.unit==="eur"?total.toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):format(total))+" sur la période":"Aucune mesure";
@@ -137,7 +137,7 @@ window.mecaAdminCharts=async function(main){
   const autoEuro=measured.reduce((n,r)=>n+(Number(r.auto_total_eur)||0),0);
   summary.replaceChildren();
   [["Journées mesurées",measured.length+" / "+rows.length],["Visiteurs quotidiens cumulés",format(unique)],["Pages vues",format(views)],["Demandes reçues",format(demandes)],["Recherches web 2.0",format(autoSearches)],["Encaissements 2.0 bruts",autoEuro.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})]].forEach(([l,v])=>{const item=document.createElement("div");const val=document.createElement("strong");val.textContent=v;const label=document.createElement("span");label.textContent=l;item.append(val,label);summary.append(item)});
-  status.textContent="Données réelles · actualisées le "+new Date(lastUpdate||Date.now()).toLocaleString("fr-FR")+" · Fréquentation depuis le 3 décembre ; historique commercial depuis le 25 novembre. Les visiteurs quotidiens cumulés ne représentent pas des visiteurs uniques sur toute la période.";
+  status.textContent="Données enregistrées · actualisées le "+new Date(lastUpdate||Date.now()).toLocaleString("fr-FR")+" · suivi depuis le 25/11/2026. Avant cette date : non mesuré. Les visiteurs quotidiens cumulés ne représentent pas des visiteurs uniques sur toute la période.";
  }
  async function load(force=false){
   const n=Number(period.value);const key=String(n);
