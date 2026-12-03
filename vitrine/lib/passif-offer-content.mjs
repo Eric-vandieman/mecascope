@@ -19,7 +19,7 @@ export function normalizeOfferDetails(raw,provider) {
   if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(shipping)||Number(shipping)<0)throw Error('Indiquez un montant de livraison valide (ex. 15,90).');
   result.deliveryPrice=Number(shipping).toFixed(2);
  }
-  const choices={origin:['france','etranger'],delivery:['oui','non'],reference:['exacte','compatible'],year:['exacte','plage'],condition:['neuve','occasion','reconditionnee']};
+  const choices={origin:['france','etranger'],delivery:['oui','non'],reference:['exacte','compatible'],year:['exacte','plage'],condition:['neuve','occasion','reconditionnee'],civilite:['madame','monsieur','neutre']};
  for(const [key,allowed] of Object.entries(choices)){
   if(!raw[key])continue;
   if(!allowed.includes(raw[key]))throw Error('Un choix de proposition est invalide.');
