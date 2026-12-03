@@ -158,6 +158,8 @@
     price:field('Prix annoncé de la pièce (€)',d.price||''),
     origin:choice('Pays du fournisseur',[['france','France'],['etranger','Étranger']],d.origin),
     delivery:choice('Livraison',[['oui','Livraison proposée'],['non','Pas de livraison']],d.delivery),
+    deliveryPrice:field('Prix de la livraison (€)',d.deliveryPrice||''),
+    civilite:choice('Formule de politesse',[['madame','Madame'],['monsieur','Monsieur'],['neutre','Bonjour + prénom / nom']],d.civilite||passif?.civilite||'neutre'),
     reference:choice('Référence OEM / pièce',[['exacte','Correspondance exacte'],['compatible','Différente, équivalence vérifiée']],d.reference),
     year:choice('Année du véhicule',[['exacte','Année exacte vérifiée'],['plage','Année différente ou plage compatible']],d.year),
     condition:choice('État annoncé',[['neuve','Neuve'],['occasion','D’occasion'],['reconditionnee','Reconditionnée']],d.condition),
@@ -165,6 +167,7 @@
     yearEnd:field('Compatible jusqu’en',d.yearEnd||'')
    };
    fields.price.input.inputMode='decimal';fields.price.input.maxLength=16;
+   fields.deliveryPrice.input.inputMode='decimal';fields.deliveryPrice.input.maxLength=16;fields.deliveryPrice.input.placeholder='Ex. 12,90';
    for(const k of ['yearStart','yearEnd']){fields[k].input.inputMode='numeric';fields[k].input.maxLength=4;fields[k].input.placeholder=k==='yearStart'?'2003':'2011'}
    const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:0 12px';
    grid.append(...Object.values(fields).map(f=>f.label));body.append(grid,model.label,stock.label);
@@ -172,22 +175,29 @@
    area.style.cssText='display:grid;gap:5px;margin:9px 0;font-weight:650';
    const personal=el('textarea');personal.rows=3;personal.maxLength=900;personal.value=d.message||'';personal.style.cssText='width:100%;box-sizing:border-box;padding:9px';
    area.append(personal);body.append(area,note.label);
-   const yearVisibility=()=>{for(const key of ['yearStart','yearEnd'])fields[key].label.style.display=fields.year.input.value==='plage'?'grid':'none';};
+   const yearVisibility=()=>{
+    for(const key of ['yearStart','yearEnd'])fields[key].label.style.display=fields.year.input.value==='plage'?'grid':'none';
+    const shipping=fields.delivery.input.value==='oui';
+    fields.deliveryPrice.label.style.display=shipping?'grid':'none';
+    fields.deliveryPrice.input.disabled=!shipping;
+    if(!shipping)fields.deliveryPrice.input.value='';
+   };
    yearVisibility();
    const verified=checked('J’ai vérifié la compatibilité et la disponibilité annoncée par le fournisseur.');
    const approval=checked('Le client a confirmé qu’il cherche toujours la pièce et accepte de recevoir la proposition à 7,90 €.');
    const preview=el('section');preview.hidden=true;preview.style.cssText='padding:13px;border:1px solid #66859b;border-radius:8px;background:#152536;margin-top:12px';
-   const previewTitle=el('h4','Aperçu du message avant envoi');
+   const previewTitle=el('h4','Aperçu complet du courriel reçu par le client — Mécascope 2.0');
    const previewRecipient=el('p');const subject=el('strong');
    const frame=el('iframe');frame.title='Rendu de l’e-mail Mécascope';frame.setAttribute('sandbox','');frame.setAttribute('referrerpolicy','no-referrer');
    frame.style.cssText='width:100%;height:570px;border:0;margin-top:12px;background:#edf1f4;border-radius:10px';
    const plain=el('details');const message=el('p');message.style.whiteSpace='pre-wrap';plain.append(el('summary','Voir la version texte'),message);
    preview.append(previewTitle,previewRecipient,subject,frame,plain);
+   body.append(el('p','L’aperçu ci-dessous reprendra exactement l’en-tête Mécascope, le nom du client, la pièce recherchée et sa référence si renseignée, le prix de la pièce, les frais de livraison et le bouton sécurisé de 7,90 €. Aucun e-mail n’est envoyé avant votre validation.','muted'));
    const prep=button('Préparer le lien et l’aperçu');const send=button('Envoyer la proposition à 7,90 €',true);send.hidden=true;send.disabled=true;
    let token='',passifId=passif?.id||'',recipient='';
    const copyInputs=[...Object.values(fields).map(f=>f.input),model.input,stock.input,personal];
    const inputs=[manualUrl.input,partTitle.input,note.input,verified.input,fill,refresh,...copyInputs];
-   const getDetails=()=>({...Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.input.value.trim()])),model:model.input.checked,stock:stock.input.checked,message:personal.value.trim()});
+   const getDetails=()=>({...Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.input.disabled?'':f.input.value.trim()])),model:model.input.checked,stock:stock.input.checked,message:personal.value.trim()});
    const blockInputs=value=>{inputs.forEach(input=>input.disabled=value)};
    const enableSend=()=>{send.disabled=!token||!approval.input.checked;};
    function invalidate(resetVerification=true){
