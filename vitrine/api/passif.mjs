@@ -93,7 +93,8 @@ export default async function handler(req,res){
     const prior=await j(old);
     if(prior?.status==='open'&&prior?.url?.startsWith('https://checkout.stripe.com/'))return res.json({ok:true,checkout_url:prior.url});
     if(prior?.payment_status==='paid')return fail(res,409,'Paiement reçu : synchronisation en cours. Aucun nouveau paiement lancé.');
-    if(prior&&!['expired','complete'].includes(prior.status))return fail(res,409,'Session Stripe précédente à vérifier avant de renouveler.');
+    // Ne jamais créer une seconde session si Stripe est indisponible ou si un règlement est encore en cours.
+    if(!old.ok||prior?.status!=='expired')return fail(res,409,'La session précédente doit être confirmée ou expirée par Stripe avant un nouveau paiement.');
     await update(p.id,{stripe_session_id:null,checkout_revision:Number(p.checkout_revision||0)+1});
     p.checkout_revision=Number(p.checkout_revision||0)+1;
    }
