@@ -2,6 +2,7 @@ import pieceAlertsHandler from '../lib/piece-alerts.mjs';
 import {validateAutoContact} from '../lib/auto-contact.mjs';
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import rechercheAutonomeHandler from '../lib/recherche-autonome-task.mjs';
+import passiveHandler from '../lib/passif-api.mjs';
 // API d'authentification pour les comptes particuliers Mécascope.
 // Utilise uniquement la clé publiable Supabase côté serveur ; aucun secret n'est exposé.
 const cookieName='__Host-mecascope-particulier';
@@ -161,6 +162,7 @@ async function guestAutoInit(req,res){
 
 export default async function handler(req,res){
   if(['piece-alert','piece-alert-cron'].includes(req.query?.action))return pieceAlertsHandler(req,res);
+  if(req.query?.action==='passif')return passiveHandler(req,res);
   res.setHeader('Cache-Control','no-store, max-age=0');
   res.setHeader('Content-Type','application/json; charset=utf-8');
   if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode non autorisée.'});
