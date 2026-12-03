@@ -313,14 +313,17 @@ export default async function handler(req,res){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
    const dossier=clean(req.body?.dossier_id,40), passiveId=clean(req.body?.passif_id,40);
    if((dossier&&!validId(dossier))||(passiveId&&!validId(passiveId))||Boolean(dossier)===Boolean(passiveId))return fail(res,400,'Dossier invalide');
-   const fields='id,statut,fournisseur_url,titre_piece,fournisseur_note,preuve_verifiee_le,proposition_envoyee_le,paiement_confirme_le,pistes,proposition_details,civilite';
+   const fields='id,statut,fournisseur_url,titre_piece,fournisseur_note,preuve_verifiee_le,proposition_envoyee_le,paiement_confirme_le,pistes,proposition_details,civilite,zone,expire_le,duree_jours,motif_cloture,consentement_veille_le,dossier_id,derniere_recherche_le,cree_le,correspondance_revision,correspondance_lue_revision,contestation_recue_le,contestation_lue_le';
    const source=passiveId
-    ?(await db(table+'?id=eq.'+passiveId+'&select='+fields+',nom,prenom,email,telephone,criteres,expire_le,motif_cloture&limit=1'))?.[0]
+    ?(await db(table+'?id=eq.'+passiveId+'&select='+fields+',nom,prenom,email,telephone,criteres&limit=1'))?.[0]
     :await db('rpc/meca_passif_source',{method:'POST',body:{p_id:dossier}});
    if(!source)return fail(res,404,'Dossier introuvable');
    const passif=passiveId?source:(await db(table+'?or=(dossier_id.eq.'+dossier+',recherche_id.eq.'+dossier+')&select='+fields+'&limit=1'))?.[0]||null;
    const messages=passif?(await db('meca_clients_passifs_messages?passif_id=eq.'+encodeURIComponent(passif.id)+'&select=sujet,contenu,type,envoye_le&order=envoye_le.desc&limit=100'))||[]:[];
-   return res.json({ok:true,dossier:{id:dossier||passiveId,nom:clean(source.nom,90),prenom:clean(source.prenom,90),email:clean(source.email,254).toLowerCase(),telephone:clean(source.telephone,24),criteres:normalCriteria(source.criteres)},passif,messages,expire:Boolean(passiveId&&expired(source))});
+   return res.json({ok:true,dossier:{id:dossier||passiveId,nom:clean(source.nom,90),prenom:clean(source.prenom,90),email:clean(source.email,254).toLowerCase(),telephone:clean(source.telephone,24),criteres:normalCriteria(source.criteres)},passif:passif?{...passif,expire:Boolean(expired(passif)),offre_directe:!passif.consentement_veille_le&&Boolean(passif.dossier_id),
+    correspondance_non_lue:['veille','contacte'].includes(passif.statut)&&!expired(passif)&&Array.isArray(passif.pistes)&&passif.pistes.length>0&&Number(passif.correspondance_revision)>Number(passif.correspondance_lue_revision),
+    contestation_non_lue:!!passif.contestation_recue_le&&(!passif.contestation_lue_le||Date.parse(passif.contestation_recue_le)>Date.parse(passif.contestation_lue_le))}:null,
+    messages,expire:Boolean(passiveId&&expired(source))});
   }
   if(action==='from-dossier'){
    const dossier=clean(req.body?.dossier_id,40),direct=req.body?.offre_directe===true;

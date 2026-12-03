@@ -7,7 +7,7 @@ const admin=readFileSync(new URL('../administration/admin.js',import.meta.url),'
 const passifs=readFileSync(new URL('../administration/clients-passifs.js',import.meta.url),'utf8');
 function node(tag='',text=''){
   return {
-    tag,textContent:text,children:[],attr:{},style:{},value:'',
+    tag,textContent:text,children:[],attr:{},style:{},value:'',isConnected:true,
     append(...children){for(const c of children){c.parent=this;this.children.push(c)}},
     replaceChildren(...children){this.children=[];this.textContent='';this.append(...children)},
     add(){}, remove(){this.parent.children=this.parent.children.filter(x=>x!==this)},
@@ -34,33 +34,45 @@ test('real badge logic: filtered click, accessible count, error persistence, zer
   result={ok:true,count:0};await ctx.window.mecaUpdatePassiveBadge();
   assert.equal(link.href,'#/admin/clients-passifs');assert.equal(link.children.length,0);
 });
-test('new matches route excludes expired/seen rows; opening does not ack, explicit review carries revision and removes the row',async()=>{
-  const root=node('div'), id='12345678-1234-1234-1234-123456789012';
-  const base={statut:'veille',criteres:{},nom:'Test',correspondance_non_lue:true,correspondance_revision:19};
-  const calls=[];let stale=true;let refreshed=0;
-  const ctx=vm.createContext({
-    URL,URLSearchParams,Option:class{},location:{hash:'#/admin/clients-passifs?vue=nouvelles'},
-    document:{createElement:node,createTextNode:t=>node('#text',t)},
-    window:{mecaUpdatePassiveBadge(){refreshed++}},
-    fetch:async(_,init)=>{
-      const p=JSON.parse(init.body);calls.push(p);
-      if(p.action==='list')return {ok:true,json:async()=>({ok:true,clients:[
-        {...base,id,prenom:'Cible'},
-        {...base,id:'a',prenom:'Expiré',expire:true},
-        {...base,id:'b',prenom:'Déjà lu',correspondance_non_lue:false}
-      ]})};
-      return stale?{ok:false,json:async()=>({message:'Correspondance plus récente'})}:{ok:true,json:async()=>({ok:true})};
-    }
-  });
-  vm.runInContext(passifs,ctx);
-  await ctx.window.mecaAdminPassifs({querySelector:()=>root});
-  const get=(s)=>walk(root,x=>x.tag==='button'&&x.textContent.startsWith(s));
-  assert.ok(get('Cible'));assert.equal(get('Expiré'),undefined);assert.equal(get('Déjà lu'),undefined);
-  get('Cible').onclick();
-  assert.deepEqual(calls,[{action:'list'}]);
-  await get('Marquer ces').onclick();
-  assert.deepEqual(calls[1],{action:'ack-match',id,revision:19});
-  assert.ok(get('Cible'));assert.equal(refreshed,0);
-  stale=false;await get('Marquer ces').onclick();
-  assert.equal(get('Cible'),undefined);assert.equal(refreshed,1);
+test('passive list links to the real dossier and keeps the originating filter',async()=>{
+ const root=node('div'), id='12345678-1234-1234-1234-123456789012',source='22000000-0000-0000-0000-000000000022';
+ const make={statut:'veille',criteres:{},nom:'Test',correspondance_non_lue:true,correspondance_revision:19,dossier_id:source,origine_dossier:'unitaire'};
+ const calls=[],redirects=[];
+ const ctx=vm.createContext({
+  URL,URLSearchParams,Option:class{},location:{hash:'#/admin/clients-passifs?vue=nouvelles&passif='+id,replace:x=>redirects.push(x)},
+  document:{createElement:node,createTextNode:t=>node('#text',t)},window:{},
+  fetch:async(_,init)=>{calls.push(JSON.parse(init.body));return {ok:true,json:async()=>({ok:true,clients:[
+   {...make,id,prenom:'Cible'},{...make,id:'a',prenom:'Expiré',expire:true},{...make,id:'b',prenom:'Déjà lu',correspondance_non_lue:false}
+  ]})}}
+ });
+ vm.runInContext(passifs,ctx);
+ await ctx.window.mecaAdminPassifs({querySelector:()=>root});
+ const expected='#/admin/demandes?dossier='+source+'&retour=passifs&vue=nouvelles';
+ const get=s=>walk(root,x=>x.tag==='a'&&x.textContent.startsWith(s));
+ assert.equal(get('Cible').href,expected);assert.equal(get('Expiré'),undefined);assert.equal(get('Déjà lu'),undefined);
+ assert.deepEqual(redirects,[expected]);assert.deepEqual(calls,[{action:'list'}]);
+});
+
+test('common dossier mounts authorized passive tools without sending or acknowledging automatically',async()=>{
+ const root=node('div'), id='12345678-1234-1234-1234-123456789012',source='22000000-0000-0000-0000-000000000022';
+ const p={id,statut:'veille',pistes:[],criteres:{},correspondance_non_lue:true,correspondance_revision:19};
+ const calls=[];let stale=true;let refreshed=0;
+ const ctx=vm.createContext({
+  URL,URLSearchParams,Option:class{},location:{hash:'#/admin/demandes?dossier='+source},document:{createElement:node,createTextNode:t=>node('#text',t)},
+  window:{mecaUpdatePassiveBadge(){refreshed++}},
+  fetch:async(_,init)=>{
+   const q=JSON.parse(init.body);calls.push(q);
+   if(q.action==='offer-context')return {ok:true,json:async()=>({ok:true,passif:p,messages:[{sujet:'Ancien suivi',contenu:'Brouillon déjà envoyé'}]})};
+   if(q.action==='ack-match'&&!stale)p.correspondance_non_lue=false;
+   return stale?{ok:false,json:async()=>({message:'Correspondance plus récente'})}:{ok:true,json:async()=>({ok:true})};
+  }
+ });
+ vm.runInContext(passifs,ctx);
+ await ctx.window.mecaMountPassiveDossierTools(root,source,{selectCandidate(){}});
+ const get=s=>walk(root,x=>x.tag==='button'&&x.textContent.startsWith(s));
+ assert.equal(root.hidden,false);assert.ok(walk(root,x=>x.textContent==='Ancien suivi'));
+ assert.deepEqual(calls,[{action:'offer-context',dossier_id:source}]);
+ await get('Marquer ces').onclick();
+ assert.deepEqual(calls[1],{action:'ack-match',id,revision:19});assert.ok(get('Marquer ces'));assert.equal(refreshed,0);
+ stale=false;await get('Marquer ces').onclick();assert.equal(get('Marquer ces'),undefined);assert.equal(refreshed,1);
 });

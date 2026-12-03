@@ -22,9 +22,10 @@ function setup(t,{stripe={},fournisseur_url='https://pieces.fr/shop?id=11&stock=
   }
   return Response.json([row]);
  });
- const original=[process.env.RESEND_API_KEY,process.env.MECASCOPE_MAIL_FROM];
- process.env.RESEND_API_KEY='mock';process.env.MECASCOPE_MAIL_FROM='mock@example.com';
- t.after(()=>['RESEND_API_KEY','MECASCOPE_MAIL_FROM'].forEach((key,i)=>original[i]===undefined ? delete process.env[key] : process.env[key]=original[i]));
+ const names=['RESEND_API_KEY','MECASCOPE_MAIL_FROM','STRIPE_WEBHOOK_SECRET'];
+ const original=names.map(name=>process.env[name]);
+ process.env.RESEND_API_KEY='mock';process.env.MECASCOPE_MAIL_FROM='mock@example.com';process.env.STRIPE_WEBHOOK_SECRET='whsec_mock_passif';
+ t.after(()=>names.forEach((key,i)=>original[i]===undefined ? delete process.env[key] : process.env[key]=original[i]));
  return {row,calls,fault,async invoke(evt=complete){
   const res={statusCode:0,status(n){this.statusCode=n;return this;},json(data){this.body=data;}};
   assert.equal(await handle(evt,res,{key:'mock',url,admin:'mock'}),true);
@@ -65,6 +66,7 @@ test('replays a paid row after incomplete Resend response, no second capture or 
  assert.equal((await state.invoke()).statusCode,200);
  const mails=state.calls.filter(x=>x.url==='https://api.resend.com/emails');
  assert.equal(mails.length,2);
+ assert.match(JSON.parse(mails[1].body).html,/passif-paiement\.html\?dossier=[a-f0-9-]+&amp;preuve=[a-f0-9]{64}/);
  assert.equal(mails[0].headers['Idempotency-Key'],mails[1].headers['Idempotency-Key']);
  assert.match(JSON.parse(mails[1].body).html,/https:\/\/pieces.fr\/shop\?id=11&amp;stock=1/);
  assert.equal(state.calls.filter(x=>x.method==='PATCH'&&JSON.parse(x.body).paiement_confirme_le).length,1);
