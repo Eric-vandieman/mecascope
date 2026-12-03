@@ -67,7 +67,7 @@ async function rememberContact(p,marketing){
  await db('meca_contacts_manuels?on_conflict=email',{method:'POST',prefer:'resolution=ignore-duplicates,return=minimal',body:{nom:p.nom,prenom:p.prenom,email:p.email,telephone:p.telephone}});
  if(marketing===true)await db('meca_auto_consentements_marketing?on_conflict=email',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{email:p.email,consentement_email_sms:true,origine:'recherche_passive',preuve_consentement_texte:'J’accepte de recevoir par e-mail les actualités et promotions Mécascope. Aucun consentement SMS présumé.',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()}});
 }
-const LOOKUP_PREFIX='?select=id,recherche_id,dossier_id,origine_dossier,nom,prenom,email,telephone,criteres,zone,statut,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le,paiement_confirme_le,proposition_envoyee_le,derniere_recherche_le,dernier_message_le,cree_le,duree_jours,expire_le,motif_cloture,pistes,lien_envoye_le,consentement_veille_le,correspondance_revision,correspondance_lue_revision';
+const LOOKUP_PREFIX='?select=id,recherche_id,dossier_id,origine_dossier,nom,prenom,civilite,email,telephone,criteres,zone,statut,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le,paiement_confirme_le,proposition_envoyee_le,derniere_recherche_le,dernier_message_le,cree_le,duree_jours,expire_le,motif_cloture,pistes,lien_envoye_le,consentement_veille_le,correspondance_revision,correspondance_lue_revision';
 const noCheckout='&paiement_confirme_le=is.null&stripe_session_id=is.null';
 const editable=noCheckout+'&statut=in.(veille,piste_a_verifier,contacte)';
 const checkCron=req=>{
@@ -112,18 +112,32 @@ async function mail(to,subject,content,button,idempotencyKey,text){
 }
 const publicUrl='https://xn--mcascope-b1a.fr';
 const offerTemplate=(p,token)=>{
-   const paymentUrl=publicUrl+'/passif-paiement.html?token='+token;
-   const d=p.proposition_details;
-   const subject=d?'Bonne nouvelle : une piste vérifiée pour votre pièce':'Votre pièce est peut-être disponible — proposition à 7,90 €';
-   const body=d?[
-    'Bonjour'+(p.prenom?' '+p.prenom:'')+',',
-    'Bonne nouvelle, nous avons trouvé une piste vérifiée pour la pièce que vous recherchez : '+p.titre_piece+'.',
-    proposalFacts(d).map(line=>'• '+line).join('\n'),
-    d.message,
-    'Si cette piste vous convient, vous pouvez débloquer le lien de l’annonce pour 7,90 € TTC. Ce montant couvre l’accès au lien, pas l’achat de la pièce ni sa livraison.',
-    'Dès que Stripe confirme le règlement, le lien s’affiche et vous est envoyé automatiquement par e-mail. Le prix et la disponibilité de la pièce sont à confirmer auprès du vendeur.',
-    'À bientôt,\nL’équipe Mécascope'
-   ].filter(Boolean).join('\n\n'):'Bonjour'+(p.prenom?' '+p.prenom:'')+',\n\nSuite à notre échange, nous avons identifié une piste correspondant à votre recherche de '+(p.titre_piece||'pièce')+'.\n\nLa prestation de transmission du lien vérifié est facturée 7,90 € TTC, uniquement si vous choisissez de payer. Le lien du fournisseur n’est communiqué qu’après confirmation de votre paiement par Stripe. Le stock, le prix de la pièce et le montage doivent être confirmés auprès du vendeur.';
+ const paymentUrl=publicUrl+'/passif-paiement.html?token='+token;
+ const d=p.proposition_details||{};
+ const c=normalCriteria(p.criteres);
+ const requested=clean(c.part||p.titre_piece||'pièce mécanique',140);
+ const brand=clean(c.brand,75),model=clean(c.model,90),year=clean(c.year,4);
+ const oem=clean(c.ref||c.gearbox_ref,75);
+ const vehicle=[brand,model,year].filter(Boolean).join(' · ');
+ const form=d.civilite||p.civilite||'neutre';
+ const salutation=form==='madame'&&p.nom?'Bonjour Madame '+p.nom+',':form==='monsieur'&&p.nom?'Bonjour Monsieur '+p.nom+',':('Bonjour '+([p.prenom,p.nom].filter(Boolean).join(' ')||'Madame, Monsieur')+',');
+ const verifiedExact=d.reference==='exacte'&&d.model===true&&d.year==='exacte';
+ const subject='Bonne nouvelle : une annonce pour votre '+requested;
+ const introduction=verifiedExact
+  ?'Bonne nouvelle ! À la suite de votre recherche, Mécascope 2.0 a identifié une annonce dont les critères vérifiés correspondent exactement à votre demande.'
+  :'Bonne nouvelle ! À la suite de votre recherche, Mécascope 2.0 a identifié une annonce pouvant correspondre à la pièce recherchée. Les critères vérifiés sont détaillés ci-dessous.';
+ const body=[
+  salutation,
+  introduction,
+  'PIÈCE RECHERCHÉE\n• '+requested+(brand?' — '+brand:'')+(model?' '+model:'')+(year?' ('+year+')':'')+(oem?'\n• Référence OEM demandée : '+oem:''),
+  'ANNONCE IDENTIFIÉE\n'+proposalFacts(d).map(line=>'• '+line).join('\n'),
+  d.message?'PRÉCISIONS DE MÉCASCOPE\n'+d.message:'',
+  'Pour recevoir le lien de l’annonce correspondant à votre recherche, cliquez sur le bouton « Débloquer le lien · 7,90 € » ci-dessous et effectuez votre règlement sécurisé par carte bancaire.',
+  'La prestation de transmission du lien est facturée 7,90 € TTC. Ce montant ne comprend pas l’achat de la pièce chez le fournisseur ni les éventuels frais de livraison.',
+  'Une fois le paiement confirmé par Stripe, le lien du fournisseur vous sera communiqué automatiquement par e-mail et accessible depuis la page de confirmation.',
+  'Le prix, le stock et la compatibilité définitive restent à confirmer auprès du vendeur avant commande.',
+  'Cordialement,\nL’équipe Mécascope'
+ ].filter(Boolean).join('\n\n');
  return {subject,body,paymentUrl,text:body+'\n\nDébloquer le lien · 7,90 € : '+paymentUrl};
 };
 const canOffer=p=>p.statut==='piste_a_verifier'&&!expired(p)&&p.preuve_verifiee_le&&safePassiveProviderUrl(p.fournisseur_url)&&!p.paiement_confirme_le&&!p.stripe_session_id&&isEmail(p.email);
@@ -243,7 +257,7 @@ export default async function handler(req,res){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
    const dossier=clean(req.body?.dossier_id,40), passiveId=clean(req.body?.passif_id,40);
    if((dossier&&!validId(dossier))||(passiveId&&!validId(passiveId))||Boolean(dossier)===Boolean(passiveId))return fail(res,400,'Dossier invalide');
-   const fields='id,statut,fournisseur_url,titre_piece,fournisseur_note,preuve_verifiee_le,proposition_envoyee_le,paiement_confirme_le,pistes,proposition_details';
+   const fields='id,statut,fournisseur_url,titre_piece,fournisseur_note,preuve_verifiee_le,proposition_envoyee_le,paiement_confirme_le,pistes,proposition_details,civilite';
    const source=passiveId
     ?(await db(table+'?id=eq.'+passiveId+'&select='+fields+',nom,prenom,email,telephone,criteres,expire_le,motif_cloture&limit=1'))?.[0]
     :await db('rpc/meca_passif_source',{method:'POST',body:{p_id:dossier}});
