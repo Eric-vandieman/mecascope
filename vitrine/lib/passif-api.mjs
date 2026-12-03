@@ -5,6 +5,7 @@ import {exactListedOem} from './auto-exact-reference.mjs';
 import {gearboxEvidence} from './auto-search-fitment.mjs';
 import {isPrivateOfferText,normalizeOfferDetails,proposalFacts} from './passif-offer-content.mjs';
 import {shipsFromFrance} from './piece-alert-rules.mjs';
+import {PASSIF_LOGO,renderPassivePaidMail} from './passif-paid-email.mjs';
 
 const base=()=>String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
 const key=()=>process.env.SUPABASE_SERVICE_ROLE_KEY||'';
@@ -111,7 +112,7 @@ function renderMail(subject,content,button){
   return '<p style="margin:15px 0;line-height:1.75">'+lines.map(safe).join('<br>')+'</p>';
  }).join('');
  const cta=button?'<div style="text-align:center;margin:26px 0"><a href="'+safe(button)+'" style="background:#e8a24d;color:#162636;text-decoration:none;padding:16px 21px;border-radius:9px;font-weight:800;display:inline-block">Débloquer le lien · 7,90 € TTC</a><p style="font-size:12px;color:#687d8c;margin-top:12px">Paiement sécurisé par carte bancaire avec Stripe</p></div>':'';
- return '<div style="background:#edf1f4;padding:26px 8px;font-family:Arial,sans-serif"><div style="max-width:620px;margin:auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #d6e0e8"><div style="background:#172d40;color:#fff;padding:22px 30px"><div style="font-size:25px;font-weight:800;letter-spacing:1px;color:#ffba66">MÉCASCOPE</div><div style="font-size:12px;margin-top:8px;color:#b9d1e4">Mécascope 2.0 · Recherche de pièces mécaniques difficiles à trouver</div></div><div style="padding:28px 30px;color:#213345;font-size:15px;line-height:1.65"><div style="display:inline-block;background:#e8f4ec;color:#246040;font-size:12px;font-weight:800;padding:6px 11px;border-radius:30px;margin-bottom:12px">NOUVELLE PISTE IDENTIFIÉE</div><h2 style="margin:0 0 15px;color:#173b57;font-size:22px">'+safe(subject)+'</h2>'+blocks+cta+'<p style="color:#647b8b;font-size:12px;margin-top:25px;border-top:1px solid #e2e8ed;padding-top:16px">Le montant de 7,90 € couvre la transmission d’un lien fournisseur vérifié. Il ne comprend pas l’achat de la pièce. Le stock, la compatibilité définitive et les conditions du fournisseur restent à confirmer.</p></div><div style="background:#172d40;color:#bcd0df;font-size:12px;text-align:center;padding:17px">Mécascope · Service de recherche de pièces · France</div></div></div>';
+ return '<div style="background:#edf1f4;padding:26px 8px;font-family:Arial,sans-serif"><div style="max-width:620px;margin:auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #d6e0e8"><div style="background:#172d40;color:#fff;padding:22px 30px"><img src="'+PASSIF_LOGO+'" alt="Logo officiel Mécascope" width="240" style="width:240px;max-width:90%;height:auto;display:block;margin:auto"><div style="font-size:12px;margin-top:8px;color:#b9d1e4">Mécascope 2.0 · Recherche de pièces mécaniques difficiles à trouver</div></div><div style="padding:28px 30px;color:#213345;font-size:15px;line-height:1.65"><div style="display:inline-block;background:#e8f4ec;color:#246040;font-size:12px;font-weight:800;padding:6px 11px;border-radius:30px;margin-bottom:12px">NOUVELLE PISTE IDENTIFIÉE</div><h2 style="margin:0 0 15px;color:#173b57;font-size:22px">'+safe(subject)+'</h2>'+blocks+cta+'<p style="color:#647b8b;font-size:12px;margin-top:25px;border-top:1px solid #e2e8ed;padding-top:16px">Le montant de 7,90 € couvre la transmission d’un lien fournisseur vérifié. Il ne comprend pas l’achat de la pièce. Le stock, la compatibilité définitive et les conditions du fournisseur restent à confirmer.</p></div><div style="background:#172d40;color:#bcd0df;font-size:12px;text-align:center;padding:17px">Mécascope · Service de recherche de pièces · France</div></div></div>';
 }
 async function mail(to,subject,content,button,idempotencyKey,text){
  if(!process.env.RESEND_API_KEY||!process.env.MECASCOPE_MAIL_FROM)throw Error('E-mail Mécascope non configuré');
@@ -210,6 +211,20 @@ export default async function handler(req,res){
    const supplier=p.statut==='paye'&&p.paiement_confirme_le?safePassiveProviderUrl(p.fournisseur_url):null;
    return res.json({ok:true,statut:p.statut,titre:p.titre_piece||'',prix_centimes:790,client:p.prenom,...(supplier?{lien:supplier.href,site:supplier.hostname,description:p.fournisseur_note||''}:{})});
   }
+  // Réclamation après paiement : le jeton de proposition donne accès à son propre dossier uniquement.
+  if(action==='contest'){
+   if(req.method!=='POST')return fail(res,405,'Méthode interdite');
+   const token=clean(req.body?.token,80),p=await byToken(token);
+   if(!p||p.statut!=='paye'||!p.paiement_confirme_le)return fail(res,403,'Un paiement confirmé est nécessaire.');
+   const content=clean(req.body?.message,2200);
+   if(content.length<12)return fail(res,400,'Décrivez votre demande en au moins 12 caractères.');
+   if(/(?:https?:\/\/|www\.)/i.test(content))return fail(res,400,'Merci de retirer les liens de votre message.');
+   const existing=await db('meca_clients_passifs_messages?passif_id=eq.'+p.id+'&type=eq.contestation&select=envoye_le&order=envoye_le.desc&limit=1');
+   if(existing?.[0]&&Date.now()-Date.parse(existing[0].envoye_le)<5*60*1000)return fail(res,429,'Votre précédent message est déjà enregistré. Réessayez dans quelques minutes.');
+   await db('meca_clients_passifs_messages',{method:'POST',body:{passif_id:p.id,sujet:'Contestation / question du client après paiement',contenu:content,type:'contestation'}});
+   await update(p.id,{dernier_message_le:new Date().toISOString()});
+   return res.json({ok:true,message:'Votre message a été transmis à Mécascope et ajouté à votre dossier. Nous vous répondrons par e-mail.'});
+  }
   if(action==='pay'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
    if(req.body?.acceptLegal!==true)return fail(res,400,'Acceptez les CGV avant de régler la prestation.');
@@ -246,7 +261,7 @@ export default async function handler(req,res){
    if(!linked)return fail(res,409,'Session non reliée. Rechargez la proposition avant de payer.');
    return res.json({ok:true,checkout_url:session.url});
   }
-  if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link','badge','ack-match','offer-context','prepare-offer'].includes(action))return fail(res,400,'Action inconnue');
+  if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link','badge','ack-match','offer-context','prepare-offer','preview-after-payment','preview-sent-offer'].includes(action))return fail(res,400,'Action inconnue');
   if(req.method!=='POST')return fail(res,405,'Méthode interdite');
   if(!await adminAuthorized(req))return fail(res,403,'Accès administrateur refusé');
   if(action==='badge')return res.json(await db('rpc/meca_passif_badge',{method:'POST',body:{p_id:null,p_revision:null}}));
@@ -261,6 +276,16 @@ export default async function handler(req,res){
   if(action==='list'){
    const entries=await db(table+LOOKUP_PREFIX+'&order=cree_le.desc&limit=400');
    return res.json({clients:(entries||[]).map(p=>({...p,expire:Boolean(expired(p)),offre_directe:!p.consentement_veille_le&&Boolean(p.dossier_id),correspondance_non_lue:['veille','contacte'].includes(p.statut)&&!expired(p)&&Array.isArray(p.pistes)&&p.pistes.length>0&&Number(p.correspondance_revision)>Number(p.correspondance_lue_revision)}))});
+  }
+  if(action==='preview-after-payment'||action==='preview-sent-offer'){
+   const id=clean(req.body?.id,40);
+   if(!validId(id))return fail(res,400,'Dossier invalide');
+   const p=await row(id);
+   if(!p?.fournisseur_url||!p?.titre_piece||!p.preuve_verifiee_le)return fail(res,409,'Une pièce et un lien vérifiés sont nécessaires à cet aperçu.');
+   if(action==='preview-sent-offer'&&!['offre_envoyee','paye'].includes(p.statut))return fail(res,409,'L’offre n’a pas encore été envoyée.');
+   if(action==='preview-after-payment')return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',html:renderPassivePaidMail(p,{preview:true})});
+   const sample=offerTemplate(p,'0'.repeat(64));
+   return res.json({ok:true,subject:sample.subject,html:renderMail(sample.subject,sample.body,sample.paymentUrl)});
   }
   if(action==='offer-context'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
