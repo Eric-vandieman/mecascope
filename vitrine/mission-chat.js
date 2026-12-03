@@ -23,6 +23,4 @@
  }
  send.onclick=async()=>{const value=input.value.trim();if(!value)return;send.disabled=true;status.textContent='Envoi…';try{await load(value);input.value='';status.textContent='Message enregistré dans votre dossier.'}catch(e){status.textContent=e.message}finally{send.disabled=false}};
  try{await load()}catch(e){status.textContent=e.message}
- // Comptage statistique sans cookie tiers et sans collecte d'IP.
- try{let visitor=sessionStorage.getItem('meca-session-visit');if(!visitor){visitor=crypto.randomUUID();sessionStorage.setItem('meca-session-visit',visitor)}fetch('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit',visitor,path:location.pathname}),keepalive:true}).catch(()=>{})}catch{}
 })();

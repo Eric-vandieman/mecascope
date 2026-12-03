@@ -76,4 +76,9 @@
   }
 })();
 // Même mesure agrégée que les autres pages, sans collecter les recherches, VIN ni paramètres.
-(()=>{try{if(window.__mecaHistoryVisitTracked)return;window.__mecaHistoryVisitTracked=true;let visitor=sessionStorage.getItem('meca-session-visit');if(!visitor){visitor=crypto.randomUUID();sessionStorage.setItem('meca-session-visit',visitor)}fetch('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit',visitor,path:location.pathname}),keepalive:true}).catch(()=>{})}catch{}})();
+
+// Les guides utilisent aussi le compteur partagé de la vitrine.
+(()=>{if(document.querySelector('script[data-meca-presence-live],script[src^="/presence-live.js"]'))return;
+ const script=document.createElement('script');script.dataset.mecaPresenceLive='1';
+ script.src='/presence-live.js?v=20261203-audience-v2';document.head.append(script);
+})();

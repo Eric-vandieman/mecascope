@@ -154,7 +154,7 @@ window.mecaAdminLive=async function(main,path){
       const unique=document.createElement('td');unique.style.cssText='padding:12px 8px;border-top:1px solid #343b45;text-align:right';unique.textContent=String(item.visiteurs??0);
       tr.append(td,views,unique);tbody.append(tr);
      }
-     if(status)status.textContent='Données réelles cumulées depuis l’activation du suivi de chaque page. Les six pages de l’historique sont affichées même sans consultation enregistrée.';
+     if(status)status.textContent='Comptage par navigateur depuis le 3 décembre ; avant cette date, les données par onglet sont archivées.';
     }catch(e){
      tbody.replaceChildren();const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.style.padding='12px 8px';td.textContent='Impossible de charger les visites par page.';tr.append(td);tbody.append(tr);
      if(status)status.textContent=String(e?.message||'Erreur de chargement');
@@ -182,8 +182,8 @@ window.mecaAdminLive=async function(main,path){
     if(el('meca-stat-requests30'))el('meca-stat-requests30').textContent=count(stats.demandes_30j)+' demandes sur 30 jours';
     if(el('meca-stat-pro'))el('meca-stat-pro').textContent=count(stats.demandes_pro)+' demandes Pro distinctes';
     const stages=[
-     ['Visiteurs uniques',f.uniques_total,''],
-     ['Demandes ponctuelles',p.demandes,rate(p.demandes,f.uniques_total)+' des visiteurs'],
+     ['Navigateurs distincts',f.uniques_total,'Depuis le 3/12'],
+     ['Demandes ponctuelles',p.demandes,'Historique depuis le 25/11'],
      ['Devis envoyés',p.devis_envoyes,rate(p.devis_envoyes,p.demandes)+' des demandes'],
      ['Devis acceptés',p.devis_acceptes,rate(p.devis_acceptes,p.devis_envoyes)+' des devis'],
      ['Recherches lancées',p.recherches_lancees,rate(p.recherches_lancees,p.devis_acceptes)+' des devis acceptés'],
@@ -200,7 +200,7 @@ window.mecaAdminLive=async function(main,path){
       tile.append(label,number,note);funnel.append(tile);
      }
     }
-    const ratios={'meca-rate-visits':rate(p.demandes,f.uniques_total),'meca-rate-quotes':rate(p.devis_envoyes,p.demandes),'meca-rate-accepted':rate(p.devis_acceptes,p.devis_envoyes),'meca-rate-searches':rate(p.recherches_lancees,p.demandes)};
+    const ratios={'meca-rate-visits':'—','meca-rate-quotes':rate(p.devis_envoyes,p.demandes),'meca-rate-accepted':rate(p.devis_acceptes,p.devis_envoyes),'meca-rate-searches':rate(p.recherches_lancees,p.demandes)};
     for(const [id,value] of Object.entries(ratios)){const e=el(id);if(e)e.textContent=value}
     const months=el('meca-stats-months');
     if(months){
@@ -210,7 +210,7 @@ window.mecaAdminLive=async function(main,path){
       const tr=document.createElement('tr');
       const month=String(m.mois||'');
       const monthDate=/^\d{4}-\d{2}$/.test(month)?new Date(month+'-01T12:00:00'):null;
-      const fields=[monthDate?new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(monthDate):month,count(m.visiteurs_uniques),count(m.pages_vues),count(m.demandes),count(m.devis_envoyes),count(m.devis_acceptes),rate(m.demandes,m.visiteurs_uniques)];
+      const fields=[monthDate?new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(monthDate):month,m.visiteurs_uniques==null?'—':count(m.visiteurs_uniques),m.pages_vues==null?'—':count(m.pages_vues),count(m.demandes),count(m.devis_envoyes),count(m.devis_acceptes),month>'2026-12'?rate(m.demandes,m.visiteurs_uniques):'—'];
       fields.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});
       months.append(tr);
      }

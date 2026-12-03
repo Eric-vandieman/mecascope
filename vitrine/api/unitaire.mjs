@@ -240,19 +240,20 @@ export default async function handler(req,res){
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return res.status(503).json({message:'Stockage indisponible'});
   try{
-   if(extra==='visit'){
+   if(extra==='visit'||extra==='presence'){
     if(req.method!=='POST')return res.status(405).end();
-    const vid=String(req.body?.visitor||''),route=String(req.body?.path||'');
-    if(!/^[0-9a-f-]{36}$/i.test(vid)||!/^\/[a-z0-9./-]{0,110}$/i.test(route))return res.status(400).end();
-    const visitorHash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update(vid).digest('hex');
-    await query('meca_visites_site',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({visiteur_hash:visitorHash,chemin:route})});
-    return res.status(204).end();
-   }
-   if(extra==='presence'){
-    // Un signal par navigateur actif ; aucune écriture dans le compteur des pages vues.
-    if(req.method!=='POST')return res.status(405).end();
-    const vid=String(req.body?.visitor||''),route=String(req.body?.path||'');
-    if(!/^[a-f0-9-]{36}$/i.test(vid)||!/^\/[a-z0-9./-]{0,110}$/i.test(route))return res.status(400).end();
+    // Les anciens scripts envoyaient un identifiant par onglet.
+    const headers=req.headers;
+    if(req.body?.measurement!==2||/(?:^|;\s*)__Host-meca-sans-stats=1(?:;|$)/.test(headers.cookie||'')||
+       /bot\b|crawler|spider|slurp|headless|lighthouse|uptimerobot|vercel-screenshot/i.test(headers['user-agent']||''))return res.status(204).end();
+    const vid=String(req.body?.visitor||'').toLowerCase(),route=String(req.body?.path||'').normalize('NFC');
+    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(vid)||
+       !/^\/[\p{L}\p{N}._%/-]{0,200}$/u.test(route))return res.status(400).end();
+    if(extra==='visit'){
+     const visitorHash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update('visite-v2:'+vid).digest('hex');
+     await query('meca_visites_site',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({visiteur_hash:visitorHash,chemin:route,revision_mesure:2})});
+     return res.status(204).end();
+    }
     const visitorHash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update('presence:'+vid).digest('hex');
     await query('meca_presence_site?on_conflict=visiteur_hash',{
      method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},

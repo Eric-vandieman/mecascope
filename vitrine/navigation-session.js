@@ -134,30 +134,13 @@
   window.addEventListener('meca-auth-updated',refresh);
   refresh();
 })();
-// Les appareils du propriétaire peuvent être exclus sans modifier le compteur existant.
-// Ouvrir une seule fois /?meca_exclure_mes_visites=1 sur chaque navigateur personnel.
-(function(){
-  try{
-    const params=new URLSearchParams(location.search);
-    if(params.get('meca_exclure_mes_visites')==='1'){
-      localStorage.setItem('meca-proprietaire-sans-stats','1');
-      params.delete('meca_exclure_mes_visites');
-      history.replaceState(history.state,'',location.pathname+(params.size?'?'+params.toString():'')+location.hash);
-    }
-    if(localStorage.getItem('meca-proprietaire-sans-stats')==='1')return;
-    let visitor=sessionStorage.getItem('meca-session-visit');
-    if(!visitor){visitor=crypto.randomUUID();sessionStorage.setItem('meca-session-visit',visitor)}
-    fetch('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'visit',visitor,path:location.pathname}),keepalive:true}).catch(()=>{});
-  }catch{}
-})();
-
-// Suivi de présence distinct des pages vues : un seul identifiant par navigateur.
+// Charge le suivi partagé sur les pages qui ne le chargent pas déjà.
 (function(){
  try{
-  if(document.querySelector('script[data-meca-presence-live]'))return;
+  if(document.querySelector('script[data-meca-presence-live],script[src^="/presence-live.js"]'))return;
   const script=document.createElement('script');
   script.dataset.mecaPresenceLive='1';
-  script.src='/presence-live.js?v=20261202-presence-90s-v1';
+  script.src='/presence-live.js?v=20261203-audience-v2';
   script.defer=true;
   document.head.append(script);
  }catch{}
