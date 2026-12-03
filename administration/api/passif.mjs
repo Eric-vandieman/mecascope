@@ -9,7 +9,7 @@ export default async function handler(req,res){
  if(!['list','search','save-offer','send-offer','message','close'].includes(action))return res.status(400).json({message:'Action inconnue'});
  const body=req.body||{};
  try{
-  const response=await fetch('https://xn--mcascope-b1a.fr/api/passif',{method:'POST',
+  const response=await fetch('https://xn--mcascope-b1a.fr/api/particulier-auth?action=passif',{method:'POST',
    headers:{Authorization:'Bearer '+decodeURIComponent(token),'Content-Type':'application/json'},
    body:JSON.stringify(body),signal:AbortSignal.timeout(action==='search'?58000:21000)});
   const data=await response.json().catch(()=>({message:'Réponse de la recherche passive indisponible'}));
