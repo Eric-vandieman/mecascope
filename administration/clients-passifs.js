@@ -81,11 +81,9 @@ window.mecaAdminPassifs=async function(main){
   if(p.telephone){const phone=mk('a','',p.telephone);phone.href='tel:'+String(p.telephone).replace(/[^+\d]/g,'');detail.append(phone)}
   const c=p.criteres||{};detail.append(mk('p','mp-muted','Recherche : '+[c.brand,c.model,c.year,c.engine,c.part,'OEM '+(c.ref||c.gearbox_ref||'non indiqué'),'VIN '+(c.vin||'non indiqué')].filter(Boolean).join(' · ')));
   const section=title=>{const s=mk('section');s.append(mk('h3','',title));detail.append(s);return s};
-  const offer=section('1. Vérifier la pièce et le fournisseur');offer.className='mp-offer';
-  const [ul,offerUrl]=field('Lien HTTPS fournisseur',p.fournisseur_url||''),[tl,offerTitle]=field('Désignation de la pièce',p.titre_piece||''),[nl,note]=field('Notes de vérification',p.fournisseur_note||'',true);offer.append(ul,tl,nl);
-  const checkLabel=mk('label');const verified=mk('input');verified.type='checkbox';checkLabel.append(verified,document.createTextNode(' Je confirme avoir vérifié manuellement la pièce, le stock annoncé et sa compatibilité.'));offer.append(checkLabel);
-  const save=btn('Enregistrer la piste vérifiée',async()=>{if(!verified.checked)throw Error('Confirmez votre contrôle préalable.');const d=await call({action:'save-offer',id:p.id,url:offerUrl.value,titre:offerTitle.value,note:note.value,verifie:true});let ackError='';if(unread(p)){try{await acknowledge(p)}catch(e){ackError=' Lecture des correspondances non confirmée : '+e.message;}}await load();void window.mecaUpdatePassiveBadge?.();status.textContent=(d.message||'Piste vérifiée enregistrée.')+ackError});offer.append(save);
-  const research=section('2. Relancer le moteur Mécascope 2.0');
+  const composer=window.mecaCreatePassiveComposer?.({standalone:true,onSent:()=>selected===p.id&&load().then(()=>window.mecaUpdatePassiveBadge?.()).catch(e=>status.textContent=e.message)});
+  composer?.setDossier(p);
+  const research=section('Relancer le moteur Mécascope 2.0');
   research.append(mk('p','mp-muted','Dernier contrôle : '+when(p.derniere_recherche_le)+' · résultats jamais envoyés directement au client.'));
   const hits=mk('div');
   function showHits(found){
@@ -96,7 +94,7 @@ window.mecaAdminPassifs=async function(main){
     if(u.protocol!=='https:')continue;
     const box=mk('div','mp-hit');box.append(mk('strong','',hit.titre||'Annonce'),mk('p','mp-muted',(hit.etoiles||0)+' étoiles · '+(hit.points_a_verifier||[]).join(' · ')));
     const link=mk('a','',u.href);link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';
-    box.append(link,mk('p'),btn('Reprendre cette piste',async()=>{offerUrl.value=u.href;offerTitle.value=hit.titre||'';verified.checked=false;offerUrl.focus();status.textContent='Annonce préremplie : vérifiez-la manuellement avant enregistrement.'}));
+    box.append(link,mk('p'),btn('Reprendre cette piste',async()=>{composer?.selectCandidate(u.href);status.textContent='Annonce préremplie dans la proposition : vérifiez-la avant enregistrement.'}));
     hits.append(box);
    }
   }
@@ -104,14 +102,11 @@ window.mecaAdminPassifs=async function(main){
   const refreshHits=btn('🔎 Rechercher de nouvelles annonces',async()=>{
    status.textContent='Recherche du moteur en cours…';const d=await call({action:'search',id:p.id});
    const found=Array.isArray(d.pistes)?d.pistes:[];p.pistes=found;showHits(found);
-   const pending=[offerUrl.value,offerTitle.value,note.value,verified.checked];
-   const current=selected===p.id;
-   try{await load();if(current&&selected===p.id){const fields=detail.querySelectorAll('.mp-offer input,.mp-offer textarea');if(fields.length===4){fields[0].value=pending[0];fields[1].value=pending[1];fields[2].value=pending[2];fields[3].checked=pending[3];}}}
-   finally{void window.mecaUpdatePassiveBadge?.();}
+   void window.mecaUpdatePassiveBadge?.();
    status.textContent=found.length+' piste(s) à contrôler.';
   });
   const blocked=expired(p)||p.statut==='cloture'||!!p.paiement_confirme_le;
-  for(const b of [refreshHits,save])b.disabled=blocked;
+  refreshHits.disabled=blocked;
   research.append(refreshHits,hits);
   if(unread(p)){
    research.append(mk('p','mp-warning','Nouvelles correspondances à examiner. Consultez les pistes et vérifiez leur compatibilité.'));
@@ -125,7 +120,7 @@ window.mecaAdminPassifs=async function(main){
    }));
   }
   if(expired(p))research.append(mk('p','mp-warning','Veille expirée : ne relancez pas cette recherche ni son offre sans nouveau choix du client.'));
-  const msg=section('3. Envoyer un message personnalisé');
+  const msg=section('Envoyer un message personnalisé');
   const [sl,subject]=field('Objet','Mécascope — suivi de votre recherche passive'),[bl,body]=field('Texte du message','Bonjour, nous avons une mise à jour sur votre recherche. Cherchez-vous toujours cette pièce ?',true);
   const draft=drafts.get(p.id);
   if(draft){subject.value=draft.subject;body.value=draft.body;}
@@ -135,10 +130,9 @@ window.mecaAdminPassifs=async function(main){
   const human=section('Accompagnement : recherche humaine');
   const humanLink=mk('input');const insertLink=btn('Insérer le lien dans le brouillon',async()=>{if(!humanLink.value)return;body.value=body.value.trim()+'\n\nSi vous souhaitez confier cette recherche à un spécialiste Mécascope, voici votre lien de reprise : '+humanLink.value;remember();body.focus()});insertLink.hidden=true;humanLink.readOnly=true;humanLink.hidden=true;humanLink.setAttribute('aria-label','Lien de reprise de la recherche humaine');
   human.append(mk('p','mp-muted','Le client choisit la formule et valide lui-même son empreinte. Préparer le lien ne déclenche aucun e-mail.'),btn('Préparer le lien de recherche humaine',async()=>{const d=await call({action:'human-link',id:p.id});let link;try{link=new URL(d.url||d.lien||d.human_url||d.human_link||d.lien_humain||'')}catch{throw Error('Le lien sécurisé n’a pas été retourné.')}if(link.protocol!=='https:'||!['xn--mcascope-b1a.fr','www.xn--mcascope-b1a.fr'].includes(link.hostname))throw Error('Lien de reprise invalide.');humanLink.hidden=false;insertLink.hidden=false;humanLink.value=link.href;humanLink.focus();humanLink.select();status.textContent='Lien prêt à copier. Aucun e-mail envoyé.'}),humanLink,insertLink);
-  const payment=section('4. Proposition Stripe 7,90 €');
-  payment.append(mk('p','mp-warning','N’envoyez cette proposition que si le client confirme rechercher toujours la pièce. Aucun lien fournisseur divulgué avant paiement confirmé.'));
-  const accept=mk('label');const yes=mk('input');yes.type='checkbox';accept.append(yes,document.createTextNode(' Le client a confirmé vouloir recevoir cette proposition payante.'));payment.append(accept);
-  const sendOffer=btn('Envoyer la proposition de paiement',async()=>{if(!yes.checked)throw Error('Confirmez la demande actuelle du client.');if(!confirm('Envoyer une proposition à 7,90 € par e-mail ?'))return;const d=await call({action:'send-offer',id:p.id,confirmation_client:true});status.textContent=d.message;await load()});sendOffer.disabled=blocked||!p.preuve_verifiee_le||!p.fournisseur_url;payment.append(sendOffer,mk('p','mp-muted','Proposition envoyée : '+when(p.proposition_envoyee_le)+' · Paiement confirmé : '+when(p.paiement_confirme_le)));
+  const payment=section('Proposition à 7,90 €');
+  if(composer)payment.append(composer.trigger,composer.panel);
+  payment.append(mk('p','mp-muted','Proposition envoyée : '+when(p.proposition_envoyee_le)+' · Paiement confirmé : '+when(p.paiement_confirme_le)));
   if(!p.paiement_confirme_le&&p.statut!=='cloture')detail.append(btn('Clôturer la veille',async()=>{if(!confirm('Clôturer ce dossier sans supprimer l’historique ?'))return;await call({action:'close',id:p.id});await load();void window.mecaUpdatePassiveBadge?.()}));
  }
  filter.onchange=()=>{const url=new URL(location.href);const params=new URLSearchParams(url.hash.split('?')[1]||'');if(filter.value==='@new')params.set('vue','nouvelles');else params.delete('vue');url.hash='/admin/clients-passifs'+(params.size?'?'+params:'');history.replaceState(history.state,'',url);const p=clients.find(x=>x.id===selected);if(filter.value==='@new'&&p&&!unread(p)){selected='';detail.textContent='Choisissez un client.';}draw()};reload.onclick=()=>load().then(()=>window.mecaUpdatePassiveBadge?.()).catch(e=>status.textContent=e.message);

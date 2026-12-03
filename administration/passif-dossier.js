@@ -14,6 +14,12 @@
   const input=el('input');input.type=type;input.value=value;input.style.cssText='width:100%;box-sizing:border-box;padding:9px';
   label.append(input);return {label,input};
  };
+ const choice=(title,choices,value)=>{
+  const label=el('label',title);label.style.cssText='display:grid;gap:5px;margin:9px 0;font-weight:650';
+  const input=el('select');input.style.cssText='width:100%;padding:8px';
+  input.append(new Option('Ne pas indiquer',''),...choices.map(([value,name])=>new Option(name,value)));
+  input.value=value||'';label.append(input);return {label,input};
+ };
  const call=async payload=>{
   const r=await fetch('/api/passif',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const d=await r.json().catch(()=>({}));if(!r.ok||d.ok!==true)throw Error(d.message||'La proposition est momentanément indisponible.');
@@ -39,8 +45,8 @@
   const date=new Date(value||'');return Number.isFinite(date.getTime())?date.toLocaleString('fr-FR'):'';
  };
  let sequence=0;
- window.mecaCreatePassiveComposer=function(){
-  let row=null,generation=0,loadedId=null,context=null,sentLink='',draftLink='';
+ window.mecaCreatePassiveComposer=function({standalone=false,onSent=null}={}){
+  let row=null,generation=0,loadedId=null,context=null,sentLink='',draftLink='',pick=null,pendingPick=null;
   const trigger=button('Proposer le lien à 7,90 €',true);
   trigger.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
   trigger.hidden=true;trigger.style.display='none';trigger.setAttribute('aria-expanded','false');
@@ -54,14 +60,14 @@
   const setDossier=value=>{
    const next=UUID.test(value?.id||'')?value:null;
    if(next?.id===row?.id){row=next;return}
-   row=next;generation++;context=null;sentLink='';draftLink='';loadedId=null;body.replaceChildren();status.textContent='';
+   row=next;generation++;context=null;sentLink='';draftLink='';loadedId=null;pick=null;pendingPick=null;body.replaceChildren();status.textContent='';
    panel.hidden=true;trigger.hidden=!row;trigger.style.display=row?'':'none';trigger.setAttribute('aria-expanded','false');
   };
   async function load(preserveNotice=false){
    const id=row?.id,rev=generation;if(!id)return;
    if(!preserveNotice)status.textContent='Chargement de la conversation et des pistes…';
    try{
-    const result=await call({action:'offer-context',dossier_id:id});
+    const result=await call({action:'offer-context',[standalone?'passif_id':'dossier_id']:id});
     if(!isCurrent(id,rev))return;
     if(!result.dossier?.id)throw Error('Dossier introuvable.');
     context=result;loadedId=id;
@@ -115,9 +121,13 @@
     return;
    }
    if(!dossier.email){body.append(el('p','Renseignez l’adresse e-mail du client dans son dossier avant de préparer une proposition.','muted'));return}
-   body.append(el('h4','Choisir la pièce dans les résultats'));
+   if(standalone&&(context.expire||passif?.statut==='cloture')){
+    body.append(el('p','Cette veille est clôturée. Il faut une nouvelle demande du client avant de proposer un lien.','muted'));return;
+   }
+   body.append(el('h4','1. Choisir l’annonce'));
+   body.append(el('p','Collez l’annonce que vous avez trouvée, même si le moteur ne l’a pas proposée. Le client voit seulement le bouton de paiement Mécascope. Le lien du fournisseur n’apparaît et n’est envoyé qu’après confirmation de Stripe.','muted'));
    const manualUrl=field('Lien HTTPS de l’annonce fournisseur',passif?.fournisseur_url||'','url');
-   const partTitle=field('Désignation de la pièce',passif?.titre_piece||dossier.criteres?.part||localRow.details?.part||'');
+   const partTitle=field('Désignation de la pièce (sans nom de vendeur)',passif?.titre_piece||dossier.criteres?.part||localRow.details?.part||'');
    const note=field('Précision au client, communiquée après le paiement (facultatif)',passif?.fournisseur_note||'');
    manualUrl.input.maxLength=1900;partTitle.input.maxLength=220;note.input.maxLength=1200;
    const estimate=localRow.estimation_prix_piece||{};
@@ -133,21 +143,51 @@
     for(const [url,name] of available)fill.append(new Option(name+' · '+new URL(url).hostname,url));
     fill.onchange=()=>{
      const found=available.find(x=>x[0]===fill.value);
-     if(found){manualUrl.input.value=found[0];partTitle.input.value=found[1];invalidate()}
+     if(found){manualUrl.input.value=found[0];if(!partTitle.input.value.trim())partTitle.input.value=dossier.criteres?.part||'';invalidate();renderApproval()}
     };
    }
    populate();
    const refresh=button('Actualiser les annonces chargées');refresh.onclick=populate;
-   body.append(selectHint,refresh,manualUrl.label,partTitle.label,note.label);
+   body.append(selectHint,refresh,manualUrl.label,partTitle.label);
+   body.append(el('h4','2. Détails à afficher dans le mail'));
+   body.append(el('p','Sélectionnez uniquement les points que vous avez contrôlés. Le nom du vendeur et l’adresse restent privés.','muted'));
+   const d=passif?.proposition_details||{};
+   const model=checked('Le modèle correspond');model.input.checked=d.model===true;
+   const stock=checked('L’annonce indique la pièce disponible');stock.input.checked=d.stock===true;
+   const fields={
+    price:field('Prix annoncé de la pièce (€)',d.price||''),
+    origin:choice('Pays du fournisseur',[['france','France'],['etranger','Étranger']],d.origin),
+    delivery:choice('Livraison',[['oui','Livraison proposée'],['non','Pas de livraison']],d.delivery),
+    reference:choice('Référence OEM / pièce',[['exacte','Correspondance exacte'],['compatible','Différente, équivalence vérifiée']],d.reference),
+    year:choice('Année du véhicule',[['exacte','Année exacte vérifiée'],['plage','Année différente ou plage compatible']],d.year),
+    condition:choice('État annoncé',[['neuve','Neuve'],['occasion','D’occasion'],['reconditionnee','Reconditionnée']],d.condition),
+    yearStart:field('Compatible à partir de',d.yearStart||''),
+    yearEnd:field('Compatible jusqu’en',d.yearEnd||'')
+   };
+   fields.price.input.inputMode='decimal';fields.price.input.maxLength=16;
+   for(const k of ['yearStart','yearEnd']){fields[k].input.inputMode='numeric';fields[k].input.maxLength=4;fields[k].input.placeholder=k==='yearStart'?'2003':'2011'}
+   const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:0 12px';
+   grid.append(...Object.values(fields).map(f=>f.label));body.append(grid,model.label,stock.label);
+   const area=el('label','Ton message au client (facultatif, sans lien ni nom de vendeur)');
+   area.style.cssText='display:grid;gap:5px;margin:9px 0;font-weight:650';
+   const personal=el('textarea');personal.rows=3;personal.maxLength=900;personal.value=d.message||'';personal.style.cssText='width:100%;box-sizing:border-box;padding:9px';
+   area.append(personal);body.append(area,note.label);
+   const yearVisibility=()=>{for(const key of ['yearStart','yearEnd'])fields[key].label.style.display=fields.year.input.value==='plage'?'grid':'none';};
+   yearVisibility();
    const verified=checked('J’ai vérifié la compatibilité et la disponibilité annoncée par le fournisseur.');
    const approval=checked('Le client a confirmé qu’il cherche toujours la pièce et accepte de recevoir la proposition à 7,90 €.');
    const preview=el('section');preview.hidden=true;preview.style.cssText='padding:13px;border:1px solid #66859b;border-radius:8px;background:#152536;margin-top:12px';
    const previewTitle=el('h4','Aperçu du message avant envoi');
-   const previewRecipient=el('p');const subject=el('strong');const message=el('p');message.style.whiteSpace='pre-wrap';
-   preview.append(previewTitle,previewRecipient,subject,message);
+   const previewRecipient=el('p');const subject=el('strong');
+   const frame=el('iframe');frame.title='Rendu de l’e-mail Mécascope';frame.setAttribute('sandbox','');frame.setAttribute('referrerpolicy','no-referrer');
+   frame.style.cssText='width:100%;height:570px;border:0;margin-top:12px;background:#edf1f4;border-radius:10px';
+   const plain=el('details');const message=el('p');message.style.whiteSpace='pre-wrap';plain.append(el('summary','Voir la version texte'),message);
+   preview.append(previewTitle,previewRecipient,subject,frame,plain);
    const prep=button('Préparer le lien et l’aperçu');const send=button('Envoyer la proposition à 7,90 €',true);send.hidden=true;send.disabled=true;
    let token='',passifId=passif?.id||'',recipient='';
-   const inputs=[manualUrl.input,partTitle.input,note.input,verified.input,fill,refresh];
+   const copyInputs=[...Object.values(fields).map(f=>f.input),model.input,stock.input,personal];
+   const inputs=[manualUrl.input,partTitle.input,note.input,verified.input,fill,refresh,...copyInputs];
+   const getDetails=()=>({...Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.input.value.trim()])),model:model.input.checked,stock:stock.input.checked,message:personal.value.trim()});
    const blockInputs=value=>{inputs.forEach(input=>input.disabled=value)};
    const enableSend=()=>{send.disabled=!token||!approval.input.checked;};
    function invalidate(resetVerification=true){
@@ -155,26 +195,38 @@
     approval.input.checked=false;enableSend();if(resetVerification)verified.input.checked=false;
    }
    for(const input of [manualUrl.input,partTitle.input,note.input])input.addEventListener('input',()=>invalidate());
+   for(const input of copyInputs)for(const event of ['change','input'])input.addEventListener(event,()=>{yearVisibility();invalidate(false);renderApproval()});
    verified.input.onchange=()=>{if(!verified.input.checked)invalidate(false)};
+   pick=(url)=>{
+    if(!link(url)||prep.disabled)return;
+    manualUrl.input.value=url;
+    if(!partTitle.input.value.trim())partTitle.input.value=dossier.criteres?.part||'';
+    invalidate();renderApproval();manualUrl.input.focus();
+   };
    approval.input.onchange=enableSend;
    prep.onclick=async()=>{
     if(!link(manualUrl.input.value)||partTitle.input.value.trim().length<6||!verified.input.checked){
      status.textContent='Choisissez un lien HTTPS, une désignation précise et confirmez la vérification.';return;
     }
-    const selected={url:manualUrl.input.value.trim(),titre:partTitle.input.value.trim(),note:note.input.value.trim()};
+    const selected={url:manualUrl.input.value.trim(),titre:partTitle.input.value.trim(),note:note.input.value.trim(),details:getDetails()};
     invalidate(false);prep.disabled=true;blockInputs(true);status.textContent='Préparation du brouillon, aucun envoi…';
     try{
-     const found=await call({action:'from-dossier',dossier_id:id,offre_directe:true});if(!isCurrent(id,rev))return;
-     if(!UUID.test(found.id||''))throw Error('Le dossier passif n’a pas été confirmé.');
-     passifId=found.id;
+     if(!standalone){
+      const found=await call({action:'from-dossier',dossier_id:id,offre_directe:true});if(!isCurrent(id,rev))return;
+      passifId=found.id;
+     }
+     if(!UUID.test(passifId||''))throw Error('Le dossier passif n’a pas été confirmé.');
      await call({action:'save-offer',id:passifId,...selected,verifie:true});
      if(!isCurrent(id,rev))return;
      const draft=await call({action:'prepare-offer',id:passifId});
      if(!isCurrent(id,rev))return;
      const target=checkout(draft.url);
-     if(!target||target.searchParams.get('token')!==draft.token||!draft.subject||!draft.text||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.to||''))throw Error('Le brouillon n’a pas été confirmé par le serveur.');
+     if(!target||target.searchParams.get('token')!==draft.token||!draft.subject||!draft.text||typeof draft.html!=='string'||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.to||''))throw Error('Le brouillon n’a pas été confirmé par le serveur.');
      token=draft.token;draftLink=target.href;recipient=draft.to;previewRecipient.textContent='À : '+recipient;
-     subject.textContent=draft.subject;message.textContent=draft.text;preview.hidden=false;
+     subject.textContent=draft.subject;message.textContent=draft.text;
+     // Sandboxed preview: strip destinations and block external requests; the send uses the original HTML.
+     frame.srcdoc=`<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`+draft.html.replace(/ href="[^"]*"/gi,'');
+     preview.hidden=false;
      updateLink(draftLink,false);send.hidden=false;enableSend();status.textContent='Brouillon prêt. Aucun e-mail ni paiement lancé.';
     }catch(error){if(isCurrent(id,rev))status.textContent=error.message}
     finally{if(isCurrent(id,rev)){prep.disabled=false;blockInputs(false)}}
@@ -187,7 +239,7 @@
      const result=await call({action:'send-offer',id:passifId,draft_token:approvedToken,confirmation_client:true});
      if(!isCurrent(id,rev))return;
      sentLink=approvedLink;token='';send.hidden=true;status.textContent=result.message||'Proposition envoyée. Aucun débit effectué.';
-     await load(true);
+     await load(true);if(isCurrent(id,rev))onSent?.();
     }catch(error){if(isCurrent(id,rev)){status.textContent=error.message;prep.disabled=false;approval.input.disabled=false;blockInputs(false);enableSend()}}
    };
    body.append(verified.label,prep,preview,paySection);
@@ -197,7 +249,7 @@
    const prepHandler=prep.onclick;prep.onclick=async()=>{const promise=prepHandler();renderApproval();await promise;renderApproval()};
    for(const input of [manualUrl.input,partTitle.input,note.input,fill,verified.input])input.addEventListener('change',renderApproval);
    for(const input of [manualUrl.input,partTitle.input,note.input])input.addEventListener('input',renderApproval);
-   if(row.telephone||dossier.telephone||!passif){
+   if(!standalone&&(row.telephone||dossier.telephone||!passif)){
     const watch=el('details');watch.style.marginTop='16px';watch.append(el('summary','Pas encore de pièce ? Activer une veille gratuite'));
     const dur=el('select');dur.setAttribute('aria-label','Durée de veille convenue');
     for(const [key,label] of [['7','7 jours'],['15','15 jours'],['30','30 jours'],['illimitee','Illimitée']])dur.append(new Option(label,key));
@@ -216,7 +268,13 @@
      finally{activate.disabled=false}
     };
    }
+   if(pendingPick){const url=pendingPick;pendingPick=null;pick(url);}
   }
-  return {trigger,panel,setDossier};
+  const selectCandidate=url=>{
+   if(!link(url)||!row)return;
+   if(panel.hidden)trigger.click();
+   if(pick)pick(url);else pendingPick=url;
+  };
+  return {trigger,panel,setDossier,selectCandidate};
  };
 })();

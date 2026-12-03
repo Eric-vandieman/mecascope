@@ -133,15 +133,40 @@ test('draft hides public checkout, invalidates with updated source, and sends ex
  assert.ok(first.text.includes(first.url));assert.ok(!first.text.includes(srcURL));assert.equal(sent,null);
  assert.equal((await run('offer-status',{}, {method:'GET',query:{token:first.token}})).code,404);
  assert.equal((await run('pay',{token:first.token,acceptLegal:true})).code,409);
- assert.equal((await run('save-offer',{id,url:srcURL,titre:'Étrier arrière droit',verifie:true},admin)).code,200);
+ assert.equal((await run('save-offer',{id,url:srcURL,titre:'Étrier <'+srcURL+'>',verifie:true},admin)).code,400);
+ assert.equal((await run('save-offer',{id,url:srcURL,titre:'Étrier arrière droit',details:{message:'Voir vendeur.example.fr/piece'},verifie:true},admin)).code,400);
+ assert.equal((await run('save-offer',{id,url:srcURL,titre:'Étrier arrière droit',details:{year:'plage',yearStart:'2011',yearEnd:'2003'},verifie:true},admin)).code,400);
+ const details={price:'125,50',origin:'etranger',delivery:'oui',reference:'exacte',model:true,year:'plage',yearStart:'2003',yearEnd:'2011',condition:'occasion',stock:true,message:'Merci de votre patience <test>.',url:srcURL};
+ assert.equal((await run('save-offer',{id,url:srcURL,titre:'Étrier arrière droit',note:'Note privée '+srcURL,details,verifie:true},admin)).code,200);
+ assert.equal(state.proposition_details.url,undefined);
+ assert.equal((await run('send-offer',{id,confirmation_client:true},admin)).code,409);
  assert.equal(state.proposition_jeton_hash,null);
  assert.equal((await run('send-offer',{id,draft_token:first.token,confirmation_client:true},admin)).code,409);
  const next=await prepare();
  assert.match(next.text,/Étrier arrière droit/);
+ for(const fact of [/125,50/,/hors France/,/Livraison proposée/,/correspondance exacte/,/Modèle du véhicule/,/2003 à 2011/,/pièce d’occasion/,/Merci de votre patience/,/7,90 € TTC/])assert.match(next.text,fact);
+ assert.match(next.html,/MÉCASCOPE/);
+ assert.match(next.html,/&lt;test&gt;/);
+ assert.ok(!next.html.includes(srcURL));assert.ok(!next.text.includes('Note privée'));
  assert.equal((await run('send-offer',{id,draft_token:next.token},admin)).code,400);
  assert.equal(sent,null);assert.equal(history,0);
  assert.equal((await run('send-offer',{id,draft_token:next.token,confirmation_client:true},admin)).code,200);
- assert.equal(sent.subject,next.subject);assert.equal(sent.text,next.text);assert.deepEqual(sent.to,[next.to]);
+ assert.equal(sent.html,next.html);assert.equal(sent.subject,next.subject);assert.equal(sent.text,next.text);assert.deepEqual(sent.to,[next.to]);
  assert.ok(sent.html.includes('href="'+next.url+'"'));assert.ok(!sent.html.includes(srcURL));assert.equal(history,1);
  assert.equal((await run('offer-status',{}, {method:'GET',query:{token:next.token}})).body.lien,undefined);
+});
+
+test('standalone passive composer reads its contact and own draft using admin permissions',async t=>{
+ const run=await simulate(t,(u,o)=>{
+  const p=u.pathname;
+  if(p.endsWith('/meca_admin_reporting'))return R({});
+  if(p.endsWith('/meca_clients_passifs_messages'))return R([]);
+  assert.ok(p.endsWith('/meca_clients_passifs'));assert.equal(o.method,'GET');assert.equal(u.searchParams.get('id'),'eq.'+id);
+  return R([{id,...fakeData,statut:'veille',proposition_details:{price:'42.00'}}]);
+ });
+ const admin={headers:{authorization:'Bearer fake-admin'}};
+ assert.equal((await run('offer-context',{passif_id:id})).code,403);
+ assert.equal((await run('offer-context',{passif_id:id,dossier_id:src},admin)).code,400);
+ const result=await run('offer-context',{passif_id:id},admin);
+ assert.equal(result.body.dossier.id,id);assert.equal(result.body.passif.proposition_details.price,'42.00');
 });
