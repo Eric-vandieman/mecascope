@@ -1,5 +1,15 @@
 'use strict';
 window.mecaEnhanceAdminLayout=layout=>{
+ // File d'attente de veille passive distincte des dossiers humains payants.
+ const passivePath='/admin/clients-passifs';
+ const passiveNav='<a href="#/admin/clients-passifs" aria-label="Clients passifs"><span class="mark" style="font-size:20px">🔔</span><span class="side-label">Clients passifs</span></a>';
+ if(!layout.shell.includes('href="#/admin/clients-passifs"')){
+  const index=layout.shell.indexOf('href="#/admin/clients"');
+  if(index>=0){const end=layout.shell.indexOf('</a>',index);layout.shell=layout.shell.slice(0,end+4)+passiveNav+layout.shell.slice(end+4)}
+  else layout.shell=layout.shell.replace('</aside>',passiveNav+'</aside>');
+ }
+ layout.pages[passivePath]='<main class="main"><div class="pagehead"><div><h1>Clients passifs</h1><div class="muted">Veille et relance des recherches de pièces sans résultat</div></div></div><section id="meca-passif-admin-root"></section></main>';
+
  // Conserver l'écran des dossiers humains historiques : seul le choix de formule est désactivé dans leur fiche.
 
  // Tableau stratégique séparé des contacts : besoins réels de pièces et taux de pistes.
