@@ -194,6 +194,10 @@
    preview.append(previewTitle,previewRecipient,subject,frame,plain);
    body.append(el('p','L’aperçu ci-dessous reprendra exactement l’en-tête Mécascope, le nom du client, la pièce recherchée et sa référence si renseignée, le prix de la pièce, les frais de livraison et le bouton sécurisé de 7,90 €. Aucun e-mail n’est envoyé avant votre validation.','muted'));
    const prep=button('Préparer le lien et l’aperçu');const send=button('Envoyer la proposition à 7,90 €',true);send.hidden=true;send.disabled=true;
+   const prepFeedback=el('p','','meca-passif-prep-feedback');prepFeedback.setAttribute('role','status');prepFeedback.setAttribute('aria-live','polite');
+   prepFeedback.style.cssText='padding:12px 14px;margin:10px 0;border-radius:8px;background:#24394d;color:#ffe0ac;border:1px solid #6a849a;font-weight:650;line-height:1.55';
+   prepFeedback.textContent='Renseignez le lien de l’annonce et la désignation, puis cochez la vérification pour préparer l’aperçu. Aucun e-mail ne sera envoyé.';
+   const feedback=(text,error=false)=>{const message=String(text||'');prepFeedback.textContent=message;prepFeedback.style.borderColor=error?'#d18a78':'#6a849a';status.textContent=message;};
    let token='',passifId=passif?.id||'',recipient='';
    const copyInputs=[...Object.values(fields).map(f=>f.input),model.input,stock.input,personal];
    const inputs=[manualUrl.input,partTitle.input,note.input,verified.input,fill,refresh,...copyInputs];
@@ -215,11 +219,13 @@
    };
    approval.input.onchange=enableSend;
    prep.onclick=async()=>{
-    if(!link(manualUrl.input.value)||partTitle.input.value.trim().length<6||!verified.input.checked){
-     status.textContent='Choisissez un lien HTTPS, une désignation précise et confirmez la vérification.';return;
-    }
+    const missing=[];
+    if(!link(manualUrl.input.value))missing.push('un lien fournisseur HTTPS valide');
+    if(partTitle.input.value.trim().length<6)missing.push('une désignation de la pièce d’au moins 6 caractères');
+    if(!verified.input.checked)missing.push('la case « J’ai vérifié la compatibilité et la disponibilité »');
+    if(missing.length){feedback('Impossible de préparer : il manque '+missing.join(', ')+'.',true);return;}
     const selected={url:manualUrl.input.value.trim(),titre:partTitle.input.value.trim(),note:note.input.value.trim(),details:getDetails()};
-    invalidate(false);prep.disabled=true;blockInputs(true);status.textContent='Préparation du brouillon, aucun envoi…';
+    invalidate(false);prep.disabled=true;blockInputs(true);prep.textContent='Préparation en cours…';feedback('Enregistrement de la pièce et préparation de l’e-mail complet…');
     try{
      if(!standalone){
       const found=await call({action:'from-dossier',dossier_id:id,offre_directe:true});if(!isCurrent(id,rev))return;
@@ -237,9 +243,11 @@
      // Sandboxed preview: strip destinations and block external requests; the send uses the original HTML.
      frame.srcdoc=`<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`+draft.html.replace(/ href="[^"]*"/gi,'');
      preview.hidden=false;
-     updateLink(draftLink,false);send.hidden=false;enableSend();status.textContent='Brouillon prêt. Aucun e-mail ni paiement lancé.';
-    }catch(error){if(isCurrent(id,rev))status.textContent=error.message}
-    finally{if(isCurrent(id,rev)){prep.disabled=false;blockInputs(false)}}
+     updateLink(draftLink,false);send.hidden=false;enableSend();
+     feedback('Aperçu prêt ci-dessous : vérifiez le message et cochez ensuite l’accord du client pour autoriser l’envoi.');
+     preview.scrollIntoView?.({behavior:'smooth',block:'nearest'});
+    }catch(error){if(isCurrent(id,rev))feedback('Préparation impossible : '+String(error?.message||'erreur serveur')+'. Vérifiez les champs ou réessayez.',true)}
+    finally{if(isCurrent(id,rev)){prep.disabled=false;prep.textContent='Préparer le lien et l’aperçu';blockInputs(false);yearVisibility();}}
    };
    send.onclick=async()=>{
     if(!token||!approval.input.checked||!confirm('Envoyer à '+recipient+' la proposition affichée à 7,90 € ?'))return;
@@ -252,11 +260,12 @@
      await load(true);if(isCurrent(id,rev))onSent?.();
     }catch(error){if(isCurrent(id,rev)){status.textContent=error.message;prep.disabled=false;approval.input.disabled=false;blockInputs(false);enableSend()}}
    };
-   body.append(verified.label,prep,preview,paySection);
+   body.append(verified.label,prep,prepFeedback,preview,paySection);
    const confirmationSection=el('section');confirmationSection.append(approval.label,send);confirmationSection.hidden=true;body.append(confirmationSection);
    // Confirmation is visible only once an exact server-generated preview exists.
    const renderApproval=()=>{confirmationSection.hidden=send.hidden;};
-   const prepHandler=prep.onclick;prep.onclick=async()=>{const promise=prepHandler();renderApproval();await promise;renderApproval()};
+   const prepHandler=prep.onclick;
+   prep.onclick=async()=>{try{await prepHandler()}catch(error){feedback('Erreur lors de la préparation : '+String(error?.message||'erreur inconnue'),true)}finally{renderApproval()}};
    for(const input of [manualUrl.input,partTitle.input,note.input,fill,verified.input])input.addEventListener('change',renderApproval);
    for(const input of [manualUrl.input,partTitle.input,note.input])input.addEventListener('input',renderApproval);
    if(!standalone&&(row.telephone||dossier.telephone||!passif)){
