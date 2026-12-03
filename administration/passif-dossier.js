@@ -205,7 +205,7 @@
    for(const k of ['yearStart','yearEnd']){fields[k].input.inputMode='numeric';fields[k].input.maxLength=4;fields[k].input.placeholder=k==='yearStart'?'2003':'2011'}
    const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:0 12px';
    grid.append(...Object.values(fields).map(f=>f.label));body.append(grid,model.label,stock.label);
-   const area=el('label','Ton message au client (facultatif, sans lien ni nom de vendeur)');
+   const area=el('label','Précision complémentaire facultative (le courrier intégral modifiable se trouve juste en dessous)');
    area.style.cssText='display:grid;gap:5px;margin:9px 0;font-weight:650';
    const personal=el('textarea');personal.rows=3;personal.maxLength=900;personal.value=d.message||'';personal.style.cssText='width:100%;box-sizing:border-box;padding:9px';
    const fullMailLabel=el('label','3. Texte complet de l’e-mail proposé au client (modifiable avant aperçu)');
@@ -228,6 +228,8 @@
    yearVisibility();
    const verified=checked('J’ai vérifié la compatibilité et la disponibilité annoncée par le fournisseur.');
    const approval=checked('Le client a confirmé qu’il cherche toujours la pièce et accepte de recevoir la proposition à 7,90 €.');
+   const approvalText=checked('J’ai relu et validé le texte intégral de l’e-mail proposé.');
+   const approvalVisual=checked('J’ai vérifié et validé l’aperçu visuel du même e-mail.');
    const preview=el('section');preview.hidden=true;preview.style.cssText='padding:13px;border:1px solid #66859b;border-radius:8px;background:#152536;margin-top:12px';
    const previewTitle=el('h4','Aperçu complet du courriel reçu par le client — Mécascope 2.0');
    const previewRecipient=el('p');const subject=el('strong');
@@ -266,10 +268,10 @@
    fullMail.addEventListener('input',()=>{fullMailEdited=true;invalidate(false);renderApproval();fullMailHint.textContent='Texte personnalisé : il sera repris à l’identique dans l’aperçu HTML et l’e-mail envoyé.';});
    void refreshFullMail();
    const blockInputs=value=>{inputs.forEach(input=>input.disabled=value)};
-   const enableSend=()=>{send.disabled=!token||!approval.input.checked;};
+   const enableSend=()=>{send.disabled=!token||!approval.input.checked||!approvalText.input.checked||!approvalVisual.input.checked;};
    function invalidate(resetVerification=true){
     token='';recipient='';draftLink='';preview.hidden=true;paySection.hidden=true;send.hidden=true;
-    approval.input.checked=false;enableSend();if(resetVerification)verified.input.checked=false;
+    approval.input.checked=false;approvalText.input.checked=false;approvalVisual.input.checked=false;enableSend();if(resetVerification)verified.input.checked=false;
    }
    for(const input of [manualUrl.input,partTitle.input,note.input])input.addEventListener('input',()=>invalidate());
    for(const input of copyInputs)for(const event of ['change','input'])input.addEventListener(event,()=>{
@@ -284,7 +286,7 @@
     if(!partTitle.input.value.trim())partTitle.input.value=dossier.criteres?.part||'';
     invalidate();renderApproval();manualUrl.input.focus();
    };
-   approval.input.onchange=enableSend;
+   approval.input.onchange=enableSend;approvalText.input.onchange=enableSend;approvalVisual.input.onchange=enableSend;
    prep.onclick=async()=>{
     const missing=[];
     if(!link(manualUrl.input.value))missing.push('un lien fournisseur HTTPS valide');
@@ -318,7 +320,7 @@
     finally{if(isCurrent(id,rev)){prep.disabled=false;prep.textContent='Préparer le lien et l’aperçu';blockInputs(false);yearVisibility();}}
    };
    send.onclick=async()=>{
-    if(!token||!approval.input.checked||!confirm('Envoyer à '+recipient+' la proposition affichée à 7,90 € ?'))return;
+    if(!token||!approval.input.checked||!approvalText.input.checked||!approvalVisual.input.checked||!confirm('Envoyer à '+recipient+' la proposition affichée à 7,90 € ?'))return;
     const approvedToken=token,approvedLink=draftLink;
     send.disabled=true;prep.disabled=true;approval.input.disabled=true;blockInputs(true);status.textContent='Envoi de la proposition…';
     try{
@@ -349,7 +351,7 @@
    };
    afterPreview.append(showAfter,afterLayout);
    body.append(verified.label,prep,prepFeedback,preview,afterPreview,paySection);
-   const confirmationSection=el('section');confirmationSection.append(approval.label,send);confirmationSection.hidden=true;body.append(confirmationSection);
+   const confirmationSection=el('section');confirmationSection.append(el('h4','Valider le texte ET l’aperçu visuel'),approvalText.label,approvalVisual.label,approval.label,el('p','L’envoi est autorisé seulement après tes trois confirmations.','muted'),send);confirmationSection.hidden=true;body.append(confirmationSection);
    // Confirmation is visible only once an exact server-generated preview exists.
    const renderApproval=()=>{confirmationSection.hidden=send.hidden;};
    const prepHandler=prep.onclick;
