@@ -60,7 +60,6 @@ export default async function handler(req,res){
    email=clean(req.body?.email,254).toLowerCase(),telephone=clean(req.body?.telephone,24);
    if(!validId(id)||nom.length<2||prenom.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[+0-9().\s-]{9,24}$/.test(telephone)||req.body?.consent!==true)
     return fail(res,400,'Renseignez le prénom, nom, e-mail, téléphone et votre accord explicite.');
-   const search=(await db('recherches_autonomes?select=id,utilisateur,criteres,resultats,statut&id=eq.'+id,{method:'GET'}).catch(()=>null));
    // Le dossier de recherche est en schéma interne ; vérifier l'appartenance AVANT d'enregistrer.
    const own=await fetch(base()+'/rest/v1/rpc/meca_auto_recherche_apercu',{method:'POST',
     headers:{apikey:pub(),Authorization:'Bearer '+String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-mecascope-particulier='))?.split('=').slice(1).join('=')||'','Content-Type':'application/json'},
@@ -80,7 +79,7 @@ export default async function handler(req,res){
   if(action==='offer-status'){
    const token=clean(req.query?.token||req.body?.token,80),p=await byToken(token);
    if(!p||!['offre_envoyee','paye'].includes(p.statut))return fail(res,404,'Proposition indisponible');
-   return res.json({ok:true,statut:p.statut,titre:p.titre_piece||'',prix_centimes:790,client:p.prenom,site:p.fournisseur_url?new URL(p.fournisseur_url).hostname:null,...(p.paiement_confirme_le?{lien:p.fournisseur_url,description:p.fournisseur_note||''}:{})});
+   return res.json({ok:true,statut:p.statut,titre:p.titre_piece||'',prix_centimes:790,client:p.prenom,...(p.paiement_confirme_le?{lien:p.fournisseur_url,site:new URL(p.fournisseur_url).hostname,description:p.fournisseur_note||''}:{})});
   }
   if(action==='pay'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
@@ -98,6 +97,7 @@ export default async function handler(req,res){
     await update(p.id,{stripe_session_id:null});
    }
    const params=new URLSearchParams({
+    'invoice_creation[enabled]':'true',
     mode:'payment','line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':'790',
     'line_items[0][price_data][product_data][name]':'Mécascope — lien de pièce retrouvée (recherche passive)',
     'line_items[0][quantity]':'1','customer_email':p.email,
@@ -131,6 +131,7 @@ export default async function handler(req,res){
   }
   if(action==='save-offer'){
    if(p.paiement_confirme_le)return fail(res,409,'Dossier payé, source figée');
+   if(p.stripe_session_id)return fail(res,409,'Une session Stripe existe déjà : attendre son expiration ou confirmer le paiement avant de changer la source.');
    const source=clean(req.body?.url,1900),title=clean(req.body?.titre,220);
    let u;try{u=new URL(source)}catch{}
    if(u?.protocol!=='https:'||!u.hostname.includes('.')||/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)||title.length<6||req.body?.verifie!==true)return fail(res,400,'Lien HTTPS fournisseur, titre précis et contrôle manuel obligatoires');
