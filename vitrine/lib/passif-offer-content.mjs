@@ -32,7 +32,13 @@ export function normalizeOfferDetails(raw,provider) {
    throw Error('Indiquez une période de compatibilité valide (ex. 2003 à 2011).');
   result.yearStart=start;result.yearEnd=end;
  }
- const message=text(raw.message,900);
+ const fullText=text(raw.fullText,5000);
+ if(fullText){
+  if(isPrivateOfferText(fullText,provider))throw Error('Le texte complet ne doit pas dévoiler le fournisseur, ni contenir de liens avant paiement.');
+  if(!/7[,.]90\s*€|7[,.]90\s*euros/i.test(fullText))throw Error('Le texte complet doit annoncer le prix de la prestation : 7,90 €.');
+  result.fullText=fullText;
+ }
+  const message=text(raw.message,900);
  if(message){
   if(isPrivateOfferText(message,provider)) throw Error('Ne mettez aucun lien ni nom de domaine dans le message avant paiement. Utilisez le champ réservé au fournisseur.');
   result.message=message;
