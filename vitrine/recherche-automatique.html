@@ -375,6 +375,20 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </form>
 <p class="meca-auto-small" id="meca-auto-alert-status" role="status" aria-live="polite"></p>
 </section>
+<section id="meca-passif-offer" class="meca-auto-prospects" hidden style="margin:22px 0;padding:24px;border:2px solid #e7a451;border-radius:14px;background:linear-gradient(130deg,#172e43,#27384a)" aria-labelledby="meca-passif-title">
+<h3 id="meca-passif-title" style="color:#ffe0aa;margin-top:0">🔔 Vous n’avez pas trouvé votre pièce ? Activez la recherche passive</h3>
+<p><strong>Inscription gratuite, aucune carte bancaire demandée.</strong> Mécascope conserve votre recherche dans une liste de veille. Nous relançons régulièrement le moteur et vous contactons si une piste sérieuse apparaît.</p>
+<p>Si vous recherchez toujours la pièce, vous pourrez choisir de payer <strong>7,90 € TTC</strong> par Stripe pour recevoir le lien fournisseur vérifié. <strong>Rien à payer si aucune pièce n’est trouvée ou si vous refusez la proposition.</strong></p>
+<form id="meca-passif-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px;margin-top:18px">
+<label>Prénom *<input name="prenom" autocomplete="given-name" required minlength="2" maxlength="90"></label>
+<label>Nom *<input name="nom" autocomplete="family-name" required minlength="2" maxlength="90"></label>
+<label>E-mail *<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label>Téléphone *<input name="telephone" type="tel" autocomplete="tel" required minlength="9" maxlength="24"></label>
+<label style="grid-column:1/-1"><input type="checkbox" name="consent" required> J’accepte que Mécascope conserve ma demande et me recontacte au sujet de cette pièce. Ce consentement ne vaut pas inscription aux communications marketing.</label>
+<button type="submit" class="meca-auto-button" id="meca-passif-save" style="grid-column:1/-1">Mettre ma pièce en recherche passive · Gratuit</button>
+</form>
+<p class="meca-auto-small" id="meca-passif-feedback" role="status" aria-live="polite"></p>
+</section>
 <section id="meca-auto-ranked-results" hidden style="margin-top:16px;padding:15px;border-radius:12px;background:#1f3347;border:1px solid #7d9bb6">
 <h3 style="margin:0 0 8px" id="meca-auto-ranked-title">Annonces retenues pour votre formule</h3>
 <p id="meca-auto-ranked-explainer" class="meca-auto-small">Les étoiles évaluent la pertinence documentaire, pas la compatibilité certifiée.</p>
@@ -541,7 +555,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 
 </main><footer class="footer meca-footer v15-footer meca-common-footer"><div class="footer-ray" aria-hidden="true"></div><div class="footer-inner"><div class="footer-brand"><img src="/logo-mecascope-corrige.webp" alt="Mécascope"><div><strong>Mécascope</strong><p>La recherche de pièces auto introuvables, pour passionnés et professionnels.</p></div></div><div class="footer-contact"><a href="mailto:contact@m%C3%A9cascope.fr"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m3 6 9 7 9-7"></path></svg>   contact@mécascope.fr</a><a href="tel:+33769531685"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 4 5c-2 3 5 13 10 16 2 1 5-1 7-4l-5-4-3 3c-3-2-5-4-6-7l3-2z"></path></svg>   07 69 53 16 85</a></div><div class="footer-legal" aria-label="Informations légales"><a href="/legal.html#mentions">Mentions légales</a><a href="/legal.html#cgu">CGU</a><a href="/legal.html#cgv">CGV</a><a href="/legal.html#confidentialite">Confidentialité</a><a href="/legal.html#cookies">Cookies</a><a href="/legal.html#retractation">Rétractation</a><a href="/legal.html#mediation">Médiation</a></div></div><nav class="meca-footer-resources" aria-label="Ressources Mécascope"><a href="/comment.html">Comment ça marche</a><a href="/faq.html">Questions fréquentes</a><a href="/conseils-solutions.html">Conseils &amp; solutions</a></nav><p style="font-size:12px;opacity:.78;margin:12px 0"><a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Vehicle data by VehiclesDB</a> (CC BY 4.0) · Catalogue enrichi Mécascope</p><p class="footer-demo">Mécascope 2.0 · Résultats accessibles après paiement sécurisé du forfait indiqué.</p></footer>
-<script src="/auto-refinement.js?v=20261203-affinage-v1" defer></script><script src="/recherche-automatique.js?v=20261203-sources-v5" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
+<script src="/auto-refinement.js?v=20261203-affinage-v1" defer></script><script src="/passif-client.js?v=20261203-passif-v1" defer></script><script src="/recherche-automatique.js?v=20261203-sources-v5" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
 <style id="meca-auto-complements-v1">
 .meca-auto-complement-section{margin:19px auto;padding:18px;border:2px solid #85b8c2;border-radius:15px;background:linear-gradient(125deg,#203a46,#233343);text-align:left;color:#f0f7fb}
 .meca-auto-complement-section[hidden]{display:none!important}
