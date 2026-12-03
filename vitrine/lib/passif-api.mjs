@@ -5,7 +5,7 @@ import {exactListedOem} from './auto-exact-reference.mjs';
 import {gearboxEvidence} from './auto-search-fitment.mjs';
 import {isPrivateOfferText,normalizeOfferDetails,proposalFacts} from './passif-offer-content.mjs';
 import {shipsFromFrance} from './piece-alert-rules.mjs';
-import {PASSIF_LOGO,renderPassivePaidMail} from './passif-paid-email.mjs';
+import {PASSIF_LOGO,renderPassivePaidMail,passiveClaimProof} from './passif-paid-email.mjs';
 
 const base=()=>String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
 const key=()=>process.env.SUPABASE_SERVICE_ROLE_KEY||'';
@@ -24,6 +24,15 @@ async function db(path,{method='GET',body,prefer}={}){
 }
 const row=async id=>(await db(table+'?id=eq.'+encodeURIComponent(id)+'&select=*&limit=1'))?.[0]||null;
 const byToken=async token=>/^[a-f0-9]{64}$/i.test(token||'')?(await db(table+'?proposition_jeton_hash=eq.'+hash(token)+'&select=*&limit=1'))?.[0]||null:null;
+const byPaidProof=async (id,proof)=>{
+ if(!validId(id)||!/^[a-f0-9]{64}$/i.test(proof||''))return null;
+ const p=await row(id);
+ if(!p||p.statut!=='paye'||!p.paiement_confirme_le||!p.stripe_session_id)return null;
+ const expected=passiveClaimProof(p.id,p.stripe_session_id,process.env.STRIPE_WEBHOOK_SECRET);
+ if(!expected)return null;
+ const received=Buffer.from(proof,'hex'),valid=Buffer.from(expected,'hex');
+ return received.length===valid.length&&timingSafeEqual(received,valid)?p:null;
+};
 async function update(id,values,guard=''){const rows=await db(table+'?id=eq.'+id+guard,{method:'PATCH',body:{...values,modifie_le:new Date().toISOString()},prefer:'return=representation'});return rows?.[0]||null}
 const cookieToken=req=>{
  const encoded=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-mecascope-particulier='))?.slice('__Host-mecascope-particulier='.length)||'';
@@ -206,7 +215,8 @@ export default async function handler(req,res){
    return res.json({ok:true,criteres:normalCriteria(p.criteres),contact:{nom:p.nom,prenom:p.prenom,email:p.email,telephone:p.telephone}});
   }
   if(action==='offer-status'){
-   const token=clean(req.query?.token||req.body?.token,80),p=await byToken(token);
+   const token=clean(req.query?.token||req.body?.token,80);
+   const p=token?await byToken(token):await byPaidProof(clean(req.query?.dossier||req.body?.dossier,40),clean(req.query?.preuve||req.body?.preuve,80));
    if(!p||!['offre_envoyee','paye'].includes(p.statut))return fail(res,404,'Proposition indisponible');
    const supplier=p.statut==='paye'&&p.paiement_confirme_le?safePassiveProviderUrl(p.fournisseur_url):null;
    return res.json({ok:true,statut:p.statut,titre:p.titre_piece||'',prix_centimes:790,client:p.prenom,...(supplier?{lien:supplier.href,site:supplier.hostname,description:p.fournisseur_note||''}:{})});
@@ -214,7 +224,7 @@ export default async function handler(req,res){
   // Réclamation après paiement : le jeton de proposition donne accès à son propre dossier uniquement.
   if(action==='contest'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
-   const token=clean(req.body?.token,80),p=await byToken(token);
+   const token=clean(req.body?.token,80),p=token?await byToken(token):await byPaidProof(clean(req.body?.dossier,40),clean(req.body?.preuve,80));
    if(!p||p.statut!=='paye'||!p.paiement_confirme_le)return fail(res,403,'Un paiement confirmé est nécessaire.');
    const content=clean(req.body?.message,2200);
    if(content.length<12)return fail(res,400,'Décrivez votre demande en au moins 12 caractères.');
@@ -291,7 +301,7 @@ export default async function handler(req,res){
    const p=await row(id);
    if(!p?.fournisseur_url||!p?.titre_piece||!p.preuve_verifiee_le)return fail(res,409,'Une pièce et un lien vérifiés sont nécessaires à cet aperçu.');
    if(action==='preview-sent-offer'&&!['offre_envoyee','paye'].includes(p.statut))return fail(res,409,'L’offre n’a pas encore été envoyée.');
-   if(action==='preview-after-payment')return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',html:renderPassivePaidMail(p,{preview:true})});
+   if(action==='preview-after-payment')return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',html:renderPassivePaidMail(p)});
    const sample=offerTemplate(p,'0'.repeat(64));
    return res.json({ok:true,subject:sample.subject,html:renderMail(sample.subject,sample.body,sample.paymentUrl)});
   }
