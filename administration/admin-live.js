@@ -1985,6 +1985,12 @@ window.mecaAdminLive=async function(main,path){
        // Une colonne de contact supplémentaire apparaît seulement pour la liste de relance.
        const headerRow=main.querySelector('#list-content thead tr');
        if(headerRow){
+         if(!headerRow.querySelector('.meca-part-heading')){
+           const partHeading=document.createElement('th');partHeading.className='meca-part-heading';partHeading.scope='col';
+           partHeading.textContent='Pièce recherchée';
+           const before=[...headerRow.cells].find(cell=>cell.textContent.trim()==='Statut')||headerRow.cells[3];
+           headerRow.insertBefore(partHeading,before||null);
+         }
          headerRow.querySelector('.meca-phone-48h-heading')?.remove();
          if(demandesStatus==='clients_a_contacter_48h'){
            const h=document.createElement('th');h.className='meca-phone-48h-heading';h.textContent='Téléphone / date d’envoi';
@@ -1997,8 +2003,22 @@ window.mecaAdminLive=async function(main,path){
          tr.style.cssText='background:'+(fresh?'#4b3320':'#29313b')+';color:#f5f7fa;border-left:4px solid '+(fresh?'#eda34b':'#667784');
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
          const statut=row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
-         const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
-         for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td)}
+         const part=window.mecaSummarizeRequestedPart?.(row)||{short:String(row.details?.part||row.piece||'—'),full:String(row.details?.part||row.piece||'')};
+         const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,part.short,statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
+         for(const [index,value] of values.entries()){
+           const td=document.createElement('td');td.textContent=value;
+           if(index===3){
+             td.className='meca-part-cell';
+             if(part.full){
+               td.title=part.full;
+               if(part.full!==part.short)td.setAttribute('aria-label',part.full);
+             }
+           }
+           tr.append(td);
+         }
+         if(demandesStatus==='clients_a_contacter_48h'&&pro){
+           const td=document.createElement('td');td.textContent='—';tr.append(td);
+         }
          if(demandesStatus==='clients_a_contacter_48h'&&!pro){
            const td=document.createElement('td');
            td.style.cssText='padding:8px;min-width:155px';

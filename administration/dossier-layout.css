@@ -48,3 +48,11 @@
 .meca-dossier-intake__tracking{margin:13px 0 9px;color:#c9d9e8;font-size:.86rem}
 @media(max-width:780px){.meca-dossier-intake{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:400px){.meca-dossier-intake__data{column-gap:8px}.meca-dossier-intake__col{padding:10px}}
+.meca-part-heading{white-space:nowrap}
+.meca-part-cell{min-width:9rem;max-width:16rem;white-space:normal!important;overflow-wrap:anywhere;font-weight:720;color:#ccf7df}
+.meca-dossier-intake__data>.meca-dossier-intake__highlight{padding:9px 10px;border:1px solid var(--meca-key-edge);background:var(--meca-key-bg);border-radius:8px;align-self:stretch}
+.meca-dossier-intake__highlight dt,.meca-dossier-intake__highlight dd{color:var(--meca-key-ink)}
+.meca-dossier-intake__highlight dd{font-weight:760;overflow-wrap:anywhere}
+.meca-dossier-intake__highlight--piece{grid-column:1/-1;--meca-key-edge:#4d9b78;--meca-key-bg:#143e32;--meca-key-ink:#dcffeb}
+.meca-dossier-intake__highlight--oem{--meca-key-edge:#628cc5;--meca-key-bg:#203d64;--meca-key-ink:#e7f2ff}
+.meca-dossier-intake__highlight--vin{--meca-key-edge:#bc9559;--meca-key-bg:#4a351b;--meca-key-ink:#ffebc6}

@@ -4,7 +4,7 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const moduleContext={exports:{}};
 vm.runInThisContext('(function(module){'+fs.readFileSync(require.resolve('../administration/dossier-saisie.js'),'utf8')+'\n})')(moduleContext);
-const {searchInfo,contactInfo}=moduleContext.exports;
+const {searchInfo,contactInfo,summarizePart}=moduleContext.exports;
 test('reads actual typed criteria, full multiline description and vehicle reference without private metadata',()=>{
  const rows=searchInfo({details:{
   part:'Aile gauche',brand:'Renault',model:'Kangoo',year:'2008',gearbox_ref:'JR5',colourCode:'TEKNG',
@@ -27,4 +27,20 @@ test('does not infer details from fabrication and keeps the pickup location out 
  assert.deepEqual(contactInfo({contact:'Dossier démo',email:'client@example.fr',telephone:'+33 (0)1 23 45 67 89',details:{pickupCity:'Tours'}}),
  {name:'Dossier démo',tel:'+33 (0)1 23 45 67 89',email:'client@example.fr',address:''});
  assert.equal(searchInfo({marque:'Yamaha',modele:'XT',piece:'Carter'}).find(x=>x.label==='Pièce recherchée').value,'Carter');
+});
+
+test('shows a real engine as Moteur but preserves accessory motors and other part families',()=>{
+ assert.deepEqual(summarizePart({details:{part:'Moteur complet Renault 1.5 dCi avec pompe à injection'}}),
+   {short:'Moteur',full:'Moteur complet Renault 1.5 dCi avec pompe à injection'});
+ assert.equal(summarizePart({details:{part:'Moteur + boîte de vitesses'}}).short,'Moteur + boîte');
+ assert.equal(summarizePart({details:{part:'Moteur d’essuie-glace arrière'}}).short,'Moteur d’essuie-glace arrière');
+ assert.equal(summarizePart({details:{part:'Support moteur avant'}}).short,'Support moteur avant');
+ assert.equal(summarizePart({piece:'Radiateur de chauffage'}).short,'Radiateur de chauffage');
+});
+test('retains the original text for details and shortens the list at natural boundaries',()=>{
+ const full='Panneau d’aile avant gauche pour Renault Kangoo première génération carrosserie utilitaire';
+ assert.deepEqual(summarizePart({details:{part:full}}),{short:'Panneau d’aile avant gauche',full});
+ assert.equal(summarizePart({details:{}}).short,'—');
+ assert.deepEqual(searchInfo({details:{part:'Pièce',vin:'VIN-EXEMPLE',brand:'Peugeot',ref:'OEM-EXEMPLE'}}).slice(0,3).map(x=>x.label),
+  ['Pièce recherchée','Référence de la pièce / OEM','VIN / numéro de châssis']);
 });

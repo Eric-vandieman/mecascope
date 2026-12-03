@@ -41,6 +41,27 @@
   ['Précisions du client',['notes','remarques','commentaire','message_client','informations','precisions']],
   ['Démarches déjà effectuées',['previousSteps','dejaCherche','recherche_precedente','demarches']]
  ];
+ const primaryFields=new Map([['Pièce recherchée','piece'],['Référence de la pièce / OEM','oem'],['VIN / numéro de châssis','vin']]);
+ function summarizePart(row){
+  const details=asObject(row?.details),original=asObject(details.saisie_formulaire);
+  const full=display(first(original.part,original.piece,details.part,details.piece,details.piece_recherchee,details.nom_piece,row?.piece_recherchee,row?.piece));
+  if(!full)return {full:'',short:'—'};
+  const compact=full.replace(/\s+/g,' ').replace(/^(?:bonjour[ ,!:]*|je (?:cherche|recherche)\s+|recherche(?: de)?\s+|demande (?:de|d’)\s*|besoin (?:de|d’)\s*|(?:un|une|le|la)\s+)+/iu,'').trim()||full;
+  const folded=compact.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const principal=folded.split(/\bavec\b|\by compris\b|[;\n]/)[0];
+  // Do not turn accessory motors or other pieces (e.g. support moteur) into an engine request.
+  if(/^moteur(?:\b|$)/.test(folded)&&!/\b(?:essuie|lave|vitre|leve[- ]?vitre|ventilation|pulseur|capote|toit|verrou|fermeture|centralisation|siege|demarrage|retrovis|retroviseur|chauffage|ventilateur|hayon|direction|volet|papillon|regulateur|translation|traction electrique|pas a pas|mecanisme|reglage|pompe|injecteur|degivrage|de porte)\b/.test(principal)){
+   return {full,short:/\bboite(?: de vitesses?)?\b/.test(folded)?'Moteur + boîte':'Moteur'};
+  }
+  if(compact.length<=44)return {full,short:compact};
+  const main=compact.split(/\s+(?:pour\s+(?:(?:un|une|le|la)\s+)?(?:vehicule|voiture|camion|[A-ZÀ-ÖØ-Ý][\p{L}\p{N}-]*)|ref(?:[. :]\s*|erence\b)|OEM\b|VIN\b)|[;\n]/iu)[0].trim();
+  const part=(main.length>=5?main:compact).replace(/[ ,–-]+$/u,'');
+  const limit=44;
+  if(part.length<=limit)return {full,short:part};
+  const cut=part.slice(0,limit).trimEnd();
+  const last=cut.lastIndexOf(' ');
+  return {full,short:(last>=22?cut.slice(0,last):cut)+'…'};
+ }
  function searchInfo(row){
   const details=asObject(row?.details),original=asObject(details.saisie_formulaire);
   const sources=[original,details,{
@@ -59,7 +80,9 @@
     if(seen.has(raw))continue;seen.add(raw);fields.push({label,value:raw,long:true});
    }
   }
-  return fields;
+  // The key identifiers stay together at the very top of the left column.
+  return [...primaryFields.keys()].flatMap(label=>fields.filter(field=>field.label===label))
+   .concat(fields.filter(field=>!primaryFields.has(field.label)));
  }
  function contactInfo(row){
   const details=asObject(row?.details),contact=asObject(details.coordonnees);
@@ -86,8 +109,9 @@
   enquiry.append(title('h3','Ce que le client a demandé'),entered,empty);
   contact.append(title('h3','Coordonnées du client'),coordinates,tracking,openMessages);
   element.append(enquiry,contact);
-  function entry(name,value,{long=false,href}={}){
-   const block=title('div',null,long?'meca-dossier-intake__long':'');
+  function entry(name,value,{long=false,href,tone}={}){
+   const block=title('div',null,[long?'meca-dossier-intake__long':'',tone?'meca-dossier-intake__highlight meca-dossier-intake__highlight--'+tone:''].filter(Boolean).join(' '));
+   if(tone)block.dataset.partKey=tone;
    const term=title('dt',name),description=title('dd');
    if(href){const a=title('a',value);a.href=href;description.append(a);}
    else description.textContent=value;
@@ -98,7 +122,7 @@
    if(newId!==current)tracking.textContent=newId?'Suivi des échanges en cours de chargement…':'';
    current=newId;
    const facts=searchInfo(row),c=contactInfo(row);
-   entered.replaceChildren(...facts.map(item=>entry(item.label,item.value,{long:item.long})));
+   entered.replaceChildren(...facts.map(item=>entry(item.label,item.value,{long:item.long,tone:primaryFields.get(item.label)})));
    empty.hidden=facts.length>0;
    const phone=/^\+?[\d ().-]{8,24}$/.test(c.tel)&&c.tel.replace(/\D/g,'').length>=9?'tel:'+c.tel.replace(/[^+\d]/g,''):undefined;
    const email=/^[^\s@<>?&]+@[^\s@<>?&]+\.[^\s@<>?&]+$/.test(c.email)?'mailto:'+encodeURIComponent(c.email).replace(/%40/i,'@'):undefined;
@@ -114,6 +138,6 @@
   }
   return {element,setDossier,setConversation};
  }
- if(typeof window!=='undefined')window.mecaDossierIntake=create;
- if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,create};
+ if(typeof window!=='undefined'){window.mecaDossierIntake=create;window.mecaSummarizeRequestedPart=summarizePart;}
+ if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,summarizePart,create};
 })();
