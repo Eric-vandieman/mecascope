@@ -1,6 +1,7 @@
 'use strict';
 // Destinations publiques vérifiées ou publiées par le fournisseur. Ce n'est pas un flux de stock.
 window.mecaSupplierDirectory={sites:[
+ ["Vroomly","France","https://www.vroomly.com/professionals/fonctionnalites/marketplace",["automobile"],"pro"],
  ["GPA","France","https://www.gpa26.com/fr/10004-pieces-auto",["automobile"],"catalogue","groupe-gpa.fr"],
  ["Opisto","France","https://www.opisto.fr/fr/auto/pieces-occasion/page-1",["automobile","collection"],"catalogue"],
  ["Caréco","France","https://careco.fr/",["automobile"],"recherche"],
