@@ -1,8 +1,6 @@
 'use strict';
 window.mecaSuppliers=async function(main,path){
- if(path!=='/admin/fournisseurs')return; // Le répertoire fournisseurs ne s'injecte plus dans Demandes.
- const isDirectory=path==='/admin/fournisseurs',selection=main.querySelector('#meca-live-dossier');
- if(!isDirectory&&!selection)return;
+ if(path!=='/admin/fournisseurs')return;
  const api=async payload=>{
   const renew=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),cache:'no-store'});
   if(!renew.ok)throw Error('Reconnectez-vous à l’administration.');
@@ -13,22 +11,25 @@ window.mecaSuppliers=async function(main,path){
  };
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n};
  const btn=(name,fn,secondary=false)=>{const b=el('button','btn '+(secondary?'dark':'orange')+' meca-fbtn',name);b.type='button';b.onclick=fn;return b};
- const safeLink=(url,caption)=>{try{const u=new URL(url);if(!['https:','http:'].includes(u.protocol))return null;const a=el('a','meca-supplier-link',caption);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';return a}catch{return null}};
+ const safeLink=(url,caption)=>{try{const u=new URL(url);if(!['https:','http:'].includes(u.protocol)||u.username||u.password)return null;const a=el('a','meca-supplier-link',caption);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';return a}catch{return null}};
  const fmtDate=x=>{try{return new Date(x).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'})}catch{return '—'}};
  const labels={telephone:'Téléphone',email:'E-mail',formulaire:'Formulaire',autre:'Autre',en_attente:'En attente',positif:'Positif',negatif:'Négatif',sans_reponse:'Sans réponse'};
  const types={automobile:'Automobile',moto:'Moto',quad:'Quad / ATV',scooter:'Scooter',agricole:'Tracteur / agricole',collection:'Véhicule de collection',poids_lourd:'Poids lourd',engins:'Engins / TP',multi:'Multisecteur'};
  const vehicleTypes=['automobile','moto','quad','scooter','agricole','collection','poids_lourd','engins'];
  const state={suppliers:[],contacts:[],dossier:null,type:'particulier',vehicleCategory:null,loading:false};
  const root=el('section','meca-suppliers-root');
- if(isDirectory){
-  main.replaceChildren(root);
-  root.innerHTML='<div class="pagehead"><div><h1>Répertoire fournisseurs</h1><p class="muted">Fiches, coordonnées professionnelles et historique réel des contacts</p></div></div><div class="meca-supplier-toolbar"><input id="meca-f-search" placeholder="Rechercher un fournisseur, une pièce, un pays…" aria-label="Rechercher fournisseur"><select id="meca-f-category" aria-label="Catégorie"><option value="">Toutes les catégories</option><option value="automobile">Automobile</option><option value="moto">Moto</option><option value="quad">Quad / ATV</option><option value="scooter">Scooter</option><option value="agricole">Tracteur / Agricole</option><option value="collection">Collection</option><option value="poids_lourd">Poids lourds</option><option value="engins">Engins</option><option value="multi">Multisecteur</option></select><button id="meca-f-add" class="btn orange">+ Ajouter un fournisseur</button></div><p class="meca-supplier-help">Le taux positif mesure les réponses positives parmi les réponses positives ou négatives ; ce n’est pas une garantie de qualité ni de disponibilité. Les contacts sans réponse restent comptés séparément.</p><p id="meca-f-status" role="status"></p><div class="meca-supplier-summary" id="meca-f-metrics"></div><div id="meca-f-list" class="meca-supplier-grid"></div>';
- }else{
-  root.innerHTML='<h2>☎ Fournisseurs contactés pour ce dossier</h2><p class="muted">Sélectionne un fournisseur, note ton appel ou ton e-mail, puis renseigne la réponse lorsque tu l’obtiens. Les autres dossiers ne seront pas mélangés.</p><p class="meca-f-context" role="status">Sélectionne un dossier ci-dessus.</p><div class="meca-supplier-toolbar"><input id="meca-f-search" placeholder="Rechercher nom, pays ou spécialité…" aria-label="Rechercher fournisseur"><select id="meca-f-category"><option value="">Toutes catégories</option><option value="automobile">Auto</option><option value="moto">Moto</option><option value="quad">Quad / ATV</option><option value="scooter">Scooter</option><option value="agricole">Tracteur / Agricole</option><option value="collection">Collection</option><option value="poids_lourd">Poids lourd</option><option value="engins">Engins</option><option value="multi">Multisecteur</option></select><button id="meca-f-add" class="btn dark" type="button">+ Fournisseur</button></div><div id="meca-f-history" class="meca-f-history"></div><div id="meca-f-list" class="meca-supplier-grid"></div><p id="meca-f-status" role="status"></p>';
-  // Toujours après historique de la pièce, conversation, estimation IA, devis et résultat.
-  main.append(root);
- }
- const directorySelect=isDirectory?el('select','meca-f-dossier-select'):null;
+ main.replaceChildren(root);
+ root.innerHTML=`<div class="pagehead"><div><h1>Fournisseurs</h1><p class="muted">Trouve tes contacts et ouvre les bons sites pour rechercher une pièce.</p></div></div>
+ <div class="meca-sup-tabs" aria-label="Vues fournisseurs"><button type="button" class="meca-sup-tab" data-view="directory" aria-pressed="true" aria-controls="meca-sup-directory">Annuaire <span id="meca-sup-count"></span></button><button type="button" class="meca-sup-tab" data-view="sites" aria-pressed="false" aria-controls="meca-sup-sites">Sites de recherche <span id="meca-sup-web-count"></span></button></div>
+ <div id="meca-sup-directory">
+ <div class="meca-supplier-toolbar"><input id="meca-f-search" placeholder="Nom, pièce, spécialité ou pays…" aria-label="Rechercher un fournisseur"><select id="meca-f-category" aria-label="Catégorie de fournisseurs"></select><select id="meca-f-zone" aria-label="Zone des fournisseurs"><option value="">France et Monde</option><option value="France">France</option><option value="Monde">Monde</option></select><button id="meca-f-add" class="btn orange" type="button">+ Ajouter un fournisseur</button></div>
+ <p id="meca-f-status" role="status"></p><div class="meca-supplier-summary" id="meca-f-metrics"></div><div id="meca-f-list" class="meca-sup-groups"></div>
+ <p class="meca-supplier-help">Les pourcentages reflètent les réponses enregistrées, pas la qualité ou la disponibilité des pièces.</p></div>
+ <div id="meca-sup-sites" hidden>
+ <div class="meca-supplier-toolbar"><input id="meca-site-search" placeholder="GPA, Aximoto, moteurs…" aria-label="Filtrer les sites"><select id="meca-site-category" aria-label="Catégorie de sites"></select><select id="meca-site-zone" aria-label="Zone des sites"><option value="">France et Monde</option><option value="France">France</option><option value="Monde">Monde</option></select></div>
+ <p class="meca-supplier-help">Les boutons ouvrent l’outil du fournisseur dans un nouvel onglet. Aucun critère du dossier n'est transmis. Pour la France, vérifie le lieu de départ indiqué sur chaque annonce.</p>
+ <p id="meca-site-count" class="muted" role="status"></p><div class="meca-sup-groups" id="meca-site-list"></div></div>`;
+ const directorySelect=el('select','meca-f-dossier-select');
  if(directorySelect){
   directorySelect.setAttribute('aria-label','Dossier de recherche');
   const place=el('div','meca-f-dossier-chooser');
@@ -37,13 +38,80 @@ window.mecaSuppliers=async function(main,path){
   directorySelect.onchange=load;
  }
  const search=root.querySelector('#meca-f-search'),category=root.querySelector('#meca-f-category'),results=root.querySelector('#meca-f-list'),status=root.querySelector('#meca-f-status');
- const history=root.querySelector('#meca-f-history'),context=root.querySelector('.meca-f-context');
+
+ const fold=value=>String(value??'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ const zone=root.querySelector('#meca-f-zone'),siteCategory=root.querySelector('#meca-site-category'),siteZone=root.querySelector('#meca-site-zone'),siteSearch=root.querySelector('#meca-site-search'),siteList=root.querySelector('#meca-site-list');
+ const categoryOrder=['automobile','moto','scooter','quad','agricole','collection','poids_lourd','engins','multi'];
+ for(const select of [category,siteCategory]){
+  select.append(new Option('Toutes les catégories',''));
+  for(const key of categoryOrder)select.append(new Option(types[key],key));
+ }
+ const refs=window.mecaSupplierDirectory||{sites:[],official:{}};
+ const labelsSite={recherche:'Rechercher une pièce',catalogue:'Ouvrir le catalogue',demande:'Ouvrir le formulaire',pro:'Ouvrir l’accès pro',annonces:'Rechercher dans les annonces',site:'Ouvrir le site'};
+ const notesSite={recherche:'Recherche de pièces',catalogue:'Choix de la pièce ou du véhicule',demande:'Demande à envoyer manuellement',pro:'Accès professionnel ou compte requis',annonces:'Plateforme d’annonces',site:'Accès direct au fournisseur'};
+ const host=value=>{try{return new URL(value).hostname.replace(/^www\./,'')}catch{return ''}};
+ const byDomain=new Map(),byName=new Map();
+ for(const r of refs.sites){
+  for(const d of [host(r[2]),...(r[5]||'').split('|')].filter(Boolean))if(!byDomain.has(d))byDomain.set(d,r);
+  byName.set(fold(r[0]),r);
+ }
+ const official=s=>s.site_web||refs.official[s.nom]||null;
+ const sourceFor=s=>byName.get(fold(s.nom))||byDomain.get(host(official(s)));
+ const match=(q,text)=>q.split(' ').every(word=>fold(text).includes(word));
+ const group=(parent,title,cls='')=>{
+  const section=el('section','meca-sup-group '+cls);
+  section.append(el(cls==='meca-sup-region'?'h2':'h3','',title));
+  parent.append(section);return section;
+ };
+ const plural=(n,one,many)=>n+' '+(n===1?one:many);
+ const scompare=(a,b)=>a.localeCompare(b,'fr',{sensitivity:'base',numeric:true});
+ const groupCategories=(parent,items,filter,keyFor,make)=>{
+  const groups=new Map();
+  for(const item of items){
+   const key=filter||keyFor(item)||'multi';
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(item);
+  }
+  for(const key of [...groups.keys()].sort((a,b)=>(categoryOrder.indexOf(a)+9)%9-(categoryOrder.indexOf(b)+9)%9)){
+   const records=groups.get(key);
+   const block=group(parent,(types[key]||'Autre')+' · '+records.length);
+   const grid=el('div','meca-supplier-grid');for(const r of records)grid.append(make(r));block.append(grid);
+  }
+ };
+ function renderSites(){
+  siteList.replaceChildren();
+  const cat=siteCategory.value, area=siteZone.value, q=fold(siteSearch.value);
+  const rows=refs.sites.filter(r=>(!cat||r[3].includes(cat))&&(!area||r[1]===area)&&match(q,[r[0],host(r[2]),...r[3].map(key=>types[key]),notesSite[r[4]]].join(' '))).sort((a,b)=>scompare(a[0],b[0]));
+  root.querySelector('#meca-sup-web-count').textContent=refs.sites.length;
+  root.querySelector('#meca-site-count').textContent=plural(rows.length,'site affiché','sites affichés');
+  for(const area of ['France','Monde']){
+   const list=rows.filter(r=>r[1]===area);
+   if(!list.length)continue;
+   groupCategories(group(siteList,area+' · '+list.length,'meca-sup-region'),list,cat,r=>r[3][0],r=>{
+    const card=el('article','meca-f-supplier-card meca-sup-site');
+    card.append(el('strong','meca-sup-title',r[0]),el('p','muted',notesSite[r[4]]+' · '+r[3].map(c=>types[c]).join(' / ')));
+    const link=safeLink(r[2],labelsSite[r[4]]+' ↗');link.classList.add('meca-sup-visit');
+    link.setAttribute('aria-label',labelsSite[r[4]]+' sur '+r[0]+' (nouvel onglet)');
+    const addr=safeLink(r[2],host(r[2]));addr.classList.add('meca-sup-address');
+    card.append(addr,link);return card;
+   });
+  }
+  if(!rows.length)siteList.append(el('p','muted','Aucun site ne correspond à ces filtres.'));
+ }
+ function activateView(view){
+  for(const tab of root.querySelectorAll('[data-view]'))tab.setAttribute('aria-pressed',String(tab.dataset.view===view));
+  root.querySelector('#meca-sup-directory').hidden=view!=='directory';
+  root.querySelector('#meca-sup-sites').hidden=view!=='sites';
+ }
+ for(const tab of root.querySelectorAll('[data-view]'))tab.onclick=()=>activateView(tab.dataset.view);
+ siteSearch.oninput=renderSites;siteCategory.onchange=renderSites;siteZone.onchange=renderSites;
+ renderSites();
  const error=e=>{status.textContent=String(e?.message||e)};
  const supplierModal=(record=null)=>{
   const overlay=el('div','meca-supplier-overlay');
   const modal=el('form','meca-supplier-modal');
   modal.innerHTML='<h2>Fiche fournisseur</h2><div class="meca-f-form-grid"><label>Nom<input name="name" required maxlength="160"></label><label>Pays<input name="country" maxlength="80" value="France"></label><label>Spécialités<input name="specialties" maxlength="450" placeholder="Ex. boîtes de vitesse anciennes"></label><label>Téléphone<input name="phone" type="tel"></label><label>E-mail<input name="email" type="email"></label><label>Site web<input name="website" type="url" placeholder="https://"></label><label>Page contact<input name="contactUrl" type="url" placeholder="https://"></label><label>Source des coordonnées<input name="sourceUrl" type="url" placeholder="https://"></label><label class="full">Notes internes<textarea name="notes" maxlength="2000" rows="3"></textarea></label></div><div class="meca-f-actions"><button type="submit" class="btn orange">Enregistrer</button><button type="button" class="btn dark" data-close>Annuler</button></div><p role="status"></p>';
-  const data={name:record?.nom||'',category:record?.categorie||'automobile',country:record?.pays||'France',specialties:record?.specialites||'',phone:record?.telephone||'',email:record?.email||'',website:record?.site_web||'',contactUrl:record?.contact_url||'',sourceUrl:record?.source_url||'',notes:record?.note_privee||''};
+  const data={name:record?.nom||'',category:record?.categorie||'automobile',country:record?.pays||'France',specialties:record?.specialites||'',phone:record?.telephone||'',email:record?.email||'',website:record?official(record)||'':'',contactUrl:record?.contact_url||'',sourceUrl:record?.source_url||'',notes:record?.note_privee||''};
   for(const [key,value] of Object.entries(data))if(modal.elements.namedItem(key))modal.elements.namedItem(key).value=value;
   const choices=el('fieldset','meca-f-category-choices');
   const legend=el('legend','','Catégories prises en charge (plusieurs possibles)');choices.append(legend);
@@ -81,39 +149,18 @@ window.mecaSuppliers=async function(main,path){
   };
   overlay.append(form);document.body.append(overlay);
  };
- function renderHistory(){
-  if(!history)return;history.replaceChildren();
-  const contacts=state.contacts;
-  if(!state.dossier){context.textContent='Sélectionne d’abord un dossier pour voir ses contacts.';return}
-  context.textContent=(state.vehicleCategory==='inconnu'?'Catégorie à renseigner':(types[state.vehicleCategory]||'Catégorie non détectée'))+' · '+contacts.length+' contact(s) enregistrés sur ce dossier';
-  if(!contacts.length){history.append(el('p','muted','Aucun fournisseur contacté pour ce dossier.'));return}
-  const title=el('h3','','Historique des fournisseurs contactés');history.append(title);
-  const supplierMap=new Map(state.suppliers.map(s=>[s.id,s]));
-  for(const c of contacts){
-   const card=el('article','meca-f-log');
-   const name=supplierMap.get(c.fournisseur_id)?.nom||'Fournisseur non référencé';
-   card.append(el('strong','',name+' · '+(labels[c.canal]||c.canal)+' · '+fmtDate(c.contact_le)));
-   card.append(el('p','',c.commentaire||'Aucun commentaire'));
-   const row=el('div','meca-f-log-controls');
-   const result=el('select');for(const [value,name] of Object.entries({en_attente:'En attente',positif:'Réponse positive',negatif:'Réponse négative',sans_reponse:'Sans réponse'})){const opt=el('option','',name);opt.value=value;result.append(opt)}result.value=c.resultat;
-   const update=btn('Enregistrer la réponse',async()=>{update.disabled=true;try{await api({action:'response',contact:c.id,outcome:result.value});await load()}catch(e){error(e)}finally{update.disabled=false}},true);
-   row.append(el('span','meca-f-label','Résultat : '),result,update);
-   if(c.relance_le){const due=el('span','meca-f-reminder','Relance prévue : '+fmtDate(c.relance_le));if(new Date(c.relance_le)<new Date()&&c.resultat==='en_attente')due.classList.add('overdue');row.append(due)}
-   card.append(row);history.append(card);
-  }
- }
  function render(){
   if(!root.isConnected)return;
-  const q=search.value.trim().toLocaleLowerCase('fr'),filter=category.value;
-  const sorted=state.suppliers.filter(s=>(!filter||(s.categories||[s.categorie]).includes(filter))&&(!q||[s.nom,s.pays,s.specialites].join(' ').toLocaleLowerCase('fr').includes(q)))
-   .sort((a,b)=> (state.dossier?(b.contacts_dossier-a.contacts_dossier):0)||((b.nb_positifs+b.nb_negatifs>=3?Number(b.taux_positif):0)-(a.nb_positifs+a.nb_negatifs>=3?Number(a.taux_positif):0))||a.nom.localeCompare(b.nom,'fr'));
+  const q=fold(search.value), filter=category.value, area=zone.value;
+  const country=s=>fold(s.pays)==='france'?'France':s.pays?'Monde':'À vérifier';
+  const sorted=state.suppliers.filter(s=>(!filter||(s.categories||[s.categorie]).includes(filter))&&(!area||country(s)===area)&&match(q,[s.nom,s.pays,s.specialites,host(official(s)),...(s.categories||[s.categorie]).map(k=>types[k])].join(' ')))
+   .sort((a,b)=>(state.dossier?(b.contacts_dossier-a.contacts_dossier):0)||scompare(a.nom,b.nom));
   results.replaceChildren();
-  if(isDirectory){
-   const metric=root.querySelector('#meca-f-metrics');metric.replaceChildren();
-   const totals=[['Fournisseurs',state.suppliers.length],['Contacts enregistrés',state.suppliers.reduce((a,s)=>a+s.nb_contacts,0)],['Réponses positives',state.suppliers.reduce((a,s)=>a+s.nb_positifs,0)],['Réponses négatives',state.suppliers.reduce((a,s)=>a+s.nb_negatifs,0)]];
-   for(const [label,num] of totals){const box=el('div','meca-f-kpi');box.append(el('strong','',num),el('span','',label));metric.append(box)}
-  }
-  for(const s of sorted){
+  const metric=root.querySelector('#meca-f-metrics');metric.replaceChildren();
+  if(!state.dossier)root.querySelector('#meca-sup-count').textContent=state.suppliers.length||'';
+  const totals=[['Fiches affichées',sorted.length],['Contacts enregistrés',sorted.reduce((a,s)=>a+Number(s.nb_contacts||0),0)],['Réponses positives',sorted.reduce((a,s)=>a+Number(s.nb_positifs||0),0)],['Réponses négatives',sorted.reduce((a,s)=>a+Number(s.nb_negatifs||0),0)]];
+  for(const [label,num] of totals){const box=el('div','meca-f-kpi');box.append(el('strong','',num),el('span','',label));metric.append(box)}
+  function makeCard(s){
    const card=el('article','meca-f-supplier-card'+(s.contacts_dossier?' contacted':''));
    const title=el('div','meca-f-card-title');title.append(el('strong','',s.nom),el('span','meca-f-tag',(s.categories||[s.categorie]).map(c=>types[c]||c).join(' · ')));card.append(title);
    card.append(el('p','meca-f-card-sub',s.pays+' · '+(s.specialites||'Spécialité à préciser')));
@@ -127,24 +174,33 @@ window.mecaSuppliers=async function(main,path){
    const links=el('div','meca-f-card-links');
    if(s.telephone){const a=el('a','','☎ '+s.telephone);a.href='tel:'+s.telephone.replace(/[^\d+]/g,'');links.append(a)}
    if(s.email&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.email)){const a=el('a','','✉ '+s.email);a.href='mailto:'+s.email;links.append(a)}
-   for(const [url,caption] of [[s.contact_url,'Page contact'],[s.site_web,'Site web']]){const link=safeLink(url,caption);if(link)links.append(link)}
+   const site=official(s)||sourceFor(s)?.[2], target=sourceFor(s);
+   const website=safeLink(site,host(site));
+   if(website)links.append(website);else links.append(el('span','muted','Site officiel non vérifié'));
+   for(const [url,caption] of [[s.contact_url,'Page contact'],[s.source_url,'Source des coordonnées']]){const link=safeLink(url,caption);if(link)links.append(link)}
    card.append(links);
    const actions=el('div','meca-f-card-actions');
+   if(target){
+    const direct=safeLink(target[2],labelsSite[target[4]]+' ↗');
+    direct.classList.add('meca-sup-visit');actions.append(direct);
+   }
    if(state.dossier)actions.append(btn(s.contacts_dossier?'Noter une relance':'Noter le contact',()=>contactModal(s)));
    actions.append(btn('Modifier la fiche',()=>supplierModal(s),true));
-   card.append(actions);results.append(card);
+   card.append(actions);return card;
   }
-  if(!sorted.length)results.append(el('p','muted','Aucun fournisseur ne correspond à cette recherche.'));
-  renderHistory();
+  for(const area of ['France','Monde','À vérifier']){
+   const list=sorted.filter(s=>country(s)===area);
+   if(list.length)groupCategories(group(results,area+' · '+list.length,'meca-sup-region'),list,filter,s=>s.categorie,makeCard);
+  }
+  if(!sorted.length)results.append(el('p','muted','Aucun fournisseur ne correspond à ces filtres.'));
  }
  let revision=0;
  async function load(){
   const thisRevision=++revision;
-  const params=new URLSearchParams(location.hash.split('?')[1]||'');
   const selected=directorySelect?.value||'';
   const [chosenType,chosenId]=selected.split('|');
-  const dossier=isDirectory?(chosenId||null):(params.get('source')==='professionnel'?params.get('dossier'):(selection?.value||params.get('dossier')||null));
-  const type=isDirectory?(chosenType||'particulier'):(params.get('source')==='professionnel'?'professionnel':'particulier');
+  const dossier=chosenId||null;
+  const type=chosenType||'particulier';
   state.dossier=dossier;state.type=type;
   status.textContent='Chargement des fournisseurs…';
   try{
@@ -159,7 +215,6 @@ window.mecaSuppliers=async function(main,path){
     status.textContent=automaticCategory==='inconnu'?
       'Catégorie du dossier non renseignée : aucun fournisseur proposé avant classification.' :
       state.suppliers.length+' fournisseur(s) adaptés à '+(types[automaticCategory]||automaticCategory)+' uniquement';
-    if(context)context.textContent='Catégorie détectée : '+(types[automaticCategory]||'À préciser');
    }else status.textContent=state.suppliers.length+' fournisseur(s) dans le répertoire';
    category.style.display=dossier?'none':'';
 
@@ -167,8 +222,7 @@ window.mecaSuppliers=async function(main,path){
   }catch(e){if(thisRevision===revision){error(e);state.suppliers=[];state.contacts=[];render()}}
  }
  root.querySelector('#meca-f-add').onclick=()=>supplierModal();
- search.oninput=render;category.onchange=render;
- if(selection)selection.addEventListener('change',load);
+ search.oninput=render;category.onchange=render;zone.onchange=render;
  if(directorySelect){
   directorySelect.append(new Option('Répertoire général — choisir un dossier',''));
   try{

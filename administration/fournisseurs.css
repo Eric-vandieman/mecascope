@@ -1,0 +1,18 @@
+.meca-suppliers-root [hidden]{display:none!important}
+.meca-sup-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 20px;padding:6px;background:#1b1e23;border:1px solid #494741;border-radius:12px;width:fit-content;max-width:100%}
+.meca-sup-tab{display:inline-flex;align-items:center;gap:9px;border:1px solid transparent;border-radius:8px;padding:9px 13px;background:transparent;color:#e6e9ed;font:inherit;font-weight:700;cursor:pointer;text-align:left}
+.meca-sup-tab[aria-pressed=true]{background:#34271c;border-color:#a5662b;color:#ffd2a3}
+.meca-sup-tab span:not(:empty){border-radius:14px;background:#ffffff16;padding:2px 7px;font-size:.81em}
+.meca-sup-groups{display:grid;gap:22px}
+.meca-sup-group h2{color:#ffbc76;margin:13px 0 8px;padding-bottom:8px;border-bottom:1px solid #504337;font-size:1.28rem}
+.meca-sup-group h3{margin:14px 0 0;color:#e6e9ed;font-size:1rem}
+.meca-sup-group .meca-supplier-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));margin-top:8px}
+.meca-sup-title{font-size:1.05rem}
+.meca-sup-site p{margin:7px 0}
+.meca-sup-site .meca-sup-visit{align-self:flex-start;margin-top:auto}
+.meca-sup-site{display:flex;flex-direction:column;gap:7px}
+.meca-sup-visit{display:inline-flex;align-items:center;vertical-align:middle;border:1px solid #f7a350;border-radius:8px;text-decoration:none;padding:7px 10px;background:#34271c;color:#ffd1a4!important;font-weight:700;font-size:.85rem}
+.meca-sup-visit:hover{background:#584029}
+.meca-supplier-link,.meca-sup-address{overflow-wrap:anywhere}
+.meca-sup-tab:focus-visible,.meca-suppliers-root a:focus-visible{outline:2px solid #ffbc76;outline-offset:3px}
+@media(max-width:600px){.meca-sup-tabs{width:auto}.meca-sup-tab{flex:1 1 125px}.meca-supplier-toolbar select{max-width:100%}}
