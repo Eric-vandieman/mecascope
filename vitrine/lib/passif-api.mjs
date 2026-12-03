@@ -145,7 +145,7 @@ const offerTemplate=(p,token)=>{
  const introduction=verifiedExact
   ?'Bonne nouvelle ! À la suite de votre recherche, Mécascope 2.0 a identifié une annonce dont les critères vérifiés correspondent exactement à votre demande.'
   :'Bonne nouvelle ! À la suite de votre recherche, Mécascope 2.0 a identifié une annonce pouvant correspondre à la pièce recherchée. Les critères vérifiés sont détaillés ci-dessous.';
- const body=[
+ const body=d.fullText||[
   salutation,
   introduction,
   'PIÈCE RECHERCHÉE\n• '+requested+(brand?' — '+brand:'')+(model?' '+model:'')+(year?' ('+year+')':'')+(oem?'\n• Référence OEM demandée : '+oem:''),
@@ -271,7 +271,7 @@ export default async function handler(req,res){
    if(!linked)return fail(res,409,'Session non reliée. Rechargez la proposition avant de payer.');
    return res.json({ok:true,checkout_url:session.url});
   }
-  if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link','badge','ack-match','offer-context','prepare-offer','preview-after-payment','preview-sent-offer','ack-contestation'].includes(action))return fail(res,400,'Action inconnue');
+  if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link','badge','ack-match','offer-context','prepare-offer','preview-after-payment','preview-sent-offer','ack-contestation','offer-copy'].includes(action))return fail(res,400,'Action inconnue');
   if(req.method!=='POST')return fail(res,405,'Méthode interdite');
   if(!await adminAuthorized(req))return fail(res,403,'Accès administrateur refusé');
   if(action==='badge')return res.json(await db('rpc/meca_passif_badge',{method:'POST',body:{p_id:null,p_revision:null}}));
@@ -295,6 +295,20 @@ export default async function handler(req,res){
    if(p.contestation_recue_le)await update(id,{contestation_lue_le:new Date().toISOString()});
    return res.json({ok:true});
   }
+  if(action==='offer-copy'){
+   const passifId=clean(req.body?.passif_id,40),dossierId=clean(req.body?.dossier_id,40);
+   if(Boolean(passifId)===Boolean(dossierId)||passifId&&!validId(passifId)||dossierId&&!validId(dossierId))return fail(res,400,'Dossier invalide');
+   const p=passifId?await row(passifId):await db('rpc/meca_passif_source',{method:'POST',body:{p_id:dossierId}});
+   if(!p)return fail(res,404,'Dossier introuvable');
+   const details=normalizeOfferDetails(req.body?.details||{},null);
+   const previewP={
+    ...p,nom:clean(p.nom,90)||'Client',prenom:clean(p.prenom,90),
+    criteres:normalCriteria(p.criteres),titre_piece:clean(req.body?.titre,220)||clean(p.titre_piece,220),
+    proposition_details:{...details,fullText:undefined}
+   };
+   const model=offerTemplate(previewP,'0'.repeat(64));
+   return res.json({ok:true,subject:model.subject,text:model.body});
+  }
   if(action==='preview-after-payment'||action==='preview-sent-offer'){
    const id=clean(req.body?.id,40);
    if(!validId(id))return fail(res,400,'Dossier invalide');
@@ -304,10 +318,10 @@ export default async function handler(req,res){
    if(action==='preview-after-payment'){
     const proof=p.paiement_confirme_le&&p.stripe_session_id?passiveClaimProof(p.id,p.stripe_session_id,process.env.STRIPE_WEBHOOK_SECRET):'';
     const claimUrl=proof?'https://xn--mcascope-b1a.fr/passif-paiement.html?dossier='+p.id+'&preuve='+proof:'https://xn--mcascope-b1a.fr/passif-paiement.html';
-    return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',html:renderPassivePaidMail(p,{claimUrl})});
+    return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',text:'Merci pour votre paiement de 7,90 € TTC.\n\nBonjour '+(p.civilite==='madame'?'Madame '+p.nom:p.civilite==='monsieur'?'Monsieur '+p.nom:p.prenom)+',\n\nVotre prestation Mécascope est réglée. Voici le lien de la pièce '+p.titre_piece+' :\n'+p.fournisseur_url+'\n\nPour nous contacter ou contester la prestation, utilisez le bouton ci-dessous.\n\nCordialement,\nL’équipe Mécascope',html:renderPassivePaidMail(p,{claimUrl})});
    }
    const sample=offerTemplate(p,'0'.repeat(64));
-   return res.json({ok:true,subject:sample.subject,html:renderMail(sample.subject,sample.body,sample.paymentUrl)});
+   return res.json({ok:true,subject:sample.subject,text:sample.body,html:renderMail(sample.subject,sample.body,sample.paymentUrl)});
   }
   if(action==='offer-context'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
