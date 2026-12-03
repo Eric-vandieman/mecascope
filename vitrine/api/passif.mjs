@@ -94,7 +94,8 @@ export default async function handler(req,res){
     if(prior?.status==='open'&&prior?.url?.startsWith('https://checkout.stripe.com/'))return res.json({ok:true,checkout_url:prior.url});
     if(prior?.payment_status==='paid')return fail(res,409,'Paiement reçu : synchronisation en cours. Aucun nouveau paiement lancé.');
     if(prior&&!['expired','complete'].includes(prior.status))return fail(res,409,'Session Stripe précédente à vérifier avant de renouveler.');
-    await update(p.id,{stripe_session_id:null});
+    await update(p.id,{stripe_session_id:null,checkout_revision:Number(p.checkout_revision||0)+1});
+    p.checkout_revision=Number(p.checkout_revision||0)+1;
    }
    const params=new URLSearchParams({
     'invoice_creation[enabled]':'true',
@@ -106,7 +107,7 @@ export default async function handler(req,res){
     success_url:publicUrl+'/passif-paiement.html?token='+encodeURIComponent(token)+'&retour=1',
     cancel_url:publicUrl+'/passif-paiement.html?token='+encodeURIComponent(token)+'&annule=1'
    });
-   const r=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'meca-passif-v1-'+p.id+'-'+hash(token).slice(0,16)},body:params,signal:AbortSignal.timeout(14000)});
+   const r=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'meca-passif-v1-'+p.id+'-'+(p.checkout_revision||0)+'-'+hash(token).slice(0,16)},body:params,signal:AbortSignal.timeout(14000)});
    const session=await j(r);
    if(!r.ok||!session?.id?.startsWith('cs_live_')||!session?.url?.startsWith('https://checkout.stripe.com/'))return fail(res,503,'Stripe ne confirme pas la session. Aucun débit effectué.');
    await update(p.id,{stripe_session_id:session.id});
