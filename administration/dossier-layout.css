@@ -1,4 +1,4 @@
-.meca-dossier-wrap{max-width:1260px;margin:18px auto!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;min-width:0}
+.meca-dossier-wrap{width:100%;max-width:none;box-sizing:border-box;margin:18px 0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;min-width:0}
 .meca-dossier-wrap [hidden]{display:none!important}
 .meca-dossier-shortcuts,.meca-dossier-contact-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .meca-dossier-shortcuts{width:100%;margin-top:5px}
@@ -13,7 +13,8 @@
 .meca-dossier-switch select{max-width:100%;min-width:0}
 .meca-dossier-wrap [role=tabpanel]>*:first-child{margin-top:0!important}
 .meca-dossier-wrap [role=tabpanel]>h2{font-size:1.12rem;margin:20px 0 10px}
-.meca-dossier-wrap [role=tabpanel]>section,.meca-dossier-wrap [role=tabpanel] .meca-dossier-disclosure{min-width:0}
+.meca-dossier-wrap [role=tabpanel],.meca-dossier-wrap [role=tabpanel]>section,.meca-dossier-wrap [role=tabpanel]>.panel{width:100%;max-width:none;min-width:0;box-sizing:border-box}
+.meca-dossier-wrap [role=tabpanel] .meca-dossier-disclosure{min-width:0}
 .meca-dossier-wrap [role=tabpanel] .meca-dossier-disclosure{margin:12px 0}
 .meca-dossier-wrap #meca-piece-history-panel:not([hidden]){margin-top:12px}
 .meca-dossier-wrap .meca-estimate-actions{align-items:center!important}
