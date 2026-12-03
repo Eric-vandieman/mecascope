@@ -78,7 +78,7 @@ export async function inspectCarecoFrance(offers,criteria){
   const evidence=await inspectCareco(url,criteria);
   if(!evidence)return;
   seen++;
-  if(evidence.out){offer.stock_declare='annonce_indisponible';return;}
+  if(evidence.out){offer.stock_declare='annonce_indisponible';offer.preuves.disponibilite='annonce_indisponible';return;}
   if(offer.stock_declare==='annonce_indisponible'||offer.preuves.port?.dispatchOutsideFrance||!evidence.oem||!evidence.origin.dispatchFrance)return;
   offer.titre=evidence.title;
   offer.intitule_piece=evidence.title;
@@ -86,6 +86,9 @@ export async function inspectCarecoFrance(offers,criteria){
   offer.prix_statut='prix_page_fournisseur_a_reconfirmer';
   offer.stock_declare='stock_declare_par_page_fournisseur';
   offer.preuves.references_oem=evidence.refs;
+  offer.preuves.prix_annonce_eur=evidence.price;
+  offer.preuves.prix_statut=offer.prix_statut;
+  offer.preuves.disponibilite='stock_declare_par_la_page';
   offer.preuves.port={...offer.preuves.port,...evidence.origin,amount:offer.preuves.port?.amount??null};
   offer.oem_fiche_francaise=evidence.oem;
  }));

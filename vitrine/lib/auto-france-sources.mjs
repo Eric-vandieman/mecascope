@@ -14,6 +14,7 @@ const sources={
  alberdi:['alberdi.fr','Alberdi'],
  oscaro:['oscaro.com','Oscaro'],
  mister:['mister-auto.com','Mister-Auto'],
+ partauto:['partauto.fr','Partauto'],
  accimoto:['accimoto.com','Accimoto',/\/\d+\/piece\/moto\/?$/i],
  loisirs:['motoetloisirs.fr','Moto et Loisirs',/\/\d{4,}-[^/]+\.html$/i],
  bike:['bike-parts.fr','Bike-Parts Honda'],
@@ -33,7 +34,7 @@ const sources={
  bretagne:['bretagneautoretro.fr','Bretagne Auto Rétro']
 };
 const byFamily={
- automobile:['gpa','careco','opisto','francecasse','marin','autopieces','alberdi','oscaro','mister'],
+ automobile:['gpa','careco','opisto','francecasse','marin','autopieces','alberdi','oscaro','mister','partauto'],
  moto:['street','avs','accimoto','bike','ox','p2r','loisirs'],
  scooter:['street','accimoto','becanerie','bike','p2r','loisirs'],
  quad:['mxquad','street','p2r','ox','accimoto'],
@@ -52,7 +53,7 @@ const lettersNumbers=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const hostOf=url=>String(url?.hostname||'').toLowerCase().replace(/^www\./,'');
 const keyOf=url=>Object.keys(sources).find(k=>sources[k][0]===hostOf(url));
 const multiCountry=new Set(['opisto','bike','kymco']);
-const localizationOnly=/(?:^|\.)(?:cipere\.fr|autodoc\.fr|piecesauto24\.fr|ovoko\.fr|ebay\.fr|wemoto\.fr|rrr\.lt|kleinanzeigen\.de)$/i;
+const localizationOnly=/(?:^|\.)(?:cipere\.fr|autodoc\.fr|autoparts24\.fr|piecesauto24\.fr|ovoko\.fr|ebay\.fr|wemoto\.fr|rrr\.lt|kleinanzeigen\.de)$/i;
 const permissionRequired=/(?:^|\.)(?:agrizone\.net|agriaffaires\.com|machineryzone\.fr|azmotors\.fr|surplusmotos\.com|cam-agri-parts\.fr|cassetom\.fr)$/i;
 export function isFranceQuery(criteria){
  return criteria?.formule_voulue==='990'&&criteria?.zone!=='monde';

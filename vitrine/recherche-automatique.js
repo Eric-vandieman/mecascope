@@ -796,10 +796,12 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    const n=Math.max(0,Number(data.liens_disponibles||0));
    const prices=Math.max(0,Number(data.prix_releves_retenus||0));
    const exact=Math.max(0,Number(data.references_exactes_retenues||0));
+   const sourceCount=Array.isArray(data.sources)?data.sources.find(x=>x.nom==='Tavily')?.sites_distincts_retenus:null;
+   const sites=Number.isInteger(sourceCount)?Math.min(n,Math.max(0,sourceCount)):0;
    details.textContent=data.statut!=='terminee'?'Analyse en cours…':[
     n+' lien'+(n===1?'':'s')+' retenu'+(n===1?'':'s'),
     data.reference_stricte?exact+' mention'+(exact===1?'':'s')+' de la référence OEM exacte':null,
-    prices+' prix indiqué'+(prices===1?'':'s'), 'aucun stock confirmé'
+    prices+' prix indiqué'+(prices===1?'':'s'),sites>0?sites+' site'+(sites===1?'':'s')+' distinct'+(sites===1?'':'s'):null,'aucun stock confirmé'
    ].filter(Boolean).join(' · ');
    const caveat=document.createElement('p');caveat.style.cssText='margin:5px 0;color:#ffdbab';
    caveat.textContent='Le forfait ouvre les liens, il n’achète pas la pièce. Confirmez le stock, le prix et la compatibilité auprès du vendeur.';
