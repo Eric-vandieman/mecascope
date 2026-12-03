@@ -42,26 +42,42 @@ export function readMxQuadProduct(html,url,criteria){
  if(!Number.isFinite(price)||price<1||price>10000)return null;
  return {title,price,port:proof,availability:'stock_declare_par_la_page'};
 }
+// The retailer uses both 2019/24 and 08/15 to display fitment ranges.
+// This convention is applied only to these MX Quad product titles.
+function mxYear(title,requested){
+ const explicit=String(title||'').replace(/\b((?:19|20)\d{2})\/(\d{2})\b/g,(_,start,end)=>start+'-'+start.slice(0,2)+end)
+  .replace(/(?:^|\s)(\d{2})\/(\d{2})(?=$|\s|[|)])/g,(_,a,b)=>{
+   const expand=x=>(Number(x)>=80?'19':'20')+x;
+   return ' '+expand(a)+'-'+expand(b);
+  });
+ return listingYearStatus(explicit,requested);
+}
+export function rankMxQuadCandidates(items,criteria){
+ return items.flatMap(item=>{try{
+  const url=new URL(item.url);
+  if(!allowed(url))return [];
+  const status=mxYear(item.titre,criteria.year);
+  if(status==='contradictoire'||wrongDocumentedSide(criteria.part,item.titre))return [];
+  return [{item,url,priorite:Number(status==='documentee')*2+Number(sideExplicitlyDocumented(criteria.part,item.titre))}];
+ }catch{return []}}).sort((a,b)=>b.priorite-a.priorite).slice(0,2);
+}
 export async function inspectMxQuadFrance(items,criteria){
  if(criteria?.vehicleType!=='quad'||criteria?.zone!=='france'||!/\bcardan\b/.test(norm(criteria.part)))return 0;
- const candidates=items.flatMap(item=>{try{
-  const url=new URL(item.url);
-  if(allowed(url))return [{item,url}];
- }catch{}return []});
+ const candidates=rankMxQuadCandidates(items,criteria);
  let found=0;
- for(const {item,url} of candidates.slice(0,1)){
+ await Promise.all(candidates.map(async({item,url})=>{
   try{
    const r=await fetch(url.origin+url.pathname,{redirect:'error',headers:{Accept:'text/html'},signal:AbortSignal.timeout(4900)});
-   if(!r.ok||!r.body||!r.headers.get('content-type')?.includes('text/html')||Number(r.headers.get('content-length'))>MAX)continue;
+   if(!r.ok||!r.body||!r.headers.get('content-type')?.includes('text/html')||Number(r.headers.get('content-length'))>MAX)return;
    const reader=r.body.getReader(), chunks=[];let len=0,truncated=false;
    try{while(true){const {done,value}=await reader.read();if(done)break;len+=value.length;
     if(len>MAX){await reader.cancel();truncated=true;break}chunks.push(value);
    }}finally{reader.releaseLock()}
-   if(truncated)continue;
+   if(truncated)return;
    const proof=readMxQuadProduct(Buffer.concat(chunks).toString('utf8'),url,criteria);
-   if(!proof)continue;
-   if(proof.unavailable){item.stock_declare='annonce_indisponible';item.preuves.disponibilite='annonce_indisponible';continue;}
-   if(item.stock_declare==='annonce_indisponible'||item.preuves.port?.dispatchOutsideFrance)continue;
+   if(!proof)return;
+   if(proof.unavailable){item.stock_declare='annonce_indisponible';item.preuves.disponibilite='annonce_indisponible';return;}
+   if(item.stock_declare==='annonce_indisponible'||item.preuves.port?.dispatchOutsideFrance)return;
    item.titre=proof.title;item.intitule_piece=proof.title;item.prix_eur=proof.price;
    item.prix_statut='prix_page_fournisseur_a_reconfirmer';
    item.stock_declare='stock_declare_par_page_fournisseur';
@@ -72,6 +88,6 @@ export async function inspectMxQuadFrance(items,criteria){
    item.fiche_stock_compatibilite_fr=true;
    found++;
   }catch{/* No access bypass or fallback against a refused vendor. */}
- }
+ }));
  return found;
 }

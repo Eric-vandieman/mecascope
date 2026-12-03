@@ -910,7 +910,7 @@ export default async function handler(req,res){
  criteria.moteur_version=shouldSearchMotuvo(criteria)?'motuvo-20261202':'alias-piece-pays-20261202';
  if(recambiofacilCatalogue(criteria))criteria.moteur_version+='-catalogue-externe-v1';
  criteria.moteur_version+='-reference-exacte-v1';
- criteria.moteur_version+='-port-v1-annees-gazole-affinage-v4-sources-v5';
+ criteria.moteur_version+='-port-v1-annees-gazole-affinage-v4-sources-v5-quad-annees';
  if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-preuves-v3';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
