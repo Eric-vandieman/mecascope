@@ -369,9 +369,9 @@ export default async function handler(req,res){
    const subject=clean(req.body?.sujet,150),body=clean(req.body?.contenu,3000);
    if(subject.length<4||body.length<10)return fail(res,400,'Sujet ou message trop court');
    const resendId=await mail(p.email,subject,'Bonjour '+p.prenom+',\n\n'+body);
-   await db('meca_clients_passifs_messages',{method:'POST',body:{passif_id:id,sujet:subject,contenu:body,type:'information',resend_id:resendId}});
-   await update(id,{dernier_message_le:new Date().toISOString()});
-   return res.json({ok:true,message:'Message envoyé via Resend.'});
+   await db('meca_clients_passifs_messages',{method:'POST',body:{passif_id:id,sujet:subject,contenu:body,type:req.body?.reponse_contestation===true?'reponse_contestation':'information',resend_id:resendId}});
+   await update(id,{dernier_message_le:new Date().toISOString(),...(req.body?.reponse_contestation===true?{contestation_lue_le:new Date().toISOString()}:{})});
+   return res.json({ok:true,message:'Message envoyé via Resend et enregistré dans la conversation du dossier.'});
   }
   if(action==='prepare-offer'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
