@@ -44,7 +44,7 @@ const partOk=(query,title)=>{
  if(synonym)return synonym[1].test(title);
  return query.split(' ').filter(x=>x.length>=4&&!['pour','avec','sans','complet','piece'].includes(x)).some(x=>title.includes(x));
 };
-export async function searchTavily(criteria,{context}={}){
+export async function searchTavily(criteria){
  if(!process.env.TAVILY_API_KEY)return {pistes:[],statut:'non_configure'};
  // Ne transmettre ni VIN ni nom/contact ni immatriculation aux moteurs publics.
  const french=isFranceQuery(criteria);
@@ -83,7 +83,6 @@ export async function searchTavily(criteria,{context}={}){
  const targetedFrance=franceTargetedRequest(criteria);
  if(targetedFrance)requests.push(targetedFrance); // At most one extra search, in parallel.
  if(motuvo)requests.push({query:motuvoQuery(criteria),kind:'motuvo',domains:['motuvo.eu']});
- const webSearch=searchOpenAIWeb(criteria,context);
  const searches=await Promise.allSettled(requests.map(async ({query,kind,domains})=>{
   const response=await fetch('https://api.tavily.com/search',{method:'POST',
    headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
@@ -98,12 +97,18 @@ export async function searchTavily(criteria,{context}={}){
   return {results:data.results,kind,domains};
  }));
  const successful=searches.filter(x=>x.status==='fulfilled');
- const web=await webSearch;
- if(!successful.length&&!web.results.length)throw Error('Les recherches de pièces sont momentanément indisponibles');
+ if(!successful.length)throw Error('Les recherches de pièces sont momentanément indisponibles');
+ // Dedicated results first; keep their stronger provenance when URLs duplicate.
+ const pistes=normalizeSearchBatches(criteria,successful.sort((a,b)=>Number(b.value.kind!=='generic')-Number(a.value.kind!=='generic')));
+ if(!pistes.length&&!successful.some(batch=>batch.value.kind==='generic'))throw Error('Les recherches de pièces sont momentanément indisponibles');
+ return {pistes,statut:'ok',requêtes:requests.length,
+  recherche_france_ciblée:!!targetedFrance,fournisseurs_fr_interroges:targetedFrance?.domains.length||0};
+}
+const listingKey=u=>u.hostname.toLowerCase().replace(/^www\./,'')+u.pathname.replace(/\/$/,'');
+function normalizeSearchBatches(criteria,batches,existing=[]){
  const byLink=new Map(),make=normalize(criteria.brand),model=normalize(criteria.model);
- // Process dedicated results first so a generic result cannot mask their provenance.
- const batches=successful.sort((a,b)=>Number(b.value.kind!=='generic')-Number(a.value.kind!=='generic'));
- if(web.results.length)batches.push({value:{kind:'openai',results:web.results}});
+ const seen=new Set(existing.map(o=>secureURL(o.url)).filter(Boolean).map(listingKey));
+ const french=isFranceQuery(criteria),motuvo=shouldSearchMotuvo(criteria);
  for(const batch of batches){
   for(const entry of batch.value.results){
    let x=entry;
@@ -136,8 +141,8 @@ export async function searchTavily(criteria,{context}={}){
     ||/\b(?:auto|vehicules?|voitures?)\b/.test(title)&&!partMatch;
    const yearMatch=listingYearStatus(x.title,criteria.year)!=='contradictoire';
    if(!brandMatch||!modelMatch||!partMatch||isVehicle)continue;
-   const key=u.hostname.toLowerCase().replace(/^www\./,'')+u.pathname.replace(/\/$/,'');
-   if(byLink.has(key))continue;
+   const key=listingKey(u);
+   if(seen.has(key)||byLink.has(key))continue;
    const evaluated=evaluateAutoOffer(criteria,{titre:x.title,extrait:x.content,url:u.href});
    if(!evaluated.plausible)continue;
    const preuves=collectAutoEvidence({titre:x.title,extrait:x.content},criteria);
@@ -152,10 +157,7 @@ export async function searchTavily(criteria,{context}={}){
     ...(fromFrance?{fiche_fr_identifiee:fromFrance.fiche}:{} )});
   }
  }
- if(!byLink.size&&!successful.some(batch=>batch.value.kind==='generic'))throw Error('Les recherches de pièces sont momentanément indisponibles');
- return {pistes:[...byLink.values()],statut:'ok',requêtes:requests.length,
-  recherche_france_ciblée:!!targetedFrance,
-  fournisseurs_fr_interroges:targetedFrance?.domains.length||0,openai:web.statut==='non_active'?null:{statut:web.statut,appels:web.requetes,fiches:web.results.length}};
+ return [...byLink.values()];
 }
 // Optional separate OEM documentary search, only when the buyer supplied no
 // reference and neither the listing nor extracted source pages mentions any.
@@ -273,21 +275,9 @@ async function enrichSupplierEvidence(offers,criteria){
  }catch{return {pistes:offers,extractions:0,statut:'extraction_indisponible'}}
 }
 
-// Unique moteur Mécascope 2.0 : partagé entre recherches publiques et vérifications admin.
-export async function computeAutoReport(criteria,{context}={}){
- const result=await searchTavily(criteria,{context});
- if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
- // Les vérifications sont indépendantes : leur parallélisation évite un timeout Vercel
- // avant la sauvegarde de la recherche.
- const [pageReview,oemDocument]=await Promise.all([
-  enrichSupplierEvidence(result.pistes,criteria),
-  searchOemDocumentation(criteria,result.pistes)
- ]);
- const [productRecords,mxRecords]=await Promise.all([
-  inspectCarecoFrance(result.pistes,criteria),inspectMxQuadFrance(result.pistes,criteria)
- ]);
+function rateCandidates(criteria,pistes){
  const strictOem=requiresExactOem(criteria);
- for(const candidate of result.pistes){
+ for(const candidate of pistes){
   if(isFranceQuery(criteria))candidate.preuves.port=attachFranceOrigin(candidate.preuves.port,secureURL(candidate.url),candidate.titre+' '+candidate.extrait);
   if(strictOem)candidate.oem_exact_annonce=candidate.oem_fiche_francaise||exactListedOem(criteria,candidate);
   const rating=scoreAutoResult(criteria,candidate);
@@ -320,12 +310,49 @@ export async function computeAutoReport(criteria,{context}={}){
    candidate.points_a_verifier.unshift('Départ de France non établi : piste non facturable en formule France');
   }
  }
+}
+const pertinent=(criteria,offer,strict=requiresExactOem(criteria))=>offer.annee_coherente&&offer.stock_declare!=='annonce_indisponible'&&
+ (!isFranceQuery(criteria)||offer.preuves?.port?.dispatchFrance)&&(!strict||offer.oem_exact_annonce)&&
+ gearboxEvidence(criteria,offer.titre,offer.extrait)!=='non_demontre';
+const minRating=criteria=>isFranceQuery(criteria)?4:3;
+const selectable=(criteria,offer,strict)=>pertinent(criteria,offer,strict)&&Number(offer.pertinence_etoiles)>=minRating(criteria);
+// Unique moteur Mécascope 2.0 : partagé entre recherches publiques et vérifications admin.
+export async function computeAutoReport(criteria,{context,deadline=Date.now()+41000}={}){
+ const result=await searchTavily(criteria);
+ if(result.statut!=='ok')throw Error('Connecteur Tavily non configuré');
+ // Les vérifications sont indépendantes : leur parallélisation évite un timeout Vercel
+ // avant la sauvegarde de la recherche.
+ const [pageReview,oemDocument]=await Promise.all([
+  enrichSupplierEvidence(result.pistes,criteria),
+  searchOemDocumentation(criteria,result.pistes)
+ ]);
+ const [productRecords,mxRecords]=await Promise.all([
+  inspectCarecoFrance(result.pistes,criteria),inspectMxQuadFrance(result.pistes,criteria)
+ ]);
+ const strictOem=requiresExactOem(criteria);
+ rateCandidates(criteria,result.pistes);
+ let openai=null;
+ if(openAIAvailable(context)){
+  if(result.pistes.some(p=>selectable(criteria,p,strictOem))){
+   openai={statut:'evite_resultat_admissible',appels:0,fiches:0};
+  }else if(deadline-Date.now()<7500){
+   openai={statut:'evite_delai',appels:0,fiches:0};
+  }else{
+   const supplement=await searchOpenAIWeb(criteria,context,{deadline});
+   openai={statut:supplement.statut,appels:supplement.requetes,fiches:supplement.results.length};
+   if(supplement.results.length){
+    const checked=normalizeSearchBatches(criteria,[{value:{kind:'openai',results:supplement.results}}],result.pistes);
+    rateCandidates(criteria,checked);
+    result.pistes.push(...checked);
+   }
+  }
+ }
  result.pistes.sort((a,b)=>(b.pertinence_etoiles||0)-(a.pertinence_etoiles||0)||
    Number(!!b.oem_exact_annonce)-Number(!!a.oem_exact_annonce)||
    Number(b.stock_declare?.startsWith('stock_declare'))-Number(a.stock_declare?.startsWith('stock_declare')));
 
  result.pistes=diversifyEqualRatings(result.pistes);
- const relevant=result.pistes.filter(x=>x.annee_coherente&&x.stock_declare!=='annonce_indisponible'&&(!isFranceQuery(criteria)||x.preuves?.port?.dispatchFrance)&&(!strictOem||x.oem_exact_annonce)&&gearboxEvidence(criteria,x.titre,x.extrait)!=='non_demontre');
+ const relevant=result.pistes.filter(x=>pertinent(criteria,x,strictOem));
  const preuveBilan=summarizeAutoEvidence(result.pistes,criteria);
  preuveBilan.pages_fournisseurs_consultees=pageReview.extractions;
  preuveBilan.fiches_structurees_careco=productRecords;
@@ -337,12 +364,12 @@ export async function computeAutoReport(criteria,{context}={}){
  const hasVariantRisk=result.pistes.some(x=>x.variantes_a_confirmer)||!criteria.ref||!criteria.engine||preuveBilan.references_oem_citees.length>1||new Set(oemDocument.references.map(x=>x.reference)).size>1;
  const matches=relevant.length;
  const inFrance=isFranceQuery(criteria);
- const unlockable=relevant.filter(p=>Number(p.pertinence_etoiles)>=(inFrance?4:3)).slice(0,inFrance?3:10);
+ const unlockable=relevant.filter(p=>Number(p.pertinence_etoiles)>=minRating(criteria)).slice(0,inFrance?3:10);
  const domainsUnlockable=new Set(unlockable.map(merchantGroup).filter(Boolean)).size;
  const report={pistes:result.pistes,nombre_cibles:matches,preuves_automatiques:preuveBilan,verification_automatique:'documentaire_uniquement',
   appels_api:{tavily_recherche:result.requêtes,tavily_extraction:pageReview.statut==='aucune_offre'?0:1,tavily_oem:oemDocument.recherches||0,
-   tavily_france_ciblee:result.recherche_france_ciblée?1:0,...(result.openai?{openai_web:result.openai.appels}:{})},
-  ...(result.openai?{recherche_openai:{revision:'openai-web-v1',statut:result.openai.statut,fiches_verifiees:result.openai.fiches,
+   tavily_france_ciblee:result.recherche_france_ciblée?1:0,...(openai?{openai_web:openai.appels}:{})},
+  ...(openai?{recherche_openai:{revision:'openai-secours-v1',statut:openai.statut,fiches_verifiees:openai.fiches,
    pistes_ajoutees:result.pistes.filter(p=>p.source==='Fiche fournisseur découverte via OpenAI').length,
    liens_admissibles:unlockable.filter(p=>p.source==='Fiche fournisseur découverte via OpenAI').length}}:{}),
   // Ce marqueur active le garde-fou SQL OEM à l'aperçu et au paiement.
@@ -360,6 +387,7 @@ export async function computeAutoReport(criteria,{context}={}){
  return report;
 }
 export default async function handler(req,res){
+ const deadline=Date.now()+41000;
  res.setHeader('Cache-Control','private,no-store');
  if(req.method!=='POST')return reply(res,405,'Méthode non autorisée');
  const adminEngine=req.body?.action==='admin-engine-search';
@@ -391,7 +419,7 @@ export default async function handler(req,res){
     formule_voulue:piloteFrance?'990':'1990',acceptCompatible:d.acceptCompatible==='oui'?'oui':'non'
    };
    if(!criteria.brand||!criteria.model||!criteria.part)return reply(res,400,'Marque, modèle et pièce nécessaires');
-   const report=await computeAutoReport(criteria,{context:'admin'});
+   const report=await computeAutoReport(criteria,{context:'admin',deadline});
    return res.status(200).json({moteur:'mecascope-auto2',revision:report.moteur_revision,
     criteres:criteria,resultats:report});
   }catch(e){return reply(res,503,'Moteur commun indisponible : '+String(e.message||'erreur').slice(0,120))}
@@ -921,7 +949,7 @@ export default async function handler(req,res){
  criteria.moteur_version+='-reference-exacte-v1';
  criteria.moteur_version+='-port-v1-annees-gazole-affinage-v4-sources-v5-quad-annees';
  if(isFranceQuery(criteria))criteria.moteur_version+='-fournisseurs-fr-preuves-v3';
- if(openAIAvailable('public'))criteria.moteur_version+='-openai-web-v1';
+ if(openAIAvailable('public'))criteria.moteur_version+='-openai-secours-v1';
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
@@ -946,7 +974,7 @@ export default async function handler(req,res){
   }
  };
  try{
-  const report=await computeAutoReport(criteria,{context:'public'});
+  const report=await computeAutoReport(criteria,{context:'public',deadline});
   await save('terminee',report);
   return res.json({apercu:await publicPreview(await rpc('meca_auto_recherche_apercu',{p_id:reserved.id}),criteria),cache:false});
  }catch(e){

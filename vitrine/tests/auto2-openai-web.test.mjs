@@ -106,3 +106,43 @@ test('billing failure gets a bounded diagnostic without exposing OpenAI message'
  const r=await searchOpenAIWeb(criterion,'admin',{env,fetcher});
  assert.deepEqual(r,{statut:'quota_openai',results:[],requetes:1});
 });
+
+test('OpenAI is only a fallback after the existing searches and proof checks; one eligible link is enough',async t=>{
+ const oldFetch=globalThis.fetch, saved=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
+ Object.assign(process.env,{...env,MECASCOPE_OPENAI_WEB_MODE:'public'});
+ t.after(()=>{globalThis.fetch=oldFetch;for(const [k,v] of Object.entries(saved)){if(v===undefined)delete process.env[k];else process.env[k]=v}});
+ let operations=[],proof='Expédié depuis la France.';
+ globalThis.fetch=async (url,options)=>{
+  if(url==='https://api.tavily.com/search'){
+   operations.push('sources');
+   const batch=JSON.parse(options.body);
+   return json({results:batch.include_domains?[]:[{title,url:source,content:'Référence '+criterion.ref+' · 84 EUR · En stock. '+proof}]});
+  }
+  if(url==='https://api.tavily.com/extract'){operations.push('verification');return json({results:[]});}
+  if(url.includes('meca_openai_web_reserver')){operations.push('quota');return json(true);}
+  if(url==='https://api.openai.com/v1/responses'){operations.push('OpenAI');return json(output([]));}
+  assert.fail('Unexpected outbound call '+url);
+ };
+ const existing=await computeAutoReport(criterion,{context:'public'});
+ assert.equal(existing.appels_api.openai_web,0);
+ assert.equal(existing.recherche_openai.statut,'evite_resultat_admissible');
+ assert.ok(existing.pistes[0].pertinence_etoiles>=4);
+ assert.ok(!operations.includes('quota'));
+ operations=[];proof='Livraison en France.'; 
+ const fallback=await computeAutoReport(criterion,{context:'public'});
+ assert.equal(fallback.appels_api.openai_web,1);
+ assert.equal(fallback.recherche_openai.statut,'aucune_citation');
+ assert.ok(fallback.pistes[0].pertinence_etoiles<4);
+ const trigger=operations.indexOf('OpenAI');
+ assert.equal(operations.filter(x=>x==='OpenAI').length,1);
+ assert.ok(operations.indexOf('quota')>operations.lastIndexOf('sources'));
+ assert.ok(trigger>operations.lastIndexOf('verification'));
+ operations=[];
+ const monde=await computeAutoReport({...criterion,zone:'monde',formule_voulue:'1990'},{context:'public'});
+ assert.equal(monde.appels_api.openai_web,0);
+ assert.ok(!operations.includes('quota'));
+ operations=[];
+ const timeLimited=await computeAutoReport(criterion,{context:'public',deadline:Date.now()+6000});
+ assert.equal(timeLimited.recherche_openai.statut,'evite_delai');
+ assert.ok(!operations.includes('quota'));
+});

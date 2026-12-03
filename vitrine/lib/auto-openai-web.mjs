@@ -68,16 +68,19 @@ function extractedCandidate(raw,citation){
  return {url:citation.url,title,content};
 }
 
-export async function searchOpenAIWeb(criteria,context,{env=process.env,fetcher=fetch}={}){
+export async function searchOpenAIWeb(criteria,context,{env=process.env,fetcher=fetch,deadline=Date.now()+26000}={}){
  const result=(statut,results=[],requetes=0)=>({statut,results,requetes});
  if(!openAIAvailable(context,env))return result('non_active');
  let requests=0;
  try{
+  if(deadline-Date.now()<7500)return result('evite_delai');
   if(!await claim(env,fetcher))return result('quota_ou_indisponible');
+  const searchBudget=Math.min(17000,deadline-Date.now()-4200);
+  if(searchBudget<1000)return result('evite_delai');
   requests=1;
   const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',redirect:'error',
    headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify(lookupPayload(criteria)),signal:AbortSignal.timeout(17000)});
+   body:JSON.stringify(lookupPayload(criteria)),signal:AbortSignal.timeout(searchBudget)});
   if(!response.ok){
    const data=await response.json().catch(()=>null);
    const errorCodes=[data?.error?.code,data?.error?.type];
@@ -101,10 +104,12 @@ export async function searchOpenAIWeb(criteria,context,{env=process.env,fetcher=
    }
   }
   if(!citations.size)return result('aucune_citation',[],requests);
+  const extractBudget=Math.min(5500,deadline-Date.now());
+  if(extractBudget<400)return result('delai_verification',[],requests);
   const extraction=await fetcher('https://api.tavily.com/extract',{method:'POST',redirect:'error',
    headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({urls:[...citations.keys()],extract_depth:'basic',include_images:false,format:'markdown'}),
-   signal:AbortSignal.timeout(5500)});
+   signal:AbortSignal.timeout(extractBudget)});
   if(!extraction.ok)return result('extraction_indisponible',[],requests);
   const page=await extraction.json(),seen=new Set(),verified=[];
   for(const x of Array.isArray(page.results)?page.results:[]){
