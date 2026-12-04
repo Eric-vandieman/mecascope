@@ -18,6 +18,7 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 </style><main><header><div><h1>Recherches automatiques 2.0</h1><p class="muted">Contrôle des offres avant commercialisation · Administration uniquement</p></div><a href="/">Retour au tableau de bord</a></header>
 <div class="intro"><strong>Contrôle de sécurité</strong><p>Une annonce issue d'un moteur de recherche n'est pas une preuve de compatibilité ni de stock. Pour autoriser sa vente, vérifiez directement l'OEM, la configuration, le prix affiché et la disponibilité auprès du fournisseur. Cette validation ne déclenche aucun paiement. Les paiements automatiques restent désactivés tant que leur activation n'a pas été vérifiée.</p>
 <button id="reload" type="button">Actualiser les recherches</button><div id="status" role="status" aria-live="polite"></div></div>
+<section id="meca-auto-operations" class="intro" aria-label="Statistiques des recherches automatiques"><p>Chargement des recherches par période…</p></section>
 <div id="metrics" class="cards" style="margin-bottom:20px"></div>
 <section class="intro" id="customer-complaints-panel">
 <h2 style="margin:0 0 8px">Remboursements, crédits et réclamations clients</h2>
@@ -36,11 +37,23 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 <p class="muted">Choix libre du client ; facturation conditionnée à une offre de pièce conforme, actuelle et disponible. Aucun encaissement automatique à ce stade.</p>
 <div id="human-requests-list" class="cards"></div>
 </section>
+<section class="intro" id="liste-recherches">
+<h2>Recherches rapides par jour</h2>
+<p class="muted">Recherches réelles sur le site, hors tests. Dates et heures de Paris.</p>
+<label for="meca-search-day">Journée</label>
+<select id="meca-search-day"></select>
+<p id="meca-search-day-status" class="muted" role="status"></p>
 <div class="cards" id="entries"></div>
+<button type="button" id="meca-search-more" hidden>Voir les 25 suivantes</button>
+</section>
+<script src="/auto-operations-metrics.js?v=20261204-recherches-par-jour"></script>
 <script>
 'use strict';
 const entries=document.getElementById('entries'),status=document.getElementById('status'),reload=document.getElementById('reload');
 const metrics=document.getElementById('metrics');
+const daySelect=document.getElementById('meca-search-day'),dayStatus=document.getElementById('meca-search-day-status'),more=document.getElementById('meca-search-more');
+const requestedDay=new URLSearchParams(location.search).get('jour');
+let days=[],dayGeneration=0,page=0;
 const humanRequestsList=document.getElementById('human-requests-list');
 const expressPaymentsList=document.getElementById('express-payments-list');
 const claimsList=document.getElementById('meca-claims-list'),claimsStatus=document.getElementById('meca-claims-status');
@@ -148,9 +161,9 @@ async function call(action,fields={}){
  const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.message||'Administration indisponible');return data;
 }
 async function load(){
- reload.disabled=true;entries.replaceChildren();status.textContent='Chargement des recherches privées…';
+ reload.disabled=true;status.textContent='Chargement des recherches privées…';
  try{
-  const result=await call('auto-list'),items=Array.isArray(result.recherches)?result.recherches:[];
+  const [result,summary]=await Promise.all([call('auto-operation-queues'),call('auto-metrics')]);
   const humanRequests=Array.isArray(result.recherches_humaines)?result.recherches_humaines:[];
   expressPaymentsList.replaceChildren();
   const paidExpress=Array.isArray(result.commandes_express)?result.commandes_express:[];
@@ -247,16 +260,15 @@ async function load(){
   }
 
   metrics.replaceChildren();
-  const stats=result.statistiques||{};
-  const apiStats=result.statistiques_api||{};
+  const stats=summary.statistiques||{};
+  const apiStats=summary.statistiques_api||{};
+  window.mecaRenderAutoOperations(document.getElementById('meca-auto-operations'),stats,summary.journal);
   for(const [name,value] of [
-   ['Recherches aujourd’hui',stats.recherches_aujourdhui],
-   ['Recherches sur 30 jours',stats.recherches_30j],
    ['Avec pistes sur 30 jours',stats.avec_pistes_30j],
    ['À clarifier (variantes)',stats.avec_variantes_30j],
    ['Offres vérifiées',stats.offres_verifiees_30j],
    ['Prestations payées',stats.prestations_payees_30j],
-   ['CA 30 jours',(Number(stats.ca_prestations_centimes||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})],
+   ['CA 30 jours',(Number(stats.ca_prestations_centimes_30j||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})],
    ['Tavily — recherches',apiStats.tavily_recherches_30j],
    ['Tavily — pages extraites',apiStats.tavily_extractions_30j],
    ['Tavily — recherches OEM',apiStats.tavily_oem_30j],
@@ -269,13 +281,41 @@ async function load(){
    tile.append(label,number);metrics.append(tile)
   }
 
-  status.textContent=items.length+' recherche(s) récentes. Les sources sont issues du moteur ; aucun paiement activé ici.';
-  if(!items.length){entries.textContent='Aucune recherche autonome pour le moment.';return}
+  status.textContent='Opérations 2.0 synchronisées. Les recherches de test ne sont pas comptées.';
+  const selected=daySelect.value||requestedDay;
+  days=Array.isArray(stats.recherches_par_jour)?stats.recherches_par_jour:[];
+  daySelect.replaceChildren(...days.map((d,i)=>new Option(
+    (i===0?'Aujourd’hui · ':i===1?'Hier · ':'')+new Date(d.jour+'T12:00:00Z').toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' ('+d.total+')',d.jour)));
+  if(days.some(d=>d.jour===selected))daySelect.value=selected;
+  await loadDay(true);
+ }catch(e){status.textContent=e.message+' — reconnectez-vous à l’administration si nécessaire.'}
+ finally{reload.disabled=false}
+}
+async function loadDay(reset){
+ const generation=++dayGeneration;
+ if(reset){entries.replaceChildren();page=0;}
+ more.disabled=true;more.hidden=true;
+ const day=daySelect.value,total=days.find(d=>d.jour===day)?.total;
+ if(total===0){dayStatus.textContent='Aucune recherche réelle ce jour.';return;}
+ if(!day){dayStatus.textContent='Statistiques par jour momentanément indisponibles.';return;}
+ dayStatus.textContent='Chargement des recherches…';
+ try{
+  const result=await call('auto-search-day',{jour:day,page:page+1});
+  if(generation!==dayGeneration)return;
+  const items=Array.isArray(result.recherches)?result.recherches:[];
+  renderSearches(items);page+=1;
+  dayStatus.textContent=entries.children.length+' recherche(s) affichée(s) sur '+total+'.';
+  more.hidden=!(items.length===25&&entries.children.length<total);
+  if(!items.length&&!entries.children.length)dayStatus.textContent='Aucune recherche réelle ce jour.';
+ }catch(error){if(generation===dayGeneration){dayStatus.textContent=error.message;more.hidden=reset;}}
+ finally{if(generation===dayGeneration)more.disabled=false;}
+}
+function renderSearches(items){
   for(const item of items){
    const card=document.createElement('article');
    const d=item.criteres||{},p=Array.isArray(item.pistes)?item.pistes:[];
    const header=label('h2',[d.brand,d.model,d.year,d.part].filter(Boolean).join(' · '));
-   const subtitle=label('p',(d.engine?'Motorisation : '+d.engine+' · ':'')+'Statut : '+item.statut+' · '+new Date(item.date_recherche).toLocaleString('fr-FR'));subtitle.className='muted';
+   const subtitle=label('p',(d.engine?'Motorisation : '+d.engine+' · ':'')+'Statut : '+item.statut+' · '+new Date(item.date_recherche).toLocaleString('fr-FR',{timeZone:'Europe/Paris'}));subtitle.className='muted';
    const tags=document.createElement('div');tags.className='pills';
    for(const txt of [p.length+' piste(s)',item.nombre_cibles+' ciblée(s)',item.variantes_a_confirmer?'Variantes à confirmer':'Identification à vérifier',item.offre_verifiee?'Offre validée':'Non validée',item.commande_statut||'Sans commande'])tags.append(label('span',txt));
    card.append(header,subtitle,tags);
@@ -356,8 +396,8 @@ async function load(){
    };
    card.append(form);entries.append(card);
   }
- }catch(e){status.textContent=e.message+' — reconnectez-vous à l’administration si nécessaire.'}
- finally{reload.disabled=false}
 }
+daySelect.onchange=()=>loadDay(true);
+more.onclick=()=>loadDay(false);
 reload.onclick=()=>{load();loadClaims()};load();loadClaims();
 </script></main></html>

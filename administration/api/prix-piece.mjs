@@ -15,7 +15,7 @@ export default async function handler(req,res){
  if(req.headers.origin!=='https://'+req.headers.host)return respond(res,403,'Origine incorrecte');
  const id=String(req.body?.id||'');
  const action=String(req.body?.action||'');
- if(!['auto-list','auto-client-list','auto-presence','auto-list-v2','auto-confirm','auto-claim-list','auto-claim-decision','auto-human-confirm','auto-confirm-starred'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
+ if(!['auto-list','auto-metrics','auto-search-day','auto-operation-queues','auto-client-list','auto-presence','auto-list-v2','auto-confirm','auto-claim-list','auto-claim-decision','auto-human-confirm','auto-confirm-starred'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
  const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
  if(!token)return respond(res,401,'Connectez-vous à votre administration');
  const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
@@ -61,6 +61,28 @@ export default async function handler(req,res){
     if(!uuid.test(id))return respond(res,400,'Identifiant de recherche invalide');
     const dossier=await rpc('meca_admin_auto_dossier_v2',{p_recherche:id});
     return res.status(200).json({dossier});
+  }
+  if(action==='auto-metrics'){
+    const [statistiques,statistiques_api,journal]=await Promise.all([
+      rpc('meca_admin_auto_stats',{}),rpc('meca_admin_auto_api_stats',{}),
+      rpc('meca_admin_stats_journalieres',{p_jours:7}).catch(()=>null)
+    ]);
+    return res.status(200).json({statistiques,statistiques_api,journal});
+  }
+  if(action==='auto-search-day'){
+    const day=String(req.body?.jour||'');
+    const page=Number(req.body?.page??1);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isInteger(page)||page<1||page>10000){
+      return respond(res,400,'Jour ou page invalide');
+    }
+    const recherches=await rpc('meca_admin_auto_recherches_jour',{p_jour:day,p_page:page});
+    return res.status(200).json({recherches});
+  }
+  if(action==='auto-operation-queues'){
+    const [recherches_humaines,commandes_express]=await Promise.all([
+      rpc('meca_admin_auto_recherches_humaines',{p_limite:150}),rpc('meca_admin_auto_express',{p_limit:150})
+    ]);
+    return res.status(200).json({recherches_humaines,commandes_express});
   }
   if(action==='auto-list-v2'){
     const [recherches,statistiques,statistiques_api,recherches_humaines,commandes_express]=await Promise.all([
