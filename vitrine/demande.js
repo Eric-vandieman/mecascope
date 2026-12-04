@@ -14,6 +14,7 @@ if(yearInput){
  form.addEventListener('change',setMin);setMin();
 }
 const submitButton=document.getElementById('meca-home-v2-submit');
+const worldButton=document.getElementById('meca-home-web-monde');
 const status=document.getElementById('meca-request-save-status');
 const humanChoice=document.getElementById('meca-home-human-choice');
 const humanPrices=document.getElementById('meca-home-human-prices');
@@ -45,7 +46,8 @@ function syncMode(){
   const label=humanChoice.querySelector('span');
   if(label)label.textContent=humanDirect?'Voir les options et l’empreinte bancaire':'Préférer une recherche humaine';
  }
- if(submitLabel)submitLabel.textContent=humanDirect?'Revenir à la recherche web':'Voir mon aperçu gratuit';
+ if(submitLabel)submitLabel.textContent=humanDirect?'Revenir à la recherche web':'Aperçu gratuit France';
+ if(worldButton)worldButton.hidden=humanDirect;
  if(formBottom)formBottom.textContent=humanDirect
   ?'La prestation humaine est due uniquement si la pièce est trouvée selon la formule choisie ; en cas de recherche infructueuse dans le délai imparti, aucun montant de cette prestation n’est dû.'
   :originalDisplay.bottom;
@@ -200,11 +202,13 @@ form.addEventListener('submit',async event=>{
   }catch{setStatus('Impossible de reprendre le formulaire. Autorisez le stockage de cet onglet puis réessayez.')}
   return;
  }
- // La recherche web conserve exactement son parcours existant.
+ // Les deux boutons lancent l’aperçu gratuit, pas le paiement.
+ const autoPlan=event.submitter===worldButton?'1990':'990';
+ original.searchZone=autoPlan==='1990'?'monde':'france';
  try{
-  sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
+  sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify({createdAt:Date.now(),fields:original,autoPlan}));
   sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
-  setStatus('Formulaire prêt. Ouverture de la recherche sécurisée Mécascope 2.0…',true);
+  setStatus('Lancement de l’aperçu gratuit. Aucun paiement demandé…',true);
   location.assign('/recherche-automatique.html?origine=accueil');
  }catch(e){
   setStatus('Impossible de transférer vos informations depuis cet onglet. Ouvrez la recherche Mécascope 2.0 depuis le lien principal.');

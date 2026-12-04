@@ -97,7 +97,7 @@ for(const radio of section.querySelectorAll('[name="vehicleType"]')){
    if(n!==sequence)return;
    allBrands=items;options(brand,'Choisissez une marque',items);brandSearch.hidden=!items.length;
    message.textContent=items.length?'Sélectionnez une marque. Si elle manque, choisissez « Ma marque est absente ».':'Aucune marque disponible. Utilisez la saisie manuelle.';
-   if(!items.length)switchMode('brand',true);
+   if(!items.length){switchMode('brand',true);switchMode('model',true);}
   }catch{
    if(n!==sequence)return;
    message.textContent='Le catalogue ne répond pas : renseignez la marque et le modèle manuellement.';

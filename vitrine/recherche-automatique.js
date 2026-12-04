@@ -76,7 +76,7 @@ const checkoutContinue=document.getElementById('meca-auto-checkout-continue');
 const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContact?.elements.telephone;
  const humanCta=document.getElementById('meca-auto-human-cta');
  const humanOpen=document.getElementById('meca-auto-open-human');
- let selectedAutoPlan='',resumeAlertZone='';
+ let selectedAutoPlan='',resumeAlertZone='',homeAutoPlan='';
  function showDashboard(){
   document.body.classList.add('meca-result-flow');
   if(!dashboard)return;
@@ -317,6 +317,14 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    if(stored&&Number.isFinite(stored.createdAt)&&Date.now()-stored.createdAt<2*60*60*1000
     &&stored.fields&&typeof stored.fields==='object'){
     const h=stored.fields;
+    // Autorisation à usage unique donnée par le bouton France / Monde
+    // de l’accueil. Les retours, alertes et demandes humaines ne lancent rien.
+    if(directParams.get('origine')==='accueil'&&!directHumanMode&&!directParams.has('paiement')
+      && Date.now()-stored.createdAt<120000 && ['990','1990'].includes(stored.autoPlan)){
+     homeAutoPlan=stored.autoPlan;
+     delete stored.autoPlan;
+     sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify(stored));
+    }
     if(directParams.get('origine')==='alerte'&&stored.fromAlert===true&&['france','monde'].includes(h.searchZone))resumeAlertZone=h.searchZone;
     const values={
      vehicleType:h.vehicleType||'automobile',brand:h.brand||'',model:h.model||'',
@@ -1111,6 +1119,15 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   if(lastSearchId){refreshCredit(lastSearchId).catch(()=>{});prefillHumanContact(lastSearchId);}
   humanSection.scrollIntoView({behavior:'smooth',block:'start'});
  });
+ if(homeAutoPlan){
+  selectedAutoPlan=homeAutoPlan;
+  planButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mecaPlan===selectedAutoPlan)));
+  // Laisser tous les contrôles du formulaire finir leur initialisation.
+  setTimeout(()=>launchSelectedPlan().catch(error=>{
+   if(planStatus)planStatus.textContent='Impossible de lancer l’aperçu : '+error.message;
+   busy=false;button.disabled=false;
+  }),0);
+ }
  form.addEventListener('invalid',event=>{
   for(let d=event.target.closest('details');d;d=d.parentElement.closest('details'))d.open=true;
  },true);
