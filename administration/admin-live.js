@@ -2203,6 +2203,13 @@ window.mecaAdminLive=async function(main,path){
     if(!dossierIntake)dossierDrawer.append(detail);
     dossierDrawer.append(selectLabel,closeDossierButton,closeDossierInfo);
     if(backToRequests)shortcuts.append(backToRequests);
+    if(directInvoices){
+     const invoiceShortcut=card('button','btn orange small');invoiceShortcut.type='button';invoiceShortcut.textContent='Préparer une facture';
+     invoiceShortcut.onclick=()=>workspace.select('payments',{focus:true});
+     workspace.onChange(tab=>{invoiceShortcut.hidden=tab==='payments'||directInvoices.element.hidden});
+     shortcuts.append(invoiceShortcut);
+     directInvoices.shortcut=invoiceShortcut;
+    }
     shortcuts.append(contacts,dossierDrawer);
     if(dossierIntake)workspace.header.append(dossierIntake.element);
     workspace.header.append(shortcuts,archivePanel);
@@ -2231,7 +2238,7 @@ window.mecaAdminLive=async function(main,path){
      }
     };
     const originalSetDossier=workspace.setDossier;
-    workspace.setDossier=row=>{originalSetDossier(row);directInvoices?.setDossier(row);if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+    workspace.setDossier=row=>{originalSetDossier(row);directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     const pieceHistory=main.querySelector('#meca-piece-history-panel');
     if(pieceHistory)workspace.panes.research.prepend(pieceHistory);
@@ -2263,6 +2270,7 @@ window.mecaAdminLive=async function(main,path){
    if(remembered&&dossiers.some(x=>x.id===remembered)){
     openTreatment(remembered);sessionStorage.removeItem('meca-dossier-selected');
     if(deepParams.get('onglet')==='echanges')workspace?.select('messages');
+    if(deepParams.get('onglet')==='paiements')workspace?.select('payments');
    }else if(deep){
     const missing=document.createElement('p');missing.className='meca-admin-live-status';
     missing.textContent='Ce dossier n’est pas accessible dans la liste des demandes.';

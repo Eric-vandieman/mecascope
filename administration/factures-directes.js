@@ -17,16 +17,18 @@
   const root=mk('section');root.className='panel';root.hidden=true;
   const title=mk('h3','Facture directe');const note=mk('p','Paiement ponctuel par le client sur Stripe, sans empreinte. N’utilisez pas ce mode pour facturer une prestation déjà réglée ou déjà couverte par une empreinte.');
   const lookup=mk('p');lookup.setAttribute('role','status');
+  const restriction=mk('p');restriction.setAttribute('role','note');restriction.hidden=true;
   const results=mk('ul');const refresh=btn('Actualiser les factures');
-  const disclosure=mk('details');const summary=mk('summary','Préparer une facture');const form=mk('form');
+  const disclosure=mk('details');const summary=mk('summary','Préparer une facture avec lien de paiement');const form=mk('form');
+  const billingFields=mk('fieldset');billingFields.style.cssText='display:contents';form.append(billingFields);
   form.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0';
-  const field=(label,control)=>{const l=mk('label',label);l.style.cssText='display:grid;gap:4px';l.append(control);form.append(l);return l};
+  const field=(label,control)=>{const l=mk('label',label);l.style.cssText='display:grid;gap:4px';l.append(control);billingFields.append(l);return l};
   const input=(key,label,max,required=true)=>{const i=mk('input');i.name=key;i.maxLength=max;i.required=required;field(label,i);return i};
   const select=mk('select');select.name='plan';
   for(const [key,label] of [['france','Recherche humaine France · 39,90 €'],['expert','Investigation Expert · 69,90 €'],['custom','Montant libre']]){
    const o=mk('option',label);o.value=key;select.append(o);
   }
-  field('Prestation',select);
+  select.value='france';field('Prestation',select);
   const amount=mk('input');amount.name='amount';amount.inputMode='decimal';amount.placeholder='Ex. 54,90';amount.maxLength=9;
   const amountField=field('Montant total en euros',amount);
   const label=mk('input');label.name='label';label.maxLength=160;
@@ -43,8 +45,8 @@
   const check=mk('label');check.append(agree,document.createTextNode(' Le client a accepté la prestation et ce montant. Je confirme le destinataire et l’envoi de la facture.'));
   const send=btn('Créer la facture Stripe et envoyer l’e-mail');send.className='btn orange';send.disabled=true;
   const result=mk('p');result.setAttribute('role','status');
-  form.append(previewButton);preview.append(text,check,mk('p'),send);
-  disclosure.append(summary,form,preview,result);root.append(title,note,lookup,results,refresh,disclosure);
+  billingFields.append(previewButton);preview.append(text,check,mk('p'),send);
+  disclosure.append(summary,form,preview,result);root.append(title,note,lookup,restriction,results,refresh,disclosure);
   let current=null,data=null,prepared=null,revision=0,sending=false,loadCycle=0;
   const call=async payload=>{
    const session=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),cache:'no-store'});
@@ -67,7 +69,7 @@
     for(const [label,url] of [['Ouvrir le lien de paiement',inv.hostedUrl],['Facture PDF',inv.pdfUrl]])if(url){
      const a=mk('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(document.createTextNode(' · '),a);
     }
-    if(['preparation','open'].includes(inv.status)&&!inv.sentAt&&inv.requestId){
+    if(!data.conflict&&['preparation','open'].includes(inv.status)&&!inv.sentAt&&inv.requestId){
      const resume=btn('Reprendre cet envoi');resume.onclick=()=>{
       disclosure.open=true;review({id:current,recipient:inv.email,requestId:inv.requestId},inv.label,inv.amount,'Coordonnées de facturation déjà validées.');
       send.focus();
@@ -86,7 +88,9 @@
     data=reply;
     if(!name.value)name.value=reply.name||'';
     lookup.textContent=reply.recipient?'Destinataire du dossier : '+reply.recipient:'Aucun e-mail valide dans le dossier. Complétez la fiche client.';
-    disclosure.hidden=!reply.recipient;
+    restriction.textContent=reply.conflict?.message||'';restriction.hidden=!reply.conflict;
+    billingFields.disabled=!reply.recipient||!!reply.conflict;
+    if(billingFields.disabled)resetPreview();
     showRows();
    }catch(error){if(seq===revision&&attempt===loadCycle)lookup.textContent=error.message}
    finally{if(seq===revision&&attempt===loadCycle)refresh.disabled=false;}
@@ -99,7 +103,7 @@
   refresh.onclick=load;
   agree.onchange=()=>{send.disabled=!agree.checked||sending};
   form.onsubmit=event=>{
-   event.preventDefault();if(!current||!data?.recipient||sending)return;
+   event.preventDefault();if(!current||!data?.recipient||data.conflict||sending)return;
    const plan=select.value;
    const cents=prices[plan]||parseAmount(amount.value);
    const desc=labels[plan]||label.value.trim();
@@ -110,7 +114,7 @@
    result.textContent='';agree.focus();
   };
   send.onclick=async()=>{
-   if(!prepared||!agree.checked||sending)return;
+   if(!prepared||!agree.checked||data?.conflict||sending)return;
    const seq=revision;const payload=prepared;sending=true;send.disabled=true;
    result.textContent='Création et envoi en cours…';
    try{
@@ -129,7 +133,7 @@
    const id=uuid.test(row?.id||'')&&row.type_dossier!=='professionnel'?row.id:null;
    if(id===current)return;
    current=id;data=null;revision++;sending=false;root.hidden=!id;
-   form.reset();name.value='';resetPreview();changePlan();disclosure.hidden=true;disclosure.open=false;
+   form.reset();name.value='';resetPreview();changePlan();disclosure.open=!!id;billingFields.disabled=true;restriction.hidden=true;restriction.textContent='';
    results.replaceChildren();result.textContent='';lookup.textContent='Ouvrez l’onglet Paiements ou actualisez les factures.';
   }
   return {element:root,setDossier,load};

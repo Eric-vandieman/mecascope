@@ -49,7 +49,7 @@ test('passive list links to the real dossier and keeps the originating filter',a
  await ctx.window.mecaAdminPassifs({querySelector:()=>root});
  const expected='#/admin/demandes?dossier='+source+'&retour=passifs&vue=nouvelles';
  const get=s=>walk(root,x=>x.tag==='a'&&x.textContent.startsWith(s));
- assert.equal(get('Cible').href,expected);assert.equal(get('Expiré'),undefined);assert.equal(get('Déjà lu'),undefined);
+ assert.equal(get('Cible').href,expected);assert.equal(get('Paiements').href,expected+'&onglet=paiements');assert.equal(get('Expiré'),undefined);assert.equal(get('Déjà lu'),undefined);
  assert.deepEqual(redirects,[expected]);assert.deepEqual(calls,[{action:'list'}]);
 });
 

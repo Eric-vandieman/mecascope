@@ -42,10 +42,11 @@ window.mecaPassiveDossierButton=function(row,css='btn small dark'){
 const mecaPassifUuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const linkedPassif=p=>mecaPassifUuid.test(p?.dossier_id||'')&&!['web','professionnel','pro'].includes(p.origine_dossier);
 const passifViewSlug=v=>({'@new':'nouvelles','@complaints':'contestations','@all':'tous','@expired':'expirees'}[v]||'');
-const openLinkedPassif=(p,filter)=>{
+const openLinkedPassif=(p,filter,tab)=>{
  const q=new URLSearchParams({dossier:p.dossier_id,retour:'passifs'});
  if(passifViewSlug(filter))q.set('vue',passifViewSlug(filter));
- if(p.contestation_non_lue)q.set('onglet','echanges');
+ if(tab==='paiements')q.set('onglet','paiements');
+ else if(p.contestation_non_lue)q.set('onglet','echanges');
  return '#/admin/demandes?'+q;
 };
 window.mecaMountPassiveDossierTools=(host,id,composer,onResearch)=>window.mecaAdminPassifs(null,{host,id,composer,onResearch});
@@ -87,7 +88,14 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   list.replaceChildren();let filtered=clients.filter(x=>filter.value==='@all'||(filter.value==='@expired'?expired(x):filter.value==='@new'?unread(x):filter.value==='@complaints'?x.contestation_non_lue:filter.value?x.statut===filter.value:!expired(x)));
   if(!filtered.length)list.append(mk('p','mp-muted',filter.value==='@new'?'Aucune nouvelle correspondance à examiner.':'Aucun client dans ce statut.'));
   for(const p of filtered){const b=mk('a','btn dark',p.prenom+' '+p.nom+' — '+(p.criteres?.brand||'')+' '+(p.criteres?.model||'')+' — '+p.statut+(unread(p)?' · Nouvelles correspondances':'')+(p.contestation_non_lue?' · ⚠️ CONTESTATION CLIENT':''));b.setAttribute('aria-current',String(p.id===selected));b.href=linkedPassif(p)?openLinkedPassif(p,filter.value):'#/admin/clients-passifs?passif='+encodeURIComponent(p.id)+(passifViewSlug(filter.value)?'&vue='+passifViewSlug(filter.value):'');
-   const label=mk('small','','Voir le dossier');label.style.cssText='display:block;margin-top:5px;color:#ffcf91';b.append(label);list.append(b)}
+   const label=mk('small','','Voir le dossier');label.style.cssText='display:block;margin-top:5px;color:#ffcf91';b.append(label);
+   if(linkedPassif(p)){
+    const group=mk('div');group.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch';
+    const pay=mk('a','btn dark small','Paiements');pay.href=openLinkedPassif(p,filter.value,'paiements');
+    pay.setAttribute('aria-label','Ouvrir les paiements du dossier '+[p.prenom,p.nom].filter(Boolean).join(' '));
+    group.append(b,pay);list.append(group);
+   }else list.append(b);
+  }
  }
  let passiveMessages=[],loadRevision=0;
  async function load(){

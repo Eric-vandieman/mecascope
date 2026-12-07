@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {administerInvoice,handleDirectInvoiceWebhook,normalizeInvoice} from '../lib/factures-directes.mjs';
+import {administerInvoice,handleDirectInvoiceWebhook,normalizeInvoice,invoiceConflict} from '../lib/factures-directes.mjs';
 const a='11111111-abcd-4567-8111-abcdef123456',b='22222222-abcd-4567-8111-abcdef123456',invoiceRow='33333333-abcd-4567-8111-abcdef123456';
 const source={id:a,reference:'TEST',contact:'Client fictif',email:'exemple@example.invalid'};
 const payload={operation:'send',id:a,requestId:b,confirmed:true,recipient:source.email,plan:'france',name:'Client fictif',line1:'1 rue Fictive',postal:'72000',city:'Le Mans',country:'FR'};
@@ -81,4 +81,11 @@ test('network loss after Stripe sending uses same key, and webhook reflects veri
  assert.equal(res.code,200);assert.equal(h.records[0].statut,'paid');
  await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
  assert.equal(res.code,200);assert.ok(h.records[0].regle_le);
+});
+
+test('historical and archived dossiers can prepare invoices; active quote and hold are explained',()=>{
+ assert.equal(invoiceConflict({cloture_admin_le:'2026-12-01',devis_envoye_le:'2026-11-29',devis_decision:'en_attente'}),null);
+ assert.equal(invoiceConflict({devis_envoye_le:'2026-11-29',devis_decision:'en_attente'}).code,'devis_actif');
+ assert.equal(invoiceConflict({empreinte_statut:'autorisee'}).code,'paiement_en_cours');
+ assert.equal(invoiceConflict({solde_paid_at:'2026-11-29'}).code,'deja_regle');
 });

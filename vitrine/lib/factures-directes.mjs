@@ -119,6 +119,15 @@ async function issue(initial,dossier,{stripe,patch,database}){
  }
  return visible(await sync(row,invoice,patch),invoice);
 }
+export function invoiceConflict(d){
+ if(d.initial_paid_at||d.solde_paid_at||['capturee','capture_en_cours'].includes(d.empreinte_statut))
+  return {code:'deja_regle',message:'Un règlement existe déjà dans ce dossier. Vérifiez le paiement avant toute nouvelle facture.'};
+ if(d.initial_session||['autorisee','validee','en_cours','renouvellement_en_cours'].includes(d.empreinte_statut))
+  return {code:'paiement_en_cours',message:'Un paiement ou une autorisation est déjà en cours dans ce dossier. Ne facturez pas deux fois la même prestation.'};
+ if(d.devis_envoye_le&&!d.cloture_admin_le&&!['refuse','annule','expire'].includes(d.devis_decision))
+  return {code:'devis_actif',message:'Un devis déjà envoyé est encore actif. Clôturez-le avant de facturer la même prestation en direct.'};
+ return null;
+}
 export async function administerInvoice(body,config){
  const {database,stripe,patch}=api(config);
  const dossierId=String(body.id||'');
@@ -135,13 +144,12 @@ export async function administerInvoice(body,config){
     return visible(await sync(row,invoice,patch),invoice);
    }catch{return visible(row)}
   }));
-  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices};
+  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,conflict:invoiceConflict(d)};
  }
  if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
  if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
- if(d.initial_paid_at||d.initial_session||d.solde_paid_at||
-  (d.devis_envoye_le&&!d.cloture_admin_le&&!['refuse','annule','expire'].includes(d.devis_decision))||['autorisee','capturee','capture_en_cours','validee','en_cours','renouvellement_en_cours'].includes(d.empreinte_statut))
-  throw stop(409,'Ce dossier est déjà engagé dans un devis, un paiement ou une empreinte. Ne facturez pas deux fois la même prestation.');
+ const conflict=invoiceConflict(d);
+ if(conflict)throw stop(409,conflict.message);
  let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
  if(row&&row.dossier_id!==d.id)throw stop(409,'Identifiant d’envoi déjà utilisé.');
  if(!row){

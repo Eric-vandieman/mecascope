@@ -494,7 +494,9 @@ window.mecaAdminClients=async function(main){
     right.append(price,btn);
     if(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(d.id||'')){
      const open=make('a',{href:'#/admin/demandes?dossier='+encodeURIComponent(d.id),className:'mc-button'});
-     open.textContent='Voir le dossier';open.style.cssText='display:inline-block;margin:8px 0 0 8px;text-decoration:none';right.append(open);
+     open.textContent='Voir le dossier';open.style.cssText='display:inline-block;margin:8px 0 0 8px;text-decoration:none';
+     const pay=make('a',{href:'#/admin/demandes?dossier='+encodeURIComponent(d.id)+'&onglet=paiements',className:'mc-button'});
+     pay.textContent='Paiements';pay.style.cssText=open.style.cssText;right.append(open,pay);
     }
     if(d.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(d,'unitaire',reopen);right.append(reopen)}
     card.append(left,right);detail.append(card);
