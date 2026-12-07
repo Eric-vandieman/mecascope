@@ -5,7 +5,7 @@
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 a{color:#ffca88}h1{font-size:clamp(23px,3vw,34px)}button{cursor:pointer;background:#ffb664;color:#231708;border:0;padding:11px 15px;border-radius:8px;font:700 14px system-ui}
 button:disabled{opacity:.55;cursor:wait}.intro{background:#203248;border:1px solid #6f8da8;border-radius:12px;padding:15px;margin-bottom:20px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:15px}
 article{background:#1b2939;border:1px solid #647c96;border-radius:14px;padding:16px;min-width:0}
 article h2{font-size:18px;margin:0 0 7px}.muted{color:#c3d3e2;font-size:13px}
 label{display:grid;gap:5px;margin:11px 0;font-weight:650;font-size:13px}
@@ -15,8 +15,16 @@ textarea{min-height:98px;resize:vertical}.notice{font-size:13px;padding:11px;bor
 #status{white-space:pre-wrap;margin:12px 0}
 fieldset{border:1px solid #607c95;border-radius:10px;padding:10px 12px}
 fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset input{width:auto;margin:5px 8px 0 0;flex-shrink:0}
-</style><main><header><div><h1>Recherches automatiques 2.0</h1><p class="muted">Contrôle des offres avant commercialisation · Administration uniquement</p></div><a href="/">Retour au tableau de bord</a></header>
-<div class="intro"><strong>Contrôle de sécurité</strong><p>Une annonce issue d'un moteur de recherche n'est pas une preuve de compatibilité ni de stock. Pour autoriser sa vente, vérifiez directement l'OEM, la configuration, le prix affiché et la disponibilité auprès du fournisseur. Cette validation ne déclenche aucun paiement. Les paiements automatiques restent désactivés tant que leur activation n'a pas été vérifiée.</p>
+.search-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:8px;margin:12px 0}
+.search-summary div{border:1px solid #7990a6;border-radius:8px;background:#22364c;padding:8px 10px}
+.search-summary div:nth-child(2){border-color:#9bbde8;background:#1a3b55}
+.search-summary div:nth-child(3){border-color:#d6b376;background:#3d3222}
+.search-summary div[data-state="payee"]{background:#234633;border-color:#96cfa8}
+.search-summary dt{font-weight:750;font-size:13px}.search-summary dd{margin:3px 0 0;font-size:14px}
+.internal-check{border:1px solid #607c95;border-radius:9px;padding:8px 11px;margin:12px 0 0}
+.internal-check summary{cursor:pointer;font-weight:650}
+</style><main><header><div><h1>Recherches automatiques 2.0</h1><p class="muted">Suivi des recherches et paiements · Administration uniquement</p></div><a href="/">Retour au tableau de bord</a></header>
+<div class="intro"><strong>Ce que toi et le client voyez</strong><p>Les pistes internes sont réservées à l’administration. Le client voit gratuitement un aperçu des annonces retenues, sans lien direct ni coordonnées du vendeur. Les liens ne sont débloqués qu’après confirmation du paiement. Le contrôle interne est facultatif : il ne déclenche ni ne bloque le paiement.</p>
 <button id="reload" type="button">Actualiser les recherches</button><div id="status" role="status" aria-live="polite"></div></div>
 <section id="meca-auto-operations" class="intro" aria-label="Statistiques des recherches automatiques"><p>Chargement des recherches par période…</p></section>
 <div id="metrics" class="cards" style="margin-bottom:20px"></div>
@@ -274,9 +282,9 @@ async function load(){
   const apiStats=summary.statistiques_api||{};
   window.mecaRenderAutoOperations(document.getElementById('meca-auto-operations'),stats,summary.journal);
   for(const [name,value] of [
-   ['Avec pistes sur 30 jours',stats.avec_pistes_30j],
+   ['Avec pistes internes sur 30 jours',stats.avec_pistes_30j],
    ['À clarifier (variantes)',stats.avec_variantes_30j],
-   ['Offres vérifiées',stats.offres_verifiees_30j],
+   ['Vérifications internes enregistrées',stats.offres_verifiees_30j],
    ['Prestations payées',stats.prestations_payees_30j],
    ['CA 30 jours',(Number(stats.ca_prestations_centimes_30j||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})],
    ['Tavily — recherches',apiStats.tavily_recherches_30j],
@@ -320,15 +328,44 @@ async function loadDay(reset){
  }catch(error){if(generation===dayGeneration){dayStatus.textContent=error.message;more.hidden=reset;}}
  finally{if(generation===dayGeneration)more.disabled=false;}
 }
+function searchPaymentLabel(item){
+ switch(item.commande_statut){
+  case 'payee': return 'Paiement confirmé';
+  case 'remboursee': return 'Paiement remboursé';
+  case 'en_attente': return item.session_stripe_enregistree?'Session Stripe créée · paiement non confirmé':'Commande préparée · aucun paiement confirmé';
+  case 'annulee': return 'Commande annulée';
+  case 'expiree': return 'Commande expirée';
+  case null: return 'Aucune commande';
+  default: return 'État du paiement à vérifier';
+ }
+}
+function searchVisibilitySummary(item,internalCount){
+ const boxes=document.createElement('dl');boxes.className='search-summary';boxes.setAttribute('aria-label','Résultats et paiement');
+ const count=item.liens_client;
+ let client='Calcul indisponible';
+ if(item.statut!=='terminee')client='Recherche non terminée';
+ else if(Number.isInteger(count)&&count>=0){
+  if(count===0)client='0 · aucun lien retenu';
+  else if(item.commande_statut==='payee')client=count+(count===1?' lien débloqué':' liens débloqués');
+  else client=count+(count===1?' annonce dans l’aperçu':' annonces dans l’aperçu')+' · liens masqués';
+ }
+ for(const [heading,body,style] of [
+  ['Pistes internes',internalCount+(internalCount===1?' piste':' pistes')+' · admin uniquement'],
+  ['Côté client',client],
+  ['Paiement',searchPaymentLabel(item),item.commande_statut]
+ ]){
+  const box=document.createElement('div');if(style==='payee')box.dataset.state=style;
+  box.append(label('dt',heading),label('dd',body));boxes.append(box);
+ }
+ return boxes;
+}
 function renderSearches(items){
   for(const item of items){
    const card=document.createElement('article');
    const d=item.criteres||{},p=Array.isArray(item.pistes)?item.pistes:[];
    const header=label('h2',[d.brand,d.model,d.year,d.part].filter(Boolean).join(' · '));
    const subtitle=label('p',(d.engine?'Motorisation : '+d.engine+' · ':'')+'Statut : '+item.statut+' · '+new Date(item.date_recherche).toLocaleString('fr-FR',{timeZone:'Europe/Paris'}));subtitle.className='muted';
-   const tags=document.createElement('div');tags.className='pills';
-   for(const txt of [p.length+' piste(s)',item.nombre_cibles+' ciblée(s)',item.variantes_a_confirmer?'Variantes à confirmer':'Identification à vérifier',item.offre_verifiee?'Offre validée':'Non validée',item.commande_statut||'Sans commande'])tags.append(label('span',txt));
-   card.append(header,subtitle,tags);
+   card.append(header,subtitle,searchVisibilitySummary(item,p.length));
    addEngine(card,item.id);
    const evidence=item.preuves_automatiques||{};
    const diagnostics=document.createElement('section');
@@ -372,13 +409,22 @@ function renderSearches(items){
    diagnostics.append(details);
    card.append(diagnostics);
 
-   if(item.offre_verifiee){const note=label('p','Offre validée en interne : prix de la pièce '+(item.prix_piece_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})+' · prestation '+(item.prix_prestation_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}));note.className='notice';card.append(note)}
-   if(item.statut!=='terminee'||!p.length||!p.some(x=>Number(x.pertinence_etoiles)>=3)){card.append(label('p','Aucune offre notée au moins 3 étoiles pour cette recherche. Les recherches précédentes peuvent nécessiter une nouvelle analyse.'));entries.append(card);continue}
+   if(item.offre_verifiee){const note=label('p','Contrôle interne enregistré · prix de la pièce : '+(item.prix_piece_centimes/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}));note.className='notice';card.append(note)}
+   if(item.validation_interne_verrouillee){
+    card.append(label('p','Contrôle interne en lecture seule : une session de paiement existe ou le paiement est confirmé.','muted'));
+    entries.append(card);continue;
+   }
+   const candidates=p.filter(offer=>offer.url?.startsWith('https://')&&offer.annee_coherente===true&&
+    Number(offer.pertinence_etoiles)>=3&&Number(offer.pertinence_etoiles)<=5&&offer.stock_declare!=='annonce_indisponible');
+   if(item.statut!=='terminee'||!candidates.length){entries.append(card);continue;}
+   const review=document.createElement('details');review.className='internal-check';
+   review.append(label('summary','Contrôle interne facultatif'),
+    label('p','À utiliser si tu as vérifié l’annonce auprès du fournisseur. Ce contrôle ne débloque ni lien ni paiement.','muted'));
    const form=document.createElement('form');
    const select=label('select','');select.name='url';select.required=true;
    select.append(new Option('Choisissez une annonce à vérifier',''));
-   for(const offer of p){if(!offer.url?.startsWith('https://')||offer.annee_coherente!==true||Number(offer.pertinence_etoiles||0)<3)continue;
-     select.append(new Option('★'.repeat(offer.pertinence_etoiles||3)+'☆'.repeat(5-(offer.pertinence_etoiles||3))+' · '+(offer.titre||offer.url).slice(0,100),offer.url))
+   for(const offer of candidates){
+     select.append(new Option('★'.repeat(offer.pertinence_etoiles)+'☆'.repeat(5-offer.pertinence_etoiles)+' · '+(offer.titre||offer.url).slice(0,100),offer.url));
    }
    const field=(title,child)=>{const l=label('label',title);l.append(child);form.append(l);return child};
    field('Annonce vérifiée auprès du fournisseur *',select);
@@ -387,15 +433,14 @@ function renderSearches(items){
    select.onchange=()=>{preview.href=select.value||'#'};form.append(preview);
    const price=field('Prix réellement affiché de la pièce (€) *',document.createElement('input'));price.type='number';price.min='1';price.max='1000000';price.step='0.01';price.placeholder='Ex. 250.00';price.required=true;
    const oem=field('Référence OEM confirmée si disponible',document.createElement('input'));oem.maxLength=75;oem.placeholder='Ne rien inventer si référence non documentée';
-   const motor=field('Motorisation exacte vérifiée',document.createElement('input'));motor.maxLength=120;
    const why=field('Justificatifs : source constructeur, compatibilité, stock et contrôle fournisseur *',document.createElement('textarea'));why.minLength=30;why.required=true;why.placeholder='Indiquez les preuves vérifiées et la date de confirmation du stock et du tarif…';
    const check=document.createElement('fieldset');
-   const legend=label('legend','Validation obligatoire avant vente');check.append(legend);
+   const legend=label('legend','Points vérifiés pour ton suivi interne');check.append(legend);
    for(const statement of ['J’ai contrôlé que la note 3 à 5 étoiles reflète uniquement une pertinence documentaire, et signalé toute compatibilité encore incertaine.','J’ai contrôlé le prix et la disponibilité déclarée de l’annonce auprès du fournisseur.']){
     const l=label('label',statement),box=document.createElement('input');box.type='checkbox';box.required=true;l.prepend(box);check.append(l)
    }
    form.append(check);
-   const submit=label('button','Enregistrer la validation (sans débit)');submit.type='submit';submit.style.marginTop='12px';form.append(submit);
+   const submit=label('button','Enregistrer le contrôle interne');submit.type='submit';submit.style.marginTop='12px';form.append(submit);
    const msg=label('p','');msg.className='muted';form.append(msg);
    form.onsubmit=async e=>{
     e.preventDefault();if(!form.reportValidity())return;submit.disabled=true;
@@ -405,7 +450,7 @@ function renderSearches(items){
     }catch(error){msg.textContent=error.message}
     finally{submit.disabled=false}
    };
-   card.append(form);entries.append(card);
+   review.append(form);card.append(review);entries.append(card);
   }
 }
 daySelect.onchange=()=>loadDay(true);
