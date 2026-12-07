@@ -7,7 +7,7 @@
 <p class="muted" style="font-size:13px">Si vous avez déjà un compte avec l'adresse e-mail utilisée pour ce dossier, connectez-vous : la mission payée sera automatiquement associée après vérification de votre adresse.</p>
 </section>
 <div id="devis-formulaire" hidden style="padding:16px 0">
-<h2 style="color:#efac64">Votre devis et vos options</h2><div id="tableau-tarif" style="line-height:1.9;margin-bottom:15px"></div>
+<h2 id="titre-document" style="color:#efac64">Votre devis et vos options</h2><div id="tableau-tarif" style="line-height:1.9;margin-bottom:15px"></div>
 <fieldset style="border:1px solid #725431;border-radius:9px;padding:16px;margin:16px 0">
 <legend><strong>1. Choisissez votre délai de recherche</strong></legend>
 <label style="display:block;margin:10px 0"><input type="radio" name="express" value=""> Sans Express — 0 €</label>
@@ -213,6 +213,7 @@
    revisionForm.hidden=true;
    conditions.textContent='Aucun paiement à effectuer tant que le nouveau devis n’est pas disponible.';
   }else if(data.statut==='devis_envoye'&&data.decision==='en_attente'&&data.optionsPayeesAvance){
+   $('titre-document').textContent=data.ordreMission?'Ordre de mission Mécascope':'Votre devis et vos options';
    etat.textContent='Votre proposition est disponible. Vous pouvez accepter avec les options de votre choix, ou refuser sans paiement.';
    priceTable.textContent=data.modePaiement==='empreinte'?'Formule : '+data.offre+' — '+euro(data.total)+' au total. Vous autoriserez le montant total, sans débit immédiat. Il ne sera capturé que si une pièce conforme est trouvée, vérifiée et expressément validée par vous avant l’expiration de l’empreinte.':'Formule : '+data.offre+' — '+euro(data.total)+' au total. Acompte : '+euro(data.initial)+'. Solde de '+euro(data.solde)+' uniquement si la recherche aboutit.';
    quote.hidden=false;conditions.textContent=data.modePaiement==='empreinte'?'Après acceptation, Stripe vous demandera une autorisation bancaire du montant total. Aucun débit immédiat. La recherche démarre après confirmation de cette autorisation, pour 7 jours maximum. Si aucune offre conforme n’est vérifiée, l’autorisation est annulée. La durée de validité bancaire peut être inférieure à 7 jours.':'Après validation de tous vos choix et acceptation, Stripe s’ouvrira automatiquement. Le travail commencera une fois le paiement confirmé et les informations nécessaires réunies.';

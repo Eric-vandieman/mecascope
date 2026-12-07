@@ -2243,6 +2243,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     catch(e){status.textContent=e.message}
     finally{send.disabled=false}
    };
+   let missionComposer=null;
    if(compactDemandes&&window.mecaCreateDossierWorkspace){
     workspace=window.mecaCreateDossierWorkspace();
     dossierIntake=window.mecaDossierIntake?.(()=>workspace.select('messages',{focus:true}));
@@ -2267,6 +2268,17 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const runSearchShortcut=card('button','btn orange small');runSearchShortcut.type='button';runSearchShortcut.textContent='🔎 Rechercher la pièce du client';
     runSearchShortcut.onclick=()=>{workspace.select('research',{focus:true});void estimateCurrentPrice(true);};
     shortcuts.append(runSearchShortcut);
+    missionComposer=window.mecaOrdreMission?.(call,async()=>{
+     const id=select.value;
+     workspace.select('quote',{focus:true});
+     try{await syncDemandesAfterAction(id);}catch{await refreshHistory();}
+    });
+    if(missionComposer){
+     const shortcut=card('button','btn orange small');shortcut.type='button';shortcut.textContent='Ordre de mission';
+     shortcut.hidden=true;shortcut.onclick=()=>{workspace.select('research');missionComposer.open();};
+     missionComposer.shortcut=shortcut;shortcuts.append(shortcut);
+     workspace.panes.research.prepend(missionComposer.element);
+    }
     if(directInvoices){
      const invoiceShortcut=card('button','btn orange small');invoiceShortcut.type='button';invoiceShortcut.textContent='Préparer une facture';
      invoiceShortcut.onclick=()=>workspace.select('payments',{focus:true});
@@ -2298,7 +2310,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      }
     };
     const originalSetDossier=workspace.setDossier;
-    workspace.setDossier=row=>{originalSetDossier(row);proposalsBrief?.setDossier(row);directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+    workspace.setDossier=row=>{originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(row);if(missionComposer)missionComposer.shortcut.hidden=missionComposer.element.hidden;directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     if(passiveDossier){
      passiveOfferStatus=card('div','meca-passive-offer-status');
@@ -2340,6 +2352,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(remembered===deep&&window.mecaConsumePassiveSearch?.(location.hash))autoSearchDossier=remembered;
     openTreatment(remembered);sessionStorage.removeItem('meca-dossier-selected');
     if(deepParams.get('onglet')==='echanges')workspace?.select('messages');
+    if(deepParams.get('ordre')==='1')missionComposer?.open();
     if(deepParams.get('onglet')==='devis')workspace?.select('quote');
     if(deepParams.get('onglet')==='paiements')workspace?.select('payments');
    }else if(deep){

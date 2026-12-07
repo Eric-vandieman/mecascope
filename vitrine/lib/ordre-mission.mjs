@@ -1,0 +1,51 @@
+import {createHmac,timingSafeEqual} from 'node:crypto';
+export const missionSubject='Ordre de mission Mécascope';
+const plans={
+ ciblee:{centimes:3990,nom:'Recherche humaine ciblée',description:'Un spécialiste recherche la pièce selon vos critères et vérifie les pistes trouvées.'},
+ expert:{centimes:6990,nom:'Investigation Expert',description:'Un spécialiste mène une recherche approfondie pour une pièce rare ou une demande complexe et vérifie les pistes trouvées.'}
+};
+const fr=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const clean=(s,n)=>String(s||'').trim().slice(0,n);
+export function missionDraft(d,input){
+ if(!Object.hasOwn(plans,input?.offre))throw Error('Choisissez une formule de recherche humaine.');
+ const plan=plans[input.offre],amount=input.custom===true?input.totalCentimes:plan.centimes;
+ if(!Number.isSafeInteger(amount)||amount<1900||amount>200000)throw Error('Tarif personnalisé : de 19 à 2 000 €.');
+ const c=d.details||{};
+ if(!c.part||!c.brand||!c.model)throw Error('Renseignez le véhicule et la pièce recherchée avant de préparer la mission.');
+ const zone=({france:'France uniquement',monde:'Monde entier',europe:'Europe'})[c.searchZone]||'Zone à confirmer dans le dossier';
+ if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(d.email||'')||/@(?:sessions\.mecascope\.fr|invalid\.local)$/i.test(d.email))throw Error('Renseignez une adresse e-mail valide dans la fiche client.');
+ const notes=clean(input.notes,900);
+ const total=fr.format(amount/100)+' €';
+ const text=[
+  'Bonjour'+(d.contact?' '+clean(d.contact,120):'')+',',
+  'Voici votre ordre de mission Mécascope pour le dossier '+d.reference+'.',
+  'Pièce recherchée : '+clean(c.part,140)+'.',
+  'Véhicule : '+[c.brand,c.model,c.year,c.engine,c.trim].map(x=>clean(x,90)).filter(Boolean).join(' · ')+'.',
+  c.ref?'Référence OEM : '+clean(c.ref,75)+'.':'',
+  'Zone de recherche : '+zone+'.',
+  'Formule : '+plan.nom+' · '+total+' TTC.',
+  plan.description,
+  notes?'Précisions convenues : '+notes:'',
+  'Ce montant couvre la recherche, pas l’achat de la pièce ni les frais du fournisseur. Les options éventuelles et leur coût sont affichés avant votre accord.',
+  'Ce document est une proposition, pas une facture. Aucun prélèvement à l’envoi : vous pouvez consulter l’ordre, l’accepter ou le refuser via votre espace. Une empreinte bancaire n’est demandée qu’après votre choix.'
+ ].filter(Boolean).join('\n\n');
+ return {amount,plan:input.offre,label:plan.nom,total,text};
+}
+const digest=(d,draft,expires,secret)=>createHmac('sha256',secret).update(JSON.stringify(['ordre-mission-preview-v1',d.id,d.email,draft.plan,draft.amount,draft.text,expires])).digest('hex');
+export function missionPreviewToken(d,draft,secret,now=Date.now()){
+ const expires=Math.floor(now/1000)+1800;
+ return expires+'.'+digest(d,draft,expires,secret);
+}
+export function missionPreviewConfirmed(d,draft,token,secret,now=Date.now()){
+ if(!/^\d{10}\.[0-9a-f]{64}$/.test(token||''))return false;
+ const [stamp,signed]=token.split('.'),expires=Number(stamp);
+ if(expires<now/1000||expires>now/1000+1800)return false;
+ return timingSafeEqual(Buffer.from(signed,'hex'),Buffer.from(digest(d,draft,expires,secret),'hex'));
+}
+export function missionBlockReason(d){
+ if(!d||d.cloture_admin_le||d.supprime_admin_le)return 'Ce dossier est clôturé ou indisponible.';
+ if(d.initial_paid_at||d.solde_paid_at||d.initial_session||d.solde_session||d.empreinte_payment_intent||d.devis_decision==='accepte')return 'Un paiement ou un accord est déjà engagé sur ce dossier.';
+ if(d.statut==='deposee')return d.devis_email_envoye_le?'Un devis a déjà été envoyé sur ce dossier.':'';
+ if(d.statut==='devis_envoye'&&d.details?._meca_ordre_mission===true&&!d.devis_email_envoye_le&&d.devis_decision==='en_attente'&&!d.revision_demandee_le)return '';
+ return 'Une proposition existe ou le dossier n’est plus ouvert. Consultez Devis avant tout nouvel envoi.';
+}

@@ -384,7 +384,7 @@ window.mecaAdminClients=async function(main){
      reader.onload=()=>resolve({type:photo.type,data:String(reader.result||'').split(',')[1]||''});
      reader.readAsDataURL(photo);
    });
-   const submitRequest=make('button',{type:'submit',className:'mc-button'});submitRequest.textContent='Enregistrer la demande et ouvrir le dossier';
+   const submitRequest=make('button',{type:'submit',className:'mc-button'});submitRequest.textContent='Enregistrer la demande et préparer l’ordre de mission';
    const requestStatus=make('p');requestStatus.setAttribute('role','status');
    requestForm.append(requestTitle,requestHint,fieldGrid,geo,photoWrap,photoHelp,submitRequest,requestStatus);
    createRequest.onclick=()=>{requestForm.hidden=!requestForm.hidden;if(!requestForm.hidden)fields.vehicleType.focus()};
@@ -412,7 +412,7 @@ window.mecaAdminClients=async function(main){
        requestStatus.textContent='Dossier '+result.reference+' créé. Ouverture du suivi…';
        if(attachments.length && !result.photoEmailSent)alert('Le dossier a bien été créé, mais la transmission des photos par e-mail à Mécascope n’a pas pu être confirmée. Conservez vos fichiers et transférez-les manuellement avant de poursuivre le dossier.');
        sessionStorage.setItem('meca-dossier-selected',result.id);
-       location.hash='#/admin/demandes?dossier='+encodeURIComponent(result.id);
+       location.hash='#/admin/demandes?dossier='+encodeURIComponent(result.id)+'&ordre=1';
      }catch(err){requestStatus.textContent=err.message;submitRequest.disabled=false}
    };
    detail.append(createRequest,requestForm);

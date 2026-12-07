@@ -98,5 +98,5 @@ test('new individual contact opens the prefixed request form and keeps supplied 
  assert.equal(saved.details.registration,'AB-123-CD');
  assert.equal(saved.details.acceptCompatible,'oui');
  assert.equal(saved.details.searchZone,'france');
- assert.equal(location.hash,'#/admin/demandes?dossier='+legacyId);
+ assert.equal(location.hash,'#/admin/demandes?dossier='+legacyId+'&ordre=1');
 });

@@ -180,13 +180,13 @@ if(req.body?.action==='question_photos'){
   return res.status(result.status).json(await result.json().catch(()=>({message:'Photos indisponibles'})));
  }catch{return res.status(503).json({message:'Impossible de récupérer les photos du dossier'})}
 }
-const quoteAction={preview_quote:'admin-preview-quote',preview_questions:'admin-preview-questions',quote:'admin-quote',revise_quote:'admin-revise-quote',success:'admin-success',fail:'admin-fail'}[req.body?.action];
+const quoteAction={preview_mission:'admin-preview-mission',send_mission:'admin-send-mission',preview_quote:'admin-preview-quote',preview_questions:'admin-preview-questions',quote:'admin-quote',revise_quote:'admin-revise-quote',success:'admin-success',fail:'admin-fail'}[req.body?.action];
 if(quoteAction){
  const b=req.body||{};
  if(!/^[0-9a-f-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
  try{const r=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
   method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
-  body:JSON.stringify({action:quoteAction,id:b.id,message:b.message,offre:b.offre,express:b.express,reservation:b.reservation,proposal:b.proposal,totalCentimes:b.totalCentimes,depositCentimes:b.depositCentimes,pricingMode:b.pricingMode,expressEligible:b.expressEligible,reservationConfirmed:b.reservationConfirmed}),
+  body:JSON.stringify({action:quoteAction,id:b.id,custom:b.custom,notes:b.notes,confirmed:b.confirmed,previewToken:b.previewToken,message:b.message,offre:b.offre,express:b.express,reservation:b.reservation,proposal:b.proposal,totalCentimes:b.totalCentimes,depositCentimes:b.depositCentimes,pricingMode:b.pricingMode,expressEligible:b.expressEligible,reservationConfirmed:b.reservationConfirmed}),
   signal:AbortSignal.timeout(15000)});
   const answer=await r.json().catch(()=>({message:'Réponse indisponible'}));
   if(r.ok&&['admin-quote','admin-revise-quote'].includes(quoteAction)){

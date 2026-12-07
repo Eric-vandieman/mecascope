@@ -6,7 +6,7 @@
  const directStates={paid:'Réglée',void:'Annulée',voided:'Annulée',uncollectible:'Irrécouvrable'};
  function summary(p){
   const inv=p.type==='facture',passive=p.type==='passif';
-  const type=inv?'Facture directe':passive?'Proposition de recherche passive':'Devis de recherche';
+  const type=inv?'Facture directe':passive?'Proposition de recherche passive':p.libelle==='Ordre de mission Mécascope'?'Ordre de mission Mécascope':'Devis de recherche';
   const detail=inv?p.libelle:passive?'':(Object.hasOwn(titles,p.formule)?titles[p.formule]:'')+(Number.isInteger(p.version)?' · version '+p.version:'');
   return {
    type,detail,amount:Number.isSafeInteger(p.montant_centimes)&&p.montant_centimes>=0?euro.format(p.montant_centimes/100):'Montant non retrouvé',
