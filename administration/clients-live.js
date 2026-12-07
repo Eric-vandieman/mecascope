@@ -40,13 +40,13 @@ window.mecaAdminClients=async function(main){
  root.append(controls);
  // La création manuelle reste distincte d'un compte d'authentification client.
  const createClientBtn=make('button',{type:'button',className:'mc-button'});
- createClientBtn.textContent='＋ Créer une fiche client (appel téléphonique)';
+ createClientBtn.textContent='＋ Créer une fiche client (contact direct)';
  createClientBtn.style.cssText='display:block;margin:0 0 14px;padding:13px 18px';
  const createClientForm=make('form',{className:'mc-detail'});
  createClientForm.hidden=true;
  const newTitle=make('h3');newTitle.textContent='Nouvelle fiche client — création manuelle';
  const newHint=make('p',{className:'mc-muted'});
- newHint.textContent='La fiche est enregistrée sans créer de compte de connexion. Vous pourrez ensuite créer une demande et envoyer une proposition.';
+ newHint.textContent='Sans créer de compte pour le client. Le formulaire de recherche s’ouvrira ensuite avec ses coordonnées préremplies.';
  const newFields={};
  const newGrid=make('div');newGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px';
  for(const [key,label,type,required] of [['prenom','Prénom','text',false],['nom','Nom / raison sociale','text',true],['email','Adresse e-mail','email',true],['telephone','Téléphone','tel',false]]){
@@ -174,7 +174,7 @@ window.mecaAdminClients=async function(main){
   }
 
   function addStat(label,value){const box=make('div'),n=make('strong'),sub=make('small');n.textContent=value;sub.textContent=label;box.append(n,sub);summary.append(box)}
-  function showDetail(p,{scroll=false}={}){
+  function showDetail(p,{scroll=false,createDirect=false}={}){
    if(!panels.has(p.key))return;
    selected=p.key;syncExpansion();
    detail.replaceChildren();
@@ -213,20 +213,24 @@ window.mecaAdminClients=async function(main){
    const total=make('p');total.textContent=(p.orders.length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
    // Nouvelle demande depuis une fiche existante : rattachement par email.
    const createRequest=make('button',{type:'button',className:'mc-button'});
-   createRequest.textContent='Ancienne création manuelle (désactivée dans Mécascope 2.0)';createRequest.hidden=true;createRequest.disabled=true;
+   createRequest.textContent='＋ Saisir une demande reçue en direct';
+   createRequest.hidden=!p.email;
    createRequest.style.cssText='margin:14px 0';
-   const requestForm=make('form',{className:'mc-detail'});requestForm.hidden=true;
-   const requestTitle=make('h3');requestTitle.textContent='Demande enregistrée pendant un appel téléphonique';
+   const requestForm=make('form',{className:'mc-detail'});requestForm.hidden=!createDirect;
+   const requestTitle=make('h3');requestTitle.textContent='Nouvelle demande reçue en direct';
    const requestHint=make('p',{className:'mc-muted'});
-   requestHint.textContent='Ancien parcours archivé. Le client choisit désormais lui-même sa recherche dans Mécascope 2.0.';
+   requestHint.textContent='Saisissez les critères donnés par le client. Cela crée son dossier, sans e-mail au client, paiement ni empreinte. Vous pourrez ensuite lancer le moteur Mécascope 2.0 depuis le dossier.';
    const fields={};
    const fieldGrid=make('div');fieldGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px';
    const specs=[
-     ['contact','Nom / contact',p.name,true],['email','Adresse e-mail',p.email,true],['telephone','Téléphone portable',p.phone,true],
+     ['contact','Nom / contact',p.name,true],['email','Adresse e-mail',p.email,true],['telephone','Téléphone (facultatif)',p.phone,false],
      ['vehicleType','Type de véhicule','automobile',true],['brand','Marque du véhicule','',true],['model','Modèle du véhicule','',true],
-     ['year','Année de mise en circulation','',true],['engine','Motorisation / cylindrée','',false],['trim','Version / finition','',false],
-     ['fuel','Énergie / carburant','',false],['gearbox','Boîte / transmission','',false],
-     ['part','Pièce recherchée — intitulé exact','',true],['ref','Référence OEM','',false],['vin','VIN / numéro de châssis','',false],
+     ['year','Année de mise en circulation','',false],['engine','Motorisation / cylindrée','',false],['trim','Version / finition','',false],
+     ['fuel','Énergie / carburant','',false],['gearboxType','Type de boîte / transmission','',false],
+     ['gearboxGears','Nombre de rapports','',false],['gearboxCustom','Autre boîte / précisions','',false],
+     ['part','Pièce recherchée — intitulé exact','',true],['ref','Référence OEM','',false],['vin','VIN du véhicule','',false],
+     ['gearbox_ref','Référence constructeur de la boîte','',false],['registration','Plaque d’immatriculation','',false],
+     ['acceptCompatible','Accepter les pièces compatibles ?','non',false],
      ['budget','Budget maximal (€)','',false],['colourType','Couleur / type de peinture','',false],
      ['colourCode','Code peinture / couleur précise','',false],['urgent','Recherche urgente','',false],
      ['notes','Informations complémentaires du client','',false]
@@ -237,7 +241,10 @@ window.mecaAdminClients=async function(main){
    const selectValues={
      vehicleType:[['automobile','🚗 Automobile'],['moto','🏍️ Moto'],['scooter','🛵 Scooter'],['quad','🏁 Quad'],['agricole','🚜 Véhicule agricole'],['collection','🚘 Véhicule de collection']],
      fuel:[['','Non précisé'],['Essence','Essence'],['Diesel','Diesel'],['Électrique','Électrique'],['Hybride','Hybride'],['GPL','GPL'],['Autre','Autre']],
-     colourType:[['','Sans exigence'],['oem','Code peinture constructeur'],['ral','RAL Classic'],['unknown','Couleur sans code']]
+     colourType:[['','Sans exigence'],['oem','Code peinture constructeur'],['ral','RAL Classic'],['unknown','Couleur sans code']],
+     gearboxType:[['','Non précisée'],['Manuelle','Manuelle'],['Automatique','Automatique'],['Robotisée','Robotisée / semi-automatique'],['CVT','Variateur / CVT'],['Autre','Autre']],
+     gearboxGears:[['','Non précisé'],...[1,2,3,4,5,6,7,8,9,10,12,16,18,24].map(n=>[String(n),String(n)]),['autre','Autre']],
+     acceptCompatible:[['non','Non · pièce exacte uniquement'],['oui','Oui · équivalences documentées']]
    };
    const styleInput='padding:11px;border-radius:8px;background:#101923;color:#fff;border:1px solid #657a8e;min-width:0;width:100%;box-sizing:border-box';
    for(const [key,label,defaultValue,required] of specs){
@@ -245,11 +252,17 @@ window.mecaAdminClients=async function(main){
      let input;
      if(key==='notes')input=make('textarea');
      else if(key==='urgent'){input=make('input',{type:'checkbox'});input.style.cssText='width:22px;height:22px;accent-color:#efa143'}
-     else if(['vehicleType','brand','model','fuel','colourType'].includes(key))input=make('select');
+     else if(key==='brand'||key==='model'||Object.hasOwn(selectValues,key))input=make('select');
      else input=make('input',{type:key==='email'?'email':key==='telephone'?'tel':key==='year'||key==='budget'?'number':'text'});
-     input.value=defaultValue||'';input.required=required;
-     input.maxLength=key==='notes'?1200:key==='email'?254:key==='vin'?17:key==='contact'||key==='part'?120:100;
-     if(key==='year'){input.min='1900';input.max=String(new Date().getFullYear()+1)}
+     input.name=key;input.setAttribute('name',key);input.value=defaultValue||'';input.required=required;
+     input.maxLength=({notes:1800,email:254,telephone:22,vin:17,registration:22,brand:75,model:90,part:140,ref:75,contact:120,engine:120,trim:120,colourCode:120,gearboxCustom:90})[key]||100;
+     if(key==='year'){input.min='1900';input.max=String(new Date().getFullYear())}
+     if(key==='part')input.minLength=3;
+     if(key==='contact')input.minLength=2;
+     if(key==='telephone')input.pattern='[+0-9 \\(\\)\\-]{8,22}';
+     if(key==='email')input.readOnly=true;
+     if(key==='vin')input.pattern='[A-HJ-NPR-Za-hj-npr-z0-9]{17}';
+     if(key==='notes')input.placeholder='Côté, emplacement, dimensions, fixations, raccords, pièce complète ou élément seul…';
      if(key==='budget')input.min='0';
      if(key==='vin')input.placeholder='17 caractères pour un VIN moderne';
      if(key==='ref')input.placeholder='Ex. OM601.940';
@@ -266,7 +279,7 @@ window.mecaAdminClients=async function(main){
        filter.style.cssText=styleInput;filter.hidden=true;
        selectors[key]={filter,items:[]};
        wrap.append(document.createTextNode(label),filter,input);
-       const free=manual[key];free.style.cssText=styleInput;free.maxLength=120;free.placeholder='Saisissez '+(key==='brand'?'la marque':'le modèle')+' si absent du catalogue';free.hidden=true;
+       const free=manual[key];free.style.cssText=styleInput;free.maxLength=key==='brand'?75:90;free.placeholder='Saisissez '+(key==='brand'?'la marque':'le modèle')+' si absent du catalogue';free.hidden=true;
        const switcher=make('button',{type:'button'});switcher.textContent=key==='brand'?'Ma marque est absente — saisie libre':'Mon modèle est absent — saisie libre';
        switcher.style.cssText='border:0;background:none;color:#ffbd71;cursor:pointer;text-align:left;padding:5px 0';
        selectors[key].switcher=switcher;
@@ -310,6 +323,7 @@ window.mecaAdminClients=async function(main){
    let fetchVersion=0;
    fields.vehicleType.onchange=async()=>{
      const n=++fetchVersion,type=fields.vehicleType.value;
+     fields.year.min=type==='collection'?'1886':'1900';
      manual.brand.value='';manual.model.value='';
      selectors.brand.filter.value='';selectors.model.filter.value='';
      switchManual('brand',false);switchManual('model',false);
@@ -331,7 +345,7 @@ window.mecaAdminClients=async function(main){
      selectors.model.filter.value='';manual.model.value='';switchManual('model',false);
      fill('model',[],'Chargement des modèles…');
      const type=fields.vehicleType.value,makeId=fields.brand.value;
-     if(!makeId)return;
+     if(!makeId){fill('model',[],'Sélectionnez une marque');return;}
      try{
        const items=await getCatalog('models',type,makeId);if(n!==fetchVersion)return;
        fill('model',items,'Sélectionnez un modèle');
@@ -345,6 +359,7 @@ window.mecaAdminClients=async function(main){
    };
    selectors.brand.switcher.onclick=()=>{
      const manualMode=manual.brand.hidden;switchManual('brand',manualMode);
+     if(manualMode)++fetchVersion;
      if(manualMode){fill('model',[],'Saisissez le modèle');switchManual('model',true)}
    };
    selectors.model.switcher.onclick=()=>switchManual('model',manual.model.hidden);
@@ -354,7 +369,7 @@ window.mecaAdminClients=async function(main){
    const geoLegend=make('legend');geoLegend.textContent='🌍 Zone de recherche acceptée *';geoLegend.style.cssText='color:#ffc078;font-weight:800';geo.append(geoLegend);
    const geoHint=make('p',{className:'mc-muted'});geoHint.textContent='Dans quelles zones le client autorise-t-il Mécascope à rechercher sa pièce ?';geo.append(geoHint);
    const searchZone=make('select');searchZone.required=true;searchZone.style.cssText=styleInput;
-   for(const [value,label] of [['','Sélectionnez la zone de recherche'],['france','France uniquement'],['europe','France et Europe'],['monde','Monde entier']])searchZone.append(new Option(label,value));
+   for(const [value,label] of [['','Sélectionnez la zone de recherche'],['france','France uniquement'],['monde','Monde entier']])searchZone.append(new Option(label,value));
    geo.append(searchZone);
    const fees=make('p',{className:'mc-muted'});fees.textContent='Les frais de livraison éventuels et les frais de douane restent à la charge du client.';geo.append(fees);
    const photoWrap=make('label');photoWrap.style.cssText='display:flex;flex-direction:column;gap:6px;margin:12px 0;font-size:13px;font-weight:650';
@@ -372,16 +387,20 @@ window.mecaAdminClients=async function(main){
    const submitRequest=make('button',{type:'submit',className:'mc-button'});submitRequest.textContent='Enregistrer la demande et ouvrir le dossier';
    const requestStatus=make('p');requestStatus.setAttribute('role','status');
    requestForm.append(requestTitle,requestHint,fieldGrid,geo,photoWrap,photoHelp,submitRequest,requestStatus);
-   createRequest.onclick=()=>{requestForm.hidden=!requestForm.hidden;if(!requestForm.hidden)fields.brand.focus()};
+   createRequest.onclick=()=>{requestForm.hidden=!requestForm.hidden;if(!requestForm.hidden)fields.vehicleType.focus()};
    requestForm.onsubmit=async event=>{
      event.preventDefault();submitRequest.disabled=true;requestStatus.textContent='Création du dossier…';
      try{
        const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,k==='urgent'?v.checked:String(v.value||'').trim()]));
-       values.brand=manual.brand.hidden?fields.brand.selectedOptions[0]?.textContent||'':manual.brand.value.trim();
-       values.model=manual.model.hidden?fields.model.selectedOptions[0]?.textContent||'':manual.model.value.trim();
+       values.brand=manual.brand.hidden?(fields.brand.value?fields.brand.selectedOptions[0]?.textContent||'':''):manual.brand.value.trim();
+       values.model=manual.model.hidden?(fields.model.value?fields.model.selectedOptions[0]?.textContent||'':''):manual.model.value.trim();
        values.vin=values.vin.replace(/\s+/g,'').toUpperCase();
+       values.registration=values.registration.toUpperCase();
        values.searchZone=searchZone.value;
-       if(!values.brand||!values.model||!values.part)throw Error('Marque, modèle et pièce recherchée obligatoires.');
+       values.gearbox=[values.gearboxType,values.gearboxGears&&values.gearboxGears!=='autre'?values.gearboxGears+' rapports':'',values.gearboxCustom].filter(Boolean).join(' · ').slice(0,100);
+       delete values.gearboxType;delete values.gearboxGears;delete values.gearboxCustom;
+       if(values.brand.length<2||!values.model||values.part.length<3||!values.searchZone)throw Error('Vérifiez la marque, le modèle, la pièce et la zone de recherche.');
+       if(values.telephone&&values.telephone.replace(/\D/g,'').length<9)throw Error('Numéro de téléphone incomplet.');
        const {contact,email,telephone,...details}=values;
        const photos=[...photoInput.files];
        if(photos.length>5)throw Error('Cinq photos maximum.');
@@ -545,7 +564,7 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
   if(emailToOpen){
     sessionStorage.removeItem('meca-client-open-after-create');
     const p=all.find(x=>lower(x.email)===lower(emailToOpen));
-    if(p)showDetail(p,{scroll:true});
+    if(p)showDetail(p,{scroll:true,createDirect:true});
   }
  }catch(error){showError('Impossible de charger le fichier clients : '+error.message)}
 };

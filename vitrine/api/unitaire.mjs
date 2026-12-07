@@ -1,3 +1,4 @@
+import {administerInvoice} from '../lib/factures-directes.mjs';
 import {CLE_RESERVATION_DEVIS,DEVIS_RESERVATION_CENTIMES,consentementEmpreinteHumaineV2,decompteEmpreinteHumaineV2,estEmpreinteHumaineV2,expressDevisDansDelai,montantAutorisationDevis,montantCaptureDevis,resultatHumainNotifie,tarifReservationDevis} from '../lib/empreinte-montant.mjs';
 import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
 import {marketingHandler} from '../lib/marketing.mjs';
@@ -157,6 +158,19 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode refusée'});
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
+ if(extra==='admin-facture-directe'){
+  if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé'});
+  if(!required()||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true')return res.status(503).json({message:'Facturation indisponible'});
+  try{
+   if(!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
+   return res.status(200).json(await administerInvoice(req.body,{key:process.env.STRIPE_SECRET_KEY,url:process.env.SUPABASE_URL,admin:process.env.SUPABASE_SERVICE_ROLE_KEY}));
+  }catch(error){
+   if(error.publicMessage)return res.status(error.status).json({message:error.publicMessage});
+   console.error('Facture directe : opération non confirmée',error.code||'erreur interne');
+   return res.status(503).json({message:'Facture ou envoi non confirmé. Consultez le suivi de la facture avant de réessayer.'});
+  }
+ }
+
  if(extra==='admin-marketing'&&req.method==='POST')return marketingHandler(req,res);
  if(req.method==='GET'&&extra==='empreinte-cron')return empreinteCronTask(req,res);
  if(req.method==='GET'&&extra==='empreinte-relances')return empreinteRelancesTask(req,res);

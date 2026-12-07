@@ -2188,6 +2188,7 @@ window.mecaAdminLive=async function(main,path){
     workspace=window.mecaCreateDossierWorkspace();
     dossierIntake=window.mecaDossierIntake?.(()=>workspace.select('messages',{focus:true}));
     paymentSummary=window.mecaDossierPayments?.();
+    const directInvoices=window.mecaDirectInvoices?.();
     const card=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node};
     const disclosure=(text)=>{
       const group=card('details','meca-dossier-disclosure');
@@ -2230,7 +2231,7 @@ window.mecaAdminLive=async function(main,path){
      }
     };
     const originalSetDossier=workspace.setDossier;
-    workspace.setDossier=row=>{originalSetDossier(row);dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+    workspace.setDossier=row=>{originalSetDossier(row);directInvoices?.setDossier(row);if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     const pieceHistory=main.querySelector('#meca-piece-history-panel');
     if(pieceHistory)workspace.panes.research.prepend(pieceHistory);
@@ -2243,11 +2244,13 @@ window.mecaAdminLive=async function(main,path){
     if(composerPanel)workspace.panes.messages.append(composerPanel);
     workspace.panes.quote.append(quoteOverview,quotePanel,deliveryBox);
     if(paymentSummary?.element)workspace.panes.payments.append(paymentSummary.element);
+    if(directInvoices)workspace.panes.payments.prepend(directInvoices.element);
     workspace.panes.payments.append(bankPanel);
     notesHome=workspace.panes.tools;
     returnNotesToDossier();
     workspace.onChange(tab=>{
       if(tab!=='payments')return;
+      directInvoices?.load();
       const row=dossiers.find(x=>x.id===select.value);
       refreshSelectedPaymentSummary(row);
     });

@@ -410,13 +410,15 @@ export default async function handler(req,res){
    const context=await parse(r);
    if(!r.ok||!context?.details||typeof context.details!=='object')return reply(res,403,'Dossier non autorisé');
    const d=context.details;
-   const piloteFrance=openAIAvailable('admin')&&[d.searchZone,d.zone,d.formule_voulue].some(v=>['france','990'].includes(v));
+   const franceOnly=[d.searchZone,d.zone,d.formule_voulue].some(v=>['france','990'].includes(v));
    const criteria={
     vehicleType:text(d.vehicleType||'automobile',20),brand:text(d.brand,75),model:text(d.model,90),
     year:text(d.year,4),part:text(d.part,140),engine:text(d.engine,120),
     gearbox:text(d.gearbox,100),gearbox_ref:text(d.gearbox_ref,100),fuel:text(d.fuel,40),
-    ref:text(d.ref,75),vin:text(d.vin||d.VIN||d.vehicleVin,17),zone:piloteFrance?'france':'monde',
-    formule_voulue:piloteFrance?'990':'1990',acceptCompatible:d.acceptCompatible==='oui'?'oui':'non'
+    ref:text(d.ref,75),vin:text(d.vin||d.VIN||d.vehicleVin,17),zone:franceOnly?'france':'monde',
+    trim:text(d.trim,120),colourType:text(d.colourType,40),colourCode:text(d.colourCode,40),
+    description_precise:text(d.description_precise||d.notes,1800),
+    formule_voulue:franceOnly?'990':'1990',acceptCompatible:d.acceptCompatible==='oui'?'oui':'non'
    };
    if(!criteria.brand||!criteria.model||!criteria.part)return reply(res,400,'Marque, modèle et pièce nécessaires');
    const report=await computeAutoReport(criteria,{context:'admin',deadline});

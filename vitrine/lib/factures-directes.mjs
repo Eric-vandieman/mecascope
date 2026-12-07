@@ -1,0 +1,178 @@
+const service='mecascope_facture_directe_v1';
+const table='meca_factures_directes';
+export const formats={
+ france:{amount:3990,label:'Recherche humaine France'},
+ expert:{amount:6990,label:'Investigation Expert'}
+};
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const validInvoice=/^in_[A-Za-z0-9]+$/;
+const validCustomer=/^cus_[A-Za-z0-9]+$/;
+const emailFormat=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+const first=rows=>Array.isArray(rows)?rows[0]:null;
+const clean=(input,max)=>typeof input==='string'?input.trim().replace(/[\x00-\x1f\x7f]+/g,' ').slice(0,max):'';
+const stop=(status,message)=>Object.assign(Error(message),{status,publicMessage:message});
+const active=['preparation','open'];
+const cutoff=20*3600000;
+const stamp=()=>new Date().toISOString();
+const eql=id=>encodeURIComponent(id);
+const dbHeaders=key=>({apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{}),'Content-Type':'application/json'});
+function status(invoice){
+ if(invoice.status==='paid'&&invoice.amount_paid===invoice.total)return 'paid';
+ if(['void','uncollectible'].includes(invoice.status))return invoice.status;
+ return invoice.status==='open'?'open':null;
+}
+function invoiceMatch(inv,row,requireAmount=true){
+ if(!inv?.livemode||!validInvoice.test(inv.id)||inv.customer!==row.stripe_customer_id||
+  (row.stripe_invoice_id&&inv.id!==row.stripe_invoice_id)||inv.collection_method!=='send_invoice'||inv.currency!=='eur'||
+  inv.metadata?.service!==service||inv.metadata?.facture_id!==row.id||inv.metadata?.dossier_id!==row.dossier_id||
+  (requireAmount&&inv.total!==row.montant_centimes))throw Error('Stripe invoice mismatch');
+ return inv;
+}
+const safeLink=(value,hosts)=>{
+ try{const u=new URL(value);return u.protocol==='https:'&&hosts.includes(u.hostname)&&!u.port&&!u.username&&!u.password?u.href:null}catch{return null}
+};
+function visible(row,inv=null){
+ return {id:row.id,requestId:row.demande_id,status:row.statut,amount:row.montant_centimes,label:row.libelle,email:row.destinataire,
+  created:row.cree_le,sentAt:row.envoye_le,paidAt:row.regle_le,
+  hostedUrl:inv?safeLink(inv.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']):null,
+  pdfUrl:inv?safeLink(inv.invoice_pdf,['invoice.stripe.com','pay.stripe.com','files.stripe.com']):null,
+  stripeNumber:inv?.number||null};
+}
+export function normalizeInvoice(b){
+ const plan=Object.hasOwn(formats,b.plan)?formats[b.plan]:null;
+ if(!plan&&b.plan!=='custom')throw stop(400,'Choisissez une formule ou un montant libre.');
+ const amount=plan?.amount??b.amount;
+ const label=plan?.label??clean(b.label,160);
+ const name=clean(b.name,120),line1=clean(b.line1,180),postal=clean(b.postal,20),city=clean(b.city,100),country=clean(b.country,2).toUpperCase();
+ if(!Number.isSafeInteger(amount)||amount<50||amount>99999999||label.length<3)
+  throw stop(400,'Renseignez un montant valide (minimum 0,50 €) et un libellé de prestation.');
+ if(!name||!line1||!postal||!city||!/^[A-Z]{2}$/.test(country))throw stop(400,'Complétez le nom et l’adresse de facturation.');
+ return {amount,label,name,address:{line1,postal_code:postal,city,country}};
+}
+function api({key,url,admin,fetcher=fetch}){
+ const database=async(path,{method='GET',body,prefer}={})=>{
+  const r=await fetcher(url.replace(/\/$/,'')+'/rest/v1/'+path,{method,headers:{...dbHeaders(admin),...(prefer?{Prefer:prefer}:{})},
+   body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(6500)});
+  if(!r.ok)throw Object.assign(Error('Database '+r.status),{code:r.status});
+  return r.status===204?null:r.json();
+ };
+ const stripe=async(path,{fields,idem}={})=>{
+  const r=await fetcher('https://api.stripe.com/v1/'+path,{method:fields?'POST':'GET',headers:{
+   Authorization:'Bearer '+key,'Stripe-Version':'2026-11-18.endive',...(fields?{'Content-Type':'application/x-www-form-urlencoded'}:{}),...(idem?{'Idempotency-Key':idem}:{})},
+   body:fields?new URLSearchParams(Object.entries(fields).filter(([,v])=>v!==undefined)):undefined,signal:AbortSignal.timeout(8500)});
+  if(!r.ok)throw Object.assign(Error('Stripe '+r.status),{code:r.status});
+  return r.json();
+ };
+ const patch=async(row,body,more='')=>first(await database(table+'?id=eq.'+eql(row.id)+more,{method:'PATCH',body,prefer:'return=representation'}));
+ return {database,stripe,patch};
+}
+const rowById=(database,id)=>database(table+'?id=eq.'+eql(id)+'&limit=1').then(first);
+const listRows=(database,id)=>database(table+'?dossier_id=eq.'+eql(id)+'&order=cree_le.desc&limit=30');
+async function sync(row,inv,patch){
+ const next=status(inv);
+ if(!next||row.statut===next||row.statut==='paid')return row;
+ return await patch(row,{statut:next,...(next==='paid'?{regle_le:inv.status_transitions?.paid_at?new Date(inv.status_transitions.paid_at*1000).toISOString():stamp()}:{} )},'&statut=neq.paid')||row;
+}
+async function issue(initial,dossier,{stripe,patch,database}){
+ let row=initial;
+ if(row.envoye_le){
+  const inv=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row);
+  return visible(await sync(row,inv,patch),inv);
+ }
+ if(!active.includes(row.statut))throw stop(409,'Cette facture n’est plus ouverte à l’envoi.');
+ if(row.destinataire!==String(dossier.email||'').trim().toLowerCase())throw stop(409,'L’adresse du dossier a changé. Vérifiez la facture avant de poursuivre.');
+ if(row.envoi_tente_le&&Date.now()-Date.parse(row.envoi_tente_le)>cutoff)throw stop(409,'Envoi incertain. Vérifiez l’historique Stripe avant de renvoyer.');
+ if(row.statut==='preparation'&&Date.now()-Date.parse(row.cree_le)>cutoff)throw stop(409,'Préparation ancienne. Vérifiez la facture dans Stripe avant de refaire un envoi.');
+ const idem=part=>'meca-facture-'+row.id+'-'+part;
+ if(!row.stripe_customer_id){
+  const customer=await stripe('customers',{fields:{email:row.destinataire,name:row.nom_facturation,
+   ...Object.fromEntries(Object.entries(row.adresse||{}).map(([k,v])=>['address['+k+']',v])),
+   'metadata[service]':service,'metadata[facture_id]':row.id},idem:idem('customer')});
+  if(customer.livemode!==true||!validCustomer.test(customer.id))throw Error('Stripe customer mismatch');
+  row=await patch(row,{stripe_customer_id:customer.id,adresse:null});
+ }
+ if(!row.stripe_invoice_id){
+  const invoice=invoiceMatch(await stripe('invoices',{fields:{customer:row.stripe_customer_id,collection_method:'send_invoice',
+   days_until_due:'14',auto_advance:'false',currency:'eur',pending_invoice_items_behavior:'exclude',
+   description:'Prestation Mécascope · dossier '+row.reference_dossier,
+   'metadata[service]':service,'metadata[facture_id]':row.id,'metadata[dossier_id]':row.dossier_id},idem:idem('invoice')}),row,false);
+  row=await patch(row,{stripe_invoice_id:invoice.id});
+ }
+ let invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row,false);
+ if(invoice.status==='draft'){
+  const item=await stripe('invoiceitems',{fields:{customer:row.stripe_customer_id,invoice:row.stripe_invoice_id,
+   amount:String(row.montant_centimes),currency:'eur',description:row.libelle},idem:idem('item')});
+  if(item.livemode!==true||item.invoice!==row.stripe_invoice_id||item.amount!==row.montant_centimes)throw Error('Stripe invoice item mismatch');
+  invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row);
+  invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id+'/finalize',{fields:{auto_advance:'false'},idem:idem('finalize')}),row);
+ }else invoiceMatch(invoice,row);
+ if(invoice.status!=='open')return visible(await sync(row,invoice,patch),invoice);
+ row=await sync(row,invoice,patch);
+ if(!safeLink(invoice.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']))throw Error('Stripe invoice link missing');
+ if(!row.envoi_tente_le){
+  row=await patch(row,{envoi_tente_le:stamp()},'&envoi_tente_le=is.null')||await rowById(database,row.id);
+  if(!row||row.statut!=='open')throw Error('Invoice no longer open');
+ }
+ if(!row.envoye_le){
+  invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id+'/send',{fields:{},idem:idem('send')}),row);
+  row=await patch(row,{envoye_le:stamp()},'&envoye_le=is.null')||await rowById(database,row.id);
+ }
+ return visible(await sync(row,invoice,patch),invoice);
+}
+export async function administerInvoice(body,config){
+ const {database,stripe,patch}=api(config);
+ const dossierId=String(body.id||'');
+ if(!uuid.test(dossierId))throw stop(400,'Dossier invalide.');
+ const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,initial_paid_at,initial_session,solde_paid_at,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
+ if(!d)throw stop(404,'Dossier introuvable.');
+ const recipient=String(d.email||'').trim().toLowerCase();
+ if(body.operation==='list'){
+  const rows=await listRows(database,d.id);
+  const invoices=await Promise.all(rows.map(async row=>{
+   if(!row.stripe_invoice_id)return visible(row);
+   try{
+    const invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row,row.statut!=='preparation');
+    return visible(await sync(row,invoice,patch),invoice);
+   }catch{return visible(row)}
+  }));
+  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices};
+ }
+ if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
+ if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
+ if(d.initial_paid_at||d.initial_session||d.solde_paid_at||
+  (d.devis_envoye_le&&!d.cloture_admin_le&&!['refuse','annule','expire'].includes(d.devis_decision))||['autorisee','capturee','capture_en_cours','validee','en_cours','renouvellement_en_cours'].includes(d.empreinte_statut))
+  throw stop(409,'Ce dossier est déjà engagé dans un devis, un paiement ou une empreinte. Ne facturez pas deux fois la même prestation.');
+ let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
+ if(row&&row.dossier_id!==d.id)throw stop(409,'Identifiant d’envoi déjà utilisé.');
+ if(!row){
+  const data=normalizeInvoice(body);
+  try{
+   row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
+    montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference}}));
+  }catch(error){
+   if(error.code!==409)throw error;
+   row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&dossier_id=eq.'+eql(d.id)+'&limit=1'));
+   if(!row)throw stop(409,'Une facture est déjà ouverte pour ce dossier. Vérifiez-la avant d’en créer une autre.');
+  }
+ }
+ if(!row)throw Error('Invoice register unavailable');
+ return {invoice:await issue(row,d,{database,stripe,patch})};
+}
+export async function handleDirectInvoiceWebhook(event,res,config){
+ const raw=event.data?.object;
+ if(raw?.metadata?.service!==service)return false;
+ if(event.type!=='invoice.paid'){
+  res.status(200).json({ignored:true});return true;
+ }
+ try{
+  if(!uuid.test(String(raw.metadata.facture_id||''))||!validInvoice.test(raw.id))throw Error('Stripe invoice identifier mismatch');
+  const {database,stripe,patch}=api(config);
+  const row=await rowById(database,raw.metadata.facture_id);
+  if(!row?.stripe_invoice_id||row.stripe_invoice_id!==raw.id)throw Error('Invoice not recorded');
+  const inv=invoiceMatch(await stripe('invoices/'+raw.id),row);
+  if(status(inv)!=='paid')throw Error('Payment not confirmed');
+  await sync(row,inv,patch);
+  res.status(200).json({received:true,directInvoice:true});
+ }catch{res.status(500).json({message:'Facture à resynchroniser'});}
+ return true;
+}

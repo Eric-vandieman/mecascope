@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {administerInvoice,handleDirectInvoiceWebhook,normalizeInvoice} from '../lib/factures-directes.mjs';
+const a='11111111-abcd-4567-8111-abcdef123456',b='22222222-abcd-4567-8111-abcdef123456',invoiceRow='33333333-abcd-4567-8111-abcdef123456';
+const source={id:a,reference:'TEST',contact:'Client fictif',email:'exemple@example.invalid'};
+const payload={operation:'send',id:a,requestId:b,confirmed:true,recipient:source.email,plan:'france',name:'Client fictif',line1:'1 rue Fictive',postal:'72000',city:'Le Mans',country:'FR'};
+function harness({existingPayment=false,mismatch=false,missingSendAck=false}={}){
+ let records=[],inv;const operations=[],keys=new Map(),dossier={...source,empreinte_statut:existingPayment?'autorisee':null};
+ const fetcher=async(url,opt)=>{
+  const u=new URL(url),p=u.pathname, method=opt.method;
+  if(u.host==='db.example'){
+   if(p.endsWith('meca_demandes_unitaires'))return Response.json([dossier]);
+   const body=opt.body&&JSON.parse(opt.body),query=Object.fromEntries(u.searchParams);
+   if(method==='POST'){
+    if(records.some(x=>x.demande_id===body.demande_id||['preparation','open'].includes(x.statut)))return new Response('',{status:409});
+    const row={...body,id:invoiceRow,statut:'preparation',cree_le:new Date().toISOString()};records.push(row);return Response.json([row]);
+   }
+   const rows=records.filter(r=>Object.entries(query).filter(([k,v])=>v.startsWith('eq.')||k==='statut'&&v==='neq.paid'||k==='envoi_tente_le'&&v==='is.null').every(([k,v])=>v==='neq.paid'?r[k]!=='paid':v==='is.null'?!r[k]:r[k]===v.slice(3)));
+   if(method==='PATCH')rows.forEach(x=>Object.assign(x,body));
+   return Response.json(rows);
+  }
+  assert.equal(u.host,'api.stripe.com'); assert.equal(opt.headers['Stripe-Version'],'2026-11-18.endive');
+  if(method==='GET')return Response.json(inv);
+  const x=Object.fromEntries(opt.body),k=opt.headers['Idempotency-Key'];
+  assert.match(k,/^meca-facture-/);
+  if(keys.has(k))return Response.json(keys.get(k));
+  operations.push(p);
+  let result;
+  if(p.endsWith('/customers')){assert.equal(x.email,source.email);assert.equal(x['address[country]'],'FR');result={id:'cus_Test',livemode:true}}
+  else if(p.endsWith('/invoices')){
+   assert.equal(x.auto_advance,'false');assert.equal(x.collection_method,'send_invoice');assert.equal(x.pending_invoice_items_behavior,'exclude');
+   inv={id:'in_Test',livemode:true,customer:x.customer,collection_method:x.collection_method,currency:'eur',total:0,status:'draft',
+    metadata:{service:x['metadata[service]'],facture_id:x['metadata[facture_id]'],dossier_id:x['metadata[dossier_id]']}};
+   result=inv;
+  }else if(p.endsWith('/invoiceitems')){
+   assert.equal(x.invoice,inv.id);inv.total=Number(x.amount)+(mismatch?25:0);
+   result={invoice:inv.id,amount:Number(x.amount),livemode:true};
+  }else if(p.endsWith('/finalize')){
+   inv.status='open';inv.hosted_invoice_url='https://invoice.stripe.com/i/fictif';result=inv;
+  }else if(p.endsWith('/send'))result=inv;
+  else throw Error('Unexpected route '+p);
+  keys.set(k,structuredClone(result));
+  if(missingSendAck&&p.endsWith('/send'))throw Error('Network interrupted');
+  return Response.json(result);
+ };
+ const config={key:'stub',admin:'stub',url:'https://db.example',fetcher};
+ return {config,operations,records,getInvoice:()=>inv};
+}
+test('real presets and integer EUR amounts; billing street required',()=>{
+ assert.equal(normalizeInvoice(payload).amount,3990);
+ assert.equal(normalizeInvoice({...payload,plan:'expert',amount:3}).amount,6990);
+ assert.equal(normalizeInvoice({...payload,plan:'custom',amount:5489,label:'Recherche à la demande'}).amount,5489);
+ assert.throws(()=>normalizeInvoice({...payload,plan:'custom',amount:49,label:'Test'}));
+ assert.throws(()=>normalizeInvoice({...payload,line1:''}));
+});
+test('confirmation, exact amount, direct pay, and replay cannot send twice',async()=>{
+ const {config,operations}=harness();
+ await assert.rejects(administerInvoice({...payload,confirmed:false},config),/Confirmez/);
+ const first=await administerInvoice(payload,config);
+ assert.equal(first.invoice.status,'open');assert.ok(first.invoice.sentAt);
+ assert.equal(first.invoice.hostedUrl,'https://invoice.stripe.com/i/fictif');
+ await administerInvoice(payload,config);
+ assert.deepEqual(operations,['/v1/customers','/v1/invoices','/v1/invoiceitems','/v1/invoices/in_Test/finalize','/v1/invoices/in_Test/send']);
+ await assert.rejects(administerInvoice({...payload,requestId:a},config),/déjà ouverte/);
+});
+test('active hold and wrong amount never generate an invoice finalization or email',async()=>{
+ let h=harness({existingPayment:true});await assert.rejects(administerInvoice(payload,h.config),/Ne facturez pas deux fois/);
+ assert.equal(h.operations.length,0);
+ h=harness({mismatch:true});await assert.rejects(administerInvoice(payload,h.config),/mismatch/);
+ assert.equal(h.operations.some(x=>/finalize|send/.test(x)),false);
+});
+test('network loss after Stripe sending uses same key, and webhook reflects verified paid status',async()=>{
+ const h=harness({missingSendAck:true});
+ await assert.rejects(administerInvoice(payload,h.config),/Network interrupted/);
+ assert.ok(h.records[0].envoi_tente_le);assert.equal(h.records[0].envoye_le,undefined);
+ const retry=await administerInvoice(payload,h.config);assert.ok(retry.invoice.sentAt);
+ assert.equal(h.operations.filter(x=>x.endsWith('/send')).length,1);
+ const inv=h.getInvoice();inv.status='paid';inv.amount_paid=3990;
+ const res={status(n){this.code=n;return this},json(b){this.body=b;return this}};
+ assert.equal(await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config),true);
+ assert.equal(res.code,200);assert.equal(h.records[0].statut,'paid');
+ await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
+ assert.equal(res.code,200);assert.ok(h.records[0].regle_le);
+});

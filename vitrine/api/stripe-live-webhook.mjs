@@ -1,3 +1,4 @@
+import {handleDirectInvoiceWebhook} from '../lib/factures-directes.mjs';
 import handleUnitaire from '../lib/unitaire-webhook-handler.mjs';
 import handleAutoPayment from '../lib/auto-payment-webhook.mjs';
 import handleHumanPayment from '../lib/human-payment-webhook.mjs';
@@ -60,6 +61,7 @@ export default async function handler(req,res){
   event=JSON.parse(bytes.toString('utf8'));
  }catch{return res.status(400).json({message:'Evénement Stripe invalide'})}
  if(event.livemode!==true)return res.status(400).json({message:'Environnement incorrect'});
+ if(await handleDirectInvoiceWebhook(event,res,{key,url,admin}))return;
  if(await handleExpressPayment(event,res,{key,url,admin}))return;
  if(await handleHumanPayment(event,res,{key,url,admin}))return;
  if(await handlePassivePayment(event,res,{key,url,admin}))return;
