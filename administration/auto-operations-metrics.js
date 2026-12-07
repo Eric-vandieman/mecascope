@@ -12,7 +12,7 @@ window.mecaRenderAutoOperations = function(target, stats, journal) {
  const [today,yesterday]=days;
  const yesterdayJournal=journal?.journal?.find(d=>d.jour===yesterday?.jour);
  target.replaceChildren(make('h3','Recherches automatiques (Web)'));
- target.append(make('p','Recherches rapides sur le site, gratuites ou payées. Tests exclus. Jours calendaires, heure de Paris ; les périodes incluent aujourd’hui.','color:#cbd7e0;margin:6px 0 12px'));
+ target.append(make('p','Nouveaux dossiers Web enregistrés, gratuits ou payés. Tests identifiés exclus : les vues de page et les reprises ne sont pas de nouvelles recherches. Jours calendaires, heure de Paris ; les périodes incluent aujourd’hui.','color:#cbd7e0;margin:6px 0 12px'));
  const cards=make('div',null,'display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px');
  const tile=(caption,total,note,day)=>{
   const box=make('div',null,'padding:13px;border:1px solid #718a9f;border-radius:10px;background:#234765;min-width:0');

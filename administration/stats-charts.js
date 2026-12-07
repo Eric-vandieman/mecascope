@@ -9,7 +9,10 @@ window.mecaAdminCharts=async function(main){
  root.dataset.chartsInitialized="1";
  const palette=["#f7ad53","#5fd3c0","#6daafa","#cb9cff","#ff8095","#9fdf85"];
  const metrics=[
-  {id:"auto_recherches",title:"Nouvelles recherches web automatiques",description:"Essais internes exclus des statistiques commerciales ; nouvelles recherches réelles uniquement"},
+  {id:"auto_recherches",title:"Nouvelles recherches web enregistrées",description:"Un dossier créé par recherche. Tests identifiés exclus. Les reprises et les simples visites ne créent pas un nouveau dossier."},
+  {id:"auto_tentatives",title:"Tentatives de recherche web",description:"Formulaires valides envoyés, qu’ils aboutissent ou non. Suivi ajouté le 7 décembre, sans estimation rétroactive."},
+  {id:"auto_reutilisees",title:"Recherches web reprises",description:"Un dossier pour les mêmes critères existait déjà. Ces reprises ne gonflent pas le nombre de nouveaux dossiers."},
+  {id:"auto_blocages",title:"Blocages avant le lancement",description:"Erreurs détectées de session, de critères serveur ou d’enregistrement du dossier."},
   {id:"auto_terminees",title:"Recherches automatiques terminées",description:"Recherches dont le statut actuel est terminé (classées à la date de création)"},
   {id:"auto_web_paiements",title:"Commandes web payées",description:"Commandes automatiques avec paiement confirmé"},
   {id:"auto_humaines_paiements",title:"Prestations humaines 2.0 payées",description:"Paiements confirmés des dossiers humains"},
@@ -68,25 +71,31 @@ window.mecaAdminCharts=async function(main){
  const ns="http://www.w3.org/2000/svg";
  const el=(name,attrs={})=>{const x=document.createElementNS(ns,name);Object.entries(attrs).forEach(([k,v])=>x.setAttribute(k,String(v)));return x};
  const rowsCache=new Map();let rows=[],lastUpdate=0,requestSerial=0;
- const today=()=>new Date().toLocaleDateString("fr-FR");
+ const today=()=>new Date().toLocaleDateString("fr-CA",{timeZone:"Europe/Paris"});
  const format=n=>new Intl.NumberFormat("fr-FR").format(n);
  const dayLabel=s=>{const d=new Date(s+"T12:00:00");return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"short"}).format(d)};
  const usable=r=>r.mesure===true;
  function draw(card,m,index){
-  const series=rows.map(r=>usable(r)?Math.max(0,Number(r[m.id])||0):null);
+  const series=rows.map(r=>usable(r)&&r[m.id]!=null?Math.max(0,Number(r[m.id])||0):null);
   const known=series.filter(v=>v!==null);
   const total=known.reduce((a,b)=>a+b,0);
-  const top=card.querySelector(".meca-chart-total");top.textContent=known.length?(m.unit==="eur"?total.toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):format(total))+" sur la période":"Aucune mesure";
+  const top=card.querySelector(".meca-chart-total");top.textContent=known.length?(m.unit==="eur"?total.toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):format(total))+" sur la période":"Non mesuré sur cette période";
   const old=card.querySelector("svg");if(old)old.remove();
   const svg=el("svg",{viewBox:"0 0 560 220",role:"img","aria-label":m.title+" : "+format(total)+" sur la période"});svg.style.maxHeight="235px";
   const xmin=38,xmax=545,ytop=18,ybase=185;
-  const max=Math.max(1,...known);
-  for(let i=0;i<5;i++){const y=ybase-(ybase-ytop)*i/4;svg.append(el("line",{x1:xmin,y1:y,x2:xmax,y2:y,stroke:"#426078","stroke-width":.6,"stroke-dasharray":"3 5"}));const text=el("text",{x:30,y:y+4,"text-anchor":"end"});text.textContent=m.unit==="eur"?new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(max*i/4)+" €":format(Math.round(max*i/4));svg.append(text)}
-  const x=i=>xmin+(xmax-xmin)*(rows.length===1?.5:i/Math.max(1,rows.length-1));
-  const y=v=>ybase-(Math.max(0,v)/max)*(ybase-ytop);
   let presented=series.slice(),drawType=type.value;
   if(drawType==="cumulative"){let accumulated=0;presented=presented.map(v=>v===null?null:(accumulated+=v))}
   const chartMax=Math.max(1,...presented.filter(v=>v!==null));
+  const ticks=m.unit==="eur"?4:Math.min(4,Math.ceil(chartMax));
+  for(let i=0;i<=ticks;i++){
+   const tick=m.unit==="eur"?chartMax*i/ticks:Math.round(chartMax*i/ticks);
+   const y=ybase-(ybase-ytop)*tick/chartMax;
+   svg.append(el("line",{x1:xmin,y1:y,x2:xmax,y2:y,stroke:"#426078","stroke-width":.6,"stroke-dasharray":"3 5"}));
+   const label=el("text",{x:30,y:y+4,"text-anchor":"end"});
+   label.textContent=m.unit==="eur"?new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(tick)+" €":format(tick);
+   svg.append(label);
+  }
+  const x=i=>xmin+(xmax-xmin)*(rows.length===1?.5:i/Math.max(1,rows.length-1));
   const yy=v=>ybase-(Math.max(0,v)/chartMax)*(ybase-ytop);
   const color=palette[index%palette.length];
   const pairs=presented.map((v,i)=>v===null?null:[x(i),yy(v),v,i]).filter(Boolean);
@@ -103,7 +112,7 @@ window.mecaAdminCharts=async function(main){
    }
    if(rows.length<=30)for(const [xx,py,v,i] of pairs){const dot=el("circle",{cx:xx,cy:py,r:3.1,fill:color});const hint=el("title");hint.textContent=rows[i].jour+" : "+(m.unit==="eur"?v.toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):format(v));dot.append(hint);svg.append(dot)}
   }
-  const labeled=rows.filter(usable);
+  const labeled=rows.filter((r,i)=>series[i]!==null);
   if(labeled.length){const left=el("text",{x:xmin,y:207,"text-anchor":"start"});left.textContent=dayLabel(labeled[0].jour);const right=el("text",{x:xmax,y:207,"text-anchor":"end"});right.textContent=dayLabel(labeled[labeled.length-1].jour);svg.append(left,right)}
   const slot=card.querySelector(".meca-chart-plot");slot.replaceChildren(svg);
  }
@@ -120,7 +129,7 @@ window.mecaAdminCharts=async function(main){
  audience:["visiteurs","pages"],
  demandes:["demandes","demandes_pro","urgentes"],
  devis:["devis_envoyes","devis_acceptes","devis_refuses","devis_consultes","revisions","resultats_verifies","resultats_acceptes"],
- recherches:["auto_recherches","auto_terminees","recherches"],
+ recherches:["auto_recherches","auto_tentatives","auto_reutilisees","auto_blocages","auto_terminees","recherches"],
  paiements:["auto_web_paiements","auto_humaines_paiements","auto_express_paiements","auto_complements_paiements","auto_total_eur","auto_web_eur","auto_humaines_eur","auto_express_eur","auto_complements_eur","empreintes_autorisees","empreintes_capturees","paiements_initiaux","paiements_soldes"]
  };
  function filterCards(){const active=group.value;cards.forEach((card,i)=>{card.hidden=active!=="all"&&!(categories[active]||[]).includes(metrics[i].id);card.style.display=card.hidden?"none":""})}
@@ -134,15 +143,20 @@ window.mecaAdminCharts=async function(main){
   const views=measured.reduce((n,r)=>n+(Number(r.pages)||0),0);
   const demandes=measured.reduce((n,r)=>n+(Number(r.demandes)||0),0);
   const autoSearches=measured.reduce((n,r)=>n+(Number(r.auto_recherches)||0),0);
+  const lastSearch=measured.filter(r=>Number(r.auto_recherches)>0).at(-1)?.jour;
+  const attempted=measured.filter(r=>r.auto_tentatives!=null);
+  const totalAttempted=attempted.length?format(attempted.reduce((n,r)=>n+Number(r.auto_tentatives),0)):"Non mesuré";
   const autoEuro=measured.reduce((n,r)=>n+(Number(r.auto_total_eur)||0),0);
   summary.replaceChildren();
-  [["Journées mesurées",measured.length+" / "+rows.length],["Visiteurs quotidiens cumulés",format(unique)],["Pages vues",format(views)],["Demandes reçues",format(demandes)],["Recherches web 2.0",format(autoSearches)],["Encaissements 2.0 bruts",autoEuro.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})]].forEach(([l,v])=>{const item=document.createElement("div");const val=document.createElement("strong");val.textContent=v;const label=document.createElement("span");label.textContent=l;item.append(val,label);summary.append(item)});
-  status.textContent="Données enregistrées · actualisées le "+new Date(lastUpdate||Date.now()).toLocaleString("fr-FR")+" · suivi depuis le 25/11/2026. Avant cette date : non mesuré. Les visiteurs quotidiens cumulés ne représentent pas des visiteurs uniques sur toute la période.";
+  [["Journées mesurées",measured.length+" / "+rows.length],["Visiteurs quotidiens cumulés",format(unique)],["Pages vues",format(views)],["Demandes reçues",format(demandes)],["Nouvelles recherches Web enregistrées",format(autoSearches)],["Dernière recherche Web enregistrée sur la période",lastSearch?dayLabel(lastSearch):"Aucune"],["Tentatives Web mesurées",totalAttempted],["Encaissements 2.0 bruts",autoEuro.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})]].forEach(([l,v])=>{const item=document.createElement("div");const val=document.createElement("strong");val.textContent=v;const label=document.createElement("span");label.textContent=l;item.append(val,label);summary.append(item)});
+  status.textContent="Données enregistrées · actualisées le "+new Date(lastUpdate||Date.now()).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})+" · suivi depuis le 25/11/2026. Avant cette date : non mesuré. Les visiteurs quotidiens cumulés ne représentent pas des visiteurs uniques sur toute la période. Les tentatives Web sont mesurées à partir du déploiement du 07/12/2026 ; cette journée est partielle.";
  }
  async function load(force=false){
-  const n=Number(period.value);const key=String(n);
-  if(!force&&rowsCache.has(key)){rows=rowsCache.get(key).rows;lastUpdate=rowsCache.get(key).at;paint();return}
-  const requestId=++requestSerial;status.textContent="Actualisation des graphiques…";reload.disabled=true;
+  const n=Number(period.value);const key=String(n);const requestId=++requestSerial;
+  if(!force&&rowsCache.has(key)&&Date.now()-rowsCache.get(key).at<30000){
+   rows=rowsCache.get(key).rows;lastUpdate=rowsCache.get(key).at;reload.disabled=false;paint();return
+  }
+  status.textContent="Actualisation des graphiques…";reload.disabled=true;
   try{
    const r=await fetch("/api/reporting",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"stats_journalieres",jours:n})});
    const data=await r.json().catch(()=>({}));
@@ -169,7 +183,7 @@ window.mecaAdminCharts=async function(main){
  function activate(tab){
   for(const id of allIds){const node=main.querySelector("#"+id);if(!node)continue;if((sections[tab]||[]).includes(id))node.removeAttribute("data-stat-tab-hidden");else node.setAttribute("data-stat-tab-hidden","")}
   for(const [key,a] of tabs){const active=key===tab;a.setAttribute("aria-selected",active?"true":"false");a.tabIndex=active?0:-1}
-  if(tab==="evolution"&&!rows.length)load(false);
+  if(tab==="evolution")load(false);
  }
  nav.setAttribute("role","tablist");
  for(const [key,label] of selectors){
@@ -181,7 +195,7 @@ window.mecaAdminCharts=async function(main){
  // Sections sans identifiant stable ne sont jamais masquées ni supprimées.
  activate("frequentation");
  // Une mesure par chargement et chaque changement de jour ou retour sur l'onglet.
- const refreshOnVisible=()=>{if(!main.isConnected){document.removeEventListener("visibilitychange",refreshOnVisible);return}if(document.visibilityState==="visible"&&new Date().toDateString()!==new Date(lastUpdate).toDateString())load(true)};
+ const refreshOnVisible=()=>{if(!main.isConnected){document.removeEventListener("visibilitychange",refreshOnVisible);return}if(document.visibilityState==="visible"&&today()!==new Date(lastUpdate).toLocaleDateString("fr-CA",{timeZone:"Europe/Paris"}))load(true)};
  document.addEventListener("visibilitychange",refreshOnVisible);
- const daily=setInterval(()=>{if(!main.isConnected){clearInterval(daily);document.removeEventListener("visibilitychange",refreshOnVisible);return}if(document.visibilityState==="visible"&&new Date().toDateString()!==new Date(lastUpdate).toDateString())load(true)},15*60*1000);
+ const daily=setInterval(()=>{if(!main.isConnected){clearInterval(daily);document.removeEventListener("visibilitychange",refreshOnVisible);return}if(document.visibilityState==="visible"&&today()!==new Date(lastUpdate).toLocaleDateString("fr-CA",{timeZone:"Europe/Paris"}))load(true)},15*60*1000);
 };

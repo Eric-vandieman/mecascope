@@ -867,8 +867,8 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
 
   results.scrollIntoView({behavior:'smooth',block:'start'});
  }
- async function initiateGuestSearch(contacts){
-  const payload=contacts||{apercuSansCoordonnees:true};
+ async function initiateGuestSearch(contacts,attempt){
+  const payload=contacts||{apercuSansCoordonnees:true,...(attempt?{tentative_mesure:attempt}:{})};
   const response=await fetch('/api/particulier-auth?action=invite-auto',{
    method:'POST',credentials:'same-origin',cache:'no-store',
    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
@@ -1057,7 +1057,10 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
    sessionStorage.setItem('meca_auto_last_summary_v1',JSON.stringify(Object.fromEntries(publicFields.map(x=>[x,String(payload[x]||'')]))));
   }catch{}
   try{
-   await initiateGuestSearch();
+   // Un identifiant aléatoire par soumission valide ; jamais réutilisé pour identifier un navigateur.
+   const attempt=globalThis.crypto?.randomUUID?.();
+   if(attempt)payload.tentative_mesure=attempt;
+   await initiateGuestSearch(undefined,attempt);
    const response=await request(payload);
    if(response.apercu){
     try{sessionStorage.removeItem('meca2_home_prefill_v1')}catch{}

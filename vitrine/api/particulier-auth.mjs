@@ -1,3 +1,4 @@
+import {measureAuto} from '../lib/auto-measurement.mjs';
 import openAIProbe from '../lib/openai-web-probe.mjs';
 import pieceAlertsHandler from '../lib/piece-alerts.mjs';
 import {validateAutoContact} from '../lib/auto-contact.mjs';
@@ -130,8 +131,12 @@ async function guestAutoInit(req,res){
   try{
    const session=await ensureGuestToken(req,res,true);
    if(!session?.user?.id)throw Error('Session indisponible');
+   await measureAuto(req,'session_prete');
    return res.status(200).json({session_visiteur:true,compte_requis:false,coordonnees_enregistrees:false});
-  }catch(e){return res.status(e.status||503).json({message:e.status===429?e.message:'Impossible de préparer l’aperçu gratuit. Aucun paiement lancé.'})}
+  }catch(e){
+   await measureAuto(req,'session_echec');
+   return res.status(e.status||503).json({message:e.status===429?e.message:'Impossible de préparer l’aperçu gratuit. Aucun paiement lancé.'});
+  }
  }
  const contact=validateAutoContact(req.body||{});
  if(contact.error)return res.status(400).json({message:contact.error});

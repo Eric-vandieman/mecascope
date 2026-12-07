@@ -1,3 +1,4 @@
+import {measureAuto,ownerCookie} from './auto-measurement.mjs';
 import {openAIAvailable,searchOpenAIWeb} from './auto-openai-web.mjs';
 import {inspectMxQuadFrance} from './auto-mxquad-product.mjs';
 import {diversifyEqualRatings,merchantGroup} from './auto-supplier-diversity.mjs';
@@ -942,7 +943,7 @@ export default async function handler(req,res){
  criteria.saisie_formulaire=originalForm;
  criteria.saisie_formulaire_source='formulaire_client_avant_recherche';
  const error=validateCriteria(criteria);
- if(error)return reply(res,400,error);
+ if(error){await measureAuto(req,'criteres_refuses');return reply(res,400,error);}
  // La formule est choisie avant le lancement ; les vérifications serveur restent obligatoires.
  criteria.formule_voulue=input.formule_voulue==='1990'?'1990':'990';
  criteria.zone=criteria.formule_voulue==='990'?'france':'monde'; // Enforced server-side, not controlled by caller.
@@ -955,8 +956,10 @@ export default async function handler(req,res){
 
  const fingerprint=createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
  let reserved;
- try{reserved=await rpc('meca_auto_recherche_reserver',{p_criteres:criteria,p_empreinte:fingerprint})}
- catch(e){return reply(res,e.status===400?400:e.status===403?403:503,String(e.message).slice(0,160))}
+ try{reserved=await rpc(ownerCookie(req.headers.cookie)?'meca_auto_recherche_reserver_interne':'meca_auto_recherche_reserver',{p_criteres:criteria,p_empreinte:fingerprint})}
+ catch(e){await measureAuto(req,'reservation_echec');return reply(res,e.status===400?400:e.status===403?403:503,String(e.message).slice(0,160))}
+ if(reserved.nouvelle===true)await measureAuto(req,'nouvelle');
+ else await measureAuto(req,'reutilisee');
  if(reserved.cache||reserved.statut==='terminee'){
   const preview=await rpc('meca_auto_recherche_apercu',{p_id:reserved.id});
   return res.json({apercu:await publicPreview(preview,criteria),cache:true});

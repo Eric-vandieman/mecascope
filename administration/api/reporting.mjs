@@ -258,6 +258,24 @@ if(action==='reply'&&b.found){
  }catch{return res.status(503).json({message:'Le solde n’a pas pu être proposé, recommencez.'})}
 }
 try{const r=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/'+names[action],{method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(12000)});if(!r.ok){const reason=await r.json().catch(()=>({}));return res.status(r.status===400?400:403).json({message:['create_contact','create_phone_request','manual_contacts'].includes(action)?(reason.message||'Impossible de créer ou charger la fiche.'):action==='client_delete'?(reason.message||'Suppression refusée pour protéger les données financières.'):'Accès ou opération refusé (autorisation/paiement initial).'})}const data=await r.json();
+if(action==='stats_journalieres'){
+ try{
+  const req=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_auto_tentatives_journalieres',{
+   method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({p_jours:args.p_jours}),signal:AbortSignal.timeout(3500)});
+  if(req.ok){
+   const info=await req.json();
+   if(Array.isArray(info?.journal)&&Array.isArray(data?.journal)){
+    const index=new Map(info.journal.map(row=>[row.jour,row]));
+    return res.status(200).json({...data,tentatives_depuis:info.depuis,journal:data.journal.map(row=>{
+     const measured=index.get(row.jour);
+     return measured?{...row,auto_tentatives:measured.auto_tentatives,auto_reutilisees:measured.auto_reutilisees,auto_blocages:measured.auto_blocages,auto_sans_suite_mesuree:measured.auto_sans_suite_mesuree}:row;
+    })});
+   }
+  }
+ }catch{}
+ return res.status(200).json(data);
+}
 if(action==='create_phone_request'){
  const photos=Array.isArray(b.photos)?b.photos:[];
  if(!photos.length)return res.status(200).json(data);
