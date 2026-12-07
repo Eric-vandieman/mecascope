@@ -70,17 +70,17 @@ test('common dossier mounts authorized passive tools without sending or acknowle
   window:{mecaUpdatePassiveBadge(){refreshed++}},
   fetch:async(_,init)=>{
    const q=JSON.parse(init.body);calls.push(q);
-   if(q.action==='offer-context')return {ok:true,json:async()=>({ok:true,passif:p,messages:[{sujet:'Ancien suivi',contenu:'Brouillon déjà envoyé',envoye_le:'2026-12-06T23:05:00Z'}]})};
+   if(q.action==='offer-context')return {ok:true,json:async()=>({ok:true,passif:p,messages:[{sujet:'Ancien suivi',contenu:'Brouillon déjà envoyé',envoye_le:'2026-12-06T23:05:00Z',courriel_accepte_le:'2026-12-06T23:05:00Z',evenements:{'email.delivered':'2026-12-06T23:06:00Z'}},{sujet:'Proposition distincte',contenu:'Test devis',type:'offre',envoye_le:'2026-12-06T23:07:00Z'}]})};
    if(q.action==='ack-match'&&!stale)p.correspondance_non_lue=false;
    return stale?{ok:false,json:async()=>({message:'Correspondance plus récente'})}:{ok:true,json:async()=>({ok:true})};
   }
  });
  vm.runInContext(clock,ctx);
  vm.runInContext(passifs,ctx);
- await ctx.window.mecaMountPassiveDossierTools(root,source,{selectCandidate(){}});
+ const quote=node('div');await ctx.window.mecaMountPassiveDossierTools(root,source,{selectCandidate(){}},null,null,quote);
  const get=s=>walk(root,x=>x.tag==='button'&&x.textContent.startsWith(s));
- assert.equal(root.hidden,false);assert.ok(walk(root,x=>x.textContent==='Ancien suivi'));
- assert.ok(walk(root,x=>x.tag==='time'&&x.textContent==='07/12/2026 00:05'));
+ assert.equal(root.hidden,false);assert.ok(walk(root,x=>x.textContent==='Ancien suivi'));assert.ok(walk(root,x=>x.textContent.includes('Livré au serveur')));assert.ok(walk(quote,x=>x.textContent==='Proposition distincte'));assert.ok(!walk(root,x=>x.textContent==='Proposition distincte'));
+ assert.ok(walk(root,x=>x.tag==='time'&&x.textContent.endsWith('07/12/2026 00:05')));
  assert.deepEqual(calls,[{action:'offer-context',dossier_id:source}]);
  await get('Marquer ces').onclick();
  assert.deepEqual(calls[1],{action:'ack-match',id,revision:19});assert.ok(get('Marquer ces'));assert.equal(refreshed,0);

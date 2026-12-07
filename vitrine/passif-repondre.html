@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Répondre à Mécascope</title>
+<style>body{margin:0;background:#101c29;color:#eaf1f8;font:1rem/1.6 system-ui}main{max-width:660px;padding:24px;margin:auto}textarea{display:block;width:100%;margin:12px 0;padding:12px;box-sizing:border-box;font:inherit;border-radius:8px}button{background:#ffbb70;color:#172331;border:0;border-radius:8px;padding:12px 20px;font-weight:bold}a{color:#ffcf91}</style></head>
+<body><main><h1>Répondre à Mécascope</h1><p>Votre réponse sera ajoutée à votre dossier. Cet envoi ne déclenche aucun paiement.</p>
+<form><label for="message">Votre message</label><textarea id="message" rows="6" required minlength="12" maxlength="2200"></textarea><button type="submit">Envoyer</button></form>
+<p role="status"></p><a href="/">Retour à Mécascope</a></main>
+<script>
+const form=document.querySelector('form'),status=document.querySelector('[role=status]'),button=form.querySelector('button'),field=document.querySelector('textarea'),token=new URLSearchParams(location.search).get('t')||'';
+if(!token){form.hidden=true;status.textContent='Ce lien est incomplet. Rouvrez le lien reçu par e-mail.';}
+form.onsubmit=async event=>{
+ event.preventDefault();button.disabled=true;status.textContent='Envoi en cours…';
+ try{
+  const r=await fetch('/api/particulier-auth?action=passif',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'answer-passive',token,message:field.value.trim()})});
+  const data=await r.json();if(!r.ok||!data.ok)throw Error(data.message||'Envoi non confirmé.');
+  form.hidden=true;status.textContent=data.message;
+ }catch(error){status.textContent=error.message||'Envoi non confirmé.';}
+ finally{button.disabled=false;}
+};
+</script></body></html>

@@ -300,7 +300,7 @@ if(action==='chat'){
  try{
   const notify=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
    method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
-   body:JSON.stringify({action:'admin-notify',id:b.id,type:b.messageType==='questions'?'questions':null,message:b.messageType==='questions'?String(b.message||'').trim().slice(0,3000):null}),signal:AbortSignal.timeout(12000)});
+   body:JSON.stringify({action:'admin-notify',id:b.id,type:b.messageType==='questions'?'questions':null,messageId:data,message:String(b.message||'').trim().slice(0,3000)}),signal:AbortSignal.timeout(12000)});
   emailed=notify.ok;
   if(!notify.ok){const detail=await notify.json().catch(()=>({}));notificationError=String(detail.message||'Resend n’a pas confirmé le courriel').slice(0,200)}
  }catch(e){notificationError=String(e?.message||'Notification impossible').slice(0,200)}
@@ -312,7 +312,7 @@ if(action==='reply'){
  let emailed=b.found===true;
  if(!b.found)try{const notify=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
   method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
-  body:JSON.stringify({action:'admin-notify',id:b.id}),signal:AbortSignal.timeout(12000)});emailed=notify.ok}catch{}
+  body:JSON.stringify({action:'admin-notify',id:b.id,messageId:data,message:String(b.message||'').trim().slice(0,3000)}),signal:AbortSignal.timeout(12000)});emailed=notify.ok}catch{}
  return res.status(200).json({saved:true,id:data,emailed,...(smsResultatStatus?{smsResultatStatus,message:'Résultat enregistré et proposition de solde transmise.'+resultSmsMessage(smsResultatStatus)}:{})});
 }
 return res.status(200).json(data)}catch{return res.status(503).json({message:'Service indisponible'})}

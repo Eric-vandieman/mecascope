@@ -96,8 +96,8 @@ test('opening inline composer reads authorized source and history without creati
   const p=u.pathname;
   if(p.endsWith('/meca_admin_reporting'))return R({});
   if(p.endsWith('/meca_passif_source')){assert.deepEqual(JSON.parse(o.body),{p_id:src});reads++;return R(fakeData);}
+  if(p.endsWith('/meca_passif_courriels')){assert.deepEqual(JSON.parse(o.body),{p_id:id});return R([{sujet:'Historique',contenu:'Test',type:'offre',envoye_le:'date'}]);}
   assert.equal(o.method,'GET');
-  if(p.endsWith('/meca_clients_passifs_messages'))return R([{sujet:'Historique',contenu:'Test',type:'offre',envoye_le:'date'}]);
   assert.match(u.searchParams.get('or'),new RegExp(src));
   return R(hasLinked?[{id,statut:'piste_a_verifier'}]:[]);
  });
@@ -160,7 +160,7 @@ test('standalone passive composer reads its contact and own draft using admin pe
  const run=await simulate(t,(u,o)=>{
   const p=u.pathname;
   if(p.endsWith('/meca_admin_reporting'))return R({});
-  if(p.endsWith('/meca_clients_passifs_messages'))return R([]);
+  if(p.endsWith('/meca_passif_courriels'))return R([]);
   assert.ok(p.endsWith('/meca_clients_passifs'));assert.equal(o.method,'GET');assert.equal(u.searchParams.get('id'),'eq.'+id);
   return R([{id,...fakeData,statut:'veille',proposition_details:{price:'42.00'}}]);
  });
@@ -224,4 +224,26 @@ test('passive card records an acceptance and closes tracking without touching a 
  assert.equal((await run('close',{id},admin)).code,200);
  assert.equal(state.statut,'cloture');
  assert.equal(state.motif_cloture,'admin');
+});
+
+test('signed reply links route passive messages separately and an offer token works without paying',async t=>{
+ const seen=[];
+ const token='c'.repeat(64);
+ const run=await simulate(t,(u,o)=>{
+  assert.equal(u.host,new URL(base).host);
+  if(u.pathname.endsWith('/meca_clients_passifs_messages')){
+   if(o.method==='POST')seen.push(JSON.parse(o.body).type);
+   return R([]);
+  }
+  return R([{id,statut:'offre_envoyee',proposition_envoyee_le:'2026-12-07',paiement_confirme_le:null}]);
+ });
+ const {createHmac}=await import('node:crypto');
+ const expiry=Math.floor(Date.now()/1000)+60;
+ const sig=createHmac('sha256','fake-role').update('meca-passif-reponse-v1:'+id+':echange:'+expiry).digest('hex');
+ const inputs={message:'Je confirme avoir besoin de la pièce'};
+ assert.equal((await run('answer-passive',{...inputs,token:id+'.echange.'+expiry+'.'+sig})).code,200);
+ assert.equal((await run('answer-passive',{...inputs,token})).code,200);
+ // An invalid scoped token cannot fall back to an offer token.
+ assert.equal((await run('answer-passive',{...inputs,token:id+'.offre.'+expiry+'.'+sig})).code,403);
+ assert.deepEqual(seen,['reponse_client','question_offre']);
 });

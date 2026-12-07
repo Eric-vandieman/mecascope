@@ -756,20 +756,20 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
 
    let deliveryRequest=0;
    function renderDelivery(row){
-     deliveryBox.hidden=!row||!(row.devis_email_envoye_le||row.devis_envoye_le);
+     deliveryBox.hidden=!row||!row.devis_email_envoye_le;
      if(deliveryBox.hidden)return;
      deliveryLines.replaceChildren();
-     const format=stamp=>stamp?new Date(stamp).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'';
+     const format=stamp=>stamp?clock.format(stamp):'';
      const item=(label,content,color)=>{
        const card=document.createElement('div');card.style.cssText='padding:11px;border:1px solid #51687b;border-radius:9px;background:#202e3c;min-width:0';
        const head=document.createElement('div');head.style.cssText='font-weight:650;font-size:13px;color:#d2e0eb';head.textContent=label;
        const value=document.createElement('div');value.style.cssText='font-size:13px;line-height:1.5;margin-top:6px;color:'+(color||'#f2f4f6');value.textContent=content;card.append(head,value);deliveryLines.append(card);
      };
-     item('1 · E-mail envoyé',format(row.devis_email_envoye_le||row.devis_envoye_le)||'Envoi non confirmé','#e7f0ff');
+     item('1 · Accepté par Resend',format(row.devis_email_envoye_le)||'Envoi non confirmé','#e7f0ff');
      item('2 · E-mail délivré',row.devis_email_delivre_confirme?'✓ Livraison confirmée par Resend'+(row.devis_email_delivre_le?' · '+format(row.devis_email_delivre_le):' · heure exacte indisponible'):'En attente de confirmation Resend',row.devis_email_delivre_confirme?'#a4e9b6':'#f7cf94');
-     item('3 · E-mail ouvert (signal Resend)',row.devis_email_ouverture_detectee_le?'✓ Ouverture détectée (vérifiée '+format(row.devis_email_ouverture_detectee_le)+')':'Ouverture non mesurée ou non détectée',row.devis_email_ouverture_detectee_le?'#a4e9b6':'#f7cf94');
+     item('3 · E-mail ouvert (signal Resend)',row.devis_email_ouverture_detectee_le?'✓ Ouverture détectée (vérifiée '+format(row.devis_email_ouverture_detectee_le)+')':row.ouverture_sans_date?'Ouverture signalée · heure indisponible':'Ouverture non mesurée ou non détectée',row.devis_email_ouverture_detectee_le?'#a4e9b6':'#f7cf94');
      item('4 · Page du devis consultée',row.devis_page_consultee_le?'✓ '+format(row.devis_page_consultee_le):'Aucune consultation enregistrée',row.devis_page_consultee_le?'#a4e9b6':'#f7cf94');
-     const answer=row.revision_demandee_le?'Révision demandée · '+format(row.revision_demandee_le):row.devis_decision==='accepte'?'Devis accepté':row.devis_decision==='refuse'?'Devis refusé':row.initial_paid_at?'Acompte réglé':'Réponse en attente';
+     const answer=row.revision_demandee_le?'Révision demandée · '+format(row.revision_demandee_le):row.devis_decision==='accepte'?'Devis accepté'+(row.devis_accepte_le?' · '+format(row.devis_accepte_le):''):row.devis_decision==='refuse'?'Devis refusé'+(row.devis_refuse_le?' · '+format(row.devis_refuse_le):''):row.initial_paid_at?'Acompte réglé':'Réponse en attente';
      item('5 · Réponse du client',answer,row.devis_decision==='accepte'?'#a4e9b6':'#f7cf94');
    }
    async function refreshDelivery(row){
@@ -780,14 +780,14 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const data=await call({action:'email_tracking',id:row.id});
        if(seq!==deliveryRequest||select.value!==row.id||!data?.ok)return;
        Object.assign(row,{
-         devis_email_envoye_le:data.devis_email_envoye_le,
+         devis_email_envoye_le:data.devis_email_envoye_le,ouverture_sans_date:data.ouverture_sans_date===true,
          devis_email_delivre_confirme:data.devis_email_delivre_confirme,
          devis_email_delivre_le:data.devis_email_delivre_le,
          devis_email_delivre_verifie_le:data.devis_email_delivre_verifie_le,
          devis_email_ouverture_detectee_le:data.devis_email_ouverture_detectee_le,
          devis_page_consultee_le:data.devis_page_consultee_le,
          devis_page_consultations:data.devis_page_consultations,
-         devis_decision:data.devis_decision
+         devis_decision:data.devis_decision,devis_accepte_le:data.devis_accepte_le,devis_refuse_le:data.devis_refuse_le
        });
        renderDelivery(row);
        if(data.trackingWarning){
@@ -926,7 +926,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    const autonomousPreview=document.createElement('section');autonomousPreview.hidden=true;
    autonomousPreview.style.cssText='margin-top:12px;padding:18px;border:1px solid #7ba7c7;border-radius:12px;background:#111e2c;color:#f5f8fc;box-sizing:border-box;min-width:0';
    estimateButtons.append(autonomousToggle);
-   const passiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.():null;
+   const passiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.({onSent:()=>passiveToolsDrawer?.querySelector('.meca-inline-passive-root')?.mecaReloadPassive?.()}):null;
    const deepProPassiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.():null;
    if(passiveProposal){estimateButtons.append(passiveProposal.trigger);estimateBox.insertBefore(passiveProposal.panel,estimateText);}
    estimateBox.insertBefore(autonomousPreview,estimateText);
@@ -1501,6 +1501,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      mailPreviewFrame.hidden=true;mailPreviewFrame.removeAttribute('srcdoc');
      revisionStatus.textContent='Relisez le texte complet, modifiez-le si nécessaire puis envoyez le nouveau devis.';
      mailPreviewButton.click();
+     if(quotePanel.parentElement?.tagName==='DETAILS')quotePanel.parentElement.open=true;
      revisionPanel.scrollIntoView?.({block:'start',behavior:'smooth'});
    };
    cancelRevision.onclick=()=>{revisionMode=false;revisionPanel.hidden=true;quotePanel.insertBefore(mailPreviewPanel,quoteButton);mailPreviewTitle.textContent='Aperçu complet de l’e-mail envoyé au client';mailPreviewButton.textContent='👁 Voir la proposition complète avant envoi';mailPreviewFrame.hidden=true;showOptions()};
@@ -1936,24 +1937,34 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
 
 
    history.style.cssText='display:flex;flex-direction:column;gap:14px;min-height:130px;max-height:560px;overflow:auto;padding:18px;background:#111923;border:1px solid #65798b;border-radius:13px;white-space:normal;line-height:1.55';
-   let historyRevision=0;
+   let historyRevision=0,quoteMailHistory=null,quoteReplyHistory=null,passiveCommercial=null;
    async function refreshHistory(){
     const id=select.value,sequence=++historyRevision;
-    history.replaceChildren();
+    history.replaceChildren();quoteMailHistory?.replaceChildren();quoteReplyHistory?.replaceChildren();
     if(!id){history.textContent='Sélectionnez une conversation.';return}
     try{
      const r=await call({action:'messages',id});
      if(select.value!==id||sequence!==historyRevision)return;
      const messages=Array.isArray(r.messages)?r.messages:[];
      dossierIntake?.setConversation(id,messages);
-     if(!messages.length){history.textContent='Aucun message échangé pour le moment.';return}
+     const quotes=Array.isArray(r.devis)?r.devis:[];
+     if(quoteMailHistory)for(const q of quotes){
+      const block=document.createElement('article');block.className='panel';block.style.cssText='margin-top:10px;padding:12px;overflow-wrap:anywhere';
+      const text=document.createElement('p');text.style.whiteSpace='pre-wrap';text.textContent=q.contenu||'Texte d’origine non enregistré.';
+      block.append(clock.header(q.sujet+' · version '+q.version,q.courriel_accepte_le,'Envoyé le '),text,clock.mail(q));
+      quoteMailHistory.append(block);
+     }
+     if(!messages.some(m=>!quoteReplyHistory||m.canal!=='devis'))history.textContent='Aucun échange hors devis pour le moment.';
      for(const m of messages){
       const client=m.auteur==='client';
       const line=document.createElement('div');line.style.cssText='display:flex;justify-content:'+(client?'flex-start':'flex-end');
       const bubble=document.createElement('article');bubble.style.cssText='max-width:86%;min-width:150px;padding:13px 16px;border-radius:'+(client?'5px 15px 15px 15px':'15px 5px 15px 15px')+';border:1px solid '+(client?'#f5a84d':'#81b5eb')+';background:'+(client?'#493121':'#203e5b')+';color:#fff;box-shadow:0 2px 8px #0004';
       const head=clock.header(client?'👤 Client':'🔧 Mécascope (vous)',m.cree_le,client?'Reçu le ':'Envoyé le ');
       const body=document.createElement('div');body.textContent=m.contenu;body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
-      bubble.append(head,body);line.append(bubble);history.append(line);
+      bubble.append(head,body);
+      if(!client)bubble.append(clock.mail(m));
+      line.append(bubble);
+      (m.canal==='devis'&&quoteReplyHistory?quoteReplyHistory:history).append(line);
      }
      history.scrollTop=history.scrollHeight;
      loadQuestionPhotos().catch(()=>{});
@@ -1989,11 +2000,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(workspace)workspace.element.dataset.dossierId=row?.id||'';
     if(differentDossier){
       searchScope.value='';originalSearch.hidden=!row?.details?._meca_web_recherche;
-      passiveOfferStatus?.replaceChildren();
+      passiveOfferStatus?.replaceChildren();passiveCommercial?.replaceChildren();
       if(passiveToolsDrawer){passiveToolsDrawer.querySelector('.meca-inline-passive-root')?.remove();passiveToolsDrawer.open=false;passiveToolsDrawer.hidden=true;}
       if(passiveToolsDrawer&&row?.id&&window.mecaMountPassiveDossierTools){
        const host=document.createElement('div');host.className='meca-inline-passive-root';passiveToolsDrawer.append(host);
-       void window.mecaMountPassiveDossierTools(host,row.id,passiveProposal,()=>workspace.select('research',{focus:true}),passiveOfferStatus).then(()=>{
+       void window.mecaMountPassiveDossierTools(host,row.id,passiveProposal,()=>workspace.select('research',{focus:true}),passiveOfferStatus,passiveCommercial).then(()=>{
         if(host.isConnected&&select.value===row.id)passiveToolsDrawer.hidden=host.hidden;
        });
       }
@@ -2268,19 +2279,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const quoteOverview=card('section','panel meca-dossier-quote-overview');
     const quoteOverviewTitle=document.createElement('h3');quoteOverviewTitle.textContent='Proposition et suivi du devis';
     const quoteOverviewStatus=document.createElement('p');quoteOverviewStatus.className='muted';
-    const recordedProposal=disclosure('Voir le texte du devis enregistré');
-    const recordedText=document.createElement('p');recordedText.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
-    recordedProposal.append(recordedText);quoteOverview.append(quoteOverviewTitle,quoteOverviewStatus,recordedProposal);
-    let quoteOverviewId='';
+    quoteMailHistory=card('div','meca-devis-envoyes');
+    quoteReplyHistory=card('div','meca-devis-reponses');
+    const quoteReplyTitle=document.createElement('h3');quoteReplyTitle.textContent='Réponses depuis le devis';
+    const replyBlock=document.createElement('div');replyBlock.append(quoteReplyTitle,quoteReplyHistory);
+    quoteOverview.append(quoteOverviewTitle,quoteOverviewStatus,quoteMailHistory,replyBlock);
     const updateQuoteOverview=row=>{
-     const id=row?.id||'';
-     if(quoteOverviewId!==id){recordedProposal.open=false;quoteOverviewId=id;}
-     const sent=row?.devis_email_envoye_le||row?.devis_envoye_le;
-     const text=typeof row?.proposition_texte==='string'?row.proposition_texte.trim():'';
-     const revision=row?.revision_demandee_le?' Le client a demandé une révision.':'';
-     quoteOverviewStatus.textContent=sent?'Devis envoyé le '+new Date(sent).toLocaleString('fr-FR')+'.'+revision:
-      'Le client choisit sa formule de recherche humaine dans son parcours. Pour lui demander des précisions avant le devis, utilisez l’onglet Échanges.'+revision;
-     recordedProposal.hidden=!text;recordedText.textContent=text;
+     quoteOverviewStatus.textContent=row?.devis_email_envoye_le?'Historique des devis dont l’envoi est confirmé.':'Aucun devis de recherche humaine avec envoi confirmé.';
     };
     const refreshContacts=row=>{
      contacts.replaceChildren();
@@ -2305,7 +2310,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     passiveToolsDrawer.hidden=true;
     workspace.panes.messages.append(conversationTitle,history,questionTracking,chatPanel,passiveToolsDrawer,photosDrawer);
     if(composerPanel)workspace.panes.messages.append(composerPanel);
-    workspace.panes.quote.append(quoteOverview,quotePanel,deliveryBox);
+    passiveCommercial=card('div','meca-propositions-commerciales');
+    workspace.panes.quote.append(quoteOverview,deliveryBox,passiveCommercial);
+    const prepareQuote=disclosure('Préparer ou réviser un devis de recherche humaine');
+    prepareQuote.append(quotePanel);workspace.panes.research.append(prepareQuote);
+    if(composerPanel)workspace.panes.research.append(composerPanel);
+    workspace.onChange(tab=>{if(tab==='messages'||tab==='quote'){void refreshHistory();void passiveToolsDrawer?.querySelector('.meca-inline-passive-root')?.mecaReloadPassive?.();if(tab==='messages')void loadQuestionTracking();else void refreshDelivery(dossiers.find(x=>x.id===select.value));}});
     if(paymentSummary?.element)workspace.panes.payments.append(paymentSummary.element);
     if(directInvoices)workspace.panes.payments.prepend(directInvoices.element);
     workspace.panes.payments.append(bankPanel);
@@ -2327,6 +2337,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(remembered===deep&&window.mecaConsumePassiveSearch?.(location.hash))autoSearchDossier=remembered;
     openTreatment(remembered);sessionStorage.removeItem('meca-dossier-selected');
     if(deepParams.get('onglet')==='echanges')workspace?.select('messages');
+    if(deepParams.get('onglet')==='devis')workspace?.select('quote');
     if(deepParams.get('onglet')==='paiements')workspace?.select('payments');
    }else if(deep){
     const missing=document.createElement('p');missing.className='meca-admin-live-status';

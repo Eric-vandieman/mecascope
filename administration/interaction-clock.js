@@ -27,7 +27,18 @@
   row.append(title,time(value,prefix));
   return row;
  }
- const api={parse,format,time,header};
+ function mail(entry){
+  const events=entry?.evenements||{};
+  const box=document.createElement('ul');
+  box.style.cssText='padding-left:18px;font-size:.81rem;line-height:1.55;margin:9px 0 2px';
+  const add=(label,value,fallback)=>{const li=document.createElement('li');li.textContent=parse(value)?label+' : '+format(value):fallback;box.append(li);};
+  add('Accepté par Resend',entry?.courriel_accepte_le,entry?.courriel_non_confirme?'Envoi non confirmé par Resend':'Acceptation Resend non documentée');
+  add('Livré au serveur destinataire',events['email.delivered'],'Livraison non confirmée');
+  add('Ouverture détectée',events['email.opened'],'Aucune ouverture détectée (lecture inconnue)');
+  if(parse(events['email.clicked']))add('Clic détecté',events['email.clicked'],'');
+  return box;
+ }
+ const api={parse,format,time,header,mail};
  if(typeof window!=='undefined')window.mecaInteractionClock=api;
  if(typeof module!=='undefined')module.exports=api;
 })();

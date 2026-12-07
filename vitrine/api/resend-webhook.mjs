@@ -47,6 +47,13 @@ export default async function handler(req,res){
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!base||!key)return fail(res,503,'Base indisponible');
  const headers={apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',Prefer:'return=representation'};
+ const from=String(event?.data?.from||'').trim();
+ const when=Date.parse(event?.created_at||'');
+ // Persist only the event, timestamp and opaque ID, never the recipient, links or tracking payload.
+ if(/@(?:[a-z0-9-]+\.)*(?:xn--mcascope-b1a\.fr|mecascope\.fr)>?$/i.test(from)&&Number.isFinite(when)){
+  const journal=await fetch(base+'/rest/v1/rpc/meca_resend_evenement',{method:'POST',headers,body:JSON.stringify({p_id:mailId,p_type:type,p_date:new Date(when).toISOString()}),signal:AbortSignal.timeout(4500)});
+  if(!journal.ok)return fail(res,503,'Événement de suivi non enregistré');
+ }
  const escaped=encodeURIComponent(mailId);
  const lookup=await fetch(base+'/rest/v1/meca_demandes_unitaires?devis_email_resend_id=eq.'+escaped+'&select=id,devis_email_delivre_confirme,devis_email_delivre_le,devis_email_ouverture_detectee_le&limit=1',{headers,signal:AbortSignal.timeout(8000)});
  if(!lookup.ok)return fail(res,503,'Recherche du dossier indisponible');

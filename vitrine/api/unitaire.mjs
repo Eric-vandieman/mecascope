@@ -401,6 +401,8 @@ export default async function handler(req,res){
       if(message.length>3000)return res.status(400).json({message:'Le texte de l’aperçu dépasse 3 000 caractères'});
       return res.status(200).json({html:questionHtml(d,message)});
     }
+    const conversationMessageId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.messageId||'')?b.messageId:null;
+    const recordMail=(mailId,accepted,failed=false)=>conversationMessageId?query('meca_messages_dossiers?id=eq.'+conversationMessageId+'&dossier_id=eq.'+d.id+'&auteur=eq.administrateur',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({courriel_resend_id:mailId,courriel_accepte_le:accepted,courriel_non_confirme:failed})}).catch(()=>{}):Promise.resolve();
     if(b.type==='questions'){
      if(message.length<20||message.length>3000)return res.status(400).json({message:'Questions trop courtes ou trop longues'});
      const now=new Date().toISOString();
@@ -408,16 +410,23 @@ export default async function handler(req,res){
      try{
        const mailId=await email(d.email,'Mécascope — quelques précisions sur votre pièce · '+d.reference,questionHtml(d,message),{devis:true});
        await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_resend_id:mailId,questions_email_accepte_le:new Date().toISOString(),questions_email_erreur:null})});
+       await recordMail(mailId,new Date().toISOString());
        return res.status(200).json({sent:true,mode:'questions',mailAccepted:true});
      }catch(error){
+       await recordMail(null,null,true);
        await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_email_erreur:'Envoi non confirmé par Resend'})}).catch(()=>{});
        return res.status(502).json({sent:false,mode:'questions',message:'Question enregistrée, mais la notification e-mail n’a pas été confirmée par Resend.'});
      }
     }
     if(['echec','refuse','solde_paye'].includes(d.statut))return res.status(409).json({message:'Le dossier est clôturé ou refusé'});
-    await email(d.email,'Mécascope — nouveau message pour '+d.reference,
-      '<div style="font:16px Arial;max-width:550px;margin:auto"><h2>Mécascope</h2><p>Une nouvelle réponse est disponible pour votre dossier <strong>'+safe(d.reference)+'</strong>.</p><p>Consultez votre lien personnel de suivi de mission reçu dans votre précédent courriel Mécascope. Ne communiquez jamais ce lien.</p></div>');
-    return res.status(200).json({sent:true});
+    try{
+     const link='https://xn--mcascope-b1a.fr/repondre.html?t='+questionToken(d.id);
+     const mailId=await email(d.email,'Mécascope — nouveau message pour '+d.reference,
+      '<div style="font:16px Arial;max-width:550px;margin:auto"><h2>Mécascope</h2><p>Une nouvelle réponse est disponible pour votre dossier <strong>'+safe(d.reference)+'</strong>.</p><p>'+safe(message).replace(/\n/g,'<br>')+'</p><p><a href="'+safe(link)+'">Répondre à Mécascope</a></p><p>Ce lien est personnel. Ne le partagez pas.</p></div>');
+     await recordMail(mailId,new Date().toISOString());
+     return res.status(200).json({sent:true});
+    }catch{await recordMail(null,null,true);return res.status(502).json({message:'Envoi non confirmé par Resend'});}
+
   }
   if(action==='admin-sms-templates'){
     if(!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
@@ -473,7 +482,7 @@ export default async function handler(req,res){
    if(action==='admin-email-tracking'){
    if(!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
    if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
-   const records=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=id,devis_email_resend_id,devis_email_envoye_le,devis_email_delivre_le,devis_email_delivre_confirme,devis_email_delivre_verifie_le,devis_email_ouverture_detectee_le,devis_page_consultee_le,devis_page_consultations,devis_decision,initial_paid_at,devis_version&limit=1');
+   const records=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=id,devis_email_resend_id,devis_email_envoye_le,devis_email_delivre_le,devis_email_delivre_confirme,devis_email_delivre_verifie_le,devis_email_ouverture_detectee_le,devis_page_consultee_le,devis_page_consultations,devis_decision,devis_accepte_le,devis_refuse_le,initial_paid_at,devis_version&limit=1');
    const item=records?.[0];if(!item)return res.status(404).json({message:'Dossier non trouvé'});
    const id=String(item.devis_email_resend_id||'');
    let source='webhook_resend',trackingWarning=null; // Événements signés : livraison et ouverture stockées en base.
@@ -488,15 +497,13 @@ export default async function handler(req,res){
      if(!state)throw new Error('Réponse Resend sans état de livraison');
      source='resend';item.resend_etat=state;
      const delivered=['delivered','opened','clicked'].includes(state);
-     const opened=['opened','clicked'].includes(state);
+     const opened=state==='opened';
      const changes={};
      if(delivered&&!item.devis_email_delivre_confirme){
       changes.devis_email_delivre_confirme=true;
       changes.devis_email_delivre_verifie_le=new Date().toISOString();
      }
-     if(opened&&!item.devis_email_ouverture_detectee_le){
-      changes.devis_email_ouverture_detectee_le=new Date().toISOString();
-     }
+     if(opened&&!item.devis_email_ouverture_detectee_le)item.ouverture_sans_date=true;
      if(Object.keys(changes).length){
       await query('meca_demandes_unitaires?id=eq.'+b.id+'&devis_email_resend_id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(changes)});
       Object.assign(item,changes);
@@ -695,9 +702,11 @@ export default async function handler(req,res){
    try{
     const resendId=await email(d.email,heading+' — '+d.reference,html,{devis:isProposal});
     if(isProposal){
+     const accepted=new Date().toISOString();
+     try{await query('rpc/meca_devis_courriel_archive',{method:'POST',body:JSON.stringify({p_id:resendId,p_dossier:d.id,p_version:updated.devis_version||1,p_sujet:heading+' — '+d.reference,p_texte:(updated.proposition_texte||proposal)+'\n\nPrestation de recherche : '+offer.label+' — '+shownTotal+' €',p_date:accepted})});}catch{console.error('Archivage du devis envoyé indisponible');}
      try{
       await query('meca_demandes_unitaires?id=eq.'+d.id+'&devis_version=eq.'+String(updated.devis_version||1),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({
-       devis_email_resend_id:resendId,devis_email_envoye_le:new Date().toISOString(),devis_email_delivre_le:null,devis_email_delivre_confirme:false,devis_email_delivre_verifie_le:null,devis_email_ouverture_detectee_le:null,
+       devis_email_resend_id:resendId,devis_email_envoye_le:accepted,devis_email_delivre_le:null,devis_email_delivre_confirme:false,devis_email_delivre_verifie_le:null,devis_email_ouverture_detectee_le:null,
        devis_page_consultee_le:null,devis_page_consultations:0
       })});
      }catch(error){console.error('Courriel envoyé mais métadonnées de suivi non enregistrées',String(error?.message||error))}

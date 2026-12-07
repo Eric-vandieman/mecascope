@@ -58,7 +58,7 @@ const tileTone=p=>paidOffer(p)?'paid':passiveClosed(p)||declinedOffer(p)?'declin
 const passiveFolderUrl=(p,filter,search=false)=>{
  const q=new URLSearchParams(linkedPassif(p)?{dossier:p.dossier_id}:{passif:p.id});
  if(passifViewSlug(filter))q.set('vue',passifViewSlug(filter));
- if(!search&&linkedPassif(p)&&p.contestation_non_lue)q.set('onglet','echanges');
+ if(!search&&linkedPassif(p)&&p.contestation_non_lue)q.set('onglet','devis');
  return '#/admin/clients-passifs?'+q;
 };
 const searchKey='meca-passif-search-on-open';
@@ -75,7 +75,7 @@ window.mecaConsumePassiveSearch=hash=>{
   return true;
  }catch{return false}
 };
-window.mecaMountPassiveDossierTools=(host,id,composer,onResearch,offerStatus)=>window.mecaAdminPassifs(null,{host,id,composer,onResearch,offerStatus});
+window.mecaMountPassiveDossierTools=(host,id,composer,onResearch,offerStatus,commercial)=>window.mecaAdminPassifs(null,{host,id,composer,onResearch,offerStatus,commercial});
 window.mecaAdminPassifs=async function(main,embedded=null){
  const root=embedded?.host||main?.querySelector('#meca-passif-admin-root');if(!root)return;
  const css=document.createElement('style');css.textContent='.mp-wrap{max-width:1300px;margin:auto}.mp-head,.mp-detail,.mp-list a{border:1px solid #58758a;background:#192f41;padding:16px;border-radius:12px}.mp-head{margin-bottom:16px}.mp-head h2,.mp-detail h3{color:#ffcf91}.mp-summary{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.mp-summary b{padding:9px 14px;background:#26445a;border-radius:8px}.mp-layout{display:grid;grid-template-columns:1fr 2fr;gap:15px}.mp-list{display:grid;gap:9px;align-content:start}.mp-list a{text-align:left;color:#fff;cursor:pointer;font:inherit}.mp-list a[aria-current=true]{border:2px solid #f1b15c}.mp-detail{min-width:0}.mp-detail section{padding:17px 0;border-top:1px solid #4d697f}.mp-detail input:not([type=checkbox]),.mp-detail textarea,.mp-head select{width:100%;display:block;padding:11px;background:#0e2234;border:1px solid #6b8aa1;border-radius:7px;color:white;font:inherit;box-sizing:border-box}.mp-detail textarea{min-height:110px}.mp-detail label{display:block;margin:10px 0;color:#d4e4ef;font-size:13px;font-weight:650}.mp-btn{padding:11px 15px;border:0;border-radius:8px;background:#eaae5b;color:#1b2b35;font-weight:800;cursor:pointer;margin:8px 8px 8px 0}.mp-btn:disabled{opacity:.5}.mp-muted{color:#b9cbda;font-size:13px}.mp-hit{border:1px solid #55788f;background:#243f52;padding:12px;margin:8px 0;border-radius:9px;word-break:break-word}.mp-detail a{color:#a7d8ff;word-break:break-all}.mp-warning{padding:12px;border:1px solid #b68b53;background:#463724;color:#ffe0b4;border-radius:7px}@media(max-width:850px){.mp-layout{grid-template-columns:1fr}}';css.textContent+=`
@@ -171,7 +171,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    title.setAttribute('aria-current',String(p.id===selected));
    const c=p.criteres||{};
    identity.append(title,mk('div','mp-client-part',[c.part,[c.brand,c.model,c.year].filter(Boolean).join(' ')].filter(Boolean).join(' · ')||'Pièce non renseignée'));
-   const state=mk('div','mp-card-state',stateLabel(p)+(unread(p)?' · Nouvelle correspondance':'')+(p.contestation_non_lue?' · Contestation non lue':''));
+   const state=mk('div','mp-card-state',stateLabel(p)+(unread(p)?' · Nouvelle correspondance':'')+(p.contestation_non_lue?' · Réponse commerciale non lue':''));
    identity.append(state);card.append(identity);
    const search=btn('Lancer la recherche',async()=>beginPassiveSearch(passiveFolderUrl(p,filter.value,true)));
    search.setAttribute('aria-label','Lancer la recherche pour '+name);
@@ -227,12 +227,12 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   passiveMessages=context?.messages||[];detail.hidden=false;show(p);
  }
  function show(p){
-  const notice=embedded&&p.contestation_non_lue; if(notice)embedded.host.parentElement.open=true;
+  const notice=embedded&&p.contestation_non_lue; if(notice&&embedded.host.parentElement?.tagName==='DETAILS')embedded.host.parentElement.open=true;
   detail.replaceChildren();const identity=mk('div');identity.append(mk('h2','',[p.prenom,p.nom].filter(Boolean).join(' ')||'Client passif'));detail.append(mk('p','mp-muted','État : '+p.statut+' · Depuis le '+when(p.cree_le)+' · Zone '+p.zone+' · '+(expiry(p)?'Fin de veille : '+when(expiry(p))+(p.duree_jours?' ('+p.duree_jours+' jours)':''):p.offre_directe?'Proposition directe, sans veille':p.statut==='veille'?'Veille sans échéance':'Aucune échéance renseignée')));
   if(p.email){const mail=mk('a','',p.email);mail.href='mailto:'+p.email;identity.append(mail,mk('p'))}
   if(p.telephone){const phone=mk('a','',p.telephone);phone.href='tel:'+String(p.telephone).replace(/[^+\d]/g,'');identity.append(phone)}
   if(p.contestation_non_lue){
-   const complaintAlert=mk('p','mp-warning','⚠️ Ce client a envoyé une contestation ou une question après son paiement. Le message est enregistré dans la conversation du dossier. Répondez depuis « Envoyer un message personnalisé ».');
+   const complaintAlert=mk('p','mp-warning','⚠️ Une réponse ou une contestation est à consulter dans l’onglet Devis.');
    detail.append(complaintAlert);
    const acknowledge=btn('Marquer la contestation comme lue',async()=>{await call({action:'ack-contestation',id:p.id});p.contestation_non_lue=false;await load();status.textContent='Contestation marquée comme lue, conversation conservée.'});
    detail.append(acknowledge);
@@ -248,7 +248,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    shared.setDossier(row);detail.append(shared.element);
    shared.panes.quote.append(mk('p','mp-muted','Aucun devis de recherche humaine lié à cette veille.'));
    shared.panes.payments.append(mk('p','mp-muted',p.paiement_confirme_le?'Paiement de 7,90 € confirmé le '+when(p.paiement_confirme_le)+'.':p.statut==='offre_envoyee'?'Proposition à 7,90 € envoyée, paiement non confirmé.':'Aucun paiement confirmé.'));
-   if(p.contestation_non_lue)shared.select('messages');
+   if(p.contestation_non_lue)shared.select('quote');
   }else if(!embedded)detail.prepend(identity);
   const localStatus=mk('p','mp-muted mp-action-status');localStatus.setAttribute('role','status');detail.append(localStatus);
   const section=title=>{const s=mk('section');s.append(mk('h3','',title));pane.append(s);return s};
@@ -313,21 +313,49 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   }
   if(expired(p))research.append(mk('p','mp-warning','Veille expirée : ne relancez pas cette recherche ni son offre sans nouveau choix du client.'));
   if(shared)pane=shared.panes.messages;
-  const msg=section('Historique de veille et messages au client');
-  if(composer&&['offre_envoyee','paye'].includes(p.statut))msg.append(btn('Voir les aperçus de la proposition',async()=>{
-   embedded?.onResearch?.();shared?.select('research',{focus:true});
-   if(composer.panel.hidden)composer.trigger.click();
-  }));
+  const commercialType=entry=>['offre','question_offre','contestation','reponse_contestation','reponse_offre'].includes(entry.type);
+  const incoming=entry=>['question_offre','contestation','reponse_client'].includes(entry.type);
+  const msg=section('Échanges hors proposition');
+  const hostedQuote=embedded?.commercial||shared?.panes?.quote;
+  if(embedded?.commercial)hostedQuote.replaceChildren();
+  if(shared)pane=shared.panes.quote;
+  const quotes=hostedQuote?mk('section'):section('Proposition commerciale à 7,90 €');
+  if(hostedQuote){quotes.append(mk('h3','','Proposition commerciale à 7,90 €'));hostedQuote.append(quotes);}
+  const commercialMessages=passiveMessages.filter(commercialType);
+  quotes.hidden=!commercialMessages.length&&!p.proposition_envoyee_le;
+  if(!quotes.hidden){
+   const state=paidOffer(p)?'Paiement confirmé le '+when(p.paiement_confirme_le):declinedOffer(p)?'Offre refusée le '+when(p.offre_refusee_le):acceptedOffer(p)?'Accord noté le '+when(p.offre_acceptee_le)+' · paiement non confirmé':'Paiement non confirmé';
+   quotes.append(mk('p','mp-muted',state));
+   if(!commercialMessages.some(x=>x.type==='offre')&&p.proposition_envoyee_le)quotes.append(mk('p','mp-muted','Proposition envoyée le '+when(p.proposition_envoyee_le)+' · texte d’origine non enregistré.'));
+   if(p.contestation_non_lue)quotes.append(btn('Marquer la réponse commerciale comme lue',async()=>{await call({action:'ack-contestation',id:p.id});await load();}));
+   if(composer&&!embedded&&p.paiement_confirme_le)quotes.append(btn('Voir les aperçus de la proposition',async()=>{
+    shared?.select('research',{focus:true});if(composer.panel.hidden)composer.trigger.click();
+   }));
+  }
   for(const entry of passiveMessages){
    const bubble=mk('div','mp-hit');const content=mk('p','',entry.contenu||'');content.style.whiteSpace='pre-wrap';
-   bubble.append(window.mecaInteractionClock.header(entry.sujet||'Message',entry.envoye_le),content);msg.append(bubble);
+   bubble.append(window.mecaInteractionClock.header(entry.sujet||'Message',entry.envoye_le,incoming(entry)?'Reçu le ':'Envoyé le '),content);
+   if(!incoming(entry))bubble.append(window.mecaInteractionClock.mail(entry));
+   (commercialType(entry)?quotes:msg).append(bubble);
   }
-  const [sl,subject]=field('Objet',p.contestation_non_lue?'Mécascope — réponse à votre contestation':'Mécascope — suivi de votre recherche passive'),[bl,body]=field('Texte du message',p.contestation_non_lue?'Bonjour, nous avons bien reçu votre contestation concernant votre prestation Mécascope. Voici notre réponse :\n\n':'Bonjour, nous avons une mise à jour sur votre recherche. Cherchez-vous toujours cette pièce ?',true);
-  const draft=drafts.get(p.id);
-  if(draft){subject.value=draft.subject;body.value=draft.body;}
-  const remember=()=>drafts.set(p.id,{subject:subject.value,body:body.value});
-  subject.oninput=remember;body.oninput=remember;
-  msg.append(sl,bl,btn('Préremplir : confirmer le besoin',async()=>{if(body.value.trim()&&!confirm('Remplacer le brouillon actuel ?'))return;subject.value='Mécascope — votre recherche est-elle toujours d’actualité ?';body.value=p.preuve_verifiee_le?'Nous avons vérifié une piste pour votre pièce. La cherchez-vous toujours ? Si oui, souhaitez-vous recevoir une proposition à 7,90 € pour accéder au lien vérifié ? Aucun paiement ne sera déclenché sans votre choix.':'Nous faisons le point sur votre recherche. Cherchez-vous toujours cette pièce ? Si oui, merci de nous le confirmer.';remember();body.focus()}),mk('p','mp-muted','Envoi par Resend dans le gabarit Mécascope avec en-tête et pied de page.'),btn('✉ Envoyer un e-mail',async()=>{if(!confirm('Envoyer ce message au client ?'))return;const d=await call({action:'message',id:p.id,sujet:subject.value,contenu:body.value,reponse_contestation:p.contestation_non_lue===true});drafts.delete(p.id);status.textContent=d.message;await load()}));
+  const installComposer=(area,commercial=false)=>{
+   const [sl,subject]=field('Objet',commercial?'Mécascope — votre proposition à 7,90 €':'Mécascope — suivi de votre recherche passive'),
+    [bl,body]=field('Texte du message',commercial?'Bonjour, voici notre réponse au sujet de votre proposition :\n\n':'Bonjour, cherchez-vous toujours cette pièce ?',true);
+   const key=p.id+(commercial?':offre':'');
+   const draft=drafts.get(key);
+   if(draft){subject.value=draft.subject;body.value=draft.body;}
+   const remember=()=>drafts.set(key,{subject:subject.value,body:body.value});
+   subject.oninput=remember;body.oninput=remember;
+   const reply=btn(commercial?'✉ Répondre au sujet de cette offre':'✉ Envoyer un e-mail',async()=>{
+    if(!confirm('Envoyer ce message au client ?'))return;
+    const d=await call({action:'message',id:p.id,sujet:subject.value,contenu:body.value,commercial,reponse_contestation:commercial&&p.contestation_non_lue===true});
+    drafts.delete(key);await load();status.textContent=d.message;
+   });
+   area.append(sl,bl,reply);
+   return {body,remember};
+  };
+  if(!quotes.hidden)installComposer(quotes,true);
+  const {body,remember}=installComposer(msg);
   if(shared)pane=shared.panes.tools;
   const human=section('Accompagnement : recherche humaine');
   const humanLink=mk('input');const insertLink=btn('Insérer le lien dans le brouillon',async()=>{if(!humanLink.value)return;body.value=body.value.trim()+'\n\nSi vous souhaitez confier cette recherche à un spécialiste Mécascope, voici votre lien de reprise : '+humanLink.value;remember();shared?.select('messages');body.focus()});insertLink.hidden=true;humanLink.readOnly=true;humanLink.hidden=true;humanLink.setAttribute('aria-label','Lien de reprise de la recherche humaine');
@@ -342,5 +370,6 @@ window.mecaAdminPassifs=async function(main,embedded=null){
  }
  filter.onchange=()=>applyFilter(filter.value);
  reload.onclick=()=>load().then(()=>window.mecaUpdatePassiveBadge?.()).catch(e=>status.textContent=e.message);
- await load().catch(e=>{if(!embedded)status.textContent='Chargement impossible : '+e.message});
+ root.mecaReloadPassive=()=>load().catch(e=>{status.textContent='Chargement impossible : '+e.message});
+ await root.mecaReloadPassive();
 };
