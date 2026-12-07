@@ -170,3 +170,29 @@ test('standalone passive composer reads its contact and own draft using admin pe
  const result=await run('offer-context',{passif_id:id},admin);
  assert.equal(result.body.dossier.id,id);assert.equal(result.body.passif.proposition_details.price,'42.00');
 });
+
+test('decline is a reversible admin-only marker and cannot overwrite a confirmed payment',async t=>{
+ let state={id,statut:'offre_envoyee',proposition_envoyee_le:'2026-12-07T09:00:00Z',paiement_confirme_le:null};
+ let writes=0;
+ const run=await simulate(t,(u,o)=>{
+  assert.equal(u.host,new URL(base).host,'does not call Stripe or send any email');
+  if(u.pathname.endsWith('/meca_admin_reporting'))return R({});
+  assert.ok(u.pathname.endsWith('/meca_clients_passifs'));
+  if(o.method==='PATCH'){
+   const data=JSON.parse(o.body);writes++;
+   assert.deepEqual(Object.keys(data).sort(),['modifie_le','offre_refusee_le']);
+   assert.equal(u.searchParams.get('paiement_confirme_le'),'is.null');
+   state={...state,...data};
+  }
+  return R([state]);
+ });
+ assert.equal((await run('record-decline',{id,declined:true})).code,403);
+ const admin={headers:{authorization:'Bearer fake-admin'}};
+ assert.equal((await run('record-decline',{id,declined:true},admin)).code,200);
+ assert.ok(Date.parse(state.offre_refusee_le));
+ assert.equal((await run('record-decline',{id,declined:false},admin)).code,200);
+ assert.equal(state.offre_refusee_le,null);
+ state.paiement_confirme_le='2026-12-07T10:00:00Z';
+ assert.equal((await run('record-decline',{id,declined:true},admin)).code,409);
+ assert.equal(writes,2);
+});

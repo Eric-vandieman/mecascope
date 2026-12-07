@@ -78,9 +78,17 @@ async function ouvrir(payload){
       const sequence=++renderSequence;
       const requested=location.hash.slice(1).split('?')[0];
       const path=Object.hasOwn(layout.pages,requested)?requested:'/admin';
-      document.querySelector('main').outerHTML=layout.pages[path];
+      const params=new URLSearchParams(location.hash.split('?')[1]||'');
+      const passiveDossier=path==='/admin/clients-passifs'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(params.get('dossier')||'');
+      document.querySelector('main').outerHTML=layout.pages[passiveDossier?'/admin/demandes':path];
       document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('active',a.hash.split('?')[0]==='#'+path));
       const main=document.querySelector('main');
+      if(passiveDossier){
+        main.querySelector('.pagehead h1').textContent='Dossier client passif';
+        main.querySelector('.pagehead .muted').textContent='Clients passifs · Recherche et suivi';
+        const demandesList=main.querySelector('#list-content')?.closest('.panel');
+        if(demandesList)demandesList.hidden=true;
+      }
       main.classList.add('meca-admin-hydrating');
       main.setAttribute('aria-busy','true');
       const loading=document.createElement('div');
@@ -116,7 +124,9 @@ async function ouvrir(payload){
         main.append(p);
       };
       if(path==='/admin/statistiques')tasks.push(Promise.resolve().then(()=>window.mecaAdminCharts?.(main)).catch(e=>showError('Graphiques',e)));
-      if(path==='/admin/clients-passifs'){
+      if(passiveDossier){
+        tasks.push(Promise.resolve().then(()=>window.mecaAdminLive?.(main,'/admin/demandes',{passiveDossier:true})).catch(e=>showError('Dossier client passif',e)));
+      }else if(path==='/admin/clients-passifs'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminPassifs?.(main)).catch(e=>showError('Clients passifs',e)));
       }else if(path==='/admin/marketing'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminMarketing?.(main))

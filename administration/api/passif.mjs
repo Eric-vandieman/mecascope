@@ -6,7 +6,7 @@ export default async function handler(req,res){
  const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13)||'';
  if(!token)return res.status(401).json({message:'Connexion administrateur requise'});
  const action=String(req.body?.action||'').slice(0,40);
- if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link','badge','ack-match','offer-context','prepare-offer','preview-after-payment','preview-sent-offer','ack-contestation','offer-copy'].includes(action))return res.status(400).json({message:'Action inconnue'});
+ if(!['list','search','save-offer','send-offer','message','close','from-dossier','human-link','badge','ack-match','offer-context','prepare-offer','preview-after-payment','preview-sent-offer','ack-contestation','offer-copy','record-decline'].includes(action))return res.status(400).json({message:'Action inconnue'});
  const body=req.body||{};
  try{
   const response=await fetch('https://xn--mcascope-b1a.fr/api/particulier-auth?action=passif',{method:'POST',

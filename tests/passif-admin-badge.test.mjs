@@ -38,9 +38,10 @@ test('real badge logic: filtered click, accessible count, error persistence, zer
 test('passive list links to the real dossier and keeps the originating filter',async()=>{
  const root=node('div'), id='12345678-1234-1234-1234-123456789012',source='22000000-0000-0000-0000-000000000022';
  const make={statut:'veille',criteres:{},nom:'Test',correspondance_non_lue:true,correspondance_revision:19,dossier_id:source,origine_dossier:'unitaire'};
- const calls=[],redirects=[];
+ const calls=[],redirects=[],stored=new Map();
+ const location={hash:'#/admin/clients-passifs?vue=nouvelles&passif='+id,replace:x=>redirects.push(x)};
  const ctx=vm.createContext({
-  URL,URLSearchParams,Option:class{},location:{hash:'#/admin/clients-passifs?vue=nouvelles&passif='+id,replace:x=>redirects.push(x)},
+  URL,URLSearchParams,Option:class{},location, sessionStorage:{setItem:(k,v)=>stored.set(k,v),getItem:k=>stored.get(k),removeItem:k=>stored.delete(k)},
   document:{createElement:node,createTextNode:t=>node('#text',t)},window:{},
   fetch:async(_,init)=>{calls.push(JSON.parse(init.body));return {ok:true,json:async()=>({ok:true,clients:[
    {...make,id,prenom:'Cible'},{...make,id:'a',prenom:'Expiré',expire:true},{...make,id:'b',prenom:'Déjà lu',correspondance_non_lue:false}
@@ -49,9 +50,14 @@ test('passive list links to the real dossier and keeps the originating filter',a
  vm.runInContext(clock,ctx);
  vm.runInContext(passifs,ctx);
  await ctx.window.mecaAdminPassifs({querySelector:()=>root});
- const expected='#/admin/demandes?dossier='+source+'&retour=passifs&vue=nouvelles';
+ const expected='#/admin/clients-passifs?dossier='+source+'&vue=nouvelles';
  const get=s=>walk(root,x=>x.tag==='a'&&x.textContent.startsWith(s));
- assert.equal(get('Cible').href,expected);assert.equal(get('Paiements').href,expected+'&onglet=paiements');assert.equal(get('Expiré'),undefined);assert.equal(get('Déjà lu'),undefined);
+ assert.equal(get('Cible').href,expected);assert.equal(get('Paiements'),undefined);assert.equal(get('Expiré'),undefined);assert.equal(get('Déjà lu'),undefined);
+ assert.equal(ctx.window.mecaConsumePassiveSearch(expected),false);
+ await walk(root,x=>x.tag==='button'&&x.textContent==='Lancer la recherche').onclick();
+ assert.equal(location.hash,expected);
+ assert.equal(ctx.window.mecaConsumePassiveSearch(expected),true);
+ assert.equal(ctx.window.mecaConsumePassiveSearch(expected),false);
  assert.deepEqual(redirects,[expected]);assert.deepEqual(calls,[{action:'list'}]);
 });
 
@@ -79,4 +85,47 @@ test('common dossier mounts authorized passive tools without sending or acknowle
  await get('Marquer ces').onclick();
  assert.deepEqual(calls[1],{action:'ack-match',id,revision:19});assert.ok(get('Marquer ces'));assert.equal(refreshed,0);
  stale=false;await get('Marquer ces').onclick();assert.equal(get('Marquer ces'),undefined);assert.equal(refreshed,1);
+});
+
+test('status tiles filter only matching clients and distinguish pending, refused and confirmed payments',async()=>{
+ const root=node('div'), id='12345678-1234-1234-1234-123456789012',source='22000000-0000-0000-0000-000000000022';
+ const make={id,dossier_id:source,origine_dossier:'unitaire',criteres:{part:'Radiateur'},statut:'contacte'};
+ let hash='';
+ const ctx=vm.createContext({
+  URL,URLSearchParams,Option:class{},location:{hash:'#/admin/clients-passifs'},
+  history:{replaceState(a,b,x){hash=x}},
+  document:{createElement:node},window:{},
+  fetch:async()=>({ok:true,json:async()=>({clients:[
+   {...make,nom:'En cours'},
+   {...make,nom:'Offerte',statut:'offre_envoyee',proposition_envoyee_le:'2026-12-01'},
+   {...make,nom:'Rouge',statut:'offre_envoyee',proposition_envoyee_le:'2026-12-01',offre_refusee_le:'2026-12-02'},
+   {...make,nom:'Vert',statut:'paye',paiement_confirme_le:'2026-12-03',offre_refusee_le:'2026-12-02',contestation_recue_le:'2026-12-06'},
+   {...make,nom:'À lire',contestation_non_lue:true}
+  ]})})
+ });
+ vm.runInContext(clock,ctx);vm.runInContext(passifs,ctx);
+ await ctx.window.mecaAdminPassifs({querySelector:()=>root});
+ const find=s=>walk(root,x=>x.tag==='a'&&x.textContent===s);
+ const metric=s=>walk(root,x=>x.tag==='button'&&x.textContent.startsWith(s));
+ assert.match(find('Offerte').parent.parent.className,/--offered/);
+ assert.match(find('Rouge').parent.parent.className,/--declined/);
+ assert.match(find('Vert').parent.parent.className,/--paid/);
+ metric('Offres envoyées').onclick();
+ assert.equal(hash,'#/admin/clients-passifs?vue=offres-envoyees');
+ assert.equal(find('En cours'),undefined);assert.ok(find('Rouge'));assert.ok(find('Vert'));assert.ok(find('Offerte'));
+ assert.match(find('Offerte').href,/vue=offres-envoyees/);
+ metric('Contestations non lues').onclick();
+ assert.ok(find('À lire'));assert.equal(find('Vert'),undefined);
+ metric('Contestations lues').onclick();
+ assert.ok(find('Vert'));assert.equal(find('À lire'),undefined);
+});
+
+test('linked passive routes reuse the canonical dossier within Clients passifs and launch only on explicit intent',()=>{
+ const live=readFileSync(new URL('../administration/admin-live.js',import.meta.url),'utf8');
+ assert.match(admin,/layout\.pages\[passiveDossier\?'\/admin\/demandes':path\]/);
+ assert.match(admin,/mecaAdminLive\?\.\(main,'\/admin\/demandes',\{passiveDossier:true\}\)/);
+ assert.match(live,/passiveDossier&&remembered===deep&&window\.mecaConsumePassiveSearch\?\.\(location\.hash\)/);
+ assert.match(live,/if\(forceSearch\)autoSearchDossier='';\s+estimateCurrentPrice\(forceSearch\)/);
+ assert.match(live,/refresh:force/);
+ assert.match(live,/window\.mecaPassiveListUrl\?\.\(params\.get\('vue'\)\)/);
 });

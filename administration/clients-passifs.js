@@ -41,23 +41,56 @@ window.mecaPassiveDossierButton=function(row,css='btn small dark'){
 };
 const mecaPassifUuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const linkedPassif=p=>mecaPassifUuid.test(p?.dossier_id||'')&&!['web','professionnel','pro'].includes(p.origine_dossier);
-const passifViewSlug=v=>({'@new':'nouvelles','@complaints':'contestations','@all':'tous','@expired':'expirees'}[v]||'');
-const openLinkedPassif=(p,filter,tab)=>{
- const q=new URLSearchParams({dossier:p.dossier_id,retour:'passifs'});
- if(passifViewSlug(filter))q.set('vue',passifViewSlug(filter));
- if(tab==='paiements')q.set('onglet','paiements');
- else if(p.contestation_non_lue)q.set('onglet','echanges');
- return '#/admin/demandes?'+q;
+const passifViews={
+ '@all':'tous','@new':'nouvelles','@complaints':'contestations','@read':'contestations-lues','@expired':'expirees',
+ veille:'en-veille',piste_a_verifier:'a-verifier',contacte:'contactes',offre_envoyee:'offres-envoyees',
+ paye:'payes','@declined':'refusees',cloture:'clotures'
 };
-window.mecaMountPassiveDossierTools=(host,id,composer,onResearch)=>window.mecaAdminPassifs(null,{host,id,composer,onResearch});
+const passifViewSlug=v=>passifViews[v]||'';
+const passiveListUrl=slug=>'#/admin/clients-passifs'+(Object.values(passifViews).includes(slug)?'?vue='+slug:'');
+const sentOffer=p=>!!p.proposition_envoyee_le||paidOffer(p);
+const paidOffer=p=>!!p.paiement_confirme_le;
+const declinedOffer=p=>!paidOffer(p)&&!!p.offre_refusee_le;
+const passiveFolderUrl=(p,filter,search=false)=>{
+ const q=new URLSearchParams(linkedPassif(p)?{dossier:p.dossier_id}:{passif:p.id});
+ if(passifViewSlug(filter))q.set('vue',passifViewSlug(filter));
+ if(!search&&linkedPassif(p)&&p.contestation_non_lue)q.set('onglet','echanges');
+ return '#/admin/clients-passifs?'+q;
+};
+const searchKey='meca-passif-search-on-open';
+const beginPassiveSearch=url=>{
+ sessionStorage.setItem(searchKey,url);
+ location.hash=url;
+};
+window.mecaPassiveListUrl=passiveListUrl;
+window.mecaConsumePassiveSearch=hash=>{
+ try{
+  if(sessionStorage.getItem(searchKey)!==hash)return false;
+  sessionStorage.removeItem(searchKey);
+  return true;
+ }catch{return false}
+};
+window.mecaMountPassiveDossierTools=(host,id,composer,onResearch,offerStatus)=>window.mecaAdminPassifs(null,{host,id,composer,onResearch,offerStatus});
 window.mecaAdminPassifs=async function(main,embedded=null){
  const root=embedded?.host||main?.querySelector('#meca-passif-admin-root');if(!root)return;
- const css=document.createElement('style');css.textContent='.mp-wrap{max-width:1300px;margin:auto}.mp-head,.mp-detail,.mp-list a{border:1px solid #58758a;background:#192f41;padding:16px;border-radius:12px}.mp-head{margin-bottom:16px}.mp-head h2,.mp-detail h3{color:#ffcf91}.mp-summary{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.mp-summary b{padding:9px 14px;background:#26445a;border-radius:8px}.mp-layout{display:grid;grid-template-columns:1fr 2fr;gap:15px}.mp-list{display:grid;gap:9px;align-content:start}.mp-list a{text-align:left;color:#fff;cursor:pointer;font:inherit}.mp-list a[aria-current=true]{border:2px solid #f1b15c}.mp-detail{min-width:0}.mp-detail section{padding:17px 0;border-top:1px solid #4d697f}.mp-detail input:not([type=checkbox]),.mp-detail textarea,.mp-head select{width:100%;display:block;padding:11px;background:#0e2234;border:1px solid #6b8aa1;border-radius:7px;color:white;font:inherit;box-sizing:border-box}.mp-detail textarea{min-height:110px}.mp-detail label{display:block;margin:10px 0;color:#d4e4ef;font-size:13px;font-weight:650}.mp-btn{padding:11px 15px;border:0;border-radius:8px;background:#eaae5b;color:#1b2b35;font-weight:800;cursor:pointer;margin:8px 8px 8px 0}.mp-btn:disabled{opacity:.5}.mp-muted{color:#b9cbda;font-size:13px}.mp-hit{border:1px solid #55788f;background:#243f52;padding:12px;margin:8px 0;border-radius:9px;word-break:break-word}.mp-detail a{color:#a7d8ff;word-break:break-all}.mp-warning{padding:12px;border:1px solid #b68b53;background:#463724;color:#ffe0b4;border-radius:7px}@media(max-width:850px){.mp-layout{grid-template-columns:1fr}}';root.replaceChildren(css);
+ const css=document.createElement('style');css.textContent='.mp-wrap{max-width:1300px;margin:auto}.mp-head,.mp-detail,.mp-list a{border:1px solid #58758a;background:#192f41;padding:16px;border-radius:12px}.mp-head{margin-bottom:16px}.mp-head h2,.mp-detail h3{color:#ffcf91}.mp-summary{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.mp-summary b{padding:9px 14px;background:#26445a;border-radius:8px}.mp-layout{display:grid;grid-template-columns:1fr 2fr;gap:15px}.mp-list{display:grid;gap:9px;align-content:start}.mp-list a{text-align:left;color:#fff;cursor:pointer;font:inherit}.mp-list a[aria-current=true]{border:2px solid #f1b15c}.mp-detail{min-width:0}.mp-detail section{padding:17px 0;border-top:1px solid #4d697f}.mp-detail input:not([type=checkbox]),.mp-detail textarea,.mp-head select{width:100%;display:block;padding:11px;background:#0e2234;border:1px solid #6b8aa1;border-radius:7px;color:white;font:inherit;box-sizing:border-box}.mp-detail textarea{min-height:110px}.mp-detail label{display:block;margin:10px 0;color:#d4e4ef;font-size:13px;font-weight:650}.mp-btn{padding:11px 15px;border:0;border-radius:8px;background:#eaae5b;color:#1b2b35;font-weight:800;cursor:pointer;margin:8px 8px 8px 0}.mp-btn:disabled{opacity:.5}.mp-muted{color:#b9cbda;font-size:13px}.mp-hit{border:1px solid #55788f;background:#243f52;padding:12px;margin:8px 0;border-radius:9px;word-break:break-word}.mp-detail a{color:#a7d8ff;word-break:break-all}.mp-warning{padding:12px;border:1px solid #b68b53;background:#463724;color:#ffe0b4;border-radius:7px}@media(max-width:850px){.mp-layout{grid-template-columns:1fr}}';css.textContent+=`
+ .mp-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+ .mp-summary .mp-metric{margin:0;padding:12px 9px;border:1px solid #6b8aa1;border-radius:8px;background:#26445a;color:#fff;font-weight:720;cursor:pointer;text-align:left;white-space:normal}
+ .mp-summary .mp-metric[aria-pressed=true]{background:#ffda46;color:#111;border-color:#312600}
+ .mp-client-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid #668398;border-radius:11px;background:#21394d;color:#fff;min-width:0}
+ .mp-client-card--offered{background:#ffad59;color:#241609;border-color:#f47d1e}
+ .mp-client-card--declined{background:#871e28;color:#fff;border-color:#ff8e97}
+ .mp-client-card--paid{background:#185337;color:#fff;border-color:#7ed7a7}
+ .mp-list .mp-client-name{display:inline;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+ .mp-client-identity{min-width:0;overflow-wrap:anywhere}.mp-client-part{margin:4px 0}.mp-card-state{font-size:.87rem;font-weight:750}
+ .mp-client-card .mp-btn{margin:0;background:#162433;color:#fff;white-space:normal}
+ @media(max-width:540px){.mp-client-card{align-items:stretch;flex-direction:column;gap:8px}.mp-client-card .mp-btn{width:100%}}
+ `;root.replaceChildren(css);
  const shell=document.createElement('div');shell.className='mp-wrap';root.append(shell);
  const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x};
  const head=mk('div','mp-head');head.append(mk('h2','', '🔔 Clients passifs — recherche en veille'),mk('p','mp-muted','Inscription gratuite, relance manuelle, contact personnalisé, proposition de 7,90 € uniquement après vérification.'));
  const summary=mk('div','mp-summary'),status=mk('p','mp-muted');head.append(summary);
- const filter=mk('select');filter.setAttribute('aria-label','Filtrer les dossiers passifs');status.setAttribute('role','status');[['','Tous sauf veille expirée'],['@new','Nouvelles correspondances'],['@complaints','Contestations clients'],['@all','Tous les dossiers'],['@expired','Veilles expirées'],['veille','En veille'],['piste_a_verifier','Piste vérifiée'],['contacte','Contactés'],['offre_envoyee','Offre envoyée'],['paye','Payés'],['cloture','Clôturés']].forEach(([v,l])=>filter.add(new Option(l,v)));
+ const filter=mk('select');filter.setAttribute('aria-label','Filtrer les dossiers passifs');status.setAttribute('role','status');[['','Tous sauf veille expirée'],['@new','Nouvelles correspondances'],['@complaints','Contestations non lues'],['@read','Contestations lues'],['@declined','Offres refusées'],['@all','Tous les dossiers'],['@expired','Veilles expirées'],['veille','En veille'],['piste_a_verifier','Piste à vérifier'],['contacte','Contactés'],['offre_envoyee','Offre envoyée'],['paye','Payés'],['cloture','Clôturés']].forEach(([v,l])=>filter.add(new Option(l,v)));
  const reload=mk('button','mp-btn','↻ Actualiser');head.append(filter,reload,status);shell.append(head);
  const layout=mk('div',embedded?'mp-embedded':'mp-layout'),list=mk('div','mp-list'),detail=mk('div','mp-detail','Choisissez un client.');
  if(embedded){layout.append(detail);root.hidden=true;head.replaceChildren(status);head.style.cssText='padding:0;border:0;background:none;margin:0';}
@@ -65,8 +98,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
  shell.append(layout);
  const query=new URLSearchParams(location.hash.split('?')[1]||'');
  const requested=embedded?.id||query.get('passif');
- const views=['@new','@complaints','@all','@expired'];
- filter.value=views.find(v=>passifViewSlug(v)===query.get('vue'))||'';
+ filter.value=Object.keys(passifViews).find(v=>passifViewSlug(v)===query.get('vue'))||'';
  let clients=[],selected=/^[a-f0-9-]{36}$/i.test(requested||'')?requested:'',drafts=new Map();
  const expiry=p=>p.expire_le||p.expiration_le||p.echeance_le||p.veille_expire_le;
  const expired=p=>p.expire===true||p.statut==='expire'||p.statut==='expiree'||(!!expiry(p)&&Date.parse(expiry(p))<=Date.now()&&['veille','contacte','piste_a_verifier'].includes(p.statut)&&!p.offre_directe&&!p.paiement_confirme_le);
@@ -82,19 +114,50 @@ window.mecaAdminPassifs=async function(main,embedded=null){
  const when=x=>x?new Date(x).toLocaleString('fr-FR'):'—';
  const btn=(name,action)=>{const b=mk('button','mp-btn',name);b.type='button';b.onclick=async()=>{b.disabled=true;try{await action()}catch(e){(detail.querySelector('.mp-action-status')||status).textContent=e.message||String(e)}finally{b.disabled=false}};return b};
  const field=(title,value='',area=false)=>{const label=mk('label','',title),control=mk(area?'textarea':'input');if(!area)control.type='text';control.value=String(value||'');label.append(control);return [label,control]};
+ const matches=(p,view)=>{
+  switch(view){
+   case '@all':return true;
+   case '@expired':return expired(p);
+   case '@new':return unread(p);
+   case '@complaints':return !!p.contestation_non_lue;
+   case '@read':return !!p.contestation_recue_le&&!p.contestation_non_lue;
+   case 'offre_envoyee':return sentOffer(p);
+   case '@declined':return declinedOffer(p);
+   case 'paye':return paidOffer(p);
+   case 'veille':return p.statut==='veille'&&!expired(p);
+   default:return view?p.statut===view:!expired(p);
+  }
+ };
+ const stateLabel=p=>paidOffer(p)?'Payé':declinedOffer(p)?'Offre refusée':sentOffer(p)?'Offre envoyée':expired(p)?'Veille expirée':({veille:'En veille',piste_a_verifier:'Piste à vérifier',contacte:'Contacté',cloture:'Clôturé'}[p.statut]||'À suivre');
+ function applyFilter(view){
+  filter.value=view;
+  history.replaceState(history.state,'',passiveListUrl(passifViewSlug(view)));
+  selected='';detail.hidden=true;draw();
+ }
  function draw(){
   summary.replaceChildren();
-  [['Dossiers',clients.length],['En veille',clients.filter(x=>x.statut==='veille').length],['Nouvelles correspondances',clients.filter(unread).length],['Contestations non lues',clients.filter(x=>x.contestation_non_lue).length],['Offres envoyées',clients.filter(x=>x.statut==='offre_envoyee').length],['Payés',clients.filter(x=>x.statut==='paye').length]].forEach(([k,v])=>summary.append(mk('b','',k+' : '+v)));
-  list.replaceChildren();let filtered=clients.filter(x=>filter.value==='@all'||(filter.value==='@expired'?expired(x):filter.value==='@new'?unread(x):filter.value==='@complaints'?x.contestation_non_lue:filter.value?x.statut===filter.value:!expired(x)));
-  if(!filtered.length)list.append(mk('p','mp-muted',filter.value==='@new'?'Aucune nouvelle correspondance à examiner.':'Aucun client dans ce statut.'));
-  for(const p of filtered){const b=mk('a','btn dark',p.prenom+' '+p.nom+' — '+(p.criteres?.brand||'')+' '+(p.criteres?.model||'')+' — '+p.statut+(unread(p)?' · Nouvelles correspondances':'')+(p.contestation_non_lue?' · ⚠️ CONTESTATION CLIENT':''));b.setAttribute('aria-current',String(p.id===selected));b.href=linkedPassif(p)?openLinkedPassif(p,filter.value):'#/admin/clients-passifs?passif='+encodeURIComponent(p.id)+(passifViewSlug(filter.value)?'&vue='+passifViewSlug(filter.value):'');
-   const label=mk('small','','Voir le dossier');label.style.cssText='display:block;margin-top:5px;color:#ffcf91';b.append(label);
-   if(linkedPassif(p)){
-    const group=mk('div');group.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch';
-    const pay=mk('a','btn dark small','Paiements');pay.href=openLinkedPassif(p,filter.value,'paiements');
-    pay.setAttribute('aria-label','Ouvrir les paiements du dossier '+[p.prenom,p.nom].filter(Boolean).join(' '));
-    group.append(b,pay);list.append(group);
-   }else list.append(b);
+  for(const [view,label] of [['@all','Dossiers'],['veille','En veille'],['offre_envoyee','Offres envoyées'],['@new','Nouvelles correspondances'],['@complaints','Contestations non lues'],['@read','Contestations lues'],['@declined','Offres refusées'],['paye','Payés']]){
+   const tile=mk('button','mp-metric',label+' : '+clients.filter(p=>matches(p,view)).length);
+   tile.type='button';tile.setAttribute('aria-pressed',String(filter.value===view));
+   tile.onclick=()=>applyFilter(view);summary.append(tile);
+  }
+  list.replaceChildren();const filtered=clients.filter(p=>matches(p,filter.value));
+  if(!filtered.length)list.append(mk('p','mp-muted',filter.value==='@new'?'Aucune nouvelle correspondance à examiner.':'Aucun dossier dans ce filtre.'));
+  for(const p of filtered){
+   const tone=paidOffer(p)?'paid':declinedOffer(p)?'declined':sentOffer(p)?'offered':'waiting';
+   const card=mk('article','mp-client-card mp-client-card--'+tone);
+   const name=[p.prenom,p.nom].filter(Boolean).join(' ')||'Client passif';
+   const identity=mk('div','mp-client-identity');
+   const title=mk('a','mp-client-name',name);title.href=passiveFolderUrl(p,filter.value);
+   title.setAttribute('aria-current',String(p.id===selected));
+   const c=p.criteres||{};
+   identity.append(title,mk('div','mp-client-part',[c.part,[c.brand,c.model,c.year].filter(Boolean).join(' ')].filter(Boolean).join(' · ')||'Pièce non renseignée'));
+   const state=mk('div','mp-card-state',stateLabel(p)+(unread(p)?' · Nouvelle correspondance':'')+(p.contestation_non_lue?' · Contestation non lue':''));
+   identity.append(state);card.append(identity);
+   const search=btn('Lancer la recherche',async()=>beginPassiveSearch(passiveFolderUrl(p,filter.value,true)));
+   search.setAttribute('aria-label','Lancer la recherche pour '+name);
+   search.disabled=!linkedPassif(p)&&(expired(p)||p.statut==='cloture'||p.statut==='offre_envoyee'||paidOffer(p));
+   card.append(search);list.append(card);
   }
  }
  let passiveMessages=[],loadRevision=0;
@@ -112,7 +175,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   if(!selected)return;
   const p=clients.find(x=>x.id===selected);
   if(!p){detail.hidden=false;detail.textContent='Ce dossier passif est introuvable.';return;}
-  if(linkedPassif(p)){location.replace(openLinkedPassif(p,filter.value));return;}
+  if(linkedPassif(p)){location.replace(passiveFolderUrl(p,filter.value));return;}
   const context=await call({action:'offer-context',passif_id:p.id}).catch(()=>null);
   if(rev!==loadRevision)return;
   passiveMessages=context?.messages||[];detail.hidden=false;show(p);
@@ -135,7 +198,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    const row={...p,reference:'Veille passive',contact:[p.prenom,p.nom].filter(Boolean).join(' '),details:p.criteres||{}};
    const intake=window.mecaDossierIntake?.(()=>shared.select('messages',{focus:true}));
    if(intake){intake.setDossier(row);shared.header.append(intake.element)}else shared.header.append(identity);
-   const back=mk('a','btn dark small','← Retour aux clients passifs');back.href='#/admin/clients-passifs';shared.header.append(back);
+   const back=mk('a','btn dark small','← Retour aux clients passifs');back.href=passiveListUrl(passifViewSlug(filter.value));shared.header.append(back);
    shared.setDossier(row);detail.append(shared.element);
    shared.panes.quote.append(mk('p','mp-muted','Aucun devis de recherche humaine lié à cette veille.'));
    shared.panes.payments.append(mk('p','mp-muted',p.paiement_confirme_le?'Paiement de 7,90 € confirmé le '+when(p.paiement_confirme_le)+'.':p.statut==='offre_envoyee'?'Proposition à 7,90 € envoyée, paiement non confirmé.':'Aucun paiement confirmé.'));
@@ -169,9 +232,23 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    void window.mecaUpdatePassiveBadge?.();
    localStatus.textContent=found.length+' piste(s) à contrôler.';
   });
-  const blocked=expired(p)||p.statut==='cloture'||!!p.paiement_confirme_le;
+  const blocked=expired(p)||p.statut==='cloture'||p.statut==='offre_envoyee'||paidOffer(p);
   refreshHits.disabled=blocked;
   research.append(refreshHits,hits);
+  if(!embedded&&!blocked&&window.mecaConsumePassiveSearch(location.hash)){
+   detail.scrollIntoView?.({block:'start'});void refreshHits.onclick();
+  }
+  const offerStatus=embedded?.offerStatus||research;
+  if(embedded?.offerStatus)offerStatus.replaceChildren();
+  if(sentOffer(p)&&!paidOffer(p)){
+   const refused=declinedOffer(p);
+   offerStatus.append(mk('p','mp-muted',refused?'Refus noté le '+when(p.offre_refusee_le)+'.':'Offre envoyée : ne noter un refus que si le client l’a confirmé.'));
+   offerStatus.append(btn(refused?'Retirer la mention de refus':'Noter le refus du client',async()=>{
+    if(!confirm(refused?'Retirer la mention de refus ?':'Noter le refus confirmé par le client ? Cette mention ne change pas le lien de paiement et ne lui envoie rien.'))return;
+    await call({action:'record-decline',id:p.id,declined:!refused});
+    await load();
+   }));
+  }
   if(unread(p)){
    research.append(mk('p','mp-warning','Nouvelles correspondances à examiner. Consultez les pistes et vérifiez leur compatibilité.'));
    research.append(btn('Marquer ces correspondances comme examinées',async()=>{
@@ -214,10 +291,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   }
   if(!p.paiement_confirme_le&&['veille','contacte','piste_a_verifier'].includes(p.statut)&&!expired(p))detail.append(btn('Clôturer la veille',async()=>{if(!confirm('Clôturer ce dossier sans supprimer l’historique ?'))return;await call({action:'close',id:p.id});await load();void window.mecaUpdatePassiveBadge?.()}));
  }
- filter.onchange=()=>{
-  const slug=passifViewSlug(filter.value);const url='#/admin/clients-passifs'+(slug?'?vue='+slug:'');
-  history.replaceState(history.state,'',url);selected='';detail.hidden=true;draw();
- };
+ filter.onchange=()=>applyFilter(filter.value);
  reload.onclick=()=>load().then(()=>window.mecaUpdatePassiveBadge?.()).catch(e=>status.textContent=e.message);
  await load().catch(e=>{if(!embedded)status.textContent='Chargement impossible : '+e.message});
 };
