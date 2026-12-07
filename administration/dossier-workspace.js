@@ -40,17 +40,18 @@
 .meca-dossier-workspace__actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .meca-dossier-workspace__actions:empty{display:none}
 .meca-dossier-workspace__actions>*{max-width:100%}
-.meca-dossier-workspace__tablist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:12px 0;padding:5px;border:1px solid #495a70;border-radius:12px;background:#141e2b}
-.meca-dossier-workspace__tab{min-width:0;min-height:44px;padding:6px 4px;font:inherit;font-size:.88rem;line-height:1.25;font-weight:700;white-space:normal;overflow-wrap:anywhere;border:1px solid transparent;border-radius:8px;color:#cedceb;background:transparent;cursor:pointer}
-.meca-dossier-workspace__tab:hover{border-color:#657d98;color:#fff}
-.meca-dossier-workspace__tab[aria-selected="true"]{background:#ffbb70;color:#1d2631;border-color:#ffca89}
-.meca-dossier-workspace__tab:focus-visible{outline:2px solid #ffd1a0;outline-offset:2px}
+.meca-dossier-workspace__tablist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;box-sizing:border-box;width:100%;margin:0 0 14px;padding:10px;border:1px solid #c69419;border-radius:12px;background:#ffda46;color:#111;box-shadow:0 4px 14px #0003}
+.meca-dossier-workspace__tab{min-width:0;min-height:44px;margin:0;padding:7px 5px;font:inherit;font-size:.94rem;line-height:1.25;font-weight:760;white-space:normal;overflow-wrap:anywhere;border:2px solid transparent;border-radius:8px;color:#111;background:transparent;cursor:pointer}
+.meca-dossier-workspace__tab:hover{border-color:#795900;background:#ffe881;color:#111}
+.meca-dossier-workspace__tab[aria-selected="true"]{background:#fff3b7;color:#111;border-color:#312600;box-shadow:inset 0 -3px 0 #312600}
+.meca-dossier-workspace__tab:focus-visible{outline:2px solid #111;outline-offset:2px}
 .meca-dossier-workspace__pane{min-width:0}
 @media(max-width:640px){
  .meca-dossier-workspace__summary{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
  .meca-dossier-workspace__badges{justify-content:flex-start;max-width:100%}
- .meca-dossier-workspace__tablist{grid-template-columns:repeat(3,minmax(0,1fr))}
- .meca-dossier-workspace__tab{font-size:.81rem}
+ .meca-dossier-workspace__tablist{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px}
+ .meca-dossier-workspace__tab{grid-column:span 2;font-size:.85rem}
+ .meca-dossier-workspace__tab:nth-child(n+4){grid-column:span 3}
 }
 `;
   document.head.append(css);
@@ -74,10 +75,9 @@
   badges.append(status,urgency);
   const header=make('div','meca-dossier-workspace__actions');
   summary.append(identity,badges,header);
-  element.append(summary);
   const list=make('div','meca-dossier-workspace__tablist');
   list.setAttribute('role','tablist');list.setAttribute('aria-label','Sections du dossier');
-  element.append(list);
+  element.append(list,summary);
 
   const panes={},buttons={},watchers=new Set();
   for(const [key,label] of tabs){

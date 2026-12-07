@@ -84,3 +84,24 @@ test('summary uses dossier data as text and resets only on dossier changes',()=>
  assert.equal(w.active(),'research');
  assert.ok(tree(w.element,n=>n.textContent==='Clôturé'));
 });
+
+test('the full-width yellow tab tile is above every dossier header, with legible dark labels',()=>{
+ const {head,create}=page(), regular=create(), passive=create();
+ regular.setDossier({id:'historic',cloture_admin_le:'2026-12-01'});
+ passive.setDossier({id:'watch',statut:'veille'});
+ for(const w of [regular,passive]){
+  const [tile,client]=w.element.children;
+  assert.equal(attr(tile,'role'),'tablist');
+  assert.equal(client.tagName,'header');
+  assert.deepEqual(tile.children.map(x=>x.textContent),['Recherche','Échanges','Devis','Paiements','Notes et outils']);
+  for(const key of Object.keys(w.panes)){
+   tab(w,key).handlers.click();
+   assert.equal(w.active(),key);
+   assert.equal(w.panes[key].hidden,false);
+  }
+ }
+ const css=head.children[0].textContent;
+ assert.match(css,/__tablist\{[^}]*width:100%[^}]*background:#ffda46/);
+ assert.match(css,/__tab\{[^}]*color:#111/);
+ assert.match(css,/__tab\[aria-selected="true"\]\{[^}]*color:#111/);
+});
