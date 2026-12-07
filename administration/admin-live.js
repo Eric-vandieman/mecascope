@@ -1518,13 +1518,22 @@ window.mecaAdminLive=async function(main,path){
    const chatHeading=document.createElement('h3');chatHeading.textContent='✉ Questions au client · sans devis';
    const questionTracking=document.createElement('section');
    questionTracking.style.cssText='padding:18px 20px;margin:16px 0;background:#20374a;border:2px solid #e6a14e;border-radius:13px;line-height:1.8;box-shadow:0 6px 18px #0002';
-   const trackingTitle=document.createElement('strong');trackingTitle.textContent='✉ Suivi des questions envoyées au client · Livraison et ouverture';
+   const trackingTitle=document.createElement('strong');trackingTitle.textContent='✉ Questions au client : date d’envoi et suivi';
    const trackingContent=document.createElement('p');trackingContent.setAttribute('role','status');trackingContent.style.cssText='white-space:pre-line;margin:8px 0;color:#e3edf6';
    const trackingReload=document.createElement('button');trackingReload.type='button';trackingReload.className='btn dark small';trackingReload.textContent='↻ Vérifier la livraison et la réponse';
-   questionTracking.append(trackingTitle,trackingContent,trackingReload);
+   const questionDates=document.createElement('div');
+   questionDates.className='meca-question-dates';
+   questionDates.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:9px 0';
+   questionTracking.append(trackingTitle,questionDates,trackingContent,trackingReload);
+   function paintQuestionDates(saved,accepted){
+    questionDates.replaceChildren();
+    if(clock.parse(saved))questionDates.append(clock.time(saved,'Dernières questions enregistrées le '));
+    if(clock.parse(accepted))questionDates.append(clock.time(accepted,'E-mail accepté le '));
+   }
    let questionTrackingSeq=0;
    async function loadQuestionTracking(){
     const row=dossiers.find(x=>x.id===select.value),seq=++questionTrackingSeq;
+    paintQuestionDates(row?.questions_envoyees_le,row?.questions_email_accepte_le);
     if(!row){trackingContent.textContent='Sélectionnez un dossier.';return}
     trackingContent.textContent='Vérification des informations de suivi…';
     try{
@@ -1532,9 +1541,12 @@ window.mecaAdminLive=async function(main,path){
      if(seq!==questionTrackingSeq||row.id!==select.value)return;
      const fmt=clock.format;
      const lines=[];
-     if(!r.enregistreLe){lines.push('○ Aucune question envoyée pour ce dossier.');trackingContent.textContent=lines.join('\n');return}
-     lines.push('✓ Questions enregistrées dans la conversation · '+fmt(r.enregistreLe));
-     lines.push(r.accepteLe?'✓ E-mail accepté par Resend · '+fmt(r.accepteLe):'○ Envoi de l’e-mail non confirmé'+(r.erreur?' : '+r.erreur:' (historique indisponible)'));
+     paintQuestionDates(r.enregistreLe,r.accepteLe);
+     if(!r.enregistreLe&&!r.accepteLe){
+      trackingContent.textContent='Aucune trace d’envoi depuis « Questions au client » pour ce dossier. Un aperçu ne transmet pas de message.';
+      return;
+     }
+     if(!r.accepteLe)lines.push('○ Envoi de l’e-mail non confirmé'+(r.erreur?' : '+r.erreur:' (historique indisponible)'));
      lines.push(r.livraisonConfirmee?'✓ E-mail livré au serveur de messagerie du client'+(r.livreLe?' · '+fmt(r.livreLe):' (Resend)'):r.etatResend?'○ Livraison non confirmée (Resend : '+r.etatResend+')':'○ Livraison non confirmée pour le moment');
      lines.push(r.ouvertureDetectee?'✓ E-mail ouvert (ouverture détectée)'+(r.ouvertLe?' · '+fmt(r.ouvertLe):''):'○ Aucune ouverture détectée à ce jour');
      lines.push(r.lienConsulteLe?'✓ Lien personnel consulté · '+fmt(r.lienConsulteLe):'○ Aucune consultation du lien confirmée');
@@ -1839,8 +1851,20 @@ window.mecaAdminLive=async function(main,path){
      if(!row||message.length<20){chatStatus.textContent='Choisissez un dossier et renseignez au moins 20 caractères de questions.';return}
      if(!confirm('Envoyer ces questions au client dans sa conversation Mécascope, sans devis ni paiement ?'))return;
      chatButton.disabled=true;
-     try{const response=await call({action:'chat',id:row.id,message,messageType:'questions'});chatStatus.textContent=response.message||'Questions enregistrées dans la conversation.';await syncDemandesAfterAction(row.id);await loadQuestionTracking();await refreshHistory();if(path==='/admin/messages'){const selected=main.querySelector('.meca-messages-layout [data-dossier="'+row.id+'"]');if(selected)selected.click()}}
-     catch(e){chatStatus.textContent=e.message}finally{chatButton.disabled=false}
+     chatStatus.textContent='Envoi en cours…';
+     try{
+       const response=await call({action:'chat',id:row.id,message,messageType:'questions'});
+       if(select.value!==row.id)return;
+       chatStatus.textContent=response.message||'Questions enregistrées dans la conversation.';
+       // Le rafraîchissement ne doit pas faire passer un envoi enregistré pour un échec.
+       const [latest]=await Promise.allSettled([refreshHistory(),loadQuestionTracking()]);
+       if(select.value!==row.id)return;
+       const stored=latest.status==='fulfilled'&&latest.value?.find(m=>m.id===response.id);
+       if(clock.parse(stored?.cree_le))chatStatus.append(' ',clock.time(stored.cree_le,'Enregistré le '));
+       void syncDemandesAfterAction(row.id).catch(()=>{});
+     }catch(e){
+       if(select.value===row.id)chatStatus.textContent='Envoi non confirmé : '+e.message+' Vérifie le suivi ci-dessus avant de réessayer.';
+     }finally{chatButton.disabled=false}
    };
    form.insertAdjacentHTML('beforeend','<label class="wide"><input type="checkbox" name="expressEligible"> Délai Express tenu et éligible au supplément prévu</label><label class="wide"><input type="checkbox" name="reservationConfirmed"> Réservation fournisseur effectivement confirmée</label>');
 
@@ -1920,6 +1944,7 @@ window.mecaAdminLive=async function(main,path){
      }
      history.scrollTop=history.scrollHeight;
      loadQuestionPhotos().catch(()=>{});
+     return messages;
     }catch(e){if(select.value===id&&sequence===historyRevision){
       history.textContent='Impossible de charger la conversation : '+e.message;
       dossierIntake?.setConversation(id,null);
@@ -1959,6 +1984,7 @@ window.mecaAdminLive=async function(main,path){
       if(dossierDrawer)dossierDrawer.open=false;if(photosDrawer)photosDrawer.open=false;
       mailPreviewFrame.hidden=true;mailPreviewFrame.srcdoc='';mailPreviewStatus.textContent='';
       chatPreviewFrame.srcdoc='';
+      chatStatus.textContent='';
     }
     refreshSelectedPaymentSummary(row);
     if(workspace&&composerPanel){
@@ -2248,7 +2274,7 @@ window.mecaAdminLive=async function(main,path){
     photosDrawer.append(photosPanel);
     passiveToolsDrawer=disclosure('Suivi de la veille passive');
     passiveToolsDrawer.hidden=true;
-    workspace.panes.messages.append(conversationTitle,history,chatPanel,questionTracking,passiveToolsDrawer,photosDrawer);
+    workspace.panes.messages.append(conversationTitle,history,questionTracking,chatPanel,passiveToolsDrawer,photosDrawer);
     if(composerPanel)workspace.panes.messages.append(composerPanel);
     workspace.panes.quote.append(quoteOverview,quotePanel,deliveryBox);
     if(paymentSummary?.element)workspace.panes.payments.append(paymentSummary.element);

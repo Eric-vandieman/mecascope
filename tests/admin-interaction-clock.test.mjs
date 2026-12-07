@@ -69,7 +69,49 @@ test('dossier and passive views use the same visible timestamp, with conversatio
  }
  const admin=read('admin-live.js');
  assert.match(admin,/const head=clock\.header\(.*m\.cree_le/);
- assert.match(admin,/workspace\.panes\.messages\.append\(conversationTitle,history,chatPanel/);
+ assert.match(admin,/workspace\.panes\.messages\.append\(conversationTitle,history,questionTracking,chatPanel/);
  assert.match(read('passif-dossier.js'),/mecaInteractionClock\.header\(.*m\.envoye_le/);
  assert.match(read('clients-passifs.js'),/mecaInteractionClock\.header\(.*entry\.envoye_le/);
+});
+
+test('Questions au client shows historical recording and email acceptance before the compose form',async()=>{
+ const {context,clock}=environment();
+ const source=read('admin-live.js');
+ const start=source.indexOf('   function paintQuestionDates(');
+ const end=source.indexOf('   trackingReload.onclick=',start);
+ const data={
+  enregistreLe:'2026-11-30T18:27:11.840Z',accepteLe:'2026-11-30T18:27:12.391Z',
+  livraisonConfirmee:false
+ };
+ const dates=node('div'), content=node('p'), select={value:'existing'};
+ Object.assign(context,{clock,questionDates:dates,trackingContent:content,select,dossiers:[{id:'existing'}],call:async()=>data});
+ const load=vm.runInContext(source.slice(start,end)+'\nloadQuestionTracking',context);
+ await load();
+ assert.equal(dates.children[0].textContent,'Dernières questions enregistrées le 30/11/2026 19:27');
+ assert.equal(dates.children[1].textContent,'E-mail accepté le 30/11/2026 19:27');
+ assert.match(content.textContent,/Livraison non confirmée/);
+ data.enregistreLe=data.accepteLe=null;
+ await load();
+ assert.equal(dates.children.length,0);
+ assert.match(content.textContent,/Aucune trace d’envoi/);
+});
+
+test('acceptance stays visible if refreshing the dashboard fails, without pretending delivery',async()=>{
+ const {context,clock}=environment();
+ const source=read('admin-live.js');
+ const start=source.indexOf('   chatButton.onclick=async()=>{');
+ const end=source.indexOf('   form.insertAdjacentHTML',start);
+ const button=node('button'),status=node('p'),stamp='2026-12-01T10:17:00Z';
+ let attempted=0;
+ Object.assign(context,{clock,chatButton:button,chatStatus:status,chatInput:{value:'Merci de préciser la référence OEM.'},
+  select:{value:'case1'},dossiers:[{id:'case1'}],confirm:()=>true,refreshHistory:async()=>[{id:'known-message',cree_le:stamp}],
+  loadQuestionTracking:async()=>{},syncDemandesAfterAction:async()=>{throw Error('Refresh failed')},
+  call:async payload=>{attempted++;assert.equal(payload.messageType,'questions');return {id:'known-message',message:'Question enregistrée ; e-mail non confirmé.'}}
+ });
+ vm.runInContext(source.slice(start,end),context);
+ await button.onclick();
+ assert.equal(attempted,1);
+ assert.equal(button.disabled,false);
+ assert.equal(status.textContent,'Question enregistrée ; e-mail non confirmé.');
+ assert.equal(status.children[1].textContent,'Enregistré le 01/12/2026 11:17');
 });
