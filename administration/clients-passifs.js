@@ -194,7 +194,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   }));
   for(const entry of passiveMessages){
    const bubble=mk('div','mp-hit');const content=mk('p','',entry.contenu||'');content.style.whiteSpace='pre-wrap';
-   bubble.append(mk('strong','',entry.sujet||'Message'),mk('p','mp-muted',when(entry.envoye_le)),content);msg.append(bubble);
+   bubble.append(window.mecaInteractionClock.header(entry.sujet||'Message',entry.envoye_le),content);msg.append(bubble);
   }
   const [sl,subject]=field('Objet',p.contestation_non_lue?'Mécascope — réponse à votre contestation':'Mécascope — suivi de votre recherche passive'),[bl,body]=field('Texte du message',p.contestation_non_lue?'Bonjour, nous avons bien reçu votre contestation concernant votre prestation Mécascope. Voici notre réponse :\n\n':'Bonjour, nous avons une mise à jour sur votre recherche. Cherchez-vous toujours cette pièce ?',true);
   const draft=drafts.get(p.id);

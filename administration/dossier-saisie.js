@@ -133,8 +133,9 @@
    if(id!==current)return;
    if(!Array.isArray(messages)){tracking.textContent='Suivi des échanges momentanément indisponible.';return;}
    if(!messages.length){tracking.textContent='Aucun échange enregistré.';return;}
-   const dates=messages.map(m=>Date.parse(m?.cree_le||'')).filter(Number.isFinite);
-   tracking.textContent=dates.length?'Dernier échange le '+new Date(Math.max(...dates)).toLocaleString('fr-FR')+'.':'Des messages sont enregistrés dans le dossier.';
+   const clock=window.mecaInteractionClock;
+   const dates=messages.map(m=>clock.parse(m?.cree_le)).filter(Boolean);
+   tracking.textContent=dates.length?'Dernier échange le '+clock.format(new Date(Math.max(...dates)).toISOString())+'.':'Des messages sont enregistrés dans le dossier, sans date renseignée.';
   }
   return {element,setDossier,setConversation};
  }

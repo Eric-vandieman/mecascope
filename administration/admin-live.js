@@ -1,6 +1,7 @@
 'use strict';
 window.mecaAdminLive=async function(main,path){
  const endpoint='/api/reporting';
+ const clock=window.mecaInteractionClock;
  const validDossier=id=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id||'');
  let sessionPromise=null; const ensureSession=()=>{if(!sessionPromise)sessionPromise=fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),cache:'no-store'}).then(async response=>{if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.message||'Session administrateur expirée ou révoquée : reconnectez-vous.')}return true});return sessionPromise};const call=async body=>{await ensureSession();const r=await fetch(endpoint,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Service non disponible');return d};
  const set=(id,value)=>{const x=main.querySelector('#'+id);if(x)x.textContent=value};
@@ -361,7 +362,9 @@ window.mecaAdminLive=async function(main,path){
         name.textContent=(pending?'● NON LU · ':'✓ LU · ')+(c.reference||'Dossier')+' — '+(c.contact||'Client')+(c.cloture_admin_le?' · Dossier clôturé':'');
         const snippet=document.createElement('div');snippet.style.cssText='margin:7px 0;color:#e1e9f0;font-size:14px;overflow-wrap:anywhere';
         snippet.textContent=String(c.extrait||'Message disponible').slice(0,175);
-        const meta=document.createElement('small');meta.textContent=(c.non_lus?c.non_lus+' nouveau(x) · ':'')+(c.dernier_message?new Date(c.dernier_message).toLocaleString('fr-FR'):'');
+        const meta=document.createElement('div');
+        if(c.non_lus)meta.append(c.non_lus+' nouveau(x) · ');
+        meta.append(clock.time(c.dernier_message,'Dernier message : '));
         button.append(name,snippet,meta);
         button.onclick=()=>openConversation(c.dossier_id);
         list.append(button);
@@ -383,10 +386,9 @@ window.mecaAdminLive=async function(main,path){
         const client=m.auteur==='client';
         const line=document.createElement('div');line.style.cssText='display:flex;justify-content:'+(client?'flex-start':'flex-end');
         const bubble=document.createElement('article');bubble.style.cssText='max-width:87%;padding:13px 17px;background:'+(client?'#274a35':'#284b70')+';border:1px solid '+(client?'#65c991':'#81b2f0')+';color:#fff;border-radius:'+(client?'5px 15px 15px 15px':'15px 5px 15px 15px');
-        const who=document.createElement('strong');who.style.cssText='display:block;margin-bottom:7px';who.textContent=client?'👤 Message du client':'🔧 Réponse Mécascope';
+        const heading=clock.header(client?'👤 Message du client':'🔧 Mécascope (vous)',m.cree_le,client?'Reçu le ':'Envoyé le ');
         const body=document.createElement('div');body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6';body.textContent=m.contenu||'';
-        const date=document.createElement('small');date.style.cssText='display:block;margin-top:8px;opacity:.8;text-align:right';date.textContent=m.cree_le?new Date(m.cree_le).toLocaleString('fr-FR'):'';
-        bubble.append(who,body,date);line.append(bubble);messages.append(line);
+        bubble.append(heading,body);line.append(bubble);messages.append(line);
       }
       messages.scrollTop=messages.scrollHeight;
     };
@@ -485,7 +487,8 @@ window.mecaAdminLive=async function(main,path){
         proMessages.replaceChildren(heading);
         for(const m of Array.isArray(rows)?rows:[]){
           const entry=document.createElement('article');entry.style.cssText='background:'+(m.auteur==='support'?'#244a67':'#33483c')+';padding:12px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere';
-          const title=document.createElement('strong');title.textContent=(m.auteur==='support'?'Mécascope':'Professionnel')+' · '+(m.cree_le?new Date(m.cree_le).toLocaleString('fr-FR'):'');
+          const support=m.auteur==='support';
+          const title=clock.header(support?'Mécascope (vous)':'Professionnel',m.cree_le,support?'Envoyé le ':'Reçu le ');
           const content=document.createElement('div');content.textContent=m.contenu||'';
           entry.append(title,content);proMessages.append(entry);
         }
@@ -876,7 +879,7 @@ window.mecaAdminLive=async function(main,path){
       const body=document.createElement('div');body.style.cssText='flex:1;min-width:0';
       const title=document.createElement('strong');title.textContent=(c.non_lus?'● NON LU · ':needsReply?'● À TRAITER · ':'')+c.reference+' — '+c.contact;
       const excerpt=document.createElement('div');excerpt.textContent=c.extrait||'Message disponible';excerpt.style.cssText='font-weight:normal;opacity:.92;margin:7px 0;overflow-wrap:anywhere';
-      const time=document.createElement('small');time.textContent=c.dernier_message?new Date(c.dernier_message).toLocaleString('fr-FR'):'';
+      const time=clock.time(c.dernier_message,'Dernier message : ');
       body.append(title,excerpt,time);card.append(body);
       if(Number(c.non_lus)>0){const unread=document.createElement('strong');unread.textContent=String(c.non_lus)+' nouveau(x)';unread.style.cssText='background:#f5a142;border-radius:15px;padding:6px 10px;color:#1b1b1b';card.append(unread)}
       card.onclick=()=>{select.value=c.dossier_id;select.dispatchEvent(new Event('change'));wrap.scrollIntoView?.({block:'start',behavior:'smooth'})};
@@ -1527,7 +1530,7 @@ window.mecaAdminLive=async function(main,path){
     try{
      const r=await call({action:'question_tracking',id:row.id});
      if(seq!==questionTrackingSeq||row.id!==select.value)return;
-     const fmt=date=>date?new Date(date).toLocaleString('fr-FR'):'';
+     const fmt=clock.format;
      const lines=[];
      if(!r.enregistreLe){lines.push('○ Aucune question envoyée pour ce dossier.');trackingContent.textContent=lines.join('\n');return}
      lines.push('✓ Questions enregistrées dans la conversation · '+fmt(r.enregistreLe));
@@ -1601,7 +1604,7 @@ window.mecaAdminLive=async function(main,path){
    }
    returnNotesToDossier();
    const notesCache=new Map();let activeNoteId='',notesSequence=0;
-   const notesFmt=date=>date?new Date(date).toLocaleString('fr-FR'):'';
+   const notesFmt=clock.format;
    const renderNoteLinks=value=>{
      notesLinks.replaceChildren();
      const found=String(value||'').match(/https?:\/\/[^\s<>"']+/gi)||[];
@@ -1911,11 +1914,9 @@ window.mecaAdminLive=async function(main,path){
       const client=m.auteur==='client';
       const line=document.createElement('div');line.style.cssText='display:flex;justify-content:'+(client?'flex-start':'flex-end');
       const bubble=document.createElement('article');bubble.style.cssText='max-width:86%;min-width:150px;padding:13px 16px;border-radius:'+(client?'5px 15px 15px 15px':'15px 5px 15px 15px')+';border:1px solid '+(client?'#f5a84d':'#81b5eb')+';background:'+(client?'#493121':'#203e5b')+';color:#fff;box-shadow:0 2px 8px #0004';
-      const head=document.createElement('strong');head.textContent=client?'👤 Client':'🔧 Mécascope (vous)';head.style.cssText='display:block;margin-bottom:5px;color:'+(client?'#ffd6a2':'#bfe0ff');
+      const head=clock.header(client?'👤 Client':'🔧 Mécascope (vous)',m.cree_le,client?'Reçu le ':'Envoyé le ');
       const body=document.createElement('div');body.textContent=m.contenu;body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
-      const date=document.createElement('small');date.textContent=m.cree_le?new Date(m.cree_le).toLocaleString('fr-FR'):'';
-      date.style.cssText='display:block;margin-top:7px;opacity:.8;text-align:right';
-      bubble.append(head,body,date);line.append(bubble);history.append(line);
+      bubble.append(head,body);line.append(bubble);history.append(line);
      }
      history.scrollTop=history.scrollHeight;
      loadQuestionPhotos().catch(()=>{});
@@ -2247,7 +2248,7 @@ window.mecaAdminLive=async function(main,path){
     photosDrawer.append(photosPanel);
     passiveToolsDrawer=disclosure('Suivi de la veille passive');
     passiveToolsDrawer.hidden=true;
-    workspace.panes.messages.append(passiveToolsDrawer,chatPanel,questionTracking,conversationTitle,history,photosDrawer);
+    workspace.panes.messages.append(conversationTitle,history,chatPanel,questionTracking,passiveToolsDrawer,photosDrawer);
     if(composerPanel)workspace.panes.messages.append(composerPanel);
     workspace.panes.quote.append(quoteOverview,quotePanel,deliveryBox);
     if(paymentSummary?.element)workspace.panes.payments.append(paymentSummary.element);

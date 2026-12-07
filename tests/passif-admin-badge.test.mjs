@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
 const admin=readFileSync(new URL('../administration/admin.js',import.meta.url),'utf8');
+const clock=readFileSync(new URL('../administration/interaction-clock.js',import.meta.url),'utf8');
 const passifs=readFileSync(new URL('../administration/clients-passifs.js',import.meta.url),'utf8');
 function node(tag='',text=''){
   return {
@@ -45,6 +46,7 @@ test('passive list links to the real dossier and keeps the originating filter',a
    {...make,id,prenom:'Cible'},{...make,id:'a',prenom:'Expiré',expire:true},{...make,id:'b',prenom:'Déjà lu',correspondance_non_lue:false}
   ]})}}
  });
+ vm.runInContext(clock,ctx);
  vm.runInContext(passifs,ctx);
  await ctx.window.mecaAdminPassifs({querySelector:()=>root});
  const expected='#/admin/demandes?dossier='+source+'&retour=passifs&vue=nouvelles';
@@ -62,15 +64,17 @@ test('common dossier mounts authorized passive tools without sending or acknowle
   window:{mecaUpdatePassiveBadge(){refreshed++}},
   fetch:async(_,init)=>{
    const q=JSON.parse(init.body);calls.push(q);
-   if(q.action==='offer-context')return {ok:true,json:async()=>({ok:true,passif:p,messages:[{sujet:'Ancien suivi',contenu:'Brouillon déjà envoyé'}]})};
+   if(q.action==='offer-context')return {ok:true,json:async()=>({ok:true,passif:p,messages:[{sujet:'Ancien suivi',contenu:'Brouillon déjà envoyé',envoye_le:'2026-12-06T23:05:00Z'}]})};
    if(q.action==='ack-match'&&!stale)p.correspondance_non_lue=false;
    return stale?{ok:false,json:async()=>({message:'Correspondance plus récente'})}:{ok:true,json:async()=>({ok:true})};
   }
  });
+ vm.runInContext(clock,ctx);
  vm.runInContext(passifs,ctx);
  await ctx.window.mecaMountPassiveDossierTools(root,source,{selectCandidate(){}});
  const get=s=>walk(root,x=>x.tag==='button'&&x.textContent.startsWith(s));
  assert.equal(root.hidden,false);assert.ok(walk(root,x=>x.textContent==='Ancien suivi'));
+ assert.ok(walk(root,x=>x.tag==='time'&&x.textContent==='07/12/2026 00:05'));
  assert.deepEqual(calls,[{action:'offer-context',dossier_id:source}]);
  await get('Marquer ces').onclick();
  assert.deepEqual(calls[1],{action:'ack-match',id,revision:19});assert.ok(get('Marquer ces'));assert.equal(refreshed,0);

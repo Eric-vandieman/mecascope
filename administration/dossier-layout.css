@@ -56,3 +56,28 @@
 .meca-dossier-intake__highlight--piece{grid-column:1/-1;--meca-key-edge:#4d9b78;--meca-key-bg:#143e32;--meca-key-ink:#dcffeb}
 .meca-dossier-intake__highlight--oem{--meca-key-edge:#628cc5;--meca-key-bg:#203d64;--meca-key-ink:#e7f2ff}
 .meca-dossier-intake__highlight--vin{--meca-key-edge:#bc9559;--meca-key-bg:#4a351b;--meca-key-ink:#ffebc6}
+
+.meca-interaction-heading {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.25rem .8rem;
+  margin:0 0 .45rem;
+  color:inherit;
+  white-space:normal;
+}
+.meca-interaction-time {
+  display:inline-block;
+  max-width:100%;
+  padding:.15rem .45rem;
+  border:1px solid #71869b;
+  border-radius:.35rem;
+  background:#132433;
+  color:#eef6ff;
+  font-size:.8rem;
+  font-weight:650;
+  font-variant-numeric:tabular-nums;
+  line-height:1.4;
+  text-align:left;
+}

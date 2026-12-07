@@ -41,9 +41,7 @@
   }
   return [...list].slice(0,30);
  };
- const formatDate=value=>{
-  const date=new Date(value||'');return Number.isFinite(date.getTime())?date.toLocaleString('fr-FR'):'';
- };
+
  let sequence=0;
  window.mecaCreatePassiveComposer=function({standalone=false,onSent=null}={}){
   let row=null,generation=0,loadedId=null,context=null,sentLink='',draftLink='',pick=null,pendingPick=null;
@@ -96,7 +94,7 @@
    if(!messages.length)history.append(el('p','Aucun e-mail envoyé pour cette proposition.','muted'));
    for(const m of messages){
     const bubble=el('article');bubble.style.cssText='margin:7px 0;padding:10px;border:1px solid #61778e;border-radius:8px;background:#21374e';
-    bubble.append(el('strong',m.sujet||'Message Mécascope'),el('small',' '+formatDate(m.envoye_le)));
+    bubble.append(window.mecaInteractionClock.header(m.sujet||'Message',m.envoye_le));
     const text=el('p',m.contenu||'');text.style.whiteSpace='pre-wrap';bubble.append(text);history.append(bubble);
    }
    body.append(history);
