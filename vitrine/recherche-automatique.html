@@ -303,8 +303,8 @@ body.meca-result-flow .meca-auto-dashboard-intro{display:block!important}
 <section class="meca-human-direct-card" aria-labelledby="meca-human-direct-title">
 <div><span class="meca-human-direct-kicker">BESOIN D’UN SPÉCIALISTE ?</span>
 <h3 id="meca-human-direct-title">Confier ma recherche à Mécascope</h3>
-<p>Deux prestations humaines : <strong>39,90 €</strong> ou <strong>69,90 €</strong>, avec options Express 48 h (+20 €), Express 24 h (+50 €), réservation fournisseur (+5 € si confirmée) et gestion de livraison (+20 €). Les options choisies entrent dans la même empreinte, sans débit immédiat.</p>
-<p class="meca-auto-small">Recherche humaine facturée si pièce trouvée selon les conditions de l’offre. Aucun compte à créer pour déposer votre demande.</p></div>
+<p>Deux prestations humaines : <strong>39,90 €</strong> ou <strong>69,90 €</strong>, avec options Express 48 h (+20 €), Express 24 h (+50 €), réservation fournisseur (+5 € si confirmée) et gestion de livraison (+20 €). Les options choisies sont récapitulées avant validation.</p>
+<p class="meca-auto-small"><strong>Pièce non trouvée : 0 € de frais de recherche humaine.</strong> Recherche humaine facturée si pièce trouvée selon les conditions de l’offre. Aucun compte à créer pour déposer votre demande.</p></div>
 <button type="button" id="meca-auto-human-direct" class="meca-auto-button meca-human-direct-button">Faire une demande de recherche humaine</button>
 </section>
 <p id="meca-auto-plan-status" class="meca-auto-small" role="status" aria-live="polite">Choisissez une formule : le moteur recherchera ensuite les pistes disponibles. Aucun débit au lancement.</p>
@@ -492,7 +492,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <section class="meca-auto-human" id="meca-auto-human" hidden aria-labelledby="meca-auto-human-title">
 <h3 id="meca-auto-human-title">Poursuivre avec une recherche humaine</h3>
 <p id="meca-auto-human-reuse-note" class="meca-auto-small" hidden>Les critères du dossier web sont repris. Confirmez vos coordonnées, renseignez les informations manquantes et choisissez vos options. Votre recherche web payée éligible sera déduite sur ce même dossier.</p>
-<p>Votre recherche automatique n'a pas permis de confirmer une pièce disponible et compatible ? <strong>Choisissez librement votre niveau d'investigation.</strong></p>
+<p>Votre recherche automatique n'a pas permis de confirmer une pièce disponible et compatible ? <strong>Choisissez librement votre niveau d’investigation.</strong></p><p>Si aucune pièce conforme n’est vérifiée dans le délai convenu, aucun frais de recherche humaine n’est dû. Si vous avez payé cette recherche humaine à l’avance dans le cadre d’un devis couvert par cette garantie, les frais encaissés pour cette prestation vous sont intégralement remboursés. Les recherches Web restent distinctes et conservent leurs propres conditions de remboursement.</p>
 <div class="meca-auto-human-contact" style="border:1px solid #87acc5;background:#162c3e;border-radius:12px;padding:15px;margin:12px 0 17px">
 <div class="meca-auto-contact-fields">
 <label>Nom et prénom / Garage *<input id="meca-auto-human-name" autocomplete="name" maxlength="120" minlength="2" required></label>
@@ -516,13 +516,13 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </div>
 <label class="meca-auto-human-consent meca-human-delivery-opt">
 <input type="checkbox" id="meca-auto-human-delivery">
-<span><strong>Gestion de livraison (+20 €)</strong><small style="display:block;color:#cad9e9">Incluse dans l’empreinte si vous la choisissez. Elle n’est facturée que si la coordination est effectuée. Transport et douane à régler séparément.</small></span>
+<span><strong>Gestion de livraison (+20 €)</strong><small style="display:block;color:#cad9e9">Ajoutée au récapitulatif si vous la choisissez. Elle n’est facturée que si la coordination est effectuée. Transport et douane à régler séparément.</small></span>
 </label><fieldset id="meca-auto-express-options" style="border:1px solid #6f8395;border-radius:10px;padding:12px 14px;margin:12px 0">
 <legend style="font-weight:750;padding:0 6px">Options Express (facultatives)</legend>
 <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="radio" name="humanExpress" value="aucune" checked>Sans Express — 0 €</label>
 <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="radio" name="humanExpress" value="48h">Express 48 h — +20 €</label>
 <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="radio" name="humanExpress" value="24h">Express 24 h — +50 €</label>
-<p class="meca-auto-human-note" style="margin:8px 0 2px">Le délai Express commence à la confirmation de l’empreinte. Aucun supplément n’est débité si le délai Express convenu est dépassé.</p>
+<p class="meca-auto-human-note" style="margin:8px 0 2px">Le délai Express commence après confirmation du démarrage dans votre dossier. Aucun supplément n’est débité si le délai Express convenu est dépassé.</p>
 </fieldset>
 <label class="meca-auto-human-consent" style="background:#1b2b3c;padding:11px;border-radius:9px">
 <input type="checkbox" id="meca-auto-human-reservation">
@@ -530,7 +530,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </label>
 <div style="padding:13px;border:1px solid #9a7b59;border-radius:10px;margin:12px 0">
 <p style="margin:0 0 5px">Recherche humaine due uniquement si la pièce est trouvée : <strong id="meca-human-service-price">39,90 €</strong></p>
-<p style="margin:0 0 5px">Option Express incluse dans l’empreinte : <strong id="meca-human-express-price">0 €</strong></p>
+<p style="margin:0 0 5px">Option Express sélectionnée : <strong id="meca-human-express-price">0 €</strong></p>
 <p style="margin:0 0 5px">Réservation éventuelle sous condition : <strong id="meca-human-reservation-price">0 €</strong></p>
 <p style="margin:0 0 5px">Gestion de livraison : <strong id="meca-human-delivery-price">0 €</strong></p>
 <p style="margin:0 0 5px" id="meca-human-web-credit-row" hidden>Forfait web déjà payé déduit : <strong id="meca-human-web-credit">0 €</strong></p>
@@ -541,7 +541,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 <div class="meca-auto-contact-fields"><label>Budget maximal d’achat, hors transport (€)<input id="meca-auto-human-budget" type="number" inputmode="decimal" min="0.01" max="999999.99" step="0.01" placeholder="Ex. 250"></label></div>
 <label class="meca-auto-human-consent"><input type="checkbox" id="meca-auto-human-no-limit"><span>Je n’indique pas de budget maximal. Une pièce autrement conforme pourra être retenue quel que soit son prix, et je reste libre de ne pas l’acheter.</span></label>
 </fieldset>
-<p class="meca-auto-human-note"><strong>L’empreinte bancaire est obligatoire avant de démarrer et ne débite rien.</strong> Le tarif de la recherche est dû si Mécascope vérifie, dans le délai convenu, une pièce disponible conforme aux critères et au budget convenus, même si vous décidez de ne pas l’acheter. Seules les options effectivement dues sont débitables. Sans résultat conforme, l’empreinte est libérée. Si elle expire, une nouvelle autorisation suppose votre accord. Vous pouvez nous signaler une non-conformité ou exercer vos droits depuis le dossier. Le prix de la pièce et le transport sont séparés.</p>
+<p class="meca-auto-human-note"><strong>Autorisation bancaire Stripe obligatoire avant le démarrage. Aucun débit maintenant. Le plafond affiché peut être temporairement réservé par votre banque.</strong> Le tarif de la recherche est dû si Mécascope vérifie, dans le délai convenu, une pièce disponible conforme aux critères et au budget convenus, même si vous décidez de ne pas l’acheter. Seules les options effectivement dues sont débitables. Sans résultat conforme, l’empreinte est libérée. Si elle expire, une nouvelle autorisation suppose votre accord. Vous pouvez nous signaler une non-conformité ou exercer vos droits depuis le dossier. Le prix de la pièce et le transport sont séparés.</p>
 <label class="meca-auto-human-consent"><input type="checkbox" id="meca-auto-human-legal"><span>J’accepte les <a href="/legal.html#cgu" target="_blank" rel="noopener" style="color:#ffdcaa">CGU</a> et les <a href="/legal.html#cgv" target="_blank" rel="noopener" style="color:#ffdcaa">CGV</a> de Mécascope (obligatoire).</span></label>
 <label class="meca-auto-human-consent"><input type="checkbox" id="meca-auto-human-marketing"><span>J’accepte de recevoir par e-mail les informations, nouveautés et offres promotionnelles de Mécascope (facultatif, désinscription possible à tout moment).</span></label>
 <label class="meca-auto-human-consent"><input type="checkbox" id="meca-auto-human-consent"><span>J’accepte la formule, les options et le montant d’empreinte ci-dessus ainsi que les <a href="/legal.html#cgv" target="_blank" rel="noopener">conditions de vente</a>. J’autorise le débit du seul montant dû en cas de résultat conforme vérifié, sans obligation d’acheter la pièce.</span></label>
@@ -573,7 +573,7 @@ Les indices de prix, de référence OEM et de disponibilité sont en cours de v�
 </section>
 
 </main><footer class="footer meca-footer v15-footer meca-common-footer"><div class="footer-ray" aria-hidden="true"></div><div class="footer-inner"><div class="footer-brand"><img src="/logo-mecascope-corrige.webp" alt="Mécascope"><div><strong>Mécascope</strong><p>La recherche de pièces auto introuvables, pour passionnés et professionnels.</p></div></div><div class="footer-contact"><a href="mailto:contact@m%C3%A9cascope.fr"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m3 6 9 7 9-7"></path></svg>   contact@mécascope.fr</a><a href="tel:+33769531685"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 4 5c-2 3 5 13 10 16 2 1 5-1 7-4l-5-4-3 3c-3-2-5-4-6-7l3-2z"></path></svg>   07 69 53 16 85</a></div><div class="footer-legal" aria-label="Informations légales"><a href="/legal.html#mentions">Mentions légales</a><a href="/legal.html#cgu">CGU</a><a href="/legal.html#cgv">CGV</a><a href="/legal.html#confidentialite">Confidentialité</a><a href="/legal.html#cookies">Cookies</a><a href="/legal.html#retractation">Rétractation</a><a href="/legal.html#mediation">Médiation</a></div></div><nav class="meca-footer-resources" aria-label="Ressources Mécascope"><a href="/comment.html">Comment ça marche</a><a href="/faq.html">Questions fréquentes</a><a href="/conseils-solutions.html">Conseils &amp; solutions</a></nav><p style="font-size:12px;opacity:.78;margin:12px 0"><a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Vehicle data by VehiclesDB</a> (CC BY 4.0) · Catalogue enrichi Mécascope</p><p class="footer-demo">Mécascope 2.0 · Résultats accessibles après paiement sécurisé du forfait indiqué.</p></footer>
-<script src="/auto-refinement.js?v=20261203-affinage-v1" defer></script><script src="/passif-client.js?v=20261203-passif-v3" defer></script><script src="/recherche-automatique.js?v=20261204-apercu-direct" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
+<script src="/auto-refinement.js?v=20261203-affinage-v1" defer></script><script src="/passif-client.js?v=20261203-passif-v3" defer></script><script src="/recherche-automatique.js?v=20261207-garantie-humaine" defer></script><script src="/vehicle-powertrain.js?v=20261202-guided-v2" defer></script>
 <style id="meca-auto-complements-v1">
 .meca-auto-complement-section{margin:19px auto;padding:18px;border:2px solid #85b8c2;border-radius:15px;background:linear-gradient(125deg,#203a46,#233343);text-align:left;color:#f0f7fb}
 .meca-auto-complement-section[hidden]{display:none!important}

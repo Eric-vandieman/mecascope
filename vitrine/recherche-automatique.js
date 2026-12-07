@@ -1096,7 +1096,7 @@ const checkoutEmail=checkoutContact?.elements.email,checkoutPhone=checkoutContac
   if(!lastSearchId&&humanStatus){
    humanStatus.replaceChildren();
    const note=document.createElement('span');
-   note.textContent='Recherche humaine directe : choisissez votre formule, renseignez votre téléphone et confirmez. Empreinte obligatoire avant le démarrage, sans débit immédiat.';
+   note.textContent='Recherche humaine directe : choisissez votre formule et renseignez votre téléphone. Si la pièce n’est pas trouvée dans le délai convenu, la recherche humaine ne vous coûte rien.';
    humanStatus.append(note);
   }
  });
@@ -1409,7 +1409,7 @@ if(directHumanMode){
    if(planGrid)planGrid.hidden=true;
    const automaticButtons=dashboard?.querySelectorAll('[data-meca-plan]');
    automaticButtons?.forEach(b=>b.hidden=true);
-   if(planStatus)planStatus.textContent='Choisissez les options, puis autorisez l’empreinte bancaire. Aucune recherche automatique n’est nécessaire.';
+   if(planStatus)planStatus.textContent='Choisissez la formule et les options. Aucune recherche automatique n’est nécessaire. Le récapitulatif de paiement est affiché avant validation.';
   }
   const hero=document.querySelector('.meca-auto-hero');
   if(hero){

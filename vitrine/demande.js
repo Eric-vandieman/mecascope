@@ -44,7 +44,7 @@ function syncMode(){
  if(humanChoice){
   humanChoice.dataset.selected=humanDirect?'true':'false';
   const label=humanChoice.querySelector('span');
-  if(label)label.textContent=humanDirect?'Voir les options et l’empreinte bancaire':'Préférer une recherche humaine';
+  if(label)label.textContent=humanDirect?'Voir les formules et options':'Préférer une recherche humaine';
  }
  if(submitLabel)submitLabel.textContent=humanDirect?'Revenir à la recherche web':'Aperçu gratuit France';
  if(worldButton)worldButton.hidden=humanDirect;
@@ -60,7 +60,7 @@ function syncMode(){
  if(homeTitle)homeTitle.textContent=humanDirect?'Demande de recherche humaine '+(humanFormula==='expert'?'Investigation Expert':'ciblée'):originalDisplay.title;
  humanNote.hidden=!humanDirect;
  humanNote.textContent='Recherche humaine '+(humanFormula==='expert'?'Investigation Expert · 69,90 €':'ciblée · 39,90 €')+
-  ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. La recherche démarre après confirmation de l’empreinte bancaire, sans débit immédiat.';
+  ' : utilisez le formulaire habituel. Le téléphone devient obligatoire. Pièce non trouvée dans le délai convenu : 0 € de frais de recherche humaine.';
  if(homeContact){
   homeContact.hidden=!humanDirect;
   homeContact.disabled=!humanDirect;
@@ -197,7 +197,7 @@ form.addEventListener('submit',async event=>{
   try{
    sessionStorage.setItem('meca2_home_prefill_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
    sessionStorage.setItem('meca2_home_edit_backup_v1',JSON.stringify({createdAt:Date.now(),fields:original}));
-   setStatus('Ouverture du choix des options et de l’empreinte…',true);
+   setStatus('Ouverture du choix de la formule et des options…',true);
    location.assign('/recherche-automatique.html?humain=direct&origine=accueil&formule='+encodeURIComponent(humanFormula));
   }catch{setStatus('Impossible de reprendre le formulaire. Autorisez le stockage de cet onglet puis réessayez.')}
   return;
