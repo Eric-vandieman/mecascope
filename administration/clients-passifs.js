@@ -44,13 +44,17 @@ const linkedPassif=p=>mecaPassifUuid.test(p?.dossier_id||'')&&!['web','professio
 const passifViews={
  '@all':'tous','@new':'nouvelles','@complaints':'contestations','@read':'contestations-lues','@expired':'expirees',
  veille:'en-veille',piste_a_verifier:'a-verifier',contacte:'contactes',offre_envoyee:'offres-envoyees',
- paye:'payes','@declined':'refusees',cloture:'clotures'
+ paye:'payes','@declined':'refusees','@accepted':'acceptees','@lost':'perdues',cloture:'clotures'
 };
 const passifViewSlug=v=>passifViews[v]||'';
 const passiveListUrl=slug=>'#/admin/clients-passifs'+(Object.values(passifViews).includes(slug)?'?vue='+slug:'');
-const sentOffer=p=>!!p.proposition_envoyee_le||paidOffer(p);
 const paidOffer=p=>!!p.paiement_confirme_le;
+const sentOffer=p=>!!(p.proposition_envoyee_le||p.offre_signalee_envoyee_le)||paidOffer(p);
 const declinedOffer=p=>!paidOffer(p)&&!!p.offre_refusee_le;
+const acceptedOffer=p=>!paidOffer(p)&&!!p.offre_acceptee_le;
+const passiveClosed=p=>p.statut==='cloture'||!!p.suivi_cloture_le;
+const lostPassive=p=>passiveClosed(p)&&p.dossier_cloture===true&&!paidOffer(p);
+const tileTone=p=>paidOffer(p)?'paid':passiveClosed(p)||declinedOffer(p)?'declined':acceptedOffer(p)?'paid':sentOffer(p)?'offered':'waiting';
 const passiveFolderUrl=(p,filter,search=false)=>{
  const q=new URLSearchParams(linkedPassif(p)?{dossier:p.dossier_id}:{passif:p.id});
  if(passifViewSlug(filter))q.set('vue',passifViewSlug(filter));
@@ -78,12 +82,14 @@ window.mecaAdminPassifs=async function(main,embedded=null){
  .mp-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
  .mp-summary .mp-metric{margin:0;padding:12px 9px;border:1px solid #6b8aa1;border-radius:8px;background:#26445a;color:#fff;font-weight:720;cursor:pointer;text-align:left;white-space:normal}
  .mp-summary .mp-metric[aria-pressed=true]{background:#ffda46;color:#111;border-color:#312600}
- .mp-client-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid #668398;border-radius:11px;background:#21394d;color:#fff;min-width:0}
+ .mp-client-card{display:flex;align-items:stretch;flex-direction:column;justify-content:space-between;gap:13px;padding:18px 19px;border:1px solid #668398;border-radius:11px;background:#21394d;color:#fff;min-width:0}
  .mp-client-card--offered{background:#ffad59;color:#241609;border-color:#f47d1e}
  .mp-client-card--declined{background:#871e28;color:#fff;border-color:#ff8e97}
  .mp-client-card--paid{background:#185337;color:#fff;border-color:#7ed7a7}
  .mp-list .mp-client-name{display:inline;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
  .mp-client-identity{min-width:0;overflow-wrap:anywhere}.mp-client-part{margin:4px 0}.mp-card-state{font-size:.87rem;font-weight:750}
+ .mp-card-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+ .mp-card-actions .mp-btn[data-current=true]{outline:2px solid currentColor;outline-offset:-4px}
  .mp-client-card .mp-btn{margin:0;background:#162433;color:#fff;white-space:normal}
  @media(max-width:540px){.mp-client-card{align-items:stretch;flex-direction:column;gap:8px}.mp-client-card .mp-btn{width:100%}}
  `;root.replaceChildren(css);
@@ -91,9 +97,10 @@ window.mecaAdminPassifs=async function(main,embedded=null){
  const mk=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x};
  const head=mk('div','mp-head');head.append(mk('h2','', '🔔 Clients passifs — recherche en veille'),mk('p','mp-muted','Inscription gratuite, relance manuelle, contact personnalisé, proposition de 7,90 € uniquement après vérification.'));
  const summary=mk('div','mp-summary'),status=mk('p','mp-muted');head.append(summary);
- const filter=mk('select');filter.setAttribute('aria-label','Filtrer les dossiers passifs');status.setAttribute('role','status');[['','Tous sauf veille expirée'],['@new','Nouvelles correspondances'],['@complaints','Contestations non lues'],['@read','Contestations lues'],['@declined','Offres refusées'],['@all','Tous les dossiers'],['@expired','Veilles expirées'],['veille','En veille'],['piste_a_verifier','Piste à vérifier'],['contacte','Contactés'],['offre_envoyee','Offre envoyée'],['paye','Payés'],['cloture','Clôturés']].forEach(([v,l])=>filter.add(new Option(l,v)));
+ const filter=mk('select');filter.setAttribute('aria-label','Filtrer les dossiers passifs');status.setAttribute('role','status');[['','Tous sauf veille expirée'],['@new','Nouvelles correspondances'],['@complaints','Contestations non lues'],['@read','Contestations lues'],['@declined','Refus clients'],['@accepted','Acceptées sans paiement'],['@lost','Recherches perdues'],['@all','Tous les dossiers'],['@expired','Veilles expirées'],['veille','En veille'],['piste_a_verifier','Piste à vérifier'],['contacte','Contactés'],['offre_envoyee','Offre envoyée'],['paye','Payés'],['cloture','Clôturés']].forEach(([v,l])=>filter.add(new Option(l,v)));
  const reload=mk('button','mp-btn','↻ Actualiser');head.append(filter,reload,status);shell.append(head);
  const layout=mk('div',embedded?'mp-embedded':'mp-layout'),list=mk('div','mp-list'),detail=mk('div','mp-detail','Choisissez un client.');
+ if(!embedded)detail.id='meca-passif-detail';
  if(embedded){layout.append(detail);root.hidden=true;head.replaceChildren(status);head.style.cssText='padding:0;border:0;background:none;margin:0';}
  else{layout.append(list,detail);layout.style.gridTemplateColumns='1fr';detail.hidden=true;}
  shell.append(layout);
@@ -124,12 +131,23 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    case '@read':return !!p.contestation_recue_le&&!p.contestation_non_lue;
    case 'offre_envoyee':return sentOffer(p);
    case '@declined':return declinedOffer(p);
+   case '@accepted':return acceptedOffer(p)&&!passiveClosed(p);
+   case '@lost':return lostPassive(p);
+   case 'cloture':return passiveClosed(p);
    case 'paye':return paidOffer(p);
    case 'veille':return p.statut==='veille'&&!expired(p);
    default:return view?p.statut===view:!expired(p);
   }
  };
- const stateLabel=p=>paidOffer(p)?'Payé':declinedOffer(p)?'Offre refusée':sentOffer(p)?'Offre envoyée':expired(p)?'Veille expirée':({veille:'En veille',piste_a_verifier:'Piste à vérifier',contacte:'Contacté',cloture:'Clôturé'}[p.statut]||'À suivre');
+ const stateLabel=p=>paidOffer(p)?'Paiement confirmé'
+  :lostPassive(p)?'Recherche perdue : dossier et suivi passif clôturés'
+  :expired(p)?'Veille expirée'
+  :passiveClosed(p)?'Demande passive clôturée'
+  :declinedOffer(p)?'Refus client'
+  :acceptedOffer(p)?'Demande acceptée · paiement non confirmé'
+  :p.proposition_envoyee_le?'Offre envoyée par Mécascope'
+  :sentOffer(p)?'Envoi noté manuellement'
+  :({veille:'En veille',piste_a_verifier:'Piste à vérifier',contacte:'Contacté'}[p.statut]||'À suivre');
  function applyFilter(view){
   filter.value=view;
   history.replaceState(history.state,'',passiveListUrl(passifViewSlug(view)));
@@ -137,7 +155,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
  }
  function draw(){
   summary.replaceChildren();
-  for(const [view,label] of [['@all','Dossiers'],['veille','En veille'],['offre_envoyee','Offres envoyées'],['@new','Nouvelles correspondances'],['@complaints','Contestations non lues'],['@read','Contestations lues'],['@declined','Offres refusées'],['paye','Payés']]){
+  for(const [view,label] of [['@all','Dossiers'],['veille','En veille'],['offre_envoyee','Offres envoyées'],['@new','Nouvelles correspondances'],['@complaints','Contestations non lues'],['@read','Contestations lues'],['@declined','Refus clients'],['@accepted','Acceptées sans paiement'],['cloture','Clôturées'],['@lost','Recherches perdues'],['paye','Payés']]){
    const tile=mk('button','mp-metric',label+' : '+clients.filter(p=>matches(p,view)).length);
    tile.type='button';tile.setAttribute('aria-pressed',String(filter.value===view));
    tile.onclick=()=>applyFilter(view);summary.append(tile);
@@ -145,7 +163,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   list.replaceChildren();const filtered=clients.filter(p=>matches(p,filter.value));
   if(!filtered.length)list.append(mk('p','mp-muted',filter.value==='@new'?'Aucune nouvelle correspondance à examiner.':'Aucun dossier dans ce filtre.'));
   for(const p of filtered){
-   const tone=paidOffer(p)?'paid':declinedOffer(p)?'declined':sentOffer(p)?'offered':'waiting';
+   const tone=tileTone(p);
    const card=mk('article','mp-client-card mp-client-card--'+tone);
    const name=[p.prenom,p.nom].filter(Boolean).join(' ')||'Client passif';
    const identity=mk('div','mp-client-identity');
@@ -158,7 +176,34 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    const search=btn('Lancer la recherche',async()=>beginPassiveSearch(passiveFolderUrl(p,filter.value,true)));
    search.setAttribute('aria-label','Lancer la recherche pour '+name);
 
-   card.append(search);list.append(card);
+   const actions=mk('div','mp-card-actions');
+   actions.append(search);
+   if(!paidOffer(p)&&!passiveClosed(p)&&!expired(p)){
+    const cardAction=(label,payload,question,current=false)=>{
+     const control=btn(label,async()=>{
+      if(!confirm(question))return;
+      actions.querySelectorAll('button').forEach(b=>b.disabled=true);
+      try{
+       await call({...payload,id:p.id});
+       await load();
+       status.textContent='Suivi enregistré. Aucun e-mail ni paiement déclenché.';
+       void window.mecaUpdatePassiveBadge?.();
+      }finally{actions.querySelectorAll('button').forEach(b=>b.disabled=false);}
+     });
+     control.setAttribute('aria-label',label+' pour '+name);
+     control.dataset.current=String(current);
+     return control;
+    };
+    actions.append(
+     cardAction('Clôturer la demande passive',{action:'close'},'Clôturer la recherche passive ? Le dossier principal et l’historique sont conservés. Un lien de paiement déjà envoyé reste utilisable.'),
+     cardAction(declinedOffer(p)?'Retirer le refus':'Refus client',{action:'track-offer',choice:declinedOffer(p)?'undo-decline':'declined'},declinedOffer(p)?'Retirer le refus noté ?':'Noter le refus confirmé par le client ?',declinedOffer(p))
+    );
+    if(!sentOffer(p))actions.append(cardAction('Demande envoyée',{action:'track-offer',choice:'sent'},'Noter que tu as déjà envoyé la proposition ? Ce bouton ne l’envoie pas.'));
+    else {const sent=btn('Demande envoyée',async()=>{});sent.disabled=true;sent.dataset.current='true';actions.append(sent);}
+
+    actions.append(cardAction(acceptedOffer(p)?'Retirer l’acceptation':'Demande acceptée',{action:'track-offer',choice:acceptedOffer(p)?'undo-accept':'accepted'},acceptedOffer(p)?'Retirer l’acceptation notée ?':'Noter l’accord du client sans le marquer comme payé ?',acceptedOffer(p)));
+   }
+   card.append(actions);list.append(card);
   }
  }
  let passiveMessages=[],loadRevision=0;
@@ -233,7 +278,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    void window.mecaUpdatePassiveBadge?.();
    localStatus.textContent=found.length+' piste(s) à contrôler.';
   });
-  const blocked=expired(p)||p.statut==='cloture'||p.statut==='offre_envoyee'||paidOffer(p);
+  const blocked=expired(p)||passiveClosed(p)||p.statut==='offre_envoyee'||paidOffer(p);
   refreshHits.disabled=blocked;
   research.append(refreshHits,hits);
   if(!embedded){
@@ -244,9 +289,9 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   }
   const offerStatus=embedded?.offerStatus||research;
   if(embedded?.offerStatus)offerStatus.replaceChildren();
-  if(sentOffer(p)&&!paidOffer(p)){
+  if((sentOffer(p)||declinedOffer(p))&&!paidOffer(p)&&!passiveClosed(p)&&!expired(p)){
    const refused=declinedOffer(p);
-   offerStatus.append(mk('p','mp-muted',refused?'Refus noté le '+when(p.offre_refusee_le)+'.':'Offre envoyée : ne noter un refus que si le client l’a confirmé.'));
+   offerStatus.append(mk('p','mp-muted',refused?'Refus noté le '+when(p.offre_refusee_le)+'.':'Ne noter un refus que si le client l’a confirmé.'));
    offerStatus.append(btn(refused?'Retirer la mention de refus':'Noter le refus du client',async()=>{
     if(!confirm(refused?'Retirer la mention de refus ?':'Noter le refus confirmé par le client ? Cette mention ne change pas le lien de paiement et ne lui envoie rien.'))return;
     await call({action:'record-decline',id:p.id,declined:!refused});

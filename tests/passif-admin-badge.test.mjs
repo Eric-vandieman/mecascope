@@ -8,7 +8,7 @@ const clock=readFileSync(new URL('../administration/interaction-clock.js',import
 const passifs=readFileSync(new URL('../administration/clients-passifs.js',import.meta.url),'utf8');
 function node(tag='',text=''){
   return {
-    tag,textContent:text,children:[],attr:{},style:{},value:'',isConnected:true,
+    tag,textContent:text,children:[],attr:{},dataset:{},style:{},value:'',isConnected:true,
     append(...children){for(const c of children){c.parent=this;this.children.push(c)}},
     replaceChildren(...children){this.children=[];this.textContent='';this.append(...children)},
     add(){}, remove(){this.parent.children=this.parent.children.filter(x=>x!==this)},
@@ -128,4 +128,38 @@ test('linked passive routes reuse the canonical dossier within Clients passifs a
  assert.match(live,/if\(forceSearch\)autoSearchDossier='';\s+estimateCurrentPrice\(forceSearch\)/);
  assert.match(live,/refresh:force/);
  assert.match(live,/window\.mecaPassiveListUrl\?\.\(params\.get\('vue'\)\)/);
+});
+
+test('card actions record communication without implicitly sending an offer or marking a payment',async()=>{
+ const root=node('div'),id='12345678-1234-1234-1234-123456789012';
+ const row={id,nom:'Exemple',statut:'contacte',dossier_cloture:true};
+ const calls=[];
+ const ctx=vm.createContext({
+  URLSearchParams,Option:class{},location:{hash:'#/admin/clients-passifs'},confirm:()=>true,
+  document:{createElement:(...args)=>{const n=node(...args);n.dataset={};n.querySelectorAll=()=>n.children.filter(c=>c.tag==='button');return n}},
+  window:{},fetch:async(_,init)=>{
+   const q=JSON.parse(init.body);calls.push(q);
+   if(q.choice==='accepted'){row.offre_acceptee_le='2026-12-07';row.offre_refusee_le=null}
+   if(q.choice==='declined'){row.offre_refusee_le='2026-12-07';row.offre_acceptee_le=null}
+   if(q.choice==='sent')row.offre_signalee_envoyee_le='2026-12-07';
+   if(q.action==='close')row.suivi_cloture_le='2026-12-07';
+   return {ok:true,json:async()=>({ok:true,clients:[row]})};
+  }
+ });
+ vm.runInContext(passifs,ctx);
+ const mount=()=>ctx.window.mecaAdminPassifs({querySelector:()=>root});
+ await mount();
+ const press=label=>walk(root,n=>n.tag==='button'&&n.textContent===label).onclick();
+ const color=()=>walk(root,n=>n.tag==='article').className;
+ await press('Demande envoyée');assert.match(color(),/--offered/);
+ await press('Demande acceptée');assert.match(color(),/--paid/);
+ assert.ok(walk(root,n=>String(n.textContent).includes('paiement non confirmé')));
+ await press('Refus client');assert.match(color(),/--declined/);
+ assert.equal(walk(root,n=>String(n.textContent).startsWith('Recherche perdue :')),undefined);
+ await press('Clôturer la demande passive');assert.match(color(),/--declined/);
+ assert.ok(walk(root,n=>String(n.textContent).startsWith('Recherche perdue :')));
+ row.paiement_confirme_le='2026-12-07';await mount();assert.match(color(),/--paid/);
+ assert.deepEqual(calls.filter(c=>c.action!=='list'),[
+  {action:'track-offer',choice:'sent',id},{action:'track-offer',choice:'accepted',id},{action:'track-offer',choice:'declined',id},{action:'close',id}
+ ]);
 });

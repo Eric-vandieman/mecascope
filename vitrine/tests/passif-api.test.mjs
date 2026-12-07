@@ -180,7 +180,7 @@ test('decline is a reversible admin-only marker and cannot overwrite a confirmed
   assert.ok(u.pathname.endsWith('/meca_clients_passifs'));
   if(o.method==='PATCH'){
    const data=JSON.parse(o.body);writes++;
-   assert.deepEqual(Object.keys(data).sort(),['modifie_le','offre_refusee_le']);
+   assert.deepEqual(Object.keys(data).sort(),data.offre_refusee_le?['modifie_le','offre_acceptee_le','offre_refusee_le']:['modifie_le','offre_refusee_le']);
    assert.equal(u.searchParams.get('paiement_confirme_le'),'is.null');
    state={...state,...data};
   }
@@ -195,4 +195,33 @@ test('decline is a reversible admin-only marker and cannot overwrite a confirmed
  state.paiement_confirme_le='2026-12-07T10:00:00Z';
  assert.equal((await run('record-decline',{id,declined:true},admin)).code,409);
  assert.equal(writes,2);
+});
+
+test('passive card records an acceptance and closes tracking without touching a sent checkout',async t=>{
+ let state={id,statut:'offre_envoyee',stripe_session_id:'cs_live_fake',proposition_envoyee_le:'2026-12-07',paiement_confirme_le:null};
+ const patches=[];
+ const run=await simulate(t,(u,o)=>{
+  assert.equal(u.host,new URL(base).host,'never calls Stripe or sends a message');
+  if(u.pathname.endsWith('/meca_admin_reporting'))return R({});
+  assert.ok(u.pathname.endsWith('/meca_clients_passifs'));
+  if(o.method==='PATCH'){
+   assert.equal(u.searchParams.get('paiement_confirme_le'),'is.null');
+   const data=JSON.parse(o.body);patches.push(Object.keys(data).sort());
+   state={...state,...data};
+  }
+  return R([state]);
+ });
+ const admin={headers:{authorization:'Bearer fake-admin'}};
+ assert.equal((await run('track-offer',{id,choice:'accepted'})).code,403);
+ assert.equal((await run('track-offer',{id,choice:'accepted'},admin)).code,200);
+ assert.equal((await run('close',{id},admin)).code,200);
+ assert.equal((await run('track-offer',{id,choice:'declined'},admin)).code,409);
+ assert.equal(state.statut,'offre_envoyee');
+ assert.equal(state.stripe_session_id,'cs_live_fake');
+ assert.equal(state.paiement_confirme_le,null);
+ assert.deepEqual(patches,[['modifie_le','offre_acceptee_le','offre_refusee_le'],['modifie_le','suivi_cloture_le']]);
+ state={id,statut:'veille'};
+ assert.equal((await run('close',{id},admin)).code,200);
+ assert.equal(state.statut,'cloture');
+ assert.equal(state.motif_cloture,'admin');
 });
