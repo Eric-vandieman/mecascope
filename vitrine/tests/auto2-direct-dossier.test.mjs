@@ -14,7 +14,7 @@ test('the direct dossier uses the public France engine without OpenAI and keeps 
  t.mock.method(globalThis,'fetch',async (target,init={})=>{
   const u=new URL(target), sent=JSON.parse(init.body||'{}');
   fetches.push([u.hostname,u.pathname,sent]);
-  if(u.pathname.endsWith('/meca_admin_contexte_piece')){
+  if(u.pathname.endsWith('/meca_admin_base_recherche')){
    assert.equal(init.headers.Authorization,'Bearer admin-token');
    assert.equal(sent.p_dossier,id);
    return Response.json({details:{vehicleType:'automobile',brand:'Audi',model:'A3',searchZone:'france',part:'Boîte de vitesses',engine:'TDI 150',trim:'Business',gearbox_ref:'BP333',ref:'123ABCD',acceptCompatible:'oui',registration:'AB-123-CD',vin:'WAUZZZ8P09A000001',colourCode:'RAL 9001',notes:'Commande externe',email:'direct@example.invalid'}});

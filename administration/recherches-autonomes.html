@@ -46,6 +46,8 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 <div class="cards" id="entries"></div>
 <button type="button" id="meca-search-more" hidden>Voir les 25 suivantes</button>
 </section>
+<script src="/interaction-clock.js?v=20261207-dates-echanges"></script>
+<script src="/dossier-engine.js?v=20261207-relance-dossiers"></script>
 <script src="/auto-operations-metrics.js?v=20261204-recherches-par-jour"></script>
 <script>
 'use strict';
@@ -156,6 +158,13 @@ async function loadClaims(){
 claimsRefresh.onclick=loadClaims;
 
 const label=(t,v)=>{const el=document.createElement(t);el.textContent=v;return el};
+function addEngine(card,id){
+ if(!id)return;
+ const engine=window.mecaDossierEngine?.create(id,'web');
+ if(!engine)return;
+ const details=document.createElement('details');
+ details.append(label('summary','Rechercher à nouveau la pièce ou revoir le résultat d’origine'),engine.element);card.append(details);
+}
 async function call(action,fields={}){
  const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action,...fields})});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.message||'Administration indisponible');return data;
@@ -207,6 +216,7 @@ async function load(){
    const params=label('p','Motorisation : '+(d.engine||'à confirmer')+' · Zone souhaitée : '+(d.zone||'France'));
    params.className='muted';
    el.append(heading,form,options,state,params);
+   addEngine(el,h.recherche_id);
    if(h.livraison_gestion_souhaitee===true){
     const montant=Number.isSafeInteger(h.livraison_gestion_prix_centimes)&&h.livraison_gestion_prix_centimes>0
      ?h.livraison_gestion_prix_centimes:2000;
@@ -319,6 +329,7 @@ function renderSearches(items){
    const tags=document.createElement('div');tags.className='pills';
    for(const txt of [p.length+' piste(s)',item.nombre_cibles+' ciblée(s)',item.variantes_a_confirmer?'Variantes à confirmer':'Identification à vérifier',item.offre_verifiee?'Offre validée':'Non validée',item.commande_statut||'Sans commande'])tags.append(label('span',txt));
    card.append(header,subtitle,tags);
+   addEngine(card,item.id);
    const evidence=item.preuves_automatiques||{};
    const diagnostics=document.createElement('section');
    diagnostics.style.cssText='padding:12px;border:1px solid #7891a8;border-radius:10px;background:#27384b;margin:10px 0';

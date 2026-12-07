@@ -63,6 +63,7 @@ const beginPassiveSearch=url=>{
  location.hash=url;
 };
 window.mecaPassiveListUrl=passiveListUrl;
+window.mecaBeginDossierSearch=beginPassiveSearch;
 window.mecaConsumePassiveSearch=hash=>{
  try{
   if(sessionStorage.getItem(searchKey)!==hash)return false;
@@ -156,7 +157,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    identity.append(state);card.append(identity);
    const search=btn('Lancer la recherche',async()=>beginPassiveSearch(passiveFolderUrl(p,filter.value,true)));
    search.setAttribute('aria-label','Lancer la recherche pour '+name);
-   search.disabled=!linkedPassif(p)&&(expired(p)||p.statut==='cloture'||p.statut==='offre_envoyee'||paidOffer(p));
+
    card.append(search);list.append(card);
   }
  }
@@ -226,7 +227,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    }
   }
   showHits(Array.isArray(p.pistes)?p.pistes:[]);
-  const refreshHits=btn('🔎 Rechercher de nouvelles annonces',async()=>{
+  const refreshHits=btn('🔎 Actualiser les pistes de veille',async()=>{
    localStatus.textContent='Recherche du moteur en cours…';const d=await call({action:'search',id:p.id});
    const found=Array.isArray(d.pistes)?d.pistes:[];p.pistes=found;showHits(found);
    void window.mecaUpdatePassiveBadge?.();
@@ -235,8 +236,11 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   const blocked=expired(p)||p.statut==='cloture'||p.statut==='offre_envoyee'||paidOffer(p);
   refreshHits.disabled=blocked;
   research.append(refreshHits,hits);
-  if(!embedded&&!blocked&&window.mecaConsumePassiveSearch(location.hash)){
-   detail.scrollIntoView?.({block:'start'});void refreshHits.onclick();
+  if(!embedded){
+   const engine=window.mecaDossierEngine?.create(p.id,'passif');
+   if(engine){research.prepend(engine.element);
+    if(window.mecaConsumePassiveSearch(location.hash)){shared?.select('research');detail.scrollIntoView?.({block:'start'});void engine.run();}
+   }
   }
   const offerStatus=embedded?.offerStatus||research;
   if(embedded?.offerStatus)offerStatus.replaceChildren();

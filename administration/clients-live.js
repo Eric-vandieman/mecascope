@@ -497,6 +497,8 @@ window.mecaAdminClients=async function(main){
      open.textContent='Voir le dossier';open.style.cssText='display:inline-block;margin:8px 0 0 8px;text-decoration:none';
      const pay=make('a',{href:'#/admin/demandes?dossier='+encodeURIComponent(d.id)+'&onglet=paiements',className:'mc-button'});
      pay.textContent='Paiements';pay.style.cssText=open.style.cssText;right.append(open,pay);
+     const relaunch=make('button',{type:'button',className:'mc-button'});relaunch.textContent='Rechercher la pièce';
+     relaunch.onclick=()=>window.mecaBeginDossierSearch?.(open.getAttribute('href'));right.append(relaunch);
     }
     if(d.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-button'});reopen.textContent='↻ Rouvrir le dossier';reopen.style.marginTop='8px';reopen.onclick=()=>reopenFromClient(d,'unitaire',reopen);right.append(reopen)}
     card.append(left,right);detail.append(card);

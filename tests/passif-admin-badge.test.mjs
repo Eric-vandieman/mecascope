@@ -124,7 +124,7 @@ test('linked passive routes reuse the canonical dossier within Clients passifs a
  const live=readFileSync(new URL('../administration/admin-live.js',import.meta.url),'utf8');
  assert.match(admin,/layout\.pages\[passiveDossier\?'\/admin\/demandes':path\]/);
  assert.match(admin,/mecaAdminLive\?\.\(main,'\/admin\/demandes',\{passiveDossier:true\}\)/);
- assert.match(live,/passiveDossier&&remembered===deep&&window\.mecaConsumePassiveSearch\?\.\(location\.hash\)/);
+ assert.match(live,/remembered===deep&&window\.mecaConsumePassiveSearch\?\.\(location\.hash\)/);
  assert.match(live,/if\(forceSearch\)autoSearchDossier='';\s+estimateCurrentPrice\(forceSearch\)/);
  assert.match(live,/refresh:force/);
  assert.match(live,/window\.mecaPassiveListUrl\?\.\(params\.get\('vue'\)\)/);

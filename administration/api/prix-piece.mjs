@@ -144,45 +144,71 @@ export default async function handler(req,res){
     });
     return res.status(200).json({validation});
   }
-  // Vérification des droits admin effectuée dans ces fonctions SQL SECURITY DEFINER.
-  const context=await rpc('meca_admin_contexte_piece',{p_type:'particulier',p_dossier:id});
-  const saved=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null});
-  if(req.body?.archive_only){const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id});const baseEstimate=saved?{...saved,offres_archive}:{statut:'indisponible',sources:[],offres_archive};const d=context?.details||{};const pieceInfo={marque:d.brand,modele:d.model,annee:d.year,piece:d.part,reference_constructeur:d.ref,motorisation:d.engine,energie:d.fuel,vin:d.vin||d.VIN||d.vehicleVin||d.numero_chassis};return res.status(200).json({estimation:{...baseEstimate,identification_automatique:identifyPieceReferences(pieceInfo,baseEstimate)},enregistre:!!saved});}
-  // Même pipeline, même classement OEM et mêmes connecteurs que Mécascope 2.0 public.
-  // Les anciennes estimations V8 restent consultables en archive, mais ne sont plus relancées.
-  if(saved&&!req.body?.refresh&&saved.moteur_version==='mecascope-auto2-commun'){
-   const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]);
-   return res.status(200).json({estimation:{...saved,offres_archive},enregistre:true});
+  // Dossier autorisé par la base, même s'il est clôturé. Aucune action côté client.
+  const type=String(req.body?.type||'particulier');
+  if(!['particulier','professionnel','web','passif'].includes(type))return respond(res,400,'Type de dossier invalide');
+  const scope=req.body?.zone;
+  if(scope!=null&&!['france','monde'].includes(scope))return respond(res,400,'Choisissez France ou Monde');
+  const context=await rpc('meca_admin_base_recherche',{p_type:type,p_dossier:id});
+  const dossierUnitaire=type==='particulier';
+  const archives=()=>dossierUnitaire?rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]):Promise.resolve([]);
+  const saved=dossierUnitaire?await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null}):null;
+  if(req.body?.archive_only){
+   const offres_archive=await archives();
+   const baseEstimate=saved?{...saved,offres_archive}:{statut:'indisponible',sources:[],offres_archive};
+   const d=context?.details||{};
+   const pieceInfo={marque:d.brand,modele:d.model,annee:d.year,piece:d.part,reference_constructeur:d.ref,motorisation:d.engine,energie:d.fuel,vin:d.vin||d.VIN||d.vehicleVin||d.numero_chassis};
+   return res.status(200).json({estimation:{...baseEstimate,identification_automatique:identifyPieceReferences(pieceInfo,baseEstimate)},enregistre:!!saved,web_lie:!!context.web_id});
   }
+  if(!req.body?.refresh&&action!=='dossier-engine-original'&&saved?.moteur_version==='mecascope-auto2-commun')
+   return res.status(200).json({estimation:{...saved,offres_archive:await archives()},enregistre:true,web_lie:!!context.web_id});
   try{
-   const origin=String(process.env.MECASCOPE_PUBLIC_ORIGIN||'https://mecascope.fr').replace(/\/$/,'');
-   const engine=await fetch(origin+'/api/particulier-auth?action=recherche-auto',{
-    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+decodeURIComponent(token)},
-    body:JSON.stringify({action:'admin-engine-search',id}),signal:AbortSignal.timeout(55000),cache:'no-store'
+   const original=action==='dossier-engine-original';
+   let report,criteria,engineError='';
+   if(original){
+    if(!context.web_id||!context.criteres_web||!Array.isArray(context.resultats_web?.pistes))
+     return respond(res,404,'Aucune exécution Web d’origine n’est rattachée à ce dossier.');
+    report=context.resultats_web;criteria=context.criteres_web;
+   }else{
+    // L’adresse sans accent peut échouer ou rediriger en retirant l’autorisation.
+    const engine=await fetch('https://xn--mcascope-b1a.fr/api/particulier-auth?action=recherche-auto',{
+     method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+decodeURIComponent(token)},
+     body:JSON.stringify({action:'admin-engine-search',id,type,...(scope?{zone:scope}:{})}),
+     signal:AbortSignal.timeout(48000),cache:'no-store',redirect:'error'
+    });
+    const data=await parse(engine);
+    if(!engine.ok||!Array.isArray(data?.resultats?.pistes)){
+     engineError=data?.message||('Réponse du moteur commun indisponible ('+engine.status+')');
+     return respond(res,engine.status===400?400:502,engineError);
+    }
+    report=data.resultats;criteria=data.criteres;
+   }
+   const selection=await rpc('meca_admin_selection_documentaire',{
+    p_criteres:criteria,p_rapport:report,p_legacy_paid:original&&context.paiement_historique===true
    });
-   const data=await parse(engine);
-   if(!engine.ok||!Array.isArray(data?.resultats?.pistes))throw Error(data?.message||'Réponse du moteur commun indisponible');
-   const report=data.resultats;
-   const sources=report.pistes.map(x=>({
+   const admitted=new Set((Array.isArray(selection)?selection:[]).map(x=>Number(x.ordre)));
+   const sources=report.pistes.map((x,i)=>({
     titre:x.titre,url:x.url,prix_eur:x.prix_eur,reference_vue:x.preuves?.references_oem?.[0]||null,
     pays:x.pays_annonce,etat:'À vérifier',type_piece:x.intitule_piece,fournisseur:x.source,
     stock_annonce:x.stock_declare||'non confirme',comparabilite:x.correspondance||'a_verifier',
     pertinence_etoiles:x.pertinence_etoiles,pertinence_label:x.pertinence_label,
     points_a_verifier:x.points_a_verifier||[],preuves:x.preuves,preuves_page:x.preuves_page,
-    variantes_a_confirmer:x.variantes_a_confirmer,historique:false
+    variantes_a_confirmer:x.variantes_a_confirmer,historique:false,admis_web:admitted.has(i+1)
    }));
    const estimation={
     moteur_version:'mecascope-auto2-commun',moteur_revision:report.moteur_revision,
-    date_recherche:new Date().toISOString().slice(0,10),statut:'estimation',
-    sources,nombre_annonces:sources.length,objectif_annonces:5,
-    recherche_incomplete:report.nombre_cibles<5,
+    date_recherche:original?context.date_web:new Date().toISOString(),statut:'estimation',
+    sources,nombre_annonces:sources.length,objectif_annonces:criteria.formule_voulue==='1990'?10:3,
+    recherche_incomplete:admitted.size===0,selection_web:selection,zone_recherche:criteria.formule_voulue==='1990'?'monde':'france',
+    recherche_origine_web:original,recherche_openai:report.recherche_openai||null,
     moteur_rapport:report,prix_min_eur:report.prix_min_eur,prix_max_eur:report.prix_max_eur,
     recherche_commune:true,stock_certifie:false,
     api_fournisseurs:{tavily:'moteur public 2.0'}
    };
-   const persisted=await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimation});
-   const offres_archive=await rpc('meca_admin_offres_piece',{p_dossier:id}).catch(()=>[]);
-   return res.status(200).json({estimation:{...(persisted||estimation),offres_archive},enregistre:true});
+   const enregistrer=dossierUnitaire&&!original;
+   const persisted=enregistrer?await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimation}):null;
+   const offres_archive=original?[]:await archives();
+   return res.status(200).json({estimation:{...(persisted||estimation),offres_archive},enregistre:enregistrer,web_lie:!!context.web_id});
   }catch(e){return respond(res,503,'Recherche Mécascope 2.0 indisponible : '+String(e.message||'erreur').slice(0,170))}
   // Ancien moteur V8 conservé dans le code uniquement pour lecture et historique.
   if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===4&&saved.api_fournisseurs?.serpapi==='ok'&&saved.date_recherche===new Date().toISOString().slice(0,10)){

@@ -908,11 +908,16 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    const estimateFooter=document.createElement('p');estimateFooter.className='muted';
    estimateFooter.style.cssText='font-size:12px;line-height:1.5;margin:12px 0 4px';
    estimateFooter.textContent='Estimation indicative basée sur des prix PUBLICS demandés, pas des ventes confirmées. Pièce seule, hors main-d’œuvre et hors prestation Mécascope. Compatibilité, état et prix réel à vérifier.';
-   const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn dark';estimateRefresh.textContent='Lancer la recherche multisources';
+   const estimateRefresh=document.createElement('button');estimateRefresh.type='button';estimateRefresh.className='btn orange';estimateRefresh.textContent='Lancer la recherche de la pièce';
    estimateRefresh.style.cssText='margin-top:10px;max-width:100%;white-space:normal';
    const estimateButtons=document.createElement('div');estimateButtons.className='meca-estimate-actions';
    estimateButtons.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:0 0 14px';estimateButtons.append(estimateRefresh);
-   estimateBox.append(estimateHeader,estimateButtons,estimateText,estimateSources,estimateFooter);
+   const searchScope=document.createElement('select');searchScope.setAttribute('aria-label','Périmètre de recherche');
+   for(const [value,caption] of [['','Zone du dossier'],['france','France'],['monde','Monde']])searchScope.add(new Option(caption,value));
+   const originalSearch=document.createElement('button');originalSearch.type='button';originalSearch.className='btn dark';originalSearch.textContent='Voir le résultat Web d’origine';originalSearch.hidden=true;
+   const parity=document.createElement('div');parity.className='meca-dossier-parity';
+   estimateButtons.append(searchScope,originalSearch);
+   estimateBox.append(estimateHeader,estimateButtons,estimateText,parity,estimateSources,estimateFooter);
 
    // Internal preview of autonomous customer journey. No public API, charge or disclosure.
    const autonomousToggle=document.createElement('button');autonomousToggle.type='button';
@@ -1038,6 +1043,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    function renderPriceEstimate(estimate){
      if(!autonomousPreview.hidden)renderAutonomousPreview();
      estimateSources.replaceChildren();
+     window.mecaDossierEngine?.render(parity,estimate);
      estimateFooter.hidden=true;
      if(!estimate){estimateText.textContent='Cliquez sur Lancer la recherche multisources.';return}
      const dossier=dossiers.find(x=>x.id===select.value)||{};
@@ -1252,33 +1258,39 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      table.append(body);scrolling.append(table);estimateSources.append(scrolling);
      const foot=document.createElement('p');foot.className='muted';foot.style.cssText='margin-top:9px;font-size:12px';foot.textContent='Sources historiques conservées, liens de vente à revérifier. Les références extraites des annonces ne sont pas forcément des OEM constructeur. Les variations de motorisation (1.4 TB, 1.6 JTD, 2.0 JTDM) ne sont pas interchangeables sans validation.';estimateSources.append(foot);
    }
-   async function estimateCurrentPrice(force=false){
+   async function estimateCurrentPrice(force=false,original=false){
      const row=dossiers.find(x=>x.id===select.value);
-     if(!row||row.type_dossier==='professionnel'){estimateBox.hidden=true;return}
+     if(!row){estimateBox.hidden=true;return}
+     const type=row.type_dossier==='professionnel'?'professionnel':'particulier';
      estimateBox.hidden=false;
      if(activePriceRequest===row.id)return;
-     if(!force){
+     if(!force&&!original){
+       originalSearch.hidden=!row.details?._meca_web_recherche;
        renderPriceEstimate(row.estimation_prix_piece||null);
        if(!Array.isArray(row.estimation_prix_piece?.offres_archive)){
          const dossierId=row.id,originalEstimate=row.estimation_prix_piece;
          try{
-           const r=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:dossierId,archive_only:true}),cache:'no-store'});
-           if(r.ok){const data=await r.json();if(data.estimation&&activePriceRequest!==dossierId&&row.estimation_prix_piece===originalEstimate){row.estimation_prix_piece=data.estimation;if(select.value===dossierId)renderPriceEstimate(data.estimation);}}
+           const r=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:dossierId,type,archive_only:true}),cache:'no-store'});
+           if(r.ok){const data=await r.json();if(select.value===dossierId&&data.web_lie)originalSearch.hidden=false;if(data.estimation&&activePriceRequest!==dossierId&&row.estimation_prix_piece===originalEstimate){row.estimation_prix_piece=data.estimation;if(select.value===dossierId)renderPriceEstimate(data.estimation);}}
          }catch(e){console.warn('Archive des annonces indisponible',e)}
        }
        if(!row.details?.ref)fetchOemDocumentation(row,false);
        return;
      }
      activePriceRequest=row.id;
-     const id=row.id;estimateRefresh.disabled=true;
+     const id=row.id;estimateRefresh.disabled=originalSearch.disabled=true;
+     if(row.details?._meca_web_recherche)originalSearch.hidden=false;
      if(row.estimation_prix_piece)renderPriceEstimate(row.estimation_prix_piece);
      else{renderPriceEstimate(null);estimateText.textContent='Recherche multisources en cours…';}
-     if(force&&row.estimation_prix_piece)estimateText.textContent+='\n↻ Actualisation des comparables publics en cours…';
+     if(original)estimateText.textContent='Lecture du résultat Web d’origine…';
+     else estimateText.textContent+='\nRecherche de la pièce en cours, sans envoi ni paiement…';
      try{
-       const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,refresh:force}),cache:'no-store'});
+       const response=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,type,refresh:force,action:original?'dossier-engine-original':'dossier-engine-search',...(!original&&searchScope.value?{zone:searchScope.value}:{})}),cache:'no-store'});
        const data=await response.json().catch(()=>({}));
        if(!response.ok)throw Error(data.message||'Recherche des prix indisponible');
        const existingOem=row.estimation_prix_piece?.identification_documentaire;
+       if(original){if(select.value===id)renderPriceEstimate(data.estimation);return;}
+       if(data.web_lie&&select.value===id)originalSearch.hidden=false;
        row.estimation_prix_piece=data.estimation;
        if(existingOem)row.estimation_prix_piece.identification_documentaire=existingOem;
        if(select.value===id)renderPriceEstimate(row.estimation_prix_piece);
@@ -1286,11 +1298,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      }catch(e){
        if(select.value===id){
          if(row.estimation_prix_piece){renderPriceEstimate(row.estimation_prix_piece);estimateText.textContent+='\n⚠️ Mise à jour impossible pour le moment : '+e.message+' — estimation précédente conservée.';}
-         else estimateText.textContent='Aucune estimation actuelle disponible. Recherche de prix momentanément indisponible : '+e.message;
+         else estimateText.textContent='La recherche n’a pas abouti : '+e.message+' Vous pouvez relancer depuis ce dossier.';
        }
-     }finally{if(activePriceRequest===id)activePriceRequest=null;estimateRefresh.disabled=false}
+     }finally{if(activePriceRequest===id)activePriceRequest=null;estimateRefresh.disabled=originalSearch.disabled=false}
    }
    estimateRefresh.onclick=()=>estimateCurrentPrice(true).catch(()=>{});
+   originalSearch.onclick=()=>estimateCurrentPrice(false,true).catch(()=>{});
 
    const conversationTitle=document.createElement('h2');conversationTitle.textContent='Conversation avec le client';wrap.insertBefore(conversationTitle,history);
    const quotePanel=document.createElement('section');quotePanel.className='panel meca-simple-proposal';quotePanel.style.cssText='margin-top:14px;border:1px solid #b07c3b;padding:18px';
@@ -1975,6 +1988,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     workspace?.setDossier(row);
     if(workspace)workspace.element.dataset.dossierId=row?.id||'';
     if(differentDossier){
+      searchScope.value='';originalSearch.hidden=!row?.details?._meca_web_recherche;
       passiveOfferStatus?.replaceChildren();
       if(passiveToolsDrawer){passiveToolsDrawer.querySelector('.meca-inline-passive-root')?.remove();passiveToolsDrawer.open=false;passiveToolsDrawer.hidden=true;}
       if(passiveToolsDrawer&&row?.id&&window.mecaMountPassiveDossierTools){
@@ -2122,6 +2136,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
              info.textContent='Établissement : '+(row.contact||'—')+'\\nVéhicule : '+vehicle+'\\nPièce recherchée : '+(row.details?.part||'—')+'\\nStatut : '+row.statut;
              const close=document.createElement('button');close.className='btn dark';close.type='button';close.textContent='Fermer la fiche';close.onclick=()=>{returnNotesToDossier();notesPanel.hidden=!select.value;if(select.value)loadNote(select.value).catch(()=>{});panel.remove()};
              panel.append(h,info,close);
+             const proEngine=window.mecaDossierEngine?.create(row.id,'professionnel');if(proEngine)panel.append(proEngine.element);
              const passive=window.mecaCreatePassiveComposer?.();
              if(passive){panel.append(passive.trigger,passive.panel);passive.setDossier(row);}
 
@@ -2237,6 +2252,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     else dossierDrawer.querySelector('summary').textContent='Gestion du dossier';
     dossierDrawer.append(closeDossierButton,closeDossierInfo);
     if(backToRequests)shortcuts.append(backToRequests);
+    const runSearchShortcut=card('button','btn orange small');runSearchShortcut.type='button';runSearchShortcut.textContent='🔎 Rechercher la pièce du client';
+    runSearchShortcut.onclick=()=>{workspace.select('research',{focus:true});void estimateCurrentPrice(true);};
+    shortcuts.append(runSearchShortcut);
     if(directInvoices){
      const invoiceShortcut=card('button','btn orange small');invoiceShortcut.type='button';invoiceShortcut.textContent='Préparer une facture';
      invoiceShortcut.onclick=()=>workspace.select('payments',{focus:true});
@@ -2306,7 +2324,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    const deep=deepParams.get('dossier');
    const remembered=deep&&/^[a-f0-9-]{36}$/i.test(deep)?deep:sessionStorage.getItem('meca-dossier-selected');
    if(remembered&&dossiers.some(x=>x.id===remembered)){
-    if(passiveDossier&&remembered===deep&&window.mecaConsumePassiveSearch?.(location.hash))autoSearchDossier=remembered;
+    if(remembered===deep&&window.mecaConsumePassiveSearch?.(location.hash))autoSearchDossier=remembered;
     openTreatment(remembered);sessionStorage.removeItem('meca-dossier-selected');
     if(deepParams.get('onglet')==='echanges')workspace?.select('messages');
     if(deepParams.get('onglet')==='paiements')workspace?.select('payments');
