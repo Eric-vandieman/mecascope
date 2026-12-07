@@ -1,6 +1,7 @@
 'use strict';
 window.mecaAdminLive=async function(main,path){
  const endpoint='/api/reporting';
+ const validDossier=id=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id||'');
  let sessionPromise=null; const ensureSession=()=>{if(!sessionPromise)sessionPromise=fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),cache:'no-store'}).then(async response=>{if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.message||'Session administrateur expirée ou révoquée : reconnectez-vous.')}return true});return sessionPromise};const call=async body=>{await ensureSession();const r=await fetch(endpoint,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Service non disponible');return d};
  const set=(id,value)=>{const x=main.querySelector('#'+id);if(x)x.textContent=value};
  const eur=x=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(x)||0)/100);
@@ -267,7 +268,8 @@ window.mecaAdminLive=async function(main,path){
   const dossiers=Array.isArray(d.dossiers)?d.dossiers:[];
   const firstOfferMemoRows=await call({action:'initial_offer_memos'}).catch(()=>[]);
   const firstOfferMemos=new Map((Array.isArray(firstOfferMemoRows)?firstOfferMemoRows:[]).filter(x=>x&&typeof x.dossier_id==='string').map(x=>[x.dossier_id,x]));
-  const conversations=await call({action:'conversations'}).catch(()=>[]);
+  let inboxError='';
+  const conversations=await call({action:'conversations'}).catch(error=>{inboxError=error.message;return []});
   const inbox=Array.isArray(conversations)?conversations:[];
   const proInboxResult=await call({action:'pro_conversations'}).catch(()=>[]);
   const proInbox=Array.isArray(proInboxResult)?proInboxResult:[];
@@ -296,6 +298,12 @@ window.mecaAdminLive=async function(main,path){
       if(archived?.cloture_admin_le){const index=dossiers.findIndex(x=>x.id===id);if(index>=0)dossiers[index]=archived;else dossiers.unshift(archived)}
     }catch{}
    }
+   if(dossiers.some(x=>x.id===id&&x.cloture_admin_le)){
+    const exchanges=document.createElement('a');exchanges.className='btn dark small';
+    exchanges.href='#/admin/messages?dossier='+encodeURIComponent(id);
+    exchanges.textContent='Voir les échanges de ce dossier clôturé';
+    main.querySelector('.pagehead')?.after(exchanges);
+   }
   }
   if(path==='/admin'){
    const tbody=main.querySelector('.meca-active-dossiers .tablewrap tbody');
@@ -309,7 +317,6 @@ window.mecaAdminLive=async function(main,path){
   if(path==='/admin/messages'){
     const old=main.querySelector('.meca-inbox');
     if(old)old.remove();
-    const head=main.querySelector('.pagehead');
     // La page Messages contient seulement la liste des clients et la conversation.
     const layout=document.createElement('section');
     layout.className='meca-messages-layout';
@@ -332,7 +339,8 @@ window.mecaAdminLive=async function(main,path){
     const send=document.createElement('button');send.type='submit';send.className='btn orange';send.textContent='Envoyer ma réponse';send.style.marginTop='10px';
     const sendStatus=document.createElement('p');sendStatus.setAttribute('role','status');
     reply.append(replyLabel,input,send,sendStatus);
-    right.append(title,dossier,messages,reply);
+    const dossierLink=document.createElement('a');dossierLink.className='btn dark small';dossierLink.textContent='Ouvrir le dossier';dossierLink.hidden=true;
+    right.append(title,dossier,dossierLink,messages,reply);
     layout.append(left,right);main.append(layout);
     const responsive=document.createElement('style');responsive.textContent='@media(max-width:800px){.meca-messages-layout{grid-template-columns:1fr!important}}';main.append(responsive);
     let currentId=null;
@@ -343,14 +351,14 @@ window.mecaAdminLive=async function(main,path){
       const waiting=inboxItems.filter(awaiting).length;
       listTitle.textContent='Conversations clients ('+inboxItems.length+')';
       listSummary.textContent=waiting+' conversation(s) non lue(s) · Vert : message non lu · Gris : conversation consultée';
-      if(!inboxItems.length){const empty=document.createElement('p');empty.textContent='Aucune conversation client enregistrée.';list.append(empty)}
+      if(!inboxItems.length){const empty=document.createElement('p');empty.textContent=inboxError?'Conversations indisponibles pour le moment.':'Aucune conversation client enregistrée.';list.append(empty)}
       for(const c of inboxItems){
         const pending=awaiting(c);
         const button=document.createElement('button');button.type='button';
         button.dataset.dossier=c.dossier_id;button.setAttribute('aria-pressed',String(currentId===c.dossier_id));
         button.style.cssText='width:100%;text-align:left;padding:14px;border-radius:10px;white-space:normal;line-height:1.5;cursor:pointer;border:2px solid '+(pending?'#4cca87':'#617386')+';background:'+(pending?'#174431':'#26313c')+';color:#fff;box-shadow:'+(currentId===c.dossier_id?'0 0 0 2px #f5aa52':'none');
         const name=document.createElement('strong');name.style.cssText='display:block;font-size:15px';
-        name.textContent=(pending?'● NON LU · ':'✓ LU · ')+(c.reference||'Dossier')+' — '+(c.contact||'Client');
+        name.textContent=(pending?'● NON LU · ':'✓ LU · ')+(c.reference||'Dossier')+' — '+(c.contact||'Client')+(c.cloture_admin_le?' · Dossier clôturé':'');
         const snippet=document.createElement('div');snippet.style.cssText='margin:7px 0;color:#e1e9f0;font-size:14px;overflow-wrap:anywhere';
         snippet.textContent=String(c.extrait||'Message disponible').slice(0,175);
         const meta=document.createElement('small');meta.textContent=(c.non_lus?c.non_lus+' nouveau(x) · ':'')+(c.dernier_message?new Date(c.dernier_message).toLocaleString('fr-FR'):'');
@@ -362,7 +370,9 @@ window.mecaAdminLive=async function(main,path){
     const refreshInbox=async()=>{
       const data=await call({action:'conversations'});
       if(!Array.isArray(data))throw Error('Liste des conversations indisponible');
-      inboxItems=data;renderList();
+      if(!main.isConnected)return;
+      const changed=inboxError||JSON.stringify(inboxItems)!==JSON.stringify(data);
+      inboxError='';inboxItems=data;if(changed)renderList();
       const unread=data.reduce((n,c)=>n+Number(c.non_lus||0),0)+proInbox.reduce((n,c)=>n+Number(c.non_lus||0),0);
       for(const mark of document.querySelectorAll('.meca-inbox-unread-badge')){mark.textContent=unread?String(unread):'';mark.style.background=unread?'#e9812a':'transparent'}
     };
@@ -380,20 +390,34 @@ window.mecaAdminLive=async function(main,path){
       }
       messages.scrollTop=messages.scrollHeight;
     };
+    let openSequence=0;
     const openConversation=async id=>{
+      if(!validDossier(id))return;
+      const sequence=++openSequence;
+      if(currentId!==id)input.value='';
       currentId=id;renderList();
       const c=inboxItems.find(x=>x.dossier_id===id);
       title.textContent='Conversation — '+(c?.reference||'Dossier client');
-      dossier.textContent=(c?.contact||'Client')+' · '+(c?.email||'')+' · '+(c?.statut||'');
-      messages.textContent='Chargement de la conversation…';reply.style.display='block';sendStatus.textContent='';
+      dossier.textContent=[c?.contact||'Client',c?.email,c?.cloture_admin_le?'Dossier clôturé':c?.statut].filter(Boolean).join(' · ');
+      dossierLink.hidden=true;reply.style.display='none';
+      messages.textContent='Chargement de la conversation…';sendStatus.textContent='';
       if(window.innerWidth<801)right.scrollIntoView?.({block:'start',behavior:'smooth'});
       try{
         const result=await call({action:'messages',id});
-        if(currentId!==id)return;
+        if(sequence!==openSequence||!main.isConnected)return;
+        const info=result.dossier||c;
+        title.textContent='Conversation — '+(info?.reference||'Dossier client');
+        dossier.textContent=[info?.contact||'Client',info?.email,info?.cloture_admin_le?'Dossier clôturé':info?.statut].filter(Boolean).join(' · ');
+        dossierLink.href='#/admin/demandes?dossier='+encodeURIComponent(id)+'&onglet=echanges';
+        dossierLink.hidden=false;
+        reply.style.display=['echec','solde_paye','refuse'].includes(info?.statut)?'none':'block';
         renderMessages(Array.isArray(result.messages)?result.messages:[]);
-        await call({action:'mark_read',id});
-        if(currentId===id){const item=inboxItems.find(x=>x.dossier_id===id);if(item)item.non_lus=0;renderList();const unread=inboxItems.reduce((n,c)=>n+Number(c.non_lus||0),0)+proInbox.reduce((n,c)=>n+Number(c.non_lus||0),0);for(const mark of document.querySelectorAll('.meca-inbox-unread-badge')){mark.textContent=unread?String(unread):'';mark.style.background=unread?'#e9812a':'transparent'}}
-      }catch(error){if(currentId===id)messages.textContent='Erreur de chargement : '+error.message}
+        // Un échec du marquage ne doit pas masquer les messages déjà chargés.
+        if(Array.isArray(result.messages)&&result.messages.some(m=>m.auteur==='client')){
+         try{await call({action:'mark_read',id});if(sequence===openSequence)await refreshInbox()}
+         catch{if(sequence===openSequence)listSummary.textContent='Échanges chargés. Le compteur de messages non lus n’a pas pu être actualisé.'}
+        }
+      }catch(error){if(sequence===openSequence&&main.isConnected)messages.textContent='Erreur de chargement : '+error.message}
     };
     reply.addEventListener('submit',async event=>{
       event.preventDefault();const content=input.value.trim();
@@ -402,17 +426,27 @@ window.mecaAdminLive=async function(main,path){
       try{
         const id=currentId;
         const result=await call({action:'chat',id,message:content});
+        if(currentId!==id||!main.isConnected)return;
         input.value='';
-        sendStatus.textContent=result.message||'Réponse enregistrée.';
-        await refreshInbox();
         await openConversation(id);
+        if(currentId===id)sendStatus.textContent=result.message||'Réponse enregistrée.';
       }catch(error){sendStatus.textContent='Envoi impossible : '+error.message}
       finally{send.disabled=false}
     });
     renderList();
     const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('dossier');
-    if(requested&&inboxItems.some(x=>x.dossier_id===requested))openConversation(requested);
+    if(validDossier(requested))openConversation(requested);
     else if(inboxItems.length){messages.textContent='Cliquez sur un dossier dans la liste verte ou grise à gauche pour afficher toute la conversation.';}
+    let polling=false;
+    const updateInbox=async()=>{
+      if(polling||!main.isConnected||document.visibilityState==='hidden')return;
+      polling=true;try{await refreshInbox()}catch{}finally{polling=false}
+    };
+    const poll=setInterval(()=>{
+      if(!main.isConnected){clearInterval(poll);document.removeEventListener('visibilitychange',updateInbox);return}
+      updateInbox();
+    },30000);
+    document.addEventListener('visibilitychange',updateInbox);
     // Conversations professionnelles : source distincte, même onglet administrateur.
     const proPanel=document.createElement('section');proPanel.className='panel meca-messages-pro';proPanel.style.cssText='margin-top:20px;padding:20px;border:1px solid #637d91;border-radius:12px';
     const proHeading=document.createElement('h2');proHeading.textContent='Conversations professionnelles';

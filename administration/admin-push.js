@@ -6,6 +6,7 @@
   const id=typeof n?.dossier_id==='string'?n.dossier_id:'';
   if(passiveEvents.has(n?.event_type))return '#/admin/clients-passifs'+(id?'?passif='+encodeURIComponent(id):'');
   if(n?.event_type==='web_paiement')return '/recherches-autonomes.html';
+  if(n?.event_type==='message_client'&&n.source_type==='unitaire')return '#/admin/messages'+(id?'?dossier='+encodeURIComponent(id):'');
   return '#/admin/demandes'+(id?'?dossier='+encodeURIComponent(id)+(n.source_type==='professionnel'?'&source=professionnel':''):'');
  };
  function openRoute(href){

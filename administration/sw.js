@@ -1,6 +1,6 @@
-const CACHE_VERSION='meca-admin-push-v5-2-0';
+const CACHE_VERSION='meca-admin-push-v6-2-0';
 const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
-const allowedUrl=new RegExp('^/#/admin(?:/demandes(?:[?]dossier='+uuid+'(?:&source=professionnel)?)?|/clients-passifs(?:[?]passif='+uuid+')?)?$','i');
+const allowedUrl=new RegExp('^/#/admin(?:/demandes(?:[?]dossier='+uuid+'(?:&source=professionnel)?)?|/messages(?:[?]dossier='+uuid+')?|/clients-passifs(?:[?]passif='+uuid+')?)?$','i');
 const allowed=url=>typeof url==='string'&&(url==='/recherches-autonomes.html'||allowedUrl.test(url));
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));

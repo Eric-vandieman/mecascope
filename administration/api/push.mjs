@@ -59,6 +59,7 @@ async function dispatch(id){
  const passive=['passif_correspondance','passif_paiement'].includes(data.event_type);
  const url=passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
   data.event_type==='web_paiement'?'/recherches-autonomes.html':
+  data.event_type==='message_client'&&data.source_type==='unitaire'?('/#/admin/messages'+(uuid?'?dossier='+uuid:'')):
   '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':''):'');
  const isUrgent=data.event_type==='demande_urgente';
  const eventLabels={
