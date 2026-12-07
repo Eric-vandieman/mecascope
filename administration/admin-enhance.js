@@ -144,6 +144,19 @@ window.mecaEnhanceAdminLayout=layout=>{
     head.classList.add('meca-stats-hero');
     head.innerHTML='<div class="meca-stats-hero-top"><span class="meca-stats-eyebrow">MÉCASCOPE · COMMAND CENTER</span><span class="meca-stats-live-pill"><span class="meca-stats-pulse"></span> Données réelles</span></div><h1>Statistiques &amp; performances</h1><p>Une vision claire de votre fréquentation, de vos demandes et de vos résultats commerciaux.</p><div class="meca-stats-hero-tags"><span>◷ Depuis le 25 novembre 2026</span><span>↻ Actualisées à l’ouverture</span></div>';
    }
+   // Accès direct toujours visible au-dessus des statistiques, même sur mobile.
+   // Le bouton pointe vers la propriété Google Search Console de Mécascope.
+   if(head&&!head.querySelector('.meca-gsc-direct')){
+    const direct=document.createElement('a');
+    direct.className='meca-gsc-direct';
+    direct.href='https://search.google.com/search-console/performance/search-analytics?resource_id=sc-domain%3Axn--mcascope-b1a.fr';
+    direct.target='_blank';
+    direct.rel='noopener noreferrer';
+    direct.textContent='↗ Ouvrir Google Search Console';
+    direct.setAttribute('aria-label','Ouvrir Google Search Console pour Mécascope dans un nouvel onglet');
+    direct.style.cssText='display:inline-flex;align-items:center;justify-content:center;max-width:100%;margin-top:16px;padding:13px 19px;background:#ffc36a;color:#1b2430;border:1px solid #ffd996;border-radius:10px;font-size:15px;font-weight:800;text-decoration:none;box-shadow:0 3px 14px #0005';
+    head.append(direct);
+   }
    const v2=root.querySelector('#meca-v2-stats-page');
    const activity=root.querySelector('#meca-analytics');
    const google=root.querySelector('#meca-google-stats');
