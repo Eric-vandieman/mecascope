@@ -245,7 +245,10 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    const intake=window.mecaDossierIntake?.(()=>shared.select('messages',{focus:true}));
    if(intake){intake.setDossier(row);shared.header.append(intake.element)}else shared.header.append(identity);
    const back=mk('a','btn dark small','← Retour aux clients passifs');back.href=passiveListUrl(passifViewSlug(filter.value));shared.header.append(back);
-   shared.setDossier(row);detail.append(shared.element);
+   shared.setDossier(row);
+   const proposalsBrief=window.mecaDossierPropositions?.(shared);
+   if(proposalsBrief){shared.header.append(proposalsBrief.element);proposalsBrief.setDossier(p,'passif');}
+   detail.append(shared.element);
    shared.panes.quote.append(mk('p','mp-muted','Aucun devis de recherche humaine lié à cette veille.'));
    shared.panes.payments.append(mk('p','mp-muted',p.paiement_confirme_le?'Paiement de 7,90 € confirmé le '+when(p.paiement_confirme_le)+'.':p.statut==='offre_envoyee'?'Proposition à 7,90 € envoyée, paiement non confirmé.':'Aucun paiement confirmé.'));
    if(p.contestation_non_lue)shared.select('quote');

@@ -926,8 +926,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    const autonomousPreview=document.createElement('section');autonomousPreview.hidden=true;
    autonomousPreview.style.cssText='margin-top:12px;padding:18px;border:1px solid #7ba7c7;border-radius:12px;background:#111e2c;color:#f5f8fc;box-sizing:border-box;min-width:0';
    estimateButtons.append(autonomousToggle);
-   const passiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.({onSent:()=>passiveToolsDrawer?.querySelector('.meca-inline-passive-root')?.mecaReloadPassive?.()}):null;
-   const deepProPassiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.():null;
+   const passiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.({onSent:()=>{void passiveToolsDrawer?.querySelector('.meca-inline-passive-root')?.mecaReloadPassive?.();if(workspace?.active()==='research')void workspace.refreshProposals?.();}}):null;
+   const deepProPassiveProposal=path==='/admin/demandes'?window.mecaCreatePassiveComposer?.({onSent:()=>workspace?.refreshProposals?.()}):null;
    if(passiveProposal){estimateButtons.append(passiveProposal.trigger);estimateBox.insertBefore(passiveProposal.panel,estimateText);}
    estimateBox.insertBefore(autonomousPreview,estimateText);
    function renderAutonomousPreview(){
@@ -2216,6 +2216,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        select.value=current;
        const currentRow=dossiers.find(row=>row.id===current);
        workspace?.setDossier(currentRow);
+       if(workspace?.active()==='research')void workspace.refreshProposals?.();
        passiveProposal?.setDossier(currentRow?.type_dossier==='professionnel'?null:currentRow);
        deepProPassiveProposal?.setDossier(currentRow?.type_dossier==='professionnel'?currentRow:null);
        refreshSelectedPaymentSummary(currentRow);
@@ -2275,6 +2276,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     }
     shortcuts.append(contacts,dossierDrawer);
     if(dossierIntake)workspace.header.append(dossierIntake.element);
+    const proposalsBrief=window.mecaDossierPropositions?.(workspace,call);
+    if(proposalsBrief){workspace.header.append(proposalsBrief.element);workspace.refreshProposals=proposalsBrief.load;}
     workspace.header.append(shortcuts,archivePanel);
     const quoteOverview=card('section','panel meca-dossier-quote-overview');
     const quoteOverviewTitle=document.createElement('h3');quoteOverviewTitle.textContent='Proposition et suivi du devis';
@@ -2295,7 +2298,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      }
     };
     const originalSetDossier=workspace.setDossier;
-    workspace.setDossier=row=>{originalSetDossier(row);directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+    workspace.setDossier=row=>{originalSetDossier(row);proposalsBrief?.setDossier(row);directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     if(passiveDossier){
      passiveOfferStatus=card('div','meca-passive-offer-status');

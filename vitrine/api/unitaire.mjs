@@ -703,7 +703,7 @@ export default async function handler(req,res){
     const resendId=await email(d.email,heading+' — '+d.reference,html,{devis:isProposal});
     if(isProposal){
      const accepted=new Date().toISOString();
-     try{await query('rpc/meca_devis_courriel_archive',{method:'POST',body:JSON.stringify({p_id:resendId,p_dossier:d.id,p_version:updated.devis_version||1,p_sujet:heading+' — '+d.reference,p_texte:(updated.proposition_texte||proposal)+'\n\nPrestation de recherche : '+offer.label+' — '+shownTotal+' €',p_date:accepted})});}catch{console.error('Archivage du devis envoyé indisponible');}
+     try{await query('rpc/meca_devis_courriel_archive_v2',{method:'POST',body:JSON.stringify({p_id:resendId,p_dossier:d.id,p_version:updated.devis_version||1,p_sujet:heading+' — '+d.reference,p_texte:(updated.proposition_texte||proposal)+'\n\nPrestation de recherche : '+offer.label+' — '+shownTotal+' €',p_date:accepted,p_offre:plan,p_montant:Math.round(shownTotal*100)})});}catch{console.error('Archivage du devis envoyé indisponible');}
      try{
       await query('meca_demandes_unitaires?id=eq.'+d.id+'&devis_version=eq.'+String(updated.devis_version||1),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({
        devis_email_resend_id:resendId,devis_email_envoye_le:accepted,devis_email_delivre_le:null,devis_email_delivre_confirme:false,devis_email_delivre_verifie_le:null,devis_email_ouverture_detectee_le:null,
