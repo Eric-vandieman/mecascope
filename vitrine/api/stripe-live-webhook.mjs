@@ -107,8 +107,8 @@ export default async function handler(req,res){
   if(!/^[a-f0-9-]{36}$/i.test(garage)||!Object.hasOwn(plans,plan))throw Error('Garage ou formule absent');
   const [envKey,credits]=plans[plan],publishedPrice=process.env[envKey];
   // Historic subscriptions keep their original price and existing monthly credits.
-  const legacy={pro5:'price_1UfgjCEiChhaPDNJPIpf3no5',pro10:'price_1UfgjEEiChhaPDNJaYAoF4N9'};
-  const validPrices=[publishedPrice,...(legacy[plan]?[legacy[plan]]:[])].filter(Boolean);
+  const legacy={pro5:['price_1UfgjCEiChhaPDNJPIpf3no5','price_1UiDRuEiChhaPDNJQ8Wg4cN4'],pro10:['price_1UfgjEEiChhaPDNJaYAoF4N9','price_1UiDRwEiChhaPDNJwz04Gb31']};
+  const validPrices=[publishedPrice,...(legacy[plan]??[])].filter(Boolean);
   const matched=s.items?.data?.map(item=>id(item.price)).find(p=>validPrices.includes(p));
   if(!matched)throw Error('Prix Stripe non reconnu');
   const expectedPrice=matched;
