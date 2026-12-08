@@ -1,4 +1,4 @@
-const plans={pro5:{env:'STRIPE_PRICE_PRO5',amount:17900},pro10:{env:'STRIPE_PRICE_PRO10',amount:29900}};
+const plans={pro5:{env:'STRIPE_PRICE_PRO5',amount:24900},pro10:{env:'STRIPE_PRICE_PRO10',amount:39900}};
 export const isProPlan=plan=>Object.hasOwn(plans,plan);
 export const proPrice=plan=>isProPlan(plan)?process.env[plans[plan].env]:undefined;
 const enabled=()=>process.env.MECASCOPE_PRO2_PAYMENTS_ENABLED==='true'&&process.env.MECASCOPE_ENABLE_LIVE_BILLING==='true'&&

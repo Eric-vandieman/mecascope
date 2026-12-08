@@ -8,13 +8,13 @@ async function scenario(plan,price,credits){
   MECASCOPE_ENABLE_LIVE_BILLING:'true',STRIPE_WEBHOOK_SECRET:'whsec_mock',
   STRIPE_SECRET_KEY:'sk_live_fixture',SUPABASE_URL:'https://mock.supabase.local',
   SUPABASE_SERVICE_ROLE_KEY:'service_mock',
-  STRIPE_PRICE_PRO5:'price_1UkRdFEiChhaPDNJQhg8MNKa',
-  STRIPE_PRICE_PRO10:'price_1UkRdGEiChhaPDNJfF5G16T2'
+  STRIPE_PRICE_PRO5:'price_1UkRojEiChhaPDNJRLagWP4w',
+  STRIPE_PRICE_PRO10:'price_1UiDRwEiChhaPDNJwz04Gb31'
  };
  const original=Object.fromEntries(Object.keys(vars).map(k=>[k,process.env[k]]));
  const originalFetch=globalThis.fetch;
  const event={id:'evt_fixture',type:'invoice.paid',livemode:true,data:{object:{
-  id:'in_fixture',status:'paid',amount_paid:plan==='pro5'?17900:29900,
+  id:'in_fixture',status:'paid',amount_paid:plan==='pro5'?24900:39900,
   lines:{data:[{pricing:{price_details:{price}},period:{end:Math.floor(Date.now()/1000)+86400*25}}]},
   parent:{subscription_details:{subscription:'sub_fixture'}}}}};
  const buffer=Buffer.from(JSON.stringify(event));
@@ -47,10 +47,10 @@ async function scenario(plan,price,credits){
   for(const [k,v] of Object.entries(original)){if(v===undefined)delete process.env[k];else process.env[k]=v}
  }
 }
-test('nouveau PRO5 179€ : facture signée, attribution de 10 crédits',{concurrency:false},
- ()=>scenario('pro5','price_1UkRdFEiChhaPDNJQhg8MNKa',10));
-test('nouveau PRO10 299€ : facture signée, attribution de 20 crédits',{concurrency:false},
- ()=>scenario('pro10','price_1UkRdGEiChhaPDNJfF5G16T2',20));
+test('nouveau PRO5 249€ : facture signée, attribution de 10 crédits',{concurrency:false},
+ ()=>scenario('pro5','price_1UkRojEiChhaPDNJRLagWP4w',10));
+test('nouveau PRO10 399€ : facture signée, attribution de 20 crédits',{concurrency:false},
+ ()=>scenario('pro10','price_1UiDRwEiChhaPDNJwz04Gb31',20));
 test('ancien PRO5 349€ : maintien de la reconnaissance des renouvellements',{concurrency:false},
  ()=>scenario('pro5','price_1UfgjCEiChhaPDNJPIpf3no5',10));
 test('ancien PRO10 649€ : maintien de la reconnaissance des renouvellements',{concurrency:false},
@@ -58,5 +58,7 @@ test('ancien PRO10 649€ : maintien de la reconnaissance des renouvellements',{
 
 test('ancien PRO5 199€ : renouvellement toujours reconnu',{concurrency:false},
  ()=>scenario('pro5','price_1UiDRuEiChhaPDNJQ8Wg4cN4',10));
-test('ancien PRO10 399€ : renouvellement toujours reconnu',{concurrency:false},
- ()=>scenario('pro10','price_1UiDRwEiChhaPDNJwz04Gb31',20));
+test('ancien PRO5 179€ : renouvellement toujours reconnu',{concurrency:false},
+ ()=>scenario('pro5','price_1UkRdFEiChhaPDNJQhg8MNKa',10));
+test('ancien PRO10 299€ : renouvellement toujours reconnu',{concurrency:false},
+ ()=>scenario('pro10','price_1UkRdGEiChhaPDNJfF5G16T2',20));
