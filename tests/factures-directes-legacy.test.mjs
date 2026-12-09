@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const script=readFileSync(new URL('../administration/factures-directes.js',import.meta.url),'utf8');
 const uuid='22000000-0000-0000-0000-000000000022';
 function node(tag=''){
- return {tag,children:[],textContent:'',value:'',style:{},isConnected:true,addEventListener(event,fn){this['on'+event]=fn},setAttribute(){},focus(){},reset(){},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}};
+ return {tag,children:[],get options(){return this.children},get selectedOptions(){return this.children.filter(n=>n.value===this.value)},textContent:'',value:'',style:{},isConnected:true,addEventListener(event,fn){this['on'+event]=fn},setAttribute(){},focus(){},reset(){},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}};
 }
 const walk=(n,fn)=>fn(n)?n:n.children.map(x=>walk(x,fn)).find(Boolean);
 function run(conflict,invoices=[]){
@@ -34,8 +34,10 @@ test('protection explained rather than hiding or allowing a second payment',asyn
  const {ui,calls}=run({code:'devis_actif',message:'Un devis est déjà actif.'});
  ui.setDossier({id:uuid});await ui.load();
  assert.equal(ui.element.hidden,false);
- assert.equal(walk(ui.element,n=>n.tag==='fieldset').disabled,true);
- assert.equal(walk(ui.element,n=>n.textContent==='Un devis est déjà actif.').hidden,false);
+ assert.equal(walk(ui.element,n=>n.tag==='fieldset').disabled,false);
+ assert.equal(walk(ui.element,n=>n.value==='france'&&n.tag==='option').disabled,true);
+ assert.equal(walk(ui.element,n=>n.value==='inspection_acompte'&&n.tag==='option').disabled,false);
+ assert.equal(walk(ui.element,n=>n.textContent.startsWith('Un devis est déjà actif.')).hidden,false);
  await walk(ui.element,n=>n.tag==='form').onsubmit({preventDefault(){}});
  assert.equal(calls.length,2);
 });

@@ -4,7 +4,7 @@
  const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
  const money=c=>eur.format(c/100);
  const statuses={preparation:'Préparation interrompue',open:'En attente de règlement',paid:'Réglée',void:'Annulée',uncollectible:'Irrécouvrable'};
- const labels={france:'Recherche humaine France',expert:'Investigation Expert',vehicule_depart:'Recherche de véhicule · démarrage',vehicule_solde:'Recherche de véhicule · complément'};
+ const labels={france:'Recherche humaine France',expert:'Investigation Expert',vehicule_depart:'Recherche de véhicule · démarrage',vehicule_solde:'Recherche de véhicule · complément',inspection_acompte:'Inspection préachat · acompte de 70 %',inspection_solde:'Inspection préachat · solde de 30 %'};
  const prices={france:3990,expert:6990,vehicule_depart:7900};
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
  const mk=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n};
@@ -14,13 +14,17 @@
   return parsed?Number(parsed[1])*100+Number((parsed[2]||'').padEnd(2,'0')):0;
  };
  const vehicleComplement=price=>Math.max(0,Math.round(price/100)-7900);
+ const inspectionAmounts=total=>{const deposit=Math.floor((total*70+50)/100);return {deposit,balance:total-deposit}};
+ const inspectionPlan=plan=>['inspection_acompte','inspection_solde'].includes(plan);
+ const inspectionInvoice=(data,stage)=>data?.invoices?.find(i=>i.inspectionStage===stage&&!['void','uncollectible'].includes(i.status));
  const startPaid=invoices=>Array.isArray(invoices)&&invoices.some(invoice=>invoice.vehicleStage==='vehicule_depart'&&invoice.status==='paid');
  function build(){
   const root=mk('section');root.className='panel';root.hidden=true;
-  const title=mk('h3','Facture directe');const note=mk('p','Paiement ponctuel par le client sur Stripe, sans empreinte. N’utilisez pas ce mode pour facturer une prestation déjà réglée ou déjà couverte par une empreinte.');
+  const title=mk('h3','Facture directe');const note=mk('p','Paiement ponctuel par le client sur Stripe. Pour l’inspection préachat, choisissez l’acompte de 70 %, puis le solde de 30 % après la mission. Ne facturez pas une prestation déjà réglée.');
   const lookup=mk('p');lookup.setAttribute('role','status');
   const restriction=mk('p');restriction.setAttribute('role','note');restriction.hidden=true;
   const results=mk('ul');const refresh=btn('Actualiser les factures');
+  const inspectionShortcut=btn('Option inspection préachat');inspectionShortcut.style.marginInlineStart='8px';inspectionShortcut.disabled=true;
   const disclosure=mk('details');const summary=mk('summary','Préparer une facture avec lien de paiement');const form=mk('form');
   const billingFields=mk('fieldset');billingFields.style.cssText='display:contents';form.append(billingFields);
   form.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0';
@@ -31,6 +35,7 @@
    select.replaceChildren();
    const plans=vehicle?[['vehicule_depart','Recherche de véhicule · démarrage à 79 €'],['vehicule_solde','Recherche de véhicule · complément après achat']]:
     [['france','Recherche humaine France · 39,90 €'],['expert','Investigation Expert · 69,90 €'],['custom','Montant libre']];
+   plans.push(['inspection_acompte','Option inspection préachat · acompte de 70 %'],['inspection_solde','Option inspection préachat · solde de 30 %']);
    for(const [key,label] of plans){const o=mk('option',label);o.value=key;select.append(o);}
    select.value=plans[0][0];
   };
@@ -41,21 +46,26 @@
   const labelField=field('Libellé à facturer',label);
   const purchasePrice=mk('input');purchasePrice.name='prix_vehicule';purchasePrice.inputMode='decimal';purchasePrice.maxLength=9;
   const purchasePriceField=field('Prix d’achat final du véhicule (€)',purchasePrice);
+  const inspectionPlace=mk('input');inspectionPlace.name='inspectionLocation';inspectionPlace.maxLength=120;
+  const placeField=field('Lieu de l’inspection (ville et pays)',inspectionPlace);
+  const inspectionHelp=mk('p');inspectionHelp.setAttribute('role','status');billingFields.append(inspectionHelp);
   const vehicleHelp=mk('p');vehicleHelp.hidden=true;billingFields.append(vehicleHelp);
   const name=input('name','Nom ou raison sociale de facturation',120);
   const line1=input('line1','Adresse de facturation',180);
   const postal=input('postal','Code postal',20);
   const city=input('city','Ville',100);
-  const country=input('country','Code pays (FR, BE, etc.)',2);country.value='FR';country.pattern='[A-Za-z]{2}';
+  const country=input('country','Code pays (FR, BE, etc.)',2);country.defaultValue='FR';country.value='FR';country.pattern='[A-Za-z]{2}';
   const previewButton=mk('button','Vérifier la facture');previewButton.type='submit';previewButton.className='btn dark';
   const preview=mk('div');preview.hidden=true;preview.style.cssText='padding:14px;border:1px solid #e8a05a;border-radius:10px;overflow-wrap:anywhere';
   const text=mk('p');text.style.whiteSpace='pre-line';
+  const quote=mk('textarea');quote.readOnly=true;quote.rows=7;quote.hidden=true;quote.style.width='100%';
+  quote.setAttribute('aria-label','Récapitulatif à transmettre au client avant l’acompte');
   const agree=mk('input');agree.type='checkbox';
   const check=mk('label'),checkText=mk('span');check.append(agree,checkText);
   const send=btn('Créer la facture Stripe et envoyer l’e-mail');send.className='btn orange';send.disabled=true;
   const result=mk('p');result.setAttribute('role','status');
-  billingFields.append(previewButton);preview.append(text,check,mk('p'),send);
-  disclosure.append(summary,form,preview,result);root.append(title,note,lookup,restriction,results,refresh,disclosure);
+  billingFields.append(previewButton);preview.append(text,quote,check,mk('p'),send);
+  disclosure.append(summary,form,preview,result);root.append(title,note,lookup,restriction,results,refresh,inspectionShortcut,disclosure);
   let vehicle=false,current=null,data=null,prepared=null,revision=0,sending=false,loadCycle=0;
   const call=async payload=>{
    const session=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),cache:'no-store'});
@@ -66,24 +76,38 @@
   };
   function resetPreview(){prepared=null;preview.hidden=true;agree.checked=false;send.disabled=true;}
   function updateVehicleStages(){
-   if(!vehicle)return;
-   const complement=[...select.children].find(option=>option.value==='vehicule_solde');
-   const depart=[...select.children].find(option=>option.value==='vehicule_depart');
    const paid=data?.vehicleCheckoutPaid||startPaid(data?.invoices);
-   if(depart)depart.disabled=data?.vehicleQuote===true;
-   if(complement)complement.disabled=!paid;
-   if(data?.vehicleQuote){select.value=paid?'vehicule_solde':'';changePlan();}
-   else if(select.value==='vehicule_solde'&&!paid){select.value='vehicule_depart';changePlan();}
+   const deposit=inspectionInvoice(data,'acompte'),balance=inspectionInvoice(data,'solde');
+   for(const option of select.options){
+    const value=option.value;
+    if(value==='inspection_acompte')option.disabled=!!deposit;
+    else if(value==='inspection_solde')option.disabled=deposit?.status!=='paid'||!!balance;
+    else if(value==='vehicule_depart')option.disabled=data?.vehicleQuote===true;
+    else if(value==='vehicule_solde')option.disabled=!paid;
+    else option.disabled=!!data?.conflict;
+   }
+   if(select.value==='vehicule_solde'&&!paid&&data?.vehicleQuote!==true)select.value='vehicule_depart';
+   if(data?.vehicleQuote&&select.value==='vehicule_depart')select.value=paid?'vehicule_solde':select.value;
+   changePlan();
   }
   function changePlan(){
-   const custom=select.value==='custom';amountField.hidden=!custom;labelField.hidden=!custom;
-   amountField.style.display=custom?'grid':'none';labelField.style.display=custom?'grid':'none';
-   amount.required=custom;label.required=custom;
-   const complement=select.value==='vehicule_solde';purchasePrice.required=complement;purchasePriceField.hidden=!complement;
-   purchasePriceField.style.display=complement?'grid':'none';vehicleHelp.hidden=!vehicle;
+   const plan=select.value,isInspection=inspectionPlan(plan),deposit=plan==='inspection_acompte',custom=plan==='custom';
+   amountField.hidden=!custom&&!deposit;labelField.hidden=!custom;
+   amountField.style.display=custom||deposit?'grid':'none';labelField.style.display=custom?'grid':'none';
+   placeField.style.display=deposit?'grid':'none';inspectionPlace.required=deposit;
+   amount.required=custom||deposit;label.required=custom;
+   inspectionHelp.hidden=!isInspection;
+   if(isInspection){
+    const start=inspectionInvoice(data,'acompte');
+    inspectionHelp.textContent=deposit?'Indiquez le total TTC du devis d’inspection, frais inclus. L’acompte de 70 % est payé avant tout déplacement.':
+     (start?'Total convenu : '+money(start.inspectionTotal)+' · '+start.inspectionLocation+' · ':'')+'Le solde de 30 % se facture après remise du rapport même si le client n’achète pas le véhicule.';
+   }
+   const complement=plan==='vehicule_solde';purchasePrice.required=complement;purchasePriceField.hidden=!complement;
+   purchasePriceField.style.display=complement?'grid':'none';vehicleHelp.hidden=!vehicle||isInspection||!plan;
    vehicleHelp.textContent=complement?'Uniquement après achat : 1 % du prix d’achat final, moins les 79 € du démarrage, sans montant négatif.':'Uniquement après acceptation du devis par le client. Les 79 € sont déduits du complément éventuel après achat.';
    if(vehicle&&!complement&&!startPaid(data?.invoices))vehicleHelp.textContent+=' Le complément sera disponible après le règlement du démarrage.';
-   checkText.textContent=vehicle?(complement?' Je confirme que le véhicule a été acheté à ce prix, que le montant a été accepté et que l’envoi est autorisé.':' Je confirme que le client a accepté le devis, que le destinataire est correct et que l’envoi est autorisé.'):' Le client a accepté la prestation et ce montant. Je confirme le destinataire et l’envoi de la facture.';
+   checkText.textContent=isInspection?(deposit?' Je confirme que le client a accepté le devis, le lieu et l’échéancier et les conditions du devis, et que je peux envoyer la facture.':' Je confirme que la mission est terminée, que le rapport a été remis et que je peux envoyer le solde.'):
+    vehicle?(complement?' Je confirme que le véhicule a été acheté à ce prix, que le montant a été accepté et que l’envoi est autorisé.':' Je confirme que le client a accepté le devis, que le destinataire est correct et que l’envoi est autorisé.'):' Le client a accepté la prestation et ce montant. Je confirme le destinataire et l’envoi de la facture.';
    resetPreview();
   }
   form.addEventListener('input',resetPreview);select.addEventListener('change',changePlan);changePlan();
@@ -94,12 +118,13 @@
     for(const [label,url] of [['Ouvrir le lien de paiement',inv.hostedUrl],['Facture PDF',inv.pdfUrl]])if(url){
      const a=mk('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(document.createTextNode(' · '),a);
     }
-    if(!data.conflict&&['preparation','open'].includes(inv.status)&&!inv.sentAt&&inv.requestId){
+    if((!data.conflict||inv.inspectionStage)&&['preparation','open'].includes(inv.status)&&!inv.sentAt&&inv.requestId){
      const resume=btn('Reprendre cet envoi');resume.onclick=()=>{
       disclosure.open=true;
-      if(vehicle&&inv.vehicleStage){select.value=inv.vehicleStage;changePlan();}
+      if(inv.inspectionStage){select.value='inspection_'+inv.inspectionStage;changePlan();}
+      else if(vehicle&&inv.vehicleStage){select.value=inv.vehicleStage;changePlan();}
       const purchase=Number.isSafeInteger(inv.purchasePriceCents)?String(inv.purchasePriceCents/100):'';
-      review({id:current,recipient:inv.email,requestId:inv.requestId,plan:inv.vehicleStage,...(purchase?{prix_vehicule:purchase}:{})},inv.label,inv.amount,'Coordonnées de facturation déjà validées.');
+      review({id:current,recipient:inv.email,requestId:inv.requestId,plan:inv.inspectionStage?'inspection_'+inv.inspectionStage:inv.vehicleStage,inspectionTotal:inv.inspectionTotal,inspectionLocation:inv.inspectionLocation,...(purchase?{prix_vehicule:purchase}:{})},inv.label,inv.amount,'Coordonnées de facturation déjà validées.');
       send.focus();
      };row.append(document.createTextNode(' '),resume);
     }
@@ -120,7 +145,9 @@
     if(reply.vehicleCheckoutPaid&&Date.parse(reply.startAt)>Date.now())
      restriction.textContent+=' Date de démarrage prévue : '+new Date(reply.startAt).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+'.';
     restriction.hidden=!restriction.textContent;
-    billingFields.disabled=!reply.recipient||!!reply.conflict||reply.vehicleQuote===true&&!reply.vehicleCheckoutPaid;
+    if(reply.conflict||reply.vehicleQuote&&!reply.vehicleCheckoutPaid)restriction.textContent+=' L’inspection préachat est indépendante et reste disponible.';
+    restriction.hidden=!restriction.textContent;
+    billingFields.disabled=!reply.recipient;inspectionShortcut.disabled=!reply.recipient;
     if(billingFields.disabled)resetPreview();
     showRows();
    }catch(error){if(seq===revision&&attempt===loadCycle)lookup.textContent=error.message}
@@ -129,13 +156,45 @@
   function review(payload,labelText,cents,details){
    prepared=payload;agree.checked=false;send.disabled=true;
    text.textContent='À : '+payload.recipient+'\n'+labelText+' · '+money(cents)+'\n'+details+'\nLe client reçoit une facture Stripe avec un lien de paiement, sans débit automatique.';
+   quote.hidden=payload.plan!=='inspection_acompte';
+   if(!quote.hidden){
+    const split=inspectionAmounts(payload.inspectionTotal);
+    quote.value=['Option inspection préachat Mécascope', 'Lieu : '+payload.inspectionLocation,
+     'Déplacement, vérification des documents et des éléments mécaniques accessibles, photos et rapport. Essai si le vendeur l’autorise et si la couverture est confirmée.',
+     'Total TTC, frais inclus : '+money(payload.inspectionTotal)+'. Acompte avant déplacement : '+money(split.deposit)+'. Solde à la remise du rapport : '+money(split.balance)+', même sans achat.',
+     'La visite ne remplace ni un contrôle technique ni une expertise réglementée. Merci de confirmer votre accord après lecture du devis et des conditions d’annulation et de rétractation : https://xn--mcascope-b1a.fr/legal.html#inspection-preachat',
+     'Si vous souhaitez une intervention avant la fin du délai légal de rétractation, demandez-le expressément par écrit avant le démarrage.'].join('\n\n');
+   }else quote.value='';
    preview.hidden=false;
   }
   refresh.onclick=load;
+  inspectionShortcut.onclick=()=>{
+   disclosure.open=true;
+   const deposit=inspectionInvoice(data,'acompte'),balance=inspectionInvoice(data,'solde');
+   if(balance||deposit&&deposit.status!=='paid'){
+    result.textContent=balance?'Le solde d’inspection figure dans l’historique ci-dessus.':'L’acompte figure dans l’historique ci-dessus. Actualisez les factures après règlement.';
+    return;
+   }
+   select.value=deposit?'inspection_solde':'inspection_acompte';changePlan();
+   (deposit?name:inspectionPlace).focus();
+  };
   agree.onchange=()=>{send.disabled=!agree.checked||sending};
   form.onsubmit=event=>{
-   event.preventDefault();if(!current||!data?.recipient||data.conflict||sending)return;
+   event.preventDefault();if(!current||!data?.recipient||sending||select.selectedOptions[0]?.disabled)return;
    const plan=select.value;
+   if(inspectionPlan(plan)){
+    const start=inspectionInvoice(data,'acompte'),deposit=plan==='inspection_acompte';
+    const total=deposit?parseAmount(amount.value):start?.inspectionTotal;
+    const location=deposit?inspectionPlace.value.trim():start?.inspectionLocation;
+    if(!total||total<34900||!location||location.length<2){result.textContent='Renseignez le lieu et le total TTC du devis (au moins 349 €).';return;}
+    if(!deposit&&start?.status!=='paid'){result.textContent='Le règlement Stripe de l’acompte doit être confirmé.';return;}
+    const split=inspectionAmounts(total);
+    review({id:current,recipient:data.recipient,requestId:crypto.randomUUID(),plan,inspectionTotal:total,inspectionLocation:location,
+     name:name.value,line1:line1.value,postal:postal.value,city:city.value,country:country.value},
+     labels[plan],deposit?split.deposit:split.balance,'Lieu : '+location+'\nTotal : '+money(total)+' · 70 % : '+money(split.deposit)+' · 30 % : '+money(split.balance)+'\nLa mission est payable même sans achat.');
+    result.textContent='';agree.focus();return;
+   }
+   if(!plan||data.conflict)return;
    if(vehicle&&data.vehicleQuote&&plan!=='vehicule_solde')return;
    if(vehicle?!['vehicule_depart','vehicule_solde'].includes(plan):!['france','expert','custom'].includes(plan))return;
    const complement=plan==='vehicule_solde',price=complement?parseAmount(purchasePrice.value):0;
@@ -152,11 +211,11 @@
    result.textContent='';agree.focus();
   };
   send.onclick=async()=>{
-   if(!prepared||!agree.checked||data?.conflict||sending)return;
+   if(!prepared||!agree.checked||data?.conflict&&!inspectionPlan(prepared.plan)||sending)return;
    const seq=revision;const payload=prepared;sending=true;send.disabled=true;
    result.textContent='Création et envoi en cours…';
    try{
-    const out=await call({operation:'send',...payload,confirmed:true,...(payload.plan==='vehicule_depart'?{accord_vehicule:true}:payload.plan==='vehicule_solde'?{achat_vehicule:true}:{})});
+    const out=await call({operation:'send',...payload,confirmed:true,...(payload.plan==='inspection_acompte'?{accord_inspection:true}:payload.plan==='inspection_solde'?{inspection_terminee:true}:payload.plan==='vehicule_depart'?{accord_vehicule:true}:payload.plan==='vehicule_solde'?{achat_vehicule:true}:{})});
     if(seq!==revision)return;
     resetPreview();
     result.textContent=out.invoice?.sentAt?'Facture créée. Stripe a confirmé la demande d’envoi, pas encore la livraison.':out.invoice?.status==='paid'?'Facture déjà réglée.':'Facture enregistrée, envoi non confirmé.';
@@ -171,11 +230,11 @@
    const id=uuid.test(row?.id||'')&&row.type_dossier!=='professionnel'?row.id:null;
    if(id===current)return;
    vehicle=row?.details?._meca_intake_kind==='vehicle';current=id;data=null;revision++;sending=false;root.hidden=!id;
-   form.reset();planOptions(vehicle);updateVehicleStages();name.value='';resetPreview();changePlan();disclosure.open=!!id;billingFields.disabled=true;restriction.hidden=true;restriction.textContent='';
+   form.reset();planOptions(vehicle);updateVehicleStages();name.value='';resetPreview();changePlan();disclosure.open=!!id;billingFields.disabled=true;inspectionShortcut.disabled=true;restriction.hidden=true;restriction.textContent='';
    results.replaceChildren();result.textContent='';lookup.textContent='Ouvrez l’onglet Paiements ou actualisez les factures.';
   }
   return {element:root,setDossier,load};
  }
  if(typeof window!=='undefined')window.mecaDirectInvoices=build;
- if(typeof module!=='undefined')module.exports={parseAmount,vehicleComplement,startPaid};
+ if(typeof module!=='undefined')module.exports={parseAmount,vehicleComplement,startPaid,inspectionAmounts};
 })();

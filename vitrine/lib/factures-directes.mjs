@@ -6,6 +6,12 @@ export const formats={
  france:{amount:3990,label:'Recherche humaine France'},
  expert:{amount:6990,label:'Investigation Expert'}
 };
+const inspectionPlans=new Map([['inspection_acompte','acompte'],['inspection_solde','solde']]);
+export function inspectionAmounts(total){
+ if(!Number.isSafeInteger(total)||total<34900||total>99999999)throw stop(400,'Saisissez le montant accepté (à partir de 349 €).');
+ const deposit=Math.floor((total*70+50)/100);
+ return {total,deposit,balance:total-deposit};
+}
 const stages=new Set(['vehicule_depart','vehicule_solde']);
 export function vehicleInvoiceTerms(b){
  if(b.plan==='vehicule_depart'){
@@ -52,6 +58,7 @@ const safeLink=(value,hosts)=>{
 function visible(row,inv=null){
  return {id:row.id,requestId:row.demande_id,status:row.statut,amount:row.montant_centimes,label:row.libelle,email:row.destinataire,
   created:row.cree_le,sentAt:row.envoye_le,paidAt:row.regle_le,
+  inspectionStage:row.inspection_etape||null,inspectionTotal:row.inspection_total_centimes??null,inspectionLocation:row.inspection_lieu||null,
   vehicleStage:row.vehicule_etape||null,purchasePriceCents:row.vehicule_prix_centimes??null,
   hostedUrl:inv?safeLink(inv.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']):null,
   pdfUrl:inv?safeLink(inv.invoice_pdf,['invoice.stripe.com','pay.stripe.com','files.stripe.com']):null,
@@ -113,7 +120,7 @@ async function issue(initial,dossier,{stripe,patch,database}){
  if(!row.stripe_invoice_id){
   const invoice=invoiceMatch(await stripe('invoices',{fields:{customer:row.stripe_customer_id,collection_method:'send_invoice',
    days_until_due:'14',auto_advance:'false',currency:'eur',pending_invoice_items_behavior:'exclude',
-   description:'Prestation Mécascope · dossier '+row.reference_dossier,
+   description:row.inspection_etape?'Option inspection préachat · '+row.inspection_lieu+' · dossier '+row.reference_dossier+' · Total convenu '+new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(row.inspection_total_centimes/100)+' · 70 % avant déplacement, 30 % à la fin de la mission, avec ou sans achat.':'Prestation Mécascope · dossier '+row.reference_dossier,
    'metadata[service]':service,'metadata[facture_id]':row.id,'metadata[dossier_id]':row.dossier_id},idem:idem('invoice')}),row,false);
   row=await patch(row,{stripe_invoice_id:invoice.id});
  }
@@ -155,6 +162,7 @@ export async function administerInvoice(body,config){
  if(!d)throw stop(404,'Dossier introuvable.');
  const recipient=String(d.email||'').trim().toLowerCase();
  const vehicle=d.details?._meca_intake_kind==='vehicle';
+ const inspectionStage=inspectionPlans.get(body.plan);
  if(body.operation==='list'){
   const rows=await listRows(database,d.id);
   const invoices=await Promise.all(rows.map(async row=>{
@@ -168,13 +176,46 @@ export async function administerInvoice(body,config){
  }
  if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
  if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
+ if(inspectionStage){
+  let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
+  if(row){
+   if(row.dossier_id!==d.id||row.inspection_etape!==inspectionStage)throw stop(409,'Identifiant d’envoi déjà utilisé.');
+   return {invoice:await issue(row,d,{database,stripe,patch})};
+  }
+  let location=clean(body.inspectionLocation,120),total=body.inspectionTotal;
+  if(inspectionStage==='acompte'){
+   if(body.accord_inspection!==true||location.length<2)throw stop(400,'Renseignez le lieu et confirmez que le client a accepté le devis d’inspection.');
+  }else{
+   if(body.inspection_terminee!==true)throw stop(400,'Confirmez que la mission est terminée et le rapport remis.');
+   const departure=first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&inspection_etape=eq.acompte&statut=not.in.(void,uncollectible)&limit=1'));
+   if(!departure?.stripe_invoice_id)throw stop(409,'L’acompte de 70 % doit être réglé avant le solde.');
+   const latest=invoiceMatch(await stripe('invoices/'+departure.stripe_invoice_id),departure);
+   if(status(latest)!=='paid')throw stop(409,'Le règlement de l’acompte de 70 % n’est pas confirmé par Stripe.');
+   await sync(departure,latest,patch);
+   total=departure.inspection_total_centimes;location=departure.inspection_lieu;
+  }
+  const split=inspectionAmounts(total);
+  const label=inspectionStage==='acompte'?'Inspection préachat · acompte de 70 %':'Inspection préachat · solde de 30 %';
+  const data=normalizeInvoice({...body,plan:'custom',amount:inspectionStage==='acompte'?split.deposit:split.balance,label});
+  try{
+   row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
+    montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,
+    inspection_etape:inspectionStage,inspection_total_centimes:total,inspection_lieu:location,inspection_fin_confirmee_le:inspectionStage==='solde'?stamp():null}}));
+  }catch(error){
+   if(error.code!==409)throw error;
+   row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&dossier_id=eq.'+eql(d.id)+'&inspection_etape=eq.'+inspectionStage+'&limit=1'));
+   if(!row)throw stop(409,'Une facture existe déjà pour cette étape. Consultez l’historique avant de poursuivre.');
+  }
+  if(!row)throw Error('Inspection invoice register unavailable');
+  return {invoice:await issue(row,d,{database,stripe,patch})};
+ }
  const conflict=vehicle?null:invoiceConflict(d);
  if(conflict)throw stop(409,conflict.message);
  if(vehicle!==stages.has(body.plan))throw stop(400,vehicle?'Choisissez un paiement propre à la recherche de véhicule.':'Ce dossier ne correspond pas à une recherche de véhicule.');
  if(vehicleQuote(d)&&body.plan==='vehicule_depart')throw stop(409,'Le démarrage se paie depuis le devis interactif, pas par une seconde facture.');
  const terms=vehicle?vehicleInvoiceTerms(body):null;
  let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
- if(row&&(row.dossier_id!==d.id||(vehicle&&(row.vehicule_etape!==terms.stage||row.montant_centimes!==terms.amount||Number(row.vehicule_prix_centimes??0)!==(terms.price??0)))))throw stop(409,'Identifiant d’envoi déjà utilisé.');
+ if(row&&(row.dossier_id!==d.id||row.inspection_etape||(vehicle&&(row.vehicule_etape!==terms.stage||row.montant_centimes!==terms.amount||Number(row.vehicule_prix_centimes??0)!==(terms.price??0)))))throw stop(409,'Identifiant d’envoi déjà utilisé.');
  if(!row){
   if(vehicleQuote(d)&&terms.stage==='vehicule_solde'){
    if(!d.initial_paid_at||!/^cs_live_[A-Za-z0-9_]+$/.test(d.initial_session||''))
