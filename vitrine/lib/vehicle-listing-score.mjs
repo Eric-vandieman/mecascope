@@ -77,6 +77,14 @@ function extract(p,extra=''){
 }
 const countryIn=x=>x.normalized.match(/\b(?:pays|country|localisation|lieu|vehicule situe en)\s*[:=\-]?\s*(france|allemagne|belgique|suisse|luxembourg|espagne|italie|pays-bas|autriche|royaume-uni|portugal)\b/)?.[1]||'';
 const mentioned=(x,value)=>/\b(?:sans|pas de|aucun|aucune|non|absence de)\s+(?:[a-z]+\s+){0,1}$/.test(fold(x).split(fold(value))[0]||'')?false:has(x,value);
+function matchesSpecification(text,value,key){
+ const expected=norm(value),actual=norm(text);
+ if(expected.length<2||!has(actual,expected))return false;
+ // « GT Line » n’est pas une preuve d’une finition « GT ».
+ if(key==='trim'&&['gt','rs','st','s','r','m'].includes(expected)&&
+    (has(actual,expected+' line')||has(actual,expected+' sport line')))return false;
+ return true;
+}
 function score(c,p,x,geo){
  const matched=[],unknown=[],wrong=[];
  const check=(active,ok,name)=>{if(!active)return;if(ok===true)matched.push(name);else if(ok===false)wrong.push(name);else unknown.push(name);};
@@ -87,6 +95,10 @@ function score(c,p,x,geo){
  check(c.budget,x.price==null?null:x.price<=Number(c.budget)&&(!c.budgetMin||x.price>=Number(c.budgetMin)),'Budget');
  check(c.yearMin,x.year==null?null:x.year>=Number(c.yearMin),'Année');
  check(c.mileageMax,x.km==null?null:x.km<=Number(c.mileageMax),'Kilométrage');
+ check(c.trim,matchesSpecification(p.titre,c.trim,'trim')||
+  matchesSpecification(x.normalized.match(/\b(?:finition|version|trim)\s*[:=]\s*([^|;]{1,70})/)?.[1],c.trim,'trim')?true:null,'Finition');
+ check(c.engine,matchesSpecification(p.titre,c.engine,'engine')||
+  matchesSpecification(x.normalized.match(/\b(?:motorisation|moteur|engine)\s*[:=]\s*([^|;]{1,70})/)?.[1],c.engine,'engine')?true:null,'Motorisation');
  check(c.fuel,x.fuel==null?null:norm(x.fuel)===norm(c.fuel),'Énergie');
  check(c.seats,x.seats==null?null:x.seats===Number(c.seats),'Places');
  if(c.gearbox){
@@ -116,7 +128,7 @@ function score(c,p,x,geo){
   caravaning:['automobile','utilitaire','collection'],materiel_agricole:['agricole'],quad:['quad']};
  if(category&&c.vehicleType!=='autre'&&!knownCategories[category]?.includes(c.vehicleType))return {rejected:'categorie'};
  if(!category&&!x.price&&!x.year&&x.km==null&&!matched.includes('Modèle'))return {rejected:'annonce_non_documentee'};
- const primary=['Marque','Modèle','Budget','Année','Kilométrage','Énergie','Places','Transmission','Rayon','France'];
+ const primary=['Marque','Modèle','Budget','Année','Kilométrage','Énergie','Finition','Motorisation','Places','Transmission','Rayon','France'];
  const majorUnknown=unknown.some(x=>primary.includes(x));
  const requiredUnknown=unknown.some(x=>['Autre critère obligatoire','Option obligatoire','Carte grise','Contrôle technique favorable','Historique d’entretien','Aménagement'].includes(x));
  // No top rating just because an ad exists. Missing requested facts remain visible.

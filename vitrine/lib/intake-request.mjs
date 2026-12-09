@@ -69,7 +69,7 @@ export function intakeRecord(b,id=randomUUID(),now=new Date()){
   if((yearMin&&!plausibleYear(yearMin))||(mileage&&!/^\d{1,7}$/.test(mileage)))throw clientError('Vérifiez l’année et le kilométrage maximum.');
   Object.assign(details,{part:'Véhicule complet',year:plausibleYear(yearMin)?String(yearMin):'',yearMin:yearMin?String(yearMin):'',budget:String(budgetMax),
    budgetMin:budgetMin?String(budgetMin):'',mileageMax:mileage,
-   fuel,gearbox:clean(b.transmission,100),constraints:clean(b.constraints,300),requiredOptions:clean(b.requiredOptions,300)});
+   fuel,engine:clean(b.vehicleEngine,120),trim:clean(b.vehicleTrim,120),gearbox:clean(b.transmission,100),constraints:clean(b.constraints,300),requiredOptions:clean(b.requiredOptions,300)});
   for(const name of ['location','deadline','bodyStyle','seats','condition','tradeoffs','repatriation'])details[name]=clean(b[name],180);
   for(const name of ['brand','model'])if(/^sans pr[ée]f[ée]rence$/i.test(details[name]))details[name]='';
  }

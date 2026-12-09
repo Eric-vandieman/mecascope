@@ -58,3 +58,8 @@ test('vehicle radius and requested criteria persist as structured data without l
  assert.equal(national.postalCode,undefined);
  assert.equal(national.radiusKm,undefined);
 });
+test('Les champs facultatifs de finition et motorisation sont enregistrés pour un véhicule',()=>{
+ const row=intakeRecord({...fields,kind:'vehicle',budgetMax:12000,vehicleTrim:'Allure',vehicleEngine:'1.5 BlueHDi 130'},id,date);
+ assert.equal(row.details.trim,'Allure');
+ assert.equal(row.details.engine,'1.5 BlueHDi 130');
+});

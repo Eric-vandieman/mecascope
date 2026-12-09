@@ -5,7 +5,7 @@ import handler from '../api/particulier-auth.mjs';
 import admin from '../../administration/api/prix-piece.mjs';
 import {execFileSync} from 'node:child_process';
 const part={kind:'part',zone:'international',category:'automobile',make:'Bertone',model:'Freeclimber 2',year:'1992',partName:'radiateur de chauffage',vin:'ZBB18600007700433',oem:'12345',details:'filets 19 x 14,5 x 5 exemple@test.fr'};
-const vehicle={kind:'vehicle',zone:'radius',category:'automobile',make:'Renault, Toyota',model:'Zoe, Yaris',postalCode:'72000',radiusKm:'100',budgetMax:'8000',fuel:'Hybride',registrationRequired:'oui',inspectionRequired:'oui',serviceHistoryRequired:'non',requiredOptions:'attelage'};
+const vehicle={kind:'vehicle',zone:'radius',category:'automobile',make:'Renault, Toyota',model:'Zoe, Yaris',postalCode:'72000',radiusKm:'100',budgetMax:'8000',fuel:'Hybride',registrationRequired:'oui',inspectionRequired:'oui',serviceHistoryRequired:'non',requiredOptions:'attelage',vehicleTrim:'Intens',vehicleEngine:'R135'};
 test('Les champs du formulaire interne restent synchronisés',()=>execFileSync(process.execPath,['scripts/sync-admin-search-form.mjs','--check']));
 test('Critères véhicule et pièce, sans coordonnées, avec validation serveur',()=>{
  const p=adminSearchCriteria(part);
@@ -14,6 +14,7 @@ test('Critères véhicule et pièce, sans coordonnées, avec validation serveur'
  assert.equal(adminSearchCriteria({...part,year:'',vin:'',oem:''}).year,'');
  const v=adminSearchCriteria({...vehicle,phone:'+33600000000',firstName:'Exemple'});
  assert.deepEqual(v.brands,['Renault','Toyota']);assert.equal(v.radiusKm,'100');assert.equal(v.requiredOptions,'attelage');
+ assert.equal(v.trim,'Intens');assert.equal(v.engine,'R135');
  assert.equal(v.phone,undefined);assert.equal(v.firstName,undefined);
  assert.throws(()=>adminSearchCriteria({...vehicle,radiusKm:'110'}),/code postal/);
  assert.throws(()=>adminSearchCriteria({...vehicle,budgetMin:'9000'}),/budget/);
@@ -27,7 +28,7 @@ test('Véhicules : requêtes localisées et liens dédupliqués',async()=>{
  }});
  assert.equal(q.length,3);
  assert.ok(q.every(x=>!(x.query.includes('Zoe')&&x.query.includes('Yaris'))));
- for(const x of q){assert.match(x.query,/72000/);assert.equal(x.country,'france')}
+ for(const x of q){assert.match(x.query,/72000/);assert.match(x.query,/Intens/);assert.match(x.query,/R135/);assert.equal(x.country,'france')}
  assert.equal(response.pistes.length,1);
 });
 test('OpenAI : appel web attesté, liens annotés uniquement, pas de VIN, quota partagé',async()=>{

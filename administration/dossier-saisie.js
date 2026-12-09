@@ -60,7 +60,7 @@
   ['Zone de recherche',['searchZone'],plainWords],['Lieu souhaité',['location']],
   ['Kilométrage maximal',['mileageMax'],value=>withUnit(value,'km')],['Année minimale',['yearMin']],
   ['Carburant',['fuel'],plainWords],['Boîte de vitesses',['gearbox'],plainWords],
-  ['Carrosserie',['bodyStyle']],['Places',['seats']],['État recherché',['condition'],plainWords],
+  ['Finition',['trim','vehicleTrim']],['Motorisation',['engine','vehicleEngine']],['Carrosserie',['bodyStyle']],['Places',['seats']],['État recherché',['condition'],plainWords],
   ['Contrôle technique',['inspectionRequired'],requirement],['Carte grise',['registrationRequired'],requirement],
   ['Historique d’entretien',['serviceHistoryRequired'],requirement],['Véhicule aménagé',['converted'],plainWords],
   ['Échéance souhaitée',['deadline']],['Rapatriement',['repatriation'],plainWords],['VIN / numéro de châssis',['vin']],

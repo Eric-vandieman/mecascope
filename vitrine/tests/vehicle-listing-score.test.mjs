@@ -39,3 +39,16 @@ test('Une annonce OpenAI n’obtient pas 5 étoiles à partir du texte généré
  assert.equal(r.pistes.length,1);assert.equal(r.pistes[0].prix_eur,9000);assert.equal(r.pistes[0].pertinence_etoiles,3);
  assert.ok(r.pistes[0].points_a_verifier.includes('Carte grise'));
 });
+test('Finition et motorisation renseignées influencent la note sans inventer de correspondance',async()=>{
+ const settings={...request,trim:'GT',engine:'1.5 dCi 115'};
+ const result=await qualifyVehicleListings(settings,[
+  ad(443322,{titre:'Renault Clio 4 GT 1,5 dCi 115 Diesel 2019 manuelle'}),
+  ad(443323,{titre:'Renault Clio 4 GT Line 1.5 dCi 90 Diesel 2019 manuelle'})
+ ],{env:{},fetcher:communes});
+ assert.equal(result.pistes[0].pertinence_etoiles,5);
+ assert.ok(result.pistes[0].criteres_confirmes.includes('Finition'));
+ assert.ok(result.pistes[0].criteres_confirmes.includes('Motorisation'));
+ assert.equal(result.pistes[1].pertinence_etoiles,3);
+ assert.ok(result.pistes[1].points_a_verifier.includes('Finition'));
+ assert.ok(result.pistes[1].points_a_verifier.includes('Motorisation'));
+});

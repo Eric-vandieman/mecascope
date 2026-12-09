@@ -17,7 +17,7 @@
   const isPart = kind === 'part';
   fields.kind.value = kind;
   const text = (name) => String(fields[name]?.value || '').trim();
-  const options = ['budgetMin','mileageMax','yearMin','fuel','transmission','location','deadline','bodyStyle','seats','condition','constraints','tradeoffs','repatriation','inspectionRequired','registrationRequired','serviceHistoryRequired','converted','requiredOptions'];
+  const options = ['vehicleTrim','vehicleEngine','budgetMin','mileageMax','yearMin','fuel','transmission','location','deadline','bodyStyle','seats','condition','constraints','tradeoffs','repatriation','inspectionRequired','registrationRequired','serviceHistoryRequired','converted','requiredOptions'];
   const hasInt = (name) => text(name) !== '' && Number.isInteger(Number(text(name)));
   const setText = (selector, value) => {document.querySelector(selector).textContent = value;};
   function showZone() {

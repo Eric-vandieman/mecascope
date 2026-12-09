@@ -44,3 +44,9 @@ test('retains the original text for details and shortens the list at natural bou
  assert.deepEqual(searchInfo({details:{part:'Pièce',vin:'VIN-EXEMPLE',brand:'Peugeot',ref:'OEM-EXEMPLE'}}).slice(0,3).map(x=>x.label),
   ['Pièce recherchée','Référence de la pièce / OEM','VIN / numéro de châssis']);
 });
+
+test('Le dossier véhicule restitue la finition et la motorisation du formulaire',()=>{
+ const facts=moduleContext.exports.searchInfo({details:{_meca_intake_kind:'vehicle',trim:'Allure',engine:'1.5 BlueHDi 130'}});
+ assert.ok(facts.some(row=>row.label==='Finition'&&row.value==='Allure'));
+ assert.ok(facts.some(row=>row.label==='Motorisation'&&row.value==='1.5 BlueHDi 130'));
+});
