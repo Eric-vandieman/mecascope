@@ -4,6 +4,57 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
  const clock=window.mecaInteractionClock;
  const validDossier=id=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id||'');
  let sessionPromise=null; const ensureSession=()=>{if(!sessionPromise)sessionPromise=fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),cache:'no-store'}).then(async response=>{if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.message||'Session administrateur expirée ou révoquée : reconnectez-vous.')}return true});return sessionPromise};const call=async body=>{await ensureSession();const r=await fetch(endpoint,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Service non disponible');return d};
+ const pickMessageFiles=()=>{
+  const shell=document.createElement('div');shell.style.cssText='display:grid;gap:8px;margin:12px 0';
+  const picker=document.createElement('input');picker.type='file';picker.multiple=true;picker.accept='.jpg,.jpeg,.png,.webp,.pdf';picker.hidden=true;picker.tabIndex=-1;
+  const choose=document.createElement('button');choose.type='button';choose.className='btn dark small';choose.textContent='📎 Joindre des fichiers';choose.style.justifySelf='start';
+  const limit=document.createElement('small');limit.textContent='JPG, PNG, WebP ou PDF · 5 fichiers et 3 Mo au total';
+  const list=document.createElement('div');list.setAttribute('aria-live','polite');list.style.overflowWrap='anywhere';
+  const error=document.createElement('small');error.setAttribute('role','status');error.style.color='#ffd0a1';
+  let files=[],busy=false;
+  const paint=()=>{
+   list.replaceChildren();
+   for(const [index,file] of files.entries()){
+    const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0';
+    const name=document.createElement('span');name.textContent=file.name+' · '+Math.max(1,Math.round(file.size/1024))+' Ko';
+    const remove=document.createElement('button');remove.type='button';remove.className='btn dark small';remove.textContent='Retirer';remove.disabled=busy;remove.setAttribute('aria-label','Retirer '+file.name);
+    remove.onclick=()=>{files.splice(index,1);error.textContent='';paint()};
+    row.append(name,remove);list.append(row);
+   }
+  };
+  choose.onclick=()=>picker.click();
+  picker.onchange=()=>{
+   const next=[...files];
+   for(const file of picker.files)if(!next.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))next.push(file);
+   picker.value='';error.textContent='';
+   if(next.some(f=>!f.size||!(/\.(jpe?g|png|webp|pdf)$/i.test(f.name)))){error.textContent='Fichier vide ou format non accepté.';return}
+   if(next.length>5||next.reduce((n,f)=>n+f.size,0)>3*1024*1024){error.textContent='Limite : 5 fichiers et 3 Mo au total.';return}
+   files=next;paint();
+  };
+  shell.append(choose,picker,limit,list,error);
+  return {element:shell,count:()=>files.length,clear:()=>{files=[];picker.value='';error.textContent='';paint()},lock:value=>{busy=value;picker.disabled=value;choose.disabled=value;paint()},encode:()=>Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve({name:file.name,content:String(reader.result).split(',')[1]});reader.onerror=()=>reject(Error('Impossible de lire '+file.name));reader.readAsDataURL(file);
+  })))};
+ };
+ const appendMessageFiles=(container,message,id)=>{
+  if(!Array.isArray(message.fichiers)||!message.fichiers.length)return;
+  const area=document.createElement('div');area.style.cssText='display:grid;gap:6px;margin-top:8px;justify-items:start';
+  for(const file of message.fichiers){
+   const b=document.createElement('button');b.type='button';b.className='btn dark small';b.textContent='📎 '+file.nom;b.style.cssText='white-space:normal;text-align:left;overflow-wrap:anywhere;max-width:100%';
+   b.onclick=async()=>{
+    b.disabled=true;
+    try{
+     await ensureSession();
+     const r=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'message_file',id,fileId:file.id})});
+     if(!r.ok){const detail=await r.json().catch(()=>({}));throw Error(detail.message||'Téléchargement impossible.')}
+     const url=URL.createObjectURL(await r.blob()),link=document.createElement('a');
+     link.href=url;link.download=file.nom;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }catch(error){alert(error.message)}finally{b.disabled=false}
+   };
+   area.append(b);
+  }
+  container.append(area);
+ };
  const set=(id,value)=>{const x=main.querySelector('#'+id);if(x)x.textContent=value};
  const eur=x=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(x)||0)/100);
  const label=(name,value)=>{for(const m of main.querySelectorAll('.metric')){if(m.querySelector('.label')?.textContent.includes(name)){const v=m.querySelector('.value');if(v)v.textContent=String(value);break}}};
@@ -336,10 +387,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const messages=document.createElement('div');messages.style.cssText='display:flex;flex-direction:column;gap:14px;max-height:550px;min-height:150px;overflow:auto;padding:17px;background:#0d1620;border:1px solid #425466;border-radius:12px';
     const reply=document.createElement('form');reply.style.cssText='display:none;margin-top:17px;padding:16px;background:#20364a;border:1px solid #769bbb;border-radius:10px';
     const replyLabel=document.createElement('label');replyLabel.textContent='Votre réponse au client';replyLabel.style.cssText='display:block;font-weight:700;margin-bottom:8px';
-    const input=document.createElement('textarea');input.rows=4;input.maxLength=3000;input.required=true;input.placeholder='Écrivez votre message au client…';input.style.cssText='width:100%;padding:12px;box-sizing:border-box;border-radius:8px;color:#162333;background:#fff;border:1px solid #a6bed4;line-height:1.5';
+    const input=document.createElement('textarea');input.rows=4;input.maxLength=3000;input.setAttribute('aria-label','Votre réponse au client');input.placeholder='Écrivez votre message au client…';input.style.cssText='width:100%;padding:12px;box-sizing:border-box;border-radius:8px;color:#162333;background:#fff;border:1px solid #a6bed4;line-height:1.5';
     const send=document.createElement('button');send.type='submit';send.className='btn orange';send.textContent='Envoyer ma réponse';send.style.marginTop='10px';
     const sendStatus=document.createElement('p');sendStatus.setAttribute('role','status');
-    reply.append(replyLabel,input,send,sendStatus);
+    const inboxFiles=pickMessageFiles();
+    reply.append(replyLabel,input,inboxFiles.element,send,sendStatus);
     const dossierLink=document.createElement('a');dossierLink.className='btn dark small';dossierLink.textContent='Ouvrir le dossier';dossierLink.hidden=true;
     right.append(title,dossier,dossierLink,messages,reply);
     layout.append(left,right);main.append(layout);
@@ -388,7 +440,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
         const bubble=document.createElement('article');bubble.style.cssText='max-width:87%;padding:13px 17px;background:'+(client?'#274a35':'#284b70')+';border:1px solid '+(client?'#65c991':'#81b2f0')+';color:#fff;border-radius:'+(client?'5px 15px 15px 15px':'15px 5px 15px 15px');
         const heading=clock.header(client?'👤 Message du client':'🔧 Mécascope (vous)',m.cree_le,client?'Reçu le ':'Envoyé le ');
         const body=document.createElement('div');body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6';body.textContent=m.contenu||'';
-        bubble.append(heading,body);line.append(bubble);messages.append(line);
+        bubble.append(heading,body);appendMessageFiles(bubble,m,currentId);if(!client)bubble.append(clock.mail(m));line.append(bubble);messages.append(line);
       }
       messages.scrollTop=messages.scrollHeight;
     };
@@ -396,7 +448,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const openConversation=async id=>{
       if(!validDossier(id))return;
       const sequence=++openSequence;
-      if(currentId!==id)input.value='';
+      if(currentId!==id){input.value='';inboxFiles.clear()}
       currentId=id;renderList();
       const c=inboxItems.find(x=>x.dossier_id===id);
       title.textContent='Conversation — '+(c?.reference||'Dossier client');
@@ -423,17 +475,19 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     };
     reply.addEventListener('submit',async event=>{
       event.preventDefault();const content=input.value.trim();
-      if(!currentId||!content)return;
-      send.disabled=true;sendStatus.textContent='Envoi de la réponse en cours…';
+      if(!currentId||(!content&&!inboxFiles.count())||send.disabled)return;
+      const id=currentId;
+      send.disabled=true;inboxFiles.lock(true);sendStatus.textContent='Envoi de la réponse en cours…';
       try{
-        const id=currentId;
-        const result=await call({action:'chat',id,message:content});
+        const files=await inboxFiles.encode();
         if(currentId!==id||!main.isConnected)return;
-        input.value='';
+        const result=await call({action:'chat',id,message:content,...(files.length?{files}:{})});
+        if(currentId!==id||!main.isConnected)return;
+        input.value='';inboxFiles.clear();
         await openConversation(id);
         if(currentId===id)sendStatus.textContent=result.message||'Réponse enregistrée.';
-      }catch(error){sendStatus.textContent='Envoi impossible : '+error.message}
-      finally{send.disabled=false}
+      }catch(error){if(currentId===id)sendStatus.textContent='Envoi non confirmé : '+error.message+' Vérifie l’historique avant de réessayer.'}
+      finally{send.disabled=false;inboxFiles.lock(false)}
     });
     renderList();
     const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('dossier');
@@ -1625,7 +1679,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    chatPreviewArea.append(chatPreviewFrame);
    const chatButton=document.createElement('button');chatButton.type='button';chatButton.className='btn orange';chatButton.textContent='Envoyer mes questions au client';
    const chatStatus=document.createElement('p');chatStatus.setAttribute('role','status');
-   chatPanel.append(chatHeading,chatDescription,chatInputLabel,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
+   const dossierFiles=pickMessageFiles();
+   chatPanel.append(chatHeading,chatDescription,chatInputLabel,dossierFiles.element,chatActions,chatPreviewArea,chatButton,chatStatus);wrap.append(chatPanel);
    // Suivi visible immédiatement sous la fiche client, sans chercher dans le formulaire de questions.
    detail.after(questionTracking);
    // Fiche archivée : lecture de l'historique et réouverture, sans proposition ni messages automatiques.
@@ -1912,11 +1967,15 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const row=dossiers.find(x=>x.id===select.value),message=chatInput.value.trim();
      if(!row||message.length<20){chatStatus.textContent='Choisissez un dossier et renseignez au moins 20 caractères de questions.';return}
      if(!confirm('Envoyer ces questions au client dans sa conversation Mécascope, sans devis ni paiement ?'))return;
-     chatButton.disabled=true;
+     if(chatButton.disabled)return;
+     chatButton.disabled=true;dossierFiles.lock(true);
      chatStatus.textContent='Envoi en cours…';
      try{
-       const response=await call({action:'chat',id:row.id,message,messageType:'questions'});
+       const files=await dossierFiles.encode();
+       if(select.value!==row.id||!main.isConnected)return;
+       const response=await call({action:'chat',id:row.id,message,messageType:'questions',...(files.length?{files}:{})});
        if(select.value!==row.id)return;
+       dossierFiles.clear();
        chatStatus.textContent=response.message||'Questions enregistrées dans la conversation.';
        // Le rafraîchissement ne doit pas faire passer un envoi enregistré pour un échec.
        const [latest]=await Promise.allSettled([refreshHistory(),loadQuestionTracking()]);
@@ -1926,7 +1985,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        void syncDemandesAfterAction(row.id).catch(()=>{});
      }catch(e){
        if(select.value===row.id)chatStatus.textContent='Envoi non confirmé : '+e.message+' Vérifie le suivi ci-dessus avant de réessayer.';
-     }finally{chatButton.disabled=false}
+     }finally{chatButton.disabled=false;dossierFiles.lock(false)}
    };
    form.insertAdjacentHTML('beforeend','<label class="wide"><input type="checkbox" name="expressEligible"> Délai Express tenu et éligible au supplément prévu</label><label class="wide"><input type="checkbox" name="reservationConfirmed"> Réservation fournisseur effectivement confirmée</label>');
 
@@ -2012,7 +2071,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       const bubble=document.createElement('article');bubble.style.cssText='max-width:86%;min-width:150px;padding:13px 16px;border-radius:'+(client?'5px 15px 15px 15px':'15px 5px 15px 15px')+';border:1px solid '+(client?'#f5a84d':'#81b5eb')+';background:'+(client?'#493121':'#203e5b')+';color:#fff;box-shadow:0 2px 8px #0004';
       const head=clock.header(client?'👤 Client':'🔧 Mécascope (vous)',m.cree_le,client?'Reçu le ':'Envoyé le ');
       const body=document.createElement('div');body.textContent=m.contenu;body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
-      bubble.append(head,body);
+      bubble.append(head,body);appendMessageFiles(bubble,m,id);
       if(!client)bubble.append(clock.mail(m));
       line.append(bubble);
       (m.canal==='devis'&&quoteReplyHistory?quoteReplyHistory:history).append(line);
@@ -2062,7 +2121,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       if(dossierDrawer)dossierDrawer.open=false;if(photosDrawer)photosDrawer.open=false;
       mailPreviewFrame.hidden=true;mailPreviewFrame.srcdoc='';mailPreviewStatus.textContent='';
       chatPreviewFrame.srcdoc='';
-      chatStatus.textContent='';
+      dossierFiles.clear();chatStatus.textContent='';
     }
     refreshSelectedPaymentSummary(row);
     if(workspace&&composerPanel){

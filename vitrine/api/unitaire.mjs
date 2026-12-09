@@ -91,7 +91,7 @@ async function email(to,subject,html,options={}){
  const sender=options.devis?'Mécascope <contact@xn--mcascope-b1a.fr>':process.env.MECASCOPE_MAIL_FROM;
  const plain=String(html).replace(/<[^>]*>/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/ +/g,' ').trim();
  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',...(options.idempotencyKey?{'Idempotency-Key':options.idempotencyKey}:{})},
- body:JSON.stringify({from:sender,reply_to:'contact@xn--mcascope-b1a.fr',to:[to],subject,html,text:plain}),signal:AbortSignal.timeout(12000)});
+ body:JSON.stringify({from:sender,reply_to:'contact@xn--mcascope-b1a.fr',to:[to],subject,html,text:plain,...(options.attachments?.length?{attachments:options.attachments}:{})}),signal:AbortSignal.timeout(12000)});
  if(!r.ok)throw Error('Envoi du courriel impossible');
  const d=await obj(r);if(!d?.id)throw Error('Courriel non confirmé');
  return d.id;
@@ -422,7 +422,7 @@ export default async function handler(req,res){
     }
     return res.status(200).json(out);
   }
-  if(['admin-notify','admin-preview-questions'].includes(action)){
+  if(['admin-notify','admin-notify-with-files','admin-preview-questions'].includes(action)){
     if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
     if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
     const rows=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=id,reference,email,statut,details&limit=1');
@@ -434,12 +434,25 @@ export default async function handler(req,res){
     }
     const conversationMessageId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.messageId||'')?b.messageId:null;
     const recordMail=(mailId,accepted,failed=false)=>conversationMessageId?query('meca_messages_dossiers?id=eq.'+conversationMessageId+'&dossier_id=eq.'+d.id+'&auteur=eq.administrateur',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({courriel_resend_id:mailId,courriel_accepte_le:accepted,courriel_non_confirme:failed})}).catch(()=>{}):Promise.resolve();
+    let mailFiles;
+    if(action==='admin-notify-with-files'){
+     if(!conversationMessageId)return res.status(400).json({message:'Message avec pièces jointes invalide.'});
+     try{
+      const files=await query('rpc/meca_service_pieces_jointes_message',{method:'POST',body:JSON.stringify({p_dossier:d.id,p_message:conversationMessageId})});
+      if(!Array.isArray(files)||!files.length)throw Error('Pièces jointes absentes');
+      mailFiles=files.map(f=>({filename:f.nom,content_type:f.mime,content:f.contenu}));
+     }catch{
+      await recordMail(null,null,true);
+      return res.status(503).json({message:'Pièces jointes non chargées. Aucun e-mail envoyé.'});
+     }
+    }
+    const mailOptions=mailFiles?{attachments:mailFiles,idempotencyKey:'dossier-message-'+conversationMessageId}:{};
     if(b.type==='questions'){
      if(message.length<20||message.length>3000)return res.status(400).json({message:'Questions trop courtes ou trop longues'});
      const now=new Date().toISOString();
      await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_envoyees_le:now,questions_resend_id:null,questions_email_accepte_le:null,questions_email_delivre_le:null,questions_email_ouverture_detectee_le:null,questions_email_erreur:null,questions_lien_consulte_le:null,questions_reponse_client_le:null})});
      try{
-       const mailId=await email(d.email,'Mécascope — quelques précisions sur votre pièce · '+d.reference,questionHtml(d,message),{devis:true});
+       const mailId=await email(d.email,'Mécascope — quelques précisions sur votre pièce · '+d.reference,questionHtml(d,message),{devis:true,...mailOptions});
        await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({questions_resend_id:mailId,questions_email_accepte_le:new Date().toISOString(),questions_email_erreur:null})});
        await recordMail(mailId,new Date().toISOString());
        return res.status(200).json({sent:true,mode:'questions',mailAccepted:true});
@@ -453,7 +466,7 @@ export default async function handler(req,res){
     try{
      const link='https://xn--mcascope-b1a.fr/repondre.html?t='+questionToken(d.id);
      const mailId=await email(d.email,'Mécascope — nouveau message pour '+d.reference,
-      '<div style="font:16px Arial;max-width:550px;margin:auto"><h2>Mécascope</h2><p>Une nouvelle réponse est disponible pour votre dossier <strong>'+safe(d.reference)+'</strong>.</p><p>'+safe(message).replace(/\n/g,'<br>')+'</p><p><a href="'+safe(link)+'">Répondre à Mécascope</a></p><p>Ce lien est personnel. Ne le partagez pas.</p></div>');
+      '<div style="font:16px Arial;max-width:550px;margin:auto"><h2>Mécascope</h2><p>Une nouvelle réponse est disponible pour votre dossier <strong>'+safe(d.reference)+'</strong>.</p><p>'+safe(message).replace(/\n/g,'<br>')+'</p><p><a href="'+safe(link)+'">Répondre à Mécascope</a></p><p>Ce lien est personnel. Ne le partagez pas.</p></div>',mailOptions);
      await recordMail(mailId,new Date().toISOString());
      return res.status(200).json({sent:true});
     }catch{await recordMail(null,null,true);return res.status(502).json({message:'Envoi non confirmé par Resend'});}

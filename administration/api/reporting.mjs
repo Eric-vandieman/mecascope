@@ -1,3 +1,4 @@
+import {validateMessageFiles,uuidPattern} from '../lib/message-files.mjs';
 import {sendProposalSms} from '../lib/ovh-sms.mjs';
 
 const siteApi='https://xn--mcascope-b1a.fr/api/unitaire';
@@ -217,7 +218,24 @@ if(quoteAction){
   return res.status(r.status).json(answer);
  }catch{return res.status(503).json({message:'La proposition n’a pas pu être transmise.'})}
 }
-const b=req.body||{},names={propositions_dossier:'meca_admin_propositions_dossier',pro_credit_transition:'meca_admin_transition_credit_pro',pro_garage_verification:'meca_admin_statut_garage_pro',close_dossier:'meca_admin_cloturer_dossier',demandes_page:'meca_admin_demandes_page_intake',pro_conversations:'meca_admin_conversations_pro',pro_messages:'meca_admin_messages_pro',pro_read:'meca_admin_pro_marquer_lus',pro_reply:'meca_admin_repondre_pro',client_delete:'meca_admin_supprimer_fiche_client',clients:'meca_admin_fichier_clients',pieces_stats:'meca_admin_stats_pieces',auto_contacts:'meca_admin_contacts_auto',manual_contacts:'meca_admin_lister_contacts_manuels',initial_offer_memos:'meca_admin_lister_memos_offres_initiales',create_contact:'meca_admin_creer_contact',create_phone_request:'meca_admin_creer_demande_telephone',reporting:'meca_admin_reporting',stats_completes:'meca_admin_stats_completes',stats_journalieres:'meca_admin_stats_journalieres',pages_stats:'meca_admin_stats_pages',messages:'meca_admin_messages',conversations:'meca_admin_liste_conversations',mark_read:'meca_admin_marquer_messages_lus',reply:'meca_admin_repondre',chat:'meca_admin_message_qualification',dossier_note:'meca_admin_note_dossier',archived_dossier:'meca_admin_dossier_archive',reopen_dossier:'meca_admin_rouvrir_dossier'},action=b.action;
+if(req.body?.action==='message_file'){
+ const b=req.body;
+ if(!uuidPattern.test(b.id||'')||!uuidPattern.test(b.fileId||''))return res.status(400).json({message:'Pièce jointe invalide.'});
+ try{
+  const result=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_telecharger_piece_jointe',{
+   method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({p_dossier:b.id,p_fichier:b.fileId}),signal:AbortSignal.timeout(12000)});
+  if(!result.ok)return res.status(403).json({message:'Accès à la pièce jointe refusé.'});
+  const rows=await result.json(),file=rows?.[0];
+  if(!file)return res.status(404).json({message:'Pièce jointe introuvable dans ce dossier.'});
+  const bytes=Buffer.from(file.contenu,'base64');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Content-Type','application/octet-stream');
+  res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(file.nom).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16)));
+  return res.status(200).send(bytes);
+ }catch{return res.status(503).json({message:'Téléchargement indisponible.'});}
+}
+const b=req.body||{},names={propositions_dossier:'meca_admin_propositions_dossier',pro_credit_transition:'meca_admin_transition_credit_pro',pro_garage_verification:'meca_admin_statut_garage_pro',close_dossier:'meca_admin_cloturer_dossier',demandes_page:'meca_admin_demandes_page_intake',pro_conversations:'meca_admin_conversations_pro',pro_messages:'meca_admin_messages_pro',pro_read:'meca_admin_pro_marquer_lus',pro_reply:'meca_admin_repondre_pro',client_delete:'meca_admin_supprimer_fiche_client',clients:'meca_admin_fichier_clients',pieces_stats:'meca_admin_stats_pieces',auto_contacts:'meca_admin_contacts_auto',manual_contacts:'meca_admin_lister_contacts_manuels',initial_offer_memos:'meca_admin_lister_memos_offres_initiales',create_contact:'meca_admin_creer_contact',create_phone_request:'meca_admin_creer_demande_telephone',reporting:'meca_admin_reporting',stats_completes:'meca_admin_stats_completes',stats_journalieres:'meca_admin_stats_journalieres',pages_stats:'meca_admin_stats_pages',messages:'meca_admin_messages_avec_fichiers',conversations:'meca_admin_liste_conversations',mark_read:'meca_admin_marquer_messages_lus',reply:'meca_admin_repondre',chat:'meca_admin_message_qualification',dossier_note:'meca_admin_note_dossier',archived_dossier:'meca_admin_dossier_archive',reopen_dossier:'meca_admin_rouvrir_dossier'},action=b.action;
 if(!names[action])return res.status(400).end();
 if(!['demandes_page','pro_conversations','client_delete','clients','pieces_stats','auto_contacts','manual_contacts','initial_offer_memos','create_contact','create_phone_request','reporting','stats_completes','stats_journalieres','pages_stats','conversations'].includes(action)&&!/^[0-9a-f-]{36}$/i.test(String(b.id||'')))return res.status(400).end();
 const args=action==='pro_credit_transition'?{p_id:b.id,p_transition:String(b.transition||''),p_motif:String(b.reason||'').trim().slice(0,500)}:
@@ -229,7 +247,14 @@ const args=action==='pro_credit_transition'?{p_id:b.id,p_transition:String(b.tra
 if(action==='client_delete'&&(!['particulier','professionnel'].includes(args.p_type)||!['fiche','complete'].includes(args.p_portee)||args.p_cle.length>320||args.p_cle.length<5||args.p_confirmation!==(args.p_portee==='fiche'?'SUPPRIMER':'EFFACER')))return res.status(400).json({message:'Suppression non confirmée ou paramètres invalides'});
 if(action==='dossier_note'&&((args.p_contenu!==null&&args.p_contenu.length>25000)||(args.p_version!==null&&typeof args.p_version!=='string')))return res.status(400).json({message:'Bloc-notes invalide'});
 if(action==='pro_reply'&&!args.p_contenu)return res.status(400).json({message:'Message vide'});
-if(action==='chat'&&!args.p_contenu)return res.status(400).json({message:'Message vide'});
+if(action==='chat'){
+ if(b.files!==undefined){
+  try{args.p_fichiers=validateMessageFiles(b.files)}catch(error){return res.status(400).json({message:error.message});}
+  names.chat='meca_admin_message_avec_fichiers';
+ }
+ if(!args.p_contenu)args.p_contenu=args.p_fichiers?'Je vous transmets les pièces jointes à ce message.':'';
+ if(!args.p_contenu||(b.messageType==='questions'&&args.p_contenu.length<20))return res.status(400).json({message:'Message vide ou trop court.'});
+}
 if(action==='reply'&&(!args.p_contenu||(b.found&&(!args.p_pays||!args.p_delai||!args.p_fournisseur||!Number.isSafeInteger(args.p_prix_centimes)||args.p_prix_centimes<0))))return res.status(400).json({message:'Champs incomplets'});
 if(action==='create_phone_request'){
  const photos=Array.isArray(b.photos)?b.photos:[];
@@ -300,7 +325,7 @@ if(action==='chat'){
  try{
   const notify=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{
    method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
-   body:JSON.stringify({action:'admin-notify',id:b.id,type:b.messageType==='questions'?'questions':null,messageId:data,message:String(b.message||'').trim().slice(0,3000)}),signal:AbortSignal.timeout(12000)});
+   body:JSON.stringify({action:args.p_fichiers?'admin-notify-with-files':'admin-notify',id:b.id,type:b.messageType==='questions'?'questions':null,messageId:data,message:args.p_contenu}),signal:AbortSignal.timeout(20000)});
   emailed=notify.ok;
   if(!notify.ok){const detail=await notify.json().catch(()=>({}));notificationError=String(detail.message||'Resend n’a pas confirmé le courriel').slice(0,200)}
  }catch(e){notificationError=String(e?.message||'Notification impossible').slice(0,200)}

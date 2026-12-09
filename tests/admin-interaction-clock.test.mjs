@@ -104,7 +104,7 @@ test('acceptance stays visible if refreshing the dashboard fails, without preten
  const button=node('button'),status=node('p'),stamp='2026-12-01T10:17:00Z';
  let attempted=0;
  Object.assign(context,{clock,chatButton:button,chatStatus:status,chatInput:{value:'Merci de préciser la référence OEM.'},
-  select:{value:'case1'},dossiers:[{id:'case1'}],confirm:()=>true,refreshHistory:async()=>[{id:'known-message',cree_le:stamp}],
+  dossierFiles:{lock:()=>{},encode:async()=>[],clear:()=>{}},main:{isConnected:true},select:{value:'case1'},dossiers:[{id:'case1'}],confirm:()=>true,refreshHistory:async()=>[{id:'known-message',cree_le:stamp}],
   loadQuestionTracking:async()=>{},syncDemandesAfterAction:async()=>{throw Error('Refresh failed')},
   call:async payload=>{attempted++;assert.equal(payload.messageType,'questions');return {id:'known-message',message:'Question enregistrée ; e-mail non confirmé.'}}
  });
