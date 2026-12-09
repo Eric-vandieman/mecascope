@@ -1,3 +1,4 @@
+import {adminSearchCriteria,compareOpenAI,vehicleWeb} from './admin-form-search.mjs';
 import {dossierSearchCriteria} from './admin-search-criteria.mjs';
 import {measureAuto,ownerCookie} from './auto-measurement.mjs';
 import {openAIAvailable,searchOpenAIWeb} from './auto-openai-web.mjs';
@@ -393,7 +394,8 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','private,no-store');
  if(req.method!=='POST')return reply(res,405,'Méthode non autorisée');
  const adminEngine=req.body?.action==='admin-engine-search';
- if(!adminEngine&&!originOk(req))return reply(res,403,'Origine non autorisée');
+ const adminForm=req.body?.action==='admin-form-search';
+ if(!adminEngine&&!adminForm&&!originOk(req))return reply(res,403,'Origine non autorisée');
  const retiredAction=text(req.body?.action||'search',40);
  if(!adminEngine&&['search','human-hold','human-hold-preview','human-direct','human-select','cart-add','auto-select-links'].includes(retiredAction))
   return res.status(410).json({message:'La recherche passe désormais par une demande gratuite. L’équipe Mécascope vous répond sous 24 h.',demande_url:'/demande-recherche.html?type=piece'});
@@ -402,6 +404,31 @@ export default async function handler(req,res){
    pub=process.env.SUPABASE_PUBLISHABLE_KEY,admin=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!base||!pub||!admin)return reply(res,503,'Service de recherche non configuré');
 
+ // Le même rôle SQL que Statistiques admin, sans dossier requis.
+ if(adminForm){
+  const token=String(req.headers.authorization||'').match(/^Bearer (\S+)$/i)?.[1];
+  if(!token)return reply(res,401,'Accès administrateur requis');
+  try{
+   const role=await fetch(base+'/rest/v1/rpc/meca_admin_stats_demandes_types',{method:'POST',
+    headers:{apikey:pub,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({p_jours:7}),signal:AbortSignal.timeout(6000),redirect:'error'});
+   if(!role.ok)return reply(res,[401,403].includes(role.status)?403:503,'Accès administrateur non confirmé.');
+   const {mode,criteria}=req.body;
+   if(!['mecascope','openai'].includes(mode))return reply(res,400,'Choisissez un moteur.');
+   const c=adminSearchCriteria(criteria);
+   if(mode==='openai')return res.status(200).json(await compareOpenAI(criteria.kind,c));
+   if(criteria.kind==='vehicle'){
+    const standard=await vehicleWeb(c);
+    // Garder OpenAI en secours si les autres sources ne renvoient aucune piste.
+    if(standard.pistes.length)return res.status(200).json(standard);
+    const secondary=openAIAvailable('admin')?await compareOpenAI('vehicle',c):null;
+    return res.status(200).json({...standard,pistes:secondary?.pistes||[],openai:secondary?.statut||'non_active'});
+   }
+   const report=await computeAutoReport(c,{context:'admin',deadline});
+   return res.status(200).json({statut:'ok',pistes:report.pistes,message:report.message,
+    openai:report.recherche_openai?.statut||'non_active'});
+  }catch(e){return reply(res,e.validation?400:503,e.validation?e.message:'Recherche indisponible. Réessayez ou comparez avec OpenAI.')}
+ }
  // Appel serveur-à-serveur depuis l'administration, autorisé uniquement si
  // le JWT administrateur peut lire le dossier via la RPC sécurisée.
  if(adminEngine){

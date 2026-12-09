@@ -15,7 +15,7 @@ export default async function handler(req,res){
  if(req.headers.origin!=='https://'+req.headers.host)return respond(res,403,'Origine incorrecte');
  const id=String(req.body?.id||'');
  const action=String(req.body?.action||'');
- if(!['auto-list','auto-metrics','auto-search-day','auto-operation-queues','auto-client-list','auto-presence','auto-list-v2','auto-confirm','auto-claim-list','auto-claim-decision','auto-human-confirm','auto-confirm-starred'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
+ if(!['admin-form-search','auto-list','auto-metrics','auto-search-day','auto-operation-queues','auto-client-list','auto-presence','auto-list-v2','auto-confirm','auto-claim-list','auto-claim-decision','auto-human-confirm','auto-confirm-starred'].includes(action)&&!uuid.test(id))return respond(res,400,'Dossier invalide');
  const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
  if(!token)return respond(res,401,'Connectez-vous à votre administration');
  const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');
@@ -27,6 +27,17 @@ export default async function handler(req,res){
   return parse(r);
  };
  try{
+  if(action==='admin-form-search'){
+   const {mode,criteria}=req.body;
+   if(!criteria||typeof criteria!=='object'||Array.isArray(criteria)||JSON.stringify(criteria).length>9500)
+    return respond(res,400,'Critères de recherche non valides.');
+   const engine=await fetch('https://xn--mcascope-b1a.fr/api/particulier-auth?action=recherche-auto',{
+    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+decodeURIComponent(token)},
+    body:JSON.stringify({action,mode,criteria}),signal:AbortSignal.timeout(51000),cache:'no-store',redirect:'error'});
+   const result=await parse(engine);
+   if(!result)return respond(res,502,'Le moteur n’a pas répondu.');
+   return res.status(engine.status).json(result);
+  }
   // Les endpoints d'administration autonomes partagent l'authentification,
   // sans ouvrir de nouvelle fonction sur la formule Vercel Hobby.
   if(action==='auto-claim-list'){

@@ -5,7 +5,7 @@ export const openAIAvailable=(context,env=process.env)=>Boolean(env.OPENAI_API_K
  env.SUPABASE_SERVICE_ROLE_KEY&&(env.MECASCOPE_OPENAI_WEB_MODE==='public'&&['public','admin'].includes(context)||
  env.MECASCOPE_OPENAI_WEB_MODE==='admin'&&context==='admin'));
 
-const safeCitation=value=>{
+export const safeCitation=value=>{
  if(typeof value!=='string'||value.length>1500||/[\s\\\x00-\x1f]/.test(value)||!/^https:\/\//i.test(value))return null;
  try{
   const u=new URL(value),host=u.hostname.toLowerCase(),path=u.pathname;
@@ -39,7 +39,7 @@ export function lookupPayload(criteria){
  };
 }
 
-async function claim(env,fetcher){
+export async function claimOpenAIWeb(env,fetcher){
  const service=env.SUPABASE_SERVICE_ROLE_KEY;
  const response=await fetcher(env.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/rpc/meca_openai_web_reserver',{
   method:'POST',headers:{apikey:service,...(service.startsWith('eyJ')?{Authorization:'Bearer '+service}:{}),'Content-Type':'application/json'},
@@ -76,7 +76,7 @@ export async function searchOpenAIWeb(criteria,context,{env=process.env,fetcher=
  let requests=0;
  try{
   if(deadline-Date.now()<7500)return result('evite_delai');
-  if(!await claim(env,fetcher))return result('quota_ou_indisponible');
+  if(!await claimOpenAIWeb(env,fetcher))return result('quota_ou_indisponible');
   const searchBudget=Math.min(17000,deadline-Date.now()-4200);
   if(searchBudget<1000)return result('evite_delai');
   requests=1;

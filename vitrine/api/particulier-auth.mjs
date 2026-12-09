@@ -174,7 +174,7 @@ export default async function handler(req,res){
   res.setHeader('Content-Type','application/json; charset=utf-8');
   if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode non autorisée.'});
   // Les requêtes serveur admin portent un JWT validé par la RPC du dossier dans le moteur.
-  const internalAdminEngine=req.method==='POST'&&req.query?.action==='recherche-auto'&&req.body?.action==='admin-engine-search'&&/^Bearer \S+$/i.test(String(req.headers.authorization||''));
+  const internalAdminEngine=req.method==='POST'&&req.query?.action==='recherche-auto'&&['admin-engine-search','admin-form-search'].includes(req.body?.action)&&/^Bearer \S+$/i.test(String(req.headers.authorization||''));
   if(req.method==='POST'&&!internalAdminEngine){
     const origin=req.headers.origin,host=req.headers.host;
     if(!origin||!host){return res.status(403).json({message:'Origine non autorisée.'})}
@@ -183,6 +183,7 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'&&req.query?.action==='invite-auto')return guestAutoInit(req,res);
   if(req.method==='POST'&&req.query?.action==='recherche-auto'){
+   if(['admin-engine-search','admin-form-search'].includes(req.body?.action))return rechercheAutonomeHandler(req,res);
    try{
     const session=await ensureGuestToken(req,res,false);
     if(session?.token&&session.token!==readCookie(req.headers.cookie)){

@@ -1,5 +1,13 @@
 'use strict';
 window.mecaEnhanceAdminLayout=layout=>{
+ const formPath='/admin/formulaire';
+ const formNav='<a href="#/admin/formulaire" aria-label="Formulaire"><span class="mark" aria-hidden="true">⌕</span><span class="side-label">Formulaire</span></a>';
+ if(!layout.shell.includes('href="#/admin/formulaire"')){
+  const index=layout.shell.indexOf('href="#/admin/demandes"');
+  const end=index<0?-1:layout.shell.indexOf('</a>',index);
+  layout.shell=end<0?layout.shell.replace('</aside>',formNav+'</aside>'):layout.shell.slice(0,end+4)+formNav+layout.shell.slice(end+4);
+ }
+ layout.pages[formPath]='<main class="main"><div class="pagehead"><div><h1>Formulaire</h1><p class="muted">Recherche interne de pièces et de véhicules complets</p></div></div><section id="meca-form-workspace"></section></main>';
  // File d'attente de veille passive distincte des dossiers humains payants.
  const passivePath='/admin/clients-passifs';
  const passiveNav='<a href="#/admin/clients-passifs" aria-label="Clients passifs"><span class="mark" style="font-size:20px">🔔</span><span class="side-label">Clients passifs</span></a>';

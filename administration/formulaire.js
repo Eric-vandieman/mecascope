@@ -1,0 +1,128 @@
+'use strict';
+window.mecaAdminFormulaire=async function(main,kind){
+ const response=await fetch('/formulaire-champs.html?v=20261209-v1',{credentials:'same-origin'});
+ if(!response.ok)throw Error('Le formulaire n’a pas pu être chargé.');
+ const fields=await response.text();
+ if(!main.isConnected)return;
+ const part=kind!=='vehicle';
+ main.querySelector('#meca-form-workspace').innerHTML=`
+ <nav class="meca-form-tabs" aria-label="Type de recherche">
+  <a href="#/admin/formulaire?type=piece" ${part?'aria-current="page"':''}>Pièces</a>
+  <a href="#/admin/formulaire?type=vehicule" ${!part?'aria-current="page"':''}>Véhicules</a>
+ </nav>
+ <form class="meca-form-search">${fields}
+ <p class="intake-small">Utilisez uniquement des critères techniques. N’indiquez pas de nom, d’e-mail ou de numéro de téléphone dans les précisions. Aucun dossier, paiement ou message n’est créé.</p>
+ <div class="meca-form-actions">
+  <button type="submit" name="engineMode" value="mecascope">Lancer Mécascope</button>
+  <button type="submit" name="engineMode" value="openai">Comparer avec OpenAI</button>
+ </div>
+ <p class="intake-small">Mécascope interroge ses sources habituelles pour les pièces et le web des annonces pour les véhicules. OpenAI est utilisé en secours si nécessaire. « Comparer avec OpenAI » lance une recherche web séparée : ses résultats ne sont pas forcément ceux affichés dans ChatGPT.</p>
+ <p data-feedback role="status" aria-live="polite"></p>
+ </form>
+ <div class="meca-form-results" data-results></div>`;
+ const form=main.querySelector('form'), f=form.elements;
+ const feedback=main.querySelector('[data-feedback]'), results=main.querySelector('[data-results]');
+ f.kind.value=part?'part':'vehicle';
+ f.make.required=f.model.required=part;
+ const label=(id,value)=>{form.querySelector('#'+id).textContent=value};
+ label('intake-make-label',part?'Marque *':'Marque(s) souhaitée(s)');
+ label('intake-model-label',part?'Modèle *':'Modèle(s) souhaité(s)');
+ label('intake-details-label',part?'Précisions sur la pièce':'Précisions sur votre besoin');
+ if(!part){
+  f.make.placeholder='Ex. Renault, Peugeot';f.model.placeholder='Ex. Clio, 208';
+  label('intake-details-hint','Par exemple : usage quotidien, impératifs et compromis possibles.');
+ }
+ form.querySelectorAll('[data-mode]').forEach(n=>{
+  const show=n.dataset.mode===f.kind.value;n.hidden=!show;
+  if(n.tagName==='FIELDSET')n.disabled=!show;
+  else n.querySelectorAll('input,select').forEach(el=>{el.disabled=!show});
+ });
+ for(const o of f.category.querySelectorAll('[data-vehicle-only]'))o.hidden=o.disabled=part;
+ f.zone.querySelector('[value=radius]').hidden=f.zone.querySelector('[value=radius]').disabled=part;
+ const toggleRadius=()=>{
+  const visible=!part&&f.zone.value==='radius';
+  form.querySelector('#intake-radius').hidden=!visible;
+  for(const name of ['postalCode','radiusKm']){f[name].disabled=!visible;f[name].required=visible;}
+ };
+ f.zone.addEventListener('change',toggleRadius);toggleRadius();
+ let fingerprint='';
+ const element=(tag,value,parent)=>{
+  const n=document.createElement(tag);if(value)n.textContent=value;parent?.append(n);return n;
+ };
+ const statuses={
+  non_active:'OpenAI non activé en secours.',
+  non_configure:'Le moteur n’est pas configuré.',
+  evite_resultat_admissible:'OpenAI non appelé : le moteur a retenu au moins une piste admissible.',
+  quota_ou_indisponible:'Quota de recherche OpenAI atteint ou service temporairement indisponible.',
+  quota_openai:'Le crédit API OpenAI est épuisé.',
+  cadence_openai:'OpenAI limite le nombre d’appels pour le moment.',
+  aucun_appel_web_confirme:'L’appel web OpenAI n’a pas abouti.',
+  evite_delai:'OpenAI non appelé : le délai de recherche était atteint.',
+  delai_verification:'Délai de vérification des pistes OpenAI dépassé.',
+  extraction_indisponible:'Les pages citées par OpenAI n’ont pas pu être consultées.',
+  aucune_fiche_confirmee:'Aucune fiche OpenAI n’a passé le contrôle documentaire.',
+  aucune_citation:'Aucune adresse d’annonce n’a été retenue parmi les citations OpenAI.',
+  fiches_lues:'Pages OpenAI consultées automatiquement. Vérifiez le stock auprès du vendeur.',
+  ok:'Recherche terminée.',
+  indisponible:'Le moteur est temporairement indisponible.'
+ };
+ function render(mode,data){
+  const card=element('section','',results);
+  card.dataset.mode=mode;card.className='panel meca-form-result';
+  element('h2',mode==='openai'?'OpenAI · recherche web':'Mécascope · multisource',card);
+  const hits=Array.isArray(data.pistes)?data.pistes:[];
+  element('p',hits.length?hits.length+' piste(s) à vérifier.':'Aucune piste affichée. '+(statuses[data.statut]||statuses.indisponible),card);
+  if(data.openai)element('p','Secours OpenAI : '+(statuses[data.openai]||'Aucune fiche admissible retournée.'),card);
+  if(data.message)element('p',data.message,card);
+  if(!part&&f.zone.value==='radius')element('p','Rayon indicatif : vérifiez l’adresse du vendeur et la distance avant de retenir une annonce.',card);
+  if(hits.length){
+   const list=element('ol','',card);
+   for(const hit of hits.slice(0,35)){
+    let url;
+    try{url=new URL(hit.url)}catch{continue}
+    if(url.protocol!=='https:'||url.username||url.password)continue;
+    const li=element('li','',list);
+    const link=element('a',hit.titre||url.hostname,li);
+    link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
+    const metadata=[url.hostname,hit.source,hit.pertinence_etoiles&&hit.pertinence_etoiles+'/5 (documentaire)',
+      Number.isFinite(hit.prix_eur)&&new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(hit.prix_eur),
+      hit.pays_annonce,hit.preuves?.references_oem?.[0]].filter(Boolean).join(' · ');
+    element('p',metadata,li);
+    if(hit.extrait)element('p',hit.extrait,li);
+   }
+  }
+  card.setAttribute('aria-label',card.querySelector('h2').textContent);
+ }
+ form.addEventListener('input',()=>{
+  if(results.childElementCount)results.dataset.stale='true';
+ });
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(form.dataset.busy==='true')return;
+  const mode=e.submitter?.value==='openai'?'openai':'mecascope';
+  const criteria=Object.fromEntries(new FormData(form));
+  if(!part&&f.budgetMin.value&&Number(f.budgetMin.value)>Number(f.budgetMax.value)){
+   feedback.textContent='Le budget minimal ne peut pas dépasser le budget maximal.';f.budgetMin.focus();return;
+  }
+  const current=JSON.stringify(criteria);
+  if(current!==fingerprint){results.replaceChildren();fingerprint=current;}
+  delete results.dataset.stale;
+  results.querySelector('[data-mode="'+mode+'"]')?.remove();
+  form.dataset.busy='true';
+  const disabled=[...form.elements].filter(el=>!el.disabled);
+  for(const el of disabled)el.disabled=true;
+  feedback.textContent=mode==='openai'?'Recherche web via OpenAI en cours…':'Recherche Mécascope en cours…';
+  try{
+   const r=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-form-search',mode,criteria}),
+    signal:AbortSignal.timeout(55000)});
+   const data=await r.json().catch(()=>({}));
+   if(!r.ok)throw Error(r.status===401?'Reconnectez-vous à l’administration.':(data.message||'La recherche a échoué.'));
+   if(!main.isConnected)return;
+   render(mode,data);
+   feedback.textContent='Résultat affiché sous le formulaire.';
+  }catch(err){
+   feedback.textContent=err.name==='TimeoutError'?'Le moteur n’a pas répondu à temps. Tu peux relancer.':err.message||'Recherche interrompue.';
+  }finally{for(const el of disabled)el.disabled=false;form.dataset.busy='false'}
+ });
+};

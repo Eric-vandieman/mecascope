@@ -1,0 +1,53 @@
+<!-- Champs générés depuis vitrine/demande-recherche.html : node scripts/sync-admin-search-form.mjs -->
+
+<fieldset><legend>Votre recherche</legend><div class="intake-fields">
+<input type="hidden" name="kind" value="part">
+<label>Où chercher ?<select name="zone" required><option value="" selected disabled>Choisissez une zone</option><option value="france">France</option><option value="international">International</option><option value="radius" hidden disabled>Zone autour d’un code postal</option></select></label>
+<div class="intake-fields intake-full intake-radius" id="intake-radius" hidden>
+<label>Code postal français *<input name="postalCode" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" disabled placeholder="Ex. 72000" aria-describedby="intake-radius-hint"></label>
+<label>Rayon autour du code postal *<select name="radiusKm" disabled aria-describedby="intake-radius-hint"><option value="">Choisissez une distance</option><option value="50">50 km</option><option value="100">100 km</option><option value="200">200 km</option><option value="500">500 km</option></select></label>
+<p class="intake-small intake-full" id="intake-radius-hint">Indiquez le point de départ de la recherche. Il ne s’agit pas forcément de votre adresse.</p>
+</div>
+<label>Catégorie<select name="category" required><option value="">Sélectionnez une catégorie</option><option value="automobile">Voiture</option><option value="moto">Moto</option><option value="scooter">Scooter</option><option value="quad">Quad / SSV</option><option value="agricole">Agricole</option><option value="collection">Collection</option><option value="utilitaire" data-vehicle-only>Utilitaire</option><option value="autre" data-vehicle-only>Autre</option></select></label>
+<label><span id="intake-make-label">Marque *</span><input name="make" maxlength="180" placeholder="Ex. Renault"></label>
+<label><span id="intake-model-label">Modèle *</span><input name="model" maxlength="220" placeholder="Ex. Clio IV"></label>
+<p class="intake-small intake-full" data-mode="vehicle" hidden>Séparez plusieurs marques ou modèles par des virgules. Laissez vide si vous êtes ouvert à d’autres choix.</p>
+<label data-mode="part">Année du véhicule<input name="year" type="number" inputmode="numeric" min="1886" max="2099" step="1"></label>
+</div></fieldset>
+<fieldset data-mode="part"><legend>La pièce recherchée</legend><div class="intake-fields">
+<label class="intake-full">Nom de la pièce *<input name="partName" maxlength="160" placeholder="Ex. Rétroviseur extérieur gauche électrique" required></label>
+</div><p class="intake-small" id="intake-identifiers">Si vous en disposez, renseignez un identifiant : VIN, référence constructeur (OEM) ou une autre référence de la pièce.</p><div class="intake-fields">
+<label>VIN du véhicule<input name="vin" autocomplete="off" maxlength="24" aria-describedby="intake-identifiers" placeholder="Ex. VF1…"></label>
+<label>Référence constructeur (OEM)<input name="oem" maxlength="80" aria-describedby="intake-identifiers"></label>
+<label class="intake-full">Autre référence de la pièce<input name="reference" maxlength="100" aria-describedby="intake-identifiers" placeholder="Ex. Référence gravée, code moteur ou code de boîte"></label>
+</div><details><summary>Préciser le moteur ou la boîte de vitesses</summary><div class="intake-fields">
+<label>Motorisation ou code moteur<input name="engine" maxlength="120" placeholder="Ex. 1.5 dCi K9K"></label>
+<label>Boîte de vitesses ou transmission<input name="partTransmission" maxlength="100" placeholder="Ex. manuelle 6 vitesses"></label>
+</div></details></fieldset>
+<fieldset data-mode="vehicle" hidden disabled><legend>Votre budget et vos critères</legend><div class="intake-fields">
+<label>Budget maximal d’achat (€) *<input name="budgetMax" type="number" inputmode="numeric" min="1" max="9999999" step="1" required></label>
+<label>Budget minimal d’achat (€)<input name="budgetMin" type="number" inputmode="numeric" min="1" max="9999999" step="1"></label>
+<label>Année minimale<input name="yearMin" type="number" inputmode="numeric" min="1886" max="2099" step="1"></label>
+<label>Kilométrage maximal (km)<input name="mileageMax" type="number" inputmode="numeric" min="0" max="2000000" step="1"></label>
+<label>Énergie<select name="fuel"><option value="">Sans préférence</option><option>Essence</option><option>Diesel</option><option>Électrique</option><option>Hybride</option></select></label>
+<label>Nombre de places<select name="seats"><option value="">Sans préférence</option><option value="3">3 places</option><option value="5">5 places</option><option value="7">7 places</option><option value="9">9 places</option></select></label>
+<label>Véhicule aménagé<select name="converted"><option value="">Indifférent</option><option value="oui">Oui</option><option value="non">Non</option></select></label>
+</div></fieldset>
+<fieldset data-mode="vehicle" hidden disabled><legend>Vos critères obligatoires</legend><div class="intake-fields">
+<label>Contrôle technique en cours de validité et favorable<select name="inspectionRequired"><option value="non">Non obligatoire</option><option value="oui">Obligatoire</option></select></label>
+<label>Carte grise en règle<select name="registrationRequired"><option value="oui">Obligatoire</option><option value="non">Non obligatoire comme filtre de recherche</option></select></label>
+<label>Historique d’entretien disponible<select name="serviceHistoryRequired"><option value="non">Non obligatoire</option><option value="oui">Obligatoire</option></select></label>
+<label class="intake-full">Autre critère obligatoire<input name="constraints" maxlength="300" placeholder="Ex. hauteur maximale, accès PMR"></label>
+<label class="intake-full">Option obligatoire souhaitée<input name="requiredOptions" maxlength="300" placeholder="Ex. attelage, caméra de recul"></label>
+</div><details><summary>Ajouter d’autres préférences</summary><div class="intake-fields">
+<label>Transmission<input name="transmission" maxlength="50" placeholder="Ex. automatique"></label>
+<label>Ville ou région souhaitée<input name="location" maxlength="100"></label>
+<label>Date souhaitée<input name="deadline" type="date"></label>
+<label>Type de carrosserie<input name="bodyStyle" maxlength="100" placeholder="Ex. break, fourgon aménagé"></label>
+
+<label>État recherché<input name="condition" maxlength="120" placeholder="Ex. prêt à rouler, à restaurer"></label>
+<label>Aide au rapatriement<select name="repatriation"><option value="">Sans préférence</option><option value="oui">Oui, à chiffrer sur devis</option><option value="non">Non</option></select></label>
+
+<label class="intake-full">Compromis envisageables<input name="tradeoffs" maxlength="180" placeholder="Ex. couleur ou équipement secondaire flexible"></label>
+</div></details></fieldset>
+<fieldset><legend id="intake-details-legend">Précisions utiles</legend><label><span id="intake-details-label">Décrivez la pièce et le besoin *</span><textarea name="details" maxlength="2500" aria-describedby="intake-details-hint"></textarea></label><p class="intake-small" id="intake-details-hint">Par exemple : côté gauche/droit, version, montage ou points à vérifier.</p></fieldset>
