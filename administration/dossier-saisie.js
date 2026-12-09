@@ -4,6 +4,19 @@
  const display=value=>value===true?'Oui':value===false?'Non':String(value??'').trim();
  const first=(...values)=>values.find(hasValue);
  const asObject=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+ const requestKind=row=>row?.details?._meca_intake_kind==='vehicle'?'vehicle':'part';
+ const requestLabel=row=>requestKind(row)==='vehicle'?'Recherche de véhicule':'Recherche de pièce';
+ const parisDate=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'});
+ const euro=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2});
+ const withUnit=(value,unit)=>/^\d+(?:[.,]\d+)?$/.test(display(value))?new Intl.NumberFormat('fr-FR').format(Number(display(value).replace(',','.')))+' '+unit:display(value);
+ const budget=value=>{const str=display(value);return /^\d+(?:[.,]\d+)?$/.test(str)?euro.format(Number(str.replace(',','.'))):str;};
+ function replyDeadline(row){
+  const details=asObject(row?.details);
+  if(details._meca_intake_kind!=='part')return '';
+  const due=Date.parse(details._meca_reply_due_at);
+  if(!Number.isFinite(due))return '';
+  return parisDate.format(due)+' (heure de Paris)';
+ }
  const labels={
   automobile:'Automobile',moto:'Moto',scooter:'Scooter',quad:'Quad / SSV',agricole:'Agricole',collection:'Collection',
   france:'France',europe:'Europe',monde:'Monde',world:'Monde',international:'International',
@@ -35,6 +48,16 @@
   ['Ville de retrait',['pickupCity','ville_retrait']],
   ['Rayon de retrait (km)',['pickupRadiusKm','rayon_retrait']],
   ['Pièces compatibles acceptées',['acceptCompatible','compatibles_acceptes'],plainWords]
+ ];
+ const vehicleSpecs=[
+  ['Type de véhicule',['vehicleType'],plainWords],['Marque',['brand']],['Modèle',['model']],['Année cible',['year']],
+  ['Budget maximal d’achat',['budget','budgetMax'],budget],['Budget minimal',['budgetMin'],budget],
+  ['Zone de recherche',['searchZone'],plainWords],['Lieu souhaité',['location']],
+  ['Kilométrage maximal',['mileageMax'],value=>withUnit(value,'km')],['Année minimale',['yearMin']],
+  ['Carburant',['fuel'],plainWords],['Boîte de vitesses',['gearbox'],plainWords],
+  ['Carrosserie',['bodyStyle']],['Places',['seats']],['État recherché',['condition'],plainWords],
+  ['Échéance souhaitée',['deadline']],['Rapatriement',['repatriation'],plainWords],['VIN / numéro de châssis',['vin']],
+  ['Critères impératifs',['constraints'],display,true],['Compromis acceptés',['tradeoffs'],display,true]
  ];
  const noteFields=[
   ['Description de la pièce',['description_precise','description','details_piece','problem','probleme','motif']],
@@ -70,9 +93,9 @@
   }];
   const get=keys=>first(...sources.flatMap(source=>keys.map(key=>source[key])));
   const fields=[];
-  for(const [label,keys,format=display] of specs){
+  for(const [label,keys,format=display,long=false] of (requestKind(row)==='vehicle'?vehicleSpecs:specs)){
    const raw=get(keys);if(!hasValue(raw))continue;
-   fields.push({label,value:format(raw),long:false});
+   fields.push({label,value:format(raw),long});
   }
   const seen=new Set(fields.map(f=>f.value));
   for(const [label,keys] of noteFields){
@@ -100,13 +123,16 @@
   const element=title('div',null,'meca-dossier-intake');
   const enquiry=title('section',null,'meca-dossier-intake__col');
   const contact=title('section',null,'meca-dossier-intake__col');
+  const enquiryTitle=title('h3','Ce que le client a demandé');
+  const requestType=title('p',null,'meca-dossier-intake__tracking');
+  const reply=title('p',null,'meca-dossier-intake__tracking');
   const entered=title('dl',null,'meca-dossier-intake__data');
   const empty=title('p','Aucun critère enregistré pour ce dossier.','muted');
   const coordinates=title('dl',null,'meca-dossier-intake__data meca-dossier-intake__contact');
   const tracking=title('p','','meca-dossier-intake__tracking');
   const openMessages=title('button','Ouvrir les échanges','btn dark small');
   openMessages.type='button';openMessages.onclick=()=>onOpenMessages?.();
-  enquiry.append(title('h3','Ce que le client a demandé'),entered,empty);
+  enquiry.append(enquiryTitle,requestType,reply,entered,empty);
   contact.append(title('h3','Coordonnées du client'),coordinates,tracking,openMessages);
   element.append(enquiry,contact);
   function entry(name,value,{long=false,href,tone}={}){
@@ -121,6 +147,11 @@
    const newId=row?.id||'';
    if(newId!==current)tracking.textContent=newId?'Suivi des échanges en cours de chargement…':'';
    current=newId;
+   enquiryTitle.textContent=requestKind(row)==='vehicle'?'Critères du véhicule recherché':'Ce que le client a demandé';
+   requestType.textContent=row?requestLabel(row):'';requestType.hidden=!row;
+   const due=replyDeadline(row);
+   reply.textContent=due?'Premier retour au client (24 h) : au plus tard le '+due+'.':'';
+   reply.hidden=!due;
    const facts=searchInfo(row),c=contactInfo(row);
    entered.replaceChildren(...facts.map(item=>entry(item.label,item.value,{long:item.long,tone:primaryFields.get(item.label)})));
    empty.hidden=facts.length>0;
@@ -139,6 +170,6 @@
   }
   return {element,setDossier,setConversation};
  }
- if(typeof window!=='undefined'){window.mecaDossierIntake=create;window.mecaSummarizeRequestedPart=summarizePart;}
- if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,summarizePart,create};
+ if(typeof window!=='undefined'){window.mecaDossierIntake=create;window.mecaIntakeKind=requestKind;window.mecaIntakeLabel=requestLabel;window.mecaIntakeReplyDeadline=replyDeadline;window.mecaSummarizeRequestedPart=summarizePart;}
+ if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,summarizePart,create,requestKind,requestLabel,replyDeadline};
 })();

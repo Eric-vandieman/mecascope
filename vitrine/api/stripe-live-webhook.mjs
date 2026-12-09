@@ -1,3 +1,4 @@
+import {webhookDevisDirect} from '../lib/paiement-devis-humain.mjs';
 import {handleDirectInvoiceWebhook} from '../lib/factures-directes.mjs';
 import handleUnitaire from '../lib/unitaire-webhook-handler.mjs';
 import handleAutoPayment from '../lib/auto-payment-webhook.mjs';
@@ -67,6 +68,7 @@ export default async function handler(req,res){
  if(await handlePassivePayment(event,res,{key,url,admin}))return;
  if(await handleAutoPayment(event,res,{key,url,admin}))return;
  if(await handleEmpreinte(event,res,{key,url,admin}))return;
+ if(await webhookDevisDirect(event,res,{key,url,admin}))return;
  if(await handleUnitaire(event,res,{key,url,admin}))return;
  const o=event.data?.object||{};
  if(!['invoice.paid','checkout.session.completed','customer.subscription.deleted'].includes(event.type))return res.status(200).json({ignored:true});

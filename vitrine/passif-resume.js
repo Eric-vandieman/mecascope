@@ -69,8 +69,10 @@
    fields.phone=string(data.contact.telephone,24);
    // No marketing fields or existing payment authorization are restored.
    sessionStorage.setItem(storageKey,JSON.stringify({createdAt:Date.now(),source:'recherche-passive',fields}));
-   const formule=fields.searchZone==='monde'?'expert':'ciblee';
-   location.replace('/recherche-automatique.html?humain=direct&formule='+formule+'&origine=accueil&reprise=passive');
+   fields.firstName=string(data.contact.prenom,90);
+   fields.lastName=string(data.contact.nom,90);
+   sessionStorage.setItem(storageKey,JSON.stringify({createdAt:Date.now(),source:'recherche-passive',fields}));
+   location.replace('/demande-recherche.html?type=piece&reprise=passive');
   }catch{
    unavailable('Impossible de reprendre votre dossier pour le moment. Réessayez depuis votre lien initial.');
   }

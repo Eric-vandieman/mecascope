@@ -33,15 +33,17 @@ function page({path='/',search='',hash='#demande',context='accueil'}={}){
  };
 }
 const simple={identity:'exact',rarity:'common',web:'none',calls:'none',international:'no'};
-test('original questions remain available in Tarifs and immediately before the menu’s intake form',()=>{
- const home=read('index.html'),prices=read('tarifs.html');
- const quiz=source=>source.match(/<form id="meca-pricing-advisor-form"[^>]*>([\s\S]*?)<\/form>/)?.[1];
- assert.equal(quiz(home),quiz(prices));
- assert.equal((quiz(home).match(/<legend>/g)||[]).length,5);
- assert.match(home,/<\/section><\/details><form[^>]*id="demande"/);
- assert.match(home,/<a href="\/#demande"[^>]*>[\s\S]*?<span>Rechercher une pièce<\/span>/);
+test('new home and Tarifs point to free part and vehicle intake instead of an automated offer questionnaire',()=>{
+ const home=read('index.html'),prices=read('tarifs.html'),intake=read('demande-recherche.html');
+ for(const page of [home,prices]){
+  assert.match(page,/href="\/demande-recherche\.html\?type=piece"/);
+  assert.match(page,/href="\/demande-recherche\.html\?type=vehicule"/);
+  assert.doesNotMatch(page,/id="meca-pricing-advisor-form"|\b4,90 €|\b9,90 €|Débloquer mes liens/);
+ }
+ assert.match(home,/id="demande"/);
+ assert.match(intake,/<form[^>]*id="intake-form"/);
+ assert.match(intake,/Envoyer ma demande gratuite/);
  assert.doesNotMatch(read('mission.html'),/id="meca-pricing-advisor-form"/);
- assert.doesNotMatch(read('recherche-automatique.html'),/id="meca-pricing-advisor-form"/);
 });
 test('old decision logic still recommends the four plans, without confounding France and Monde',()=>{
  const p=page({path:'/tarifs.html',hash:'',context:'tarifs'});

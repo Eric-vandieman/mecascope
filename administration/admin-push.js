@@ -83,7 +83,7 @@
     const entry=document.createElement('button');entry.type='button';
     entry.className='meca-push-item'+(!n.lu_le?' unread':'');
     const date=new Date(n.cree_le).toLocaleString('fr-FR');
-    entry.textContent=(n.event_type==='demande_urgente'?'🚨 URGENT · ':'')+(n.lu_le?'':'● ')+[n.titre||'Notification',n.message,n.reference,date].filter(Boolean).join(' · ');
+    entry.textContent=(n.event_type==='demande_urgente'?'🚨 URGENT · ':'')+(n.lu_le?'':'● ')+[n.event_type==='nouvelle_demande_vehicule'?'🚗 Nouvelle demande véhicule':n.titre||'Notification',n.message,n.reference,date].filter(Boolean).join(' · ');
     if(n.event_type==='demande_urgente'){entry.style.border='2px solid #e88c3b';entry.style.background='rgba(152,64,29,.19)';}
     entry.onclick=async()=>{
      await api({action:'center',mark:n.id}).catch(()=>{});
@@ -144,7 +144,8 @@
   interval=setInterval(()=>{if(document.querySelector('#meca-push-bell'))fetchCenter(panel,button);else clearInterval(interval)},45000);
  }
  const catalog=[
-  ['Demandes clients','nouvelle_demande','Nouvelle demande particulière'],
+  ['Demandes clients','nouvelle_demande','Nouvelle demande de pièce particulière'],
+  ['Demandes clients','nouvelle_demande_vehicule','Nouvelle demande de recherche de véhicule'],
   ['Demandes clients','demande_urgente','Nouvelle demande signalée urgente'],
   ['Demandes clients','nouvelle_demande_pro','Nouvelle demande professionnelle'],
   ['Demandes clients','demande_pro_validee','Demande professionnelle validée'],

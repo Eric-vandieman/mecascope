@@ -25,6 +25,8 @@
    else lines.push(line('Empreinte bancaire','Pas d’autorisation confirmée'));
    if(state==='capturee'&&authorized) lines.push(line('Montant de l’autorisation initiale',authorized+' (pas nécessairement le montant encaissé)'));
    if(!authorized&&amount(d._meca_human_hold_max_centimes)) lines.push(line('Plafond prévu',amount(d._meca_human_hold_max_centimes)+' (non encaissé)'));
+  }else if(row.mode_paiement==='paiement_direct'){
+   lines.push(line('Paiement des frais de recherche',row.remboursementConfirme?'Remboursés intégralement':row.remboursementEnCours?'Remboursement en cours de confirmation':row.initial_paid_at?joined('Réglés',date(row.initial_paid_at)):'Non confirmé'));
   }else if(row.mode_paiement==='acompte_solde'||row.initial_paid_at||row.solde_paid_at){
    lines.push(line('Acompte',row.initial_paid_at?joined('Réglé',date(row.initial_paid_at)):'Non confirmé'));
    lines.push(line('Solde',row.solde_paid_at?joined('Réglé',date(row.solde_paid_at)):'Non confirmé'));
@@ -86,6 +88,7 @@
    const seq=++generation;
    element.replaceChildren();
    if(!uuid.test(row?.id||''))return;
+   if(row?.details?._meca_intake_kind==='vehicle')return;
    const linked=webLink(row);
    const human=block('Recherche humaine',humanLines(row));
    const web=block('Recherche Web automatique',linked?[line('Règlement Web','Vérification en cours…')]:webLines(null,null));

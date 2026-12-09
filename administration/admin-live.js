@@ -311,7 +311,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    if(tbody){
     const title=main.querySelector('.meca-active-dossiers .paneltitle');
     if(title){const count=dossiers.length;const textNode=Array.from(title.childNodes).find(n=>n.nodeType===3);if(textNode)textNode.textContent='Demandes / Dossiers en cours ('+count+') ';}
-    tbody.replaceChildren();for(const item of dossiers.slice(0,15)){const tr=document.createElement('tr');for(const v of [item.reference,item.contact,item.details?.brand+' '+item.details?.model,item.statut==='deposee'&&item.questions_reponse_client_le?'Client a répondu':item.statut==='deposee'&&item.questions_envoyees_le?'Questions envoyées · attente réponse':item.statut,item.cree_le?.slice(0,10)]){const td=document.createElement('td');td.textContent=v||'—';tr.append(td)}const td=document.createElement('td');const btn=document.createElement('button');btn.className='btn dark small';btn.textContent='Ouvrir';btn.onclick=()=>{location.hash='#/admin/demandes';sessionStorage.setItem('meca-dossier-selected',item.id)};td.append(btn);tr.append(td);tbody.append(tr)}main.querySelector('.tablewrap .empty')?.remove()}
+    tbody.replaceChildren();for(const item of dossiers.slice(0,15)){const tr=document.createElement('tr');for(const v of [item.details?._meca_intake_kind==='vehicle'?'Véhicule · '+(item.reference||'—'):item.reference,item.contact,[item.details?.brand,item.details?.model].filter(Boolean).join(' '),item.statut==='deposee'&&item.questions_reponse_client_le?'Client a répondu':item.statut==='deposee'&&item.questions_envoyees_le?'Questions envoyées · attente réponse':item.statut,item.cree_le?.slice(0,10)]){const td=document.createElement('td');td.textContent=v||'—';tr.append(td)}const td=document.createElement('td');const btn=document.createElement('button');btn.className='btn dark small';btn.textContent='Ouvrir';btn.onclick=()=>{location.hash='#/admin/demandes';sessionStorage.setItem('meca-dossier-selected',item.id)};td.append(btn);tr.append(td);tbody.append(tr)}main.querySelector('.tablewrap .empty')?.remove()}
   }
 
   // Messagerie autonome : la page /admin/messages n'a pas le formulaire de devis.
@@ -646,6 +646,40 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const seq=++bankSeq;
      bankPanel.hidden=true;bankPanel.replaceChildren();
      if(!compactDemandes||!row)return;
+     if(isVehicleIntake(row))return;
+     const exact=await bankCall({action:'status',id:row.id}).catch(()=>null);
+     if(seq!==bankSeq||select.value!==row.id)return;
+     if(exact?.id===row.id&&exact.modePaiement==='paiement_direct'){
+       row.mode_paiement='paiement_direct';
+       row.remboursementConfirme=exact.remboursementConfirme;
+       row.remboursementEnCours=exact.remboursementEnCours;
+       refreshSelectedPaymentSummary(row);
+       bankPanel.hidden=false;
+       const h=document.createElement('h3');h.textContent='Paiement de la recherche de pièce';
+       const info=document.createElement('p');info.setAttribute('role','status');
+       info.textContent=exact.remboursementConfirme?'Remboursement intégral confirmé.':exact.remboursementEnCours?'Remboursement demandé, en attente de confirmation Stripe.':exact.payee?'Paiement confirmé : '+eur(exact.prixCentimes||0)+'.':'Aucun paiement confirmé.';
+       bankPanel.append(h,info);
+       if(exact.payee&&!exact.remboursementConfirme&&!exact.remboursementEnCours&&exact.statut==='acompte_paye'){
+        const button=document.createElement('button');button.type='button';button.className='btn dark';button.textContent='Clôturer sans résultat et rembourser intégralement';
+        button.onclick=async()=>{
+         const reason=prompt('Motif détaillé (15 caractères minimum) :','Aucune pièce conforme trouvée dans le délai convenu.');
+         if(reason===null)return;
+         if(reason.trim().length<15||reason.trim().length>1200){info.textContent='Renseignez un motif de 15 à 1 200 caractères.';return;}
+         if(!confirm('Confirmer le remboursement intégral de '+eur(exact.prixCentimes||0)+' sur le moyen de paiement du client ?'))return;
+         button.disabled=true;
+         try{
+          const result=await bankCall({action:'refund_failed_quote',id:row.id,raisonEchec:reason.trim(),confirmerRemboursement:true});
+          if(seq!==bankSeq||select.value!==row.id)return;
+          if(result.ok!==true)throw Error('Remboursement non confirmé.');
+          await refreshBankForDossier(row);
+          if(select.value===row.id&&result.pending)bankPanel.append(document.createTextNode('Stripe n’a pas encore confirmé le remboursement.'));
+         }catch(e){if(select.value===row.id){info.textContent=e.message;button.disabled=false;}}
+        };
+        bankPanel.append(button);
+       }
+       return;
+     }
+     if(row.mode_paiement==='paiement_direct')return;
      const data=await bankCall({action:'list'});
      if(seq!==bankSeq||select.value!==row.id)return;
      const record=Array.isArray(data.dossiers)?data.dossiers.find(x=>x.id===row.id):null;
@@ -807,6 +841,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      if(row&&row.devis_email_resend_id)refreshDelivery(row).catch(()=>{});
    },25000);
    const fields=[['Type de véhicule','vehicleType'],['Marque','brand'],['Modèle','model'],['Année','year'],['Motorisation','engine'],['Carburant','fuel'],['Boîte','gearbox'],['Finition','trim'],['Pièce recherchée','part'],['Référence de pièce','ref'],['VIN','vin'],['Budget maximum d’achat de la pièce','budget'],['Remarques','notes'],['Mode de récupération (delivery=livraison, pickup=retrait, both=les deux)','recoveryMethod'],['Origine autorisée (france/europe/world)','sourceRegion'],['Ville de retrait','pickupCity'],['Rayon de retrait en km','pickupRadiusKm']];
+   function isDirectPart(row,offre=row?.offre){
+    return !!row&&!isVehicleIntake(row)&&(row.mode_paiement==='paiement_direct'||
+     (row.statut==='deposee'&&!row.mode_paiement&&!row.details?._meca_human_hold_v1&&offre!=='web_mondiale'));
+   }
+   function directPartTerms(price){return 'Après acceptation du devis, vous réglez '+price+' sur Stripe. Si aucune pièce conforme n’est trouvée dans le délai convenu, les frais de recherche sont intégralement remboursés. La pièce n’est pas comprise.'}
+   function isVehicleIntake(row){return row?.details?._meca_intake_kind==='vehicle'}
    function showDossier(row){
      if(!row){detail.textContent='Sélectionnez un dossier.';if(dossierIntake)detail.hidden=true;return}
      const lines=['DOSSIER '+(row.reference||row.id),'Statut : '+(row.statut==='refuse'?'Devis refusé — nouvelle proposition possible':row.statut||'—')+(row.statut==='devis_envoye'&&row.devis_decision==='accepte'?' (devis accepté, paiement initial attendu)':''),'Client : '+(row.contact||'—'),'E-mail : '+(row.email||'—'),'Créé le : '+(row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'),'Type : '+(row.garage_id||row.type_dossier==='professionnel'?'Professionnel — recherche à l’unité':'Particulier')];
@@ -818,7 +858,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      for(const [label,key] of fields){if(key==='budget')continue;const v=row.details?.[key];if(v!==null&&v!==undefined&&String(v).trim())lines.push(label+' : '+String(v))}
      if(dossierIntake){detail.replaceChildren();detail.hidden=!row.initial_paid_at;}
      else detail.textContent=lines.join('\n');
-     if(path==='/admin/demandes'&&row.initial_paid_at){
+     if(path==='/admin/demandes'&&row.initial_paid_at&&!isVehicleIntake(row)){
        const supplierPanel=document.createElement('section');
        supplierPanel.className='meca-dossier-fournisseurs-payes';
        supplierPanel.style.cssText='white-space:normal;margin-top:17px;padding:17px;border:1px solid #587b91;border-radius:12px;background:#192937';
@@ -1260,7 +1300,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    }
    async function estimateCurrentPrice(force=false,original=false){
      const row=dossiers.find(x=>x.id===select.value);
-     if(!row){estimateBox.hidden=true;return}
+     if(!row||isVehicleIntake(row)){estimateBox.hidden=true;return}
      const type=row.type_dossier==='professionnel'?'professionnel':'particulier';
      estimateBox.hidden=false;
      if(activePriceRequest===row.id)return;
@@ -1423,8 +1463,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      }else revisionTotal.disabled=false;
      revisionDeposit.value='0';revisionDeposit.disabled=true;
      const total=euroCents(revisionTotal.value);
+     const row=dossiers.find(x=>x.id===select.value);
      revisionBalance.textContent=Number.isSafeInteger(total)&&total>=1900&&total<=200000
-       ?'Prix de base : '+fmtEuro(total)+' · Aucun acompte · Empreinte bancaire de '+fmtEuro(total)+' sans débit initial'
+       ?isDirectPart(row)?directPartTerms(fmtEuro(total)):'Prix de base : '+fmtEuro(total)+' · Aucun acompte · Empreinte bancaire de '+fmtEuro(total)+' sans débit initial'
        :'Vérifiez le nouveau prix de base (entre 19 et 2 000 €).';
    }
    function revisionDraft(){
@@ -1436,6 +1477,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const vehicle=[dt.brand,dt.model,dt.year].filter(Boolean).join(' ');
      const part=String(dt.part||'la pièce demandée');
      const ref=dt.ref?' (référence '+dt.ref+')':'';
+     if(isDirectPart(row))return [greeting(row),'','Voici le devis révisé pour le dossier '+row.reference+' : '+p.name+' pour '+part+ref+'.',directPartTerms(fmtEuro(total)),'','Cordialement,','L’équipe Mécascope'].join('\n');
      return [
        greeting(row),
        '',
@@ -1515,7 +1557,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        if(!message.includes(required)){revisionStatus.textContent='Le message doit conserver les informations essentielles : '+required;return}
      }
      if(message.length<80||message.length>2800){revisionStatus.textContent='Le message doit faire entre 80 et 2 800 caractères.';return}
-     if(!confirm('Remplacer le précédent devis de '+d.reference+' par une nouvelle proposition de '+fmtEuro(total)+' sans acompte, avec empreinte bancaire, et l’envoyer au client ?'))return;
+     if(!confirm('Remplacer le précédent devis de '+d.reference+' par une nouvelle proposition de '+fmtEuro(total)+(isDirectPart(d)?' avec le paiement direct prévu, et l’envoyer au client ?':' sans acompte, avec empreinte bancaire, et l’envoyer au client ?')))return;
      sendRevision.disabled=true;revisionStatus.textContent='Envoi de la nouvelle proposition…';
      try{
        const result=await call({action:'revise_quote',id:d.id,pricingMode:revisionChoice.value,offre:revisionChoice.value==='formule'?revisionOffer.value:d.offre,proposal:message,totalCentimes:total,depositCentimes:deposit});
@@ -1765,6 +1807,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const vehicle=[d.brand,d.model,d.year].filter(Boolean).join(' ');
     const part=String(d.part||'la pièce demandée');
     const reference=d.ref?(' (référence '+d.ref+')'):'';
+    if(isDirectPart(row,formule))return [greeting(row),'','J’ai étudié votre demande concernant '+part+reference+(vehicle?' pour votre '+vehicle:'')+'.','Je vous propose la formule '+p.name+' : délai de '+p.days+' jours ouvrés après paiement et réception des informations nécessaires.',directPartTerms(p.price+' €'),'','Cordialement,','L’équipe Mécascope'].join('\n');
     return [
       greeting(row),
       '',
@@ -1791,13 +1834,16 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      if(row?.statut==='devis_envoye'&&row.proposition_texte)return row.proposition_texte;
      return 'Dossier '+(row?.reference||'à sélectionner')+'\n\n'+personal.value.trim();
    }
-   function setPriceInfo(){const p=plans[planSelect.value]||plans.ciblee;priceInfo.textContent='Formule '+p.price+' € : empreinte bancaire sans débit initial ; capture automatique du montant accepté uniquement après résultat conforme vérifié. En l’absence de résultat conforme : annulation de l’empreinte, aucun débit de recherche.'}
+   function setPriceInfo(){
+    const row=dossiers.find(x=>x.id===select.value),p=plans[planSelect.value]||plans.ciblee;
+    if(isDirectPart(row,planSelect.value)){priceInfo.textContent=directPartTerms(p.price+' €');return;}
+    priceInfo.textContent='Formule '+p.price+' € : empreinte bancaire sans débit initial ; capture automatique du montant accepté uniquement après résultat conforme vérifié. En l’absence de résultat conforme : annulation de l’empreinte, aucun débit de recherche.'}
    function renderAssessment(q){
      if(!q||!plans[q.formule]){assessmentBody.textContent='Analyse IA non disponible ou en cours. Vous pouvez choisir vous-même la formule et rédiger le devis, puis confirmer son envoi.';quoteButton.disabled=!plans[planSelect.value];return}
      const p=plans[q.formule];if(!planSelect.value||!plans[planSelect.value])planSelect.value=q.formule;planSelect.disabled=false;
      assessmentBody.textContent='Recommandation IA (modifiable par l’administrateur) : '+p.name+' — '+p.price+' €'
        +'\nDélai prévu : '+p.days+' jours ouvrés'
-       +'\nAucun acompte. Empreinte bancaire : '+p.price+' € (sans débit immédiat). Débit seulement si pièce trouvée et validée par le client.'
+       +'\n'+(isDirectPart(dossiers.find(x=>x.id===select.value),planSelect.value)?directPartTerms(p.price+' €'):'Empreinte bancaire selon les conditions du devis historique.')
        +'\nDifficulté : '+(q.difficulte||'évaluation à confirmer')
        +'\nAnalyse / justification : '+(q.justification||'références et compatibilité à vérifier')
        +'\nPoints sensibles : '+(Array.isArray(q.risques)?q.risques.join(' ; '):q.risques||'à vérifier')
@@ -1809,6 +1855,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const row=dossiers.find(x=>x.id===select.value);
      if(!row||!plans[planSelect.value])return;
      setPriceInfo();
+     const direct=isDirectPart(row,planSelect.value);quoteHelp.hidden=direct;humanHelp.hidden=direct;optionPreview.hidden=direct;
      quoteButton.disabled=false;
      if(row.statut==='deposee'){
        if(draftDirty){proposalStatus.textContent='Formule changée : vérifiez et mettez à jour le prix et le délai dans votre texte personnalisé.'}
@@ -1817,7 +1864,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    });
    let currentAiDossier=null;
    async function analyzeCurrent(force=false){
-     const row=dossiers.find(x=>x.id===select.value);if(!row||row.type_dossier==='professionnel'||!['deposee','devis_envoye'].includes(row.statut))return;
+     const row=dossiers.find(x=>x.id===select.value);if(!row||isVehicleIntake(row)||row.type_dossier==='professionnel'||!['deposee','devis_envoye'].includes(row.statut))return;
      const id=row.id;
      if(!force&&currentAiDossier===id)return;
      if(row.qualification_ia?.formule){renderAssessment(row.qualification_ia);return}
@@ -1831,6 +1878,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        row.qualification_ia=q;renderAssessment(q);
        if(row.statut==='deposee'&&!draftDirty){
          const chosen=plans[planSelect.value]?planSelect.value:key;
+         if(isDirectPart(row,chosen)){personal.value=defaultDraft(row,chosen);aiStatus.textContent='Brouillon préparé avec les conditions du paiement direct.';setPriceInfo();return;}
          const text=chosen===key?String(q.message_client||'').trim():'';
          // Le tarif affiché et le message sont toujours le même : une suggestion hors tarif est rejetée.
          const exact=String(plans[chosen].price)+' €';
@@ -1884,6 +1932,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
 
    function showOptions(){
      const row=dossiers.find(x=>x.id===select.value),existing=row?.statut==='devis_envoye';
+     const direct=isDirectPart(row,planSelect.value||row?.offre);
+     quoteHelp.hidden=direct;humanHelp.hidden=direct;optionPreview.hidden=direct;
      const memo=row&&firstOfferMemos.get(row.id);
      firstOfferNotice.hidden=!memo;
      if(memo){
@@ -1896,13 +1946,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      // Plus aucune proposition de formule depuis la fiche de demande humaine : les choix se font côté client.
      quotePanel.hidden=true;
      revisionMode=false;revisionPanel.hidden=true;
-     personalLabel.hidden=false;aiPanel.hidden=false;optionPreview.hidden=false;priceInfo.hidden=false;
+     personalLabel.hidden=false;aiPanel.hidden=false;priceInfo.hidden=false;
      reviseButton.hidden=!row||!!row.initial_paid_at||!['devis_envoye','refuse'].includes(row.statut)||row.devis_decision==='accepte';
      if(row?.revision_demandee_le){
        proposalStatus.textContent='🔔 DEMANDE DE RÉVISION CLIENT — Le devis est suspendu. Informations complémentaires : '+JSON.stringify(row.revision_demande_details?.champs||{})+' · Motif : '+String(row.revision_demande_details?.motif||'aucun')+'. Utilisez « Modifier le devis » pour préparer et transmettre la nouvelle proposition.';
        proposalStatus.style.cssText='padding:14px;border:2px solid #f0a047;border-radius:9px;background:#49341a;color:#ffdda6;white-space:pre-wrap';
      }else{proposalStatus.style.cssText=''}
-     if(compactDemandes&&composerPanel){const show=!!(row?.initial_paid_at);composerPanel.hidden=!show;composerPanel.style.display=show?'':'none'}
+     if(compactDemandes&&composerPanel){const show=!!(row?.initial_paid_at)&&!isVehicleIntake(row);composerPanel.hidden=!show;composerPanel.style.display=show?'':'none'}
      quoteButton.hidden=!row||!!row.revision_demandee_le||!['deposee','devis_envoye'].includes(row.statut)||(existing&&row.devis_decision!=='en_attente');
      failButton.hidden=!row||row.statut!=='acompte_paye';
      personal.disabled=existing||row?.statut==='refuse';planSelect.disabled=existing||row?.statut==='refuse'||!row;
@@ -1926,7 +1976,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const requiredPrice=negotiated.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
      if(!message.includes(requiredPrice)){proposalStatus.textContent='Le message doit contenir le tarif exact enregistré : '+requiredPrice+'. Corrigez la proposition avant envoi.';return}
      if(message.length<80||message.length>2800){proposalStatus.textContent='Vérifiez votre message (80 à 2 800 caractères, référence comprise).';return}
-     if(!confirm('Envoyer votre proposition de '+(negotiated||'—')+' € à '+(row.contact||'ce client')+' avec toutes les options facultatives à sélectionner sur son devis ?'))return;
+     if(isDirectPart(row,fixed)&&/empreinte bancaire|sans débit immédiat|solde de la prestation/i.test(message)){proposalStatus.textContent='Retirez les anciennes conditions bancaires du message : ce devis prévoit un paiement au départ et un remboursement si aucune pièce conforme n’est trouvée.';return;}
+     if(!confirm('Envoyer votre proposition de '+(negotiated||'—')+' € à '+(row.contact||'ce client')+(isDirectPart(row,fixed)?' ?':' avec toutes les options facultatives à sélectionner sur son devis ?')))return;
      quoteButton.disabled=true;proposalStatus.textContent='Envoi de votre proposition…';
      try{const result=await call({action:'quote',id:row.id,offre:planSelect.value,proposal:message});proposalStatus.textContent=result.message||'Devis transmis au client.';await syncDemandesAfterAction(row.id)}
      catch(e){proposalStatus.textContent=e.message}finally{quoteButton.disabled=false}
@@ -1993,7 +2044,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    select.onchange=async()=>{
     const row=dossiers.find(x=>x.id===select.value);
     const isCreditPro=row?.type_dossier==='professionnel';
-    passiveProposal?.setDossier(isCreditPro?null:row);
+    passiveProposal?.setDossier(isCreditPro||isVehicleIntake(row)?null:row);
     deepProPassiveProposal?.setDossier(isCreditPro?row:null);
     const differentDossier=workspace&&workspace.element.dataset.dossierId!==(row?.id||'');
     workspace?.setDossier(row);
@@ -2002,7 +2053,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       searchScope.value='';originalSearch.hidden=!row?.details?._meca_web_recherche;
       passiveOfferStatus?.replaceChildren();passiveCommercial?.replaceChildren();
       if(passiveToolsDrawer){passiveToolsDrawer.querySelector('.meca-inline-passive-root')?.remove();passiveToolsDrawer.open=false;passiveToolsDrawer.hidden=true;}
-      if(passiveToolsDrawer&&row?.id&&window.mecaMountPassiveDossierTools){
+      if(passiveToolsDrawer&&row?.id&&!isVehicleIntake(row)&&window.mecaMountPassiveDossierTools){
        const host=document.createElement('div');host.className='meca-inline-passive-root';passiveToolsDrawer.append(host);
        void window.mecaMountPassiveDossierTools(host,row.id,passiveProposal,()=>workspace.select('research',{focus:true}),passiveOfferStatus,passiveCommercial).then(()=>{
         if(host.isConnected&&select.value===row.id)passiveToolsDrawer.hidden=host.hidden;
@@ -2015,7 +2066,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     }
     refreshSelectedPaymentSummary(row);
     if(workspace&&composerPanel){
-      const canPostResult=!!row?.initial_paid_at&&!row.cloture_admin_le;
+      const canPostResult=!!row?.initial_paid_at&&!row.cloture_admin_le&&!isVehicleIntake(row);
       composerPanel.hidden=!canPostResult;composerPanel.style.display=canPostResult?'':'none';
     }
     form.elements.ref.value=row?.reference||'';
@@ -2045,7 +2096,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     await refreshHistory();
    };
    // Alimenter le tableau principal attendu dans Gestion des demandes.
-   let demandesPage=1, demandesSearch='', demandesStatus='', demandesType='tous', demandesRequest=0;
+   let demandesPage=1, demandesSearch='', demandesStatus='', demandesType='tous', demandesKind='tous', demandesRequest=0;
    async function renderDemandesTable(){
      if(path!=='/admin/demandes'||passiveDossier)return;
      const table=main.querySelector('#list-content tbody'),host=main.querySelector('#list-content');
@@ -2054,29 +2105,33 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      if(!toolbar){
        toolbar=document.createElement('div');toolbar.className='meca-demandes-toolbar';
        toolbar.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px;background:#1c2935;border-radius:12px;margin:12px 0';
-       const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un dossier, client, pièce, référence…';search.setAttribute('aria-label','Rechercher toutes les demandes');
+       const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un dossier, client, pièce, véhicule, référence…';search.setAttribute('aria-label','Rechercher toutes les demandes');
        search.style.cssText='flex:1;min-width:210px;padding:10px';
        const status=document.createElement('select');status.setAttribute('aria-label','Statut des demandes');
        for(const [value,label] of [['tous','Tous les statuts'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Pièce trouvée'],['solde_paye','Terminées payées'],['refuse','Refusées']]){const o=new Option(label,value);status.append(o)}
        const type=document.createElement('select');type.setAttribute('aria-label','Type de client');
        for(const [value,label] of [['tous','Particuliers et professionnels'],['particulier','Particuliers'],['professionnel','Professionnels']])type.append(new Option(label,value));
+       const kind=document.createElement('select');kind.setAttribute('aria-label','Objet de la recherche');
+       for(const [value,label] of [['tous','Pièces et véhicules'],['part','Pièces uniquement'],['vehicle','Véhicules uniquement']])kind.append(new Option(label,value));
        const clear=document.createElement('button');clear.type='button';clear.className='btn dark small';clear.textContent='Effacer les filtres';
        const notice=document.createElement('small');notice.className='meca-demandes-total';notice.style.cssText='width:100%;color:#d3dbe5';
-       toolbar.append(search,status,type,clear,notice);
+       toolbar.append(search,status,type,kind,clear,notice);
        host.prepend(toolbar);
        const requested=new URLSearchParams(location.hash.split('?')[1]||'');
        if(['devis_en_attente','revision_demandee','clients_a_contacter_48h'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
+       if(['vehicle','part'].includes(requested.get('kind'))){demandesKind=requested.get('kind');kind.value=demandesKind}
        let timer;
        search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{demandesSearch=search.value.trim();demandesPage=1;renderDemandesTable().catch(()=>{})},280)});
        status.addEventListener('change',()=>{demandesStatus=status.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
-       type.addEventListener('change',()=>{demandesType=type.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
-       clear.onclick=()=>{search.value='';status.value='tous';type.value='tous';demandesSearch='';demandesStatus='tous';demandesType='tous';demandesPage=1;renderDemandesTable().catch(()=>{})};
+       type.addEventListener('change',()=>{demandesType=type.value;kind.value='tous';demandesKind='tous';demandesPage=1;renderDemandesTable().catch(()=>{})});
+       kind.addEventListener('change',()=>{demandesKind=kind.value;if(demandesKind!=='tous'){type.value='tous';demandesType='tous'}demandesPage=1;renderDemandesTable().catch(()=>{})});
+       clear.onclick=()=>{search.value='';status.value='tous';type.value='tous';kind.value='tous';demandesSearch='';demandesStatus='tous';demandesType='tous';demandesKind='tous';demandesPage=1;renderDemandesTable().catch(()=>{})};
      }
      const request=++demandesRequest;
      const marker=toolbar.querySelector('.meca-demandes-total');
      marker.textContent='Chargement des demandes…';
      try{
-       const result=await call({action:'demandes_page',page:demandesPage,size:20,search:demandesSearch,status:demandesStatus||'tous',type:demandesType});
+       const result=await call({action:'demandes_page',page:demandesPage,size:20,search:demandesSearch,status:demandesStatus||'tous',type:demandesType,...(demandesKind==='tous'?{}:{kind:demandesKind})});
        if(request!==demandesRequest||!main.isConnected)return;
        const items=Array.isArray(result.items)?result.items:[];
        for(const row of items){if(row.type_dossier!=='professionnel'&&!dossiers.some(d=>d.id===row.id))dossiers.push(row)}
@@ -2090,7 +2145,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        if(headerRow){
          if(!headerRow.querySelector('.meca-part-heading')){
            const partHeading=document.createElement('th');partHeading.className='meca-part-heading';partHeading.scope='col';
-           partHeading.textContent='Pièce recherchée';
+           partHeading.textContent='Objet de la recherche';
            const before=[...headerRow.cells].find(cell=>cell.textContent.trim()==='Statut')||headerRow.cells[3];
            headerRow.insertBefore(partHeading,before||null);
          }
@@ -2106,15 +2161,20 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          tr.style.cssText='background:'+(fresh?'#4b3320':'#29313b')+';color:#f5f7fa;border-left:4px solid '+(fresh?'#eda34b':'#667784');
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
          const statut=row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
-         const part=window.mecaSummarizeRequestedPart?.(row)||{short:String(row.details?.part||row.piece||'—'),full:String(row.details?.part||row.piece||'')};
+         const part=isVehicleIntake(row)?{short:'Véhicule complet',full:'Recherche de véhicule'}:window.mecaSummarizeRequestedPart?.(row)||{short:String(row.details?.part||row.piece||'—'),full:String(row.details?.part||row.piece||'')};
          const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,part.short,statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
          for(const [index,value] of values.entries()){
            const td=document.createElement('td');td.textContent=value;
            if(index===3){
              td.className='meca-part-cell';
+             const due=window.mecaIntakeReplyDeadline?.(row);
+             if(due){
+               const deadline=document.createElement('small');deadline.style.cssText='display:block;color:#ffca88';
+               deadline.textContent='Premier retour (24 h) : '+due;td.append(deadline);
+             }
              if(part.full){
                td.title=part.full;
-               if(part.full!==part.short)td.setAttribute('aria-label',part.full);
+               if(part.full!==part.short&&!due)td.setAttribute('aria-label',part.full);
              }
            }
            tr.append(td);
@@ -2200,7 +2260,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      for(const row of dossiers){
        let option=[...select.options].find(o=>o.value===row.id);
        if(!option){option=document.createElement('option');option.value=row.id;select.append(option)}
-       option.textContent=(row.reference||row.id)+' — '+(row.contact||'Client')+' ('+(row.statut||'')+')';
+       option.textContent=(row.reference||row.id)+' — '+(row.contact||'Client')+(isVehicleIntake(row)?' · Véhicule':'')+' ('+(row.statut||'')+')';
      }
      for(const option of [...select.options]){
        if(option.value&&!dossiers.some(row=>row.id===option.value))option.remove();
@@ -2217,7 +2277,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const currentRow=dossiers.find(row=>row.id===current);
        workspace?.setDossier(currentRow);
        if(workspace?.active()==='research')void workspace.refreshProposals?.();
-       passiveProposal?.setDossier(currentRow?.type_dossier==='professionnel'?null:currentRow);
+       passiveProposal?.setDossier(currentRow?.type_dossier==='professionnel'||isVehicleIntake(currentRow)?null:currentRow);
        deepProPassiveProposal?.setDossier(currentRow?.type_dossier==='professionnel'?currentRow:null);
        refreshSelectedPaymentSummary(currentRow);
        showDossier(currentRow);
@@ -2268,6 +2328,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const runSearchShortcut=card('button','btn orange small');runSearchShortcut.type='button';runSearchShortcut.textContent='🔎 Rechercher la pièce du client';
     runSearchShortcut.onclick=()=>{workspace.select('research',{focus:true});void estimateCurrentPrice(true);};
     shortcuts.append(runSearchShortcut);
+    const vehicleSteps=card('section','panel');
+    vehicleSteps.hidden=true;
+    const vehicleTitle=document.createElement('h3');vehicleTitle.textContent='Recherche de véhicule · suivi de la mission';
+    const vehicleText=document.createElement('p');vehicleText.textContent='Envoyez le devis au client et conservez la preuve de son accord dans les échanges. Après acceptation, ouvrez Paiements pour la facture de démarrage de 79 €. En cas d’achat, le complément correspond à 1 % du prix d’achat final, moins les 79 €, sans montant négatif.';
+    const vehicleDraft=document.createElement('textarea');vehicleDraft.rows=8;vehicleDraft.style.cssText='width:100%;margin-top:8px;box-sizing:border-box';vehicleDraft.setAttribute('aria-label','Brouillon de devis pour la recherche de véhicule');
+    const vehicleDraftBox=disclosure('Préparer le texte du devis véhicule (aucun envoi)');vehicleDraftBox.append(vehicleDraft);
+    vehicleSteps.append(vehicleTitle,vehicleText,vehicleDraftBox);workspace.panes.research.append(vehicleSteps);
     missionComposer=window.mecaOrdreMission?.(call,async()=>{
      const id=select.value;
      workspace.select('quote',{focus:true});
@@ -2310,7 +2377,17 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      }
     };
     const originalSetDossier=workspace.setDossier;
-    workspace.setDossier=row=>{originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(row);if(missionComposer)missionComposer.shortcut.hidden=missionComposer.element.hidden;directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+    workspace.setDossier=row=>{
+     const vehicle=isVehicleIntake(row);
+     vehicleSteps.hidden=!vehicle;runSearchShortcut.hidden=vehicle;assessmentPanel.hidden=vehicle;
+     if(vehicleSteps.dataset.dossier!==String(row?.id||'')){
+      vehicleSteps.dataset.dossier=String(row?.id||'');vehicleDraftBox.open=false;
+      const vehicleLabel=[row?.details?.brand,row?.details?.model].filter(Boolean).join(' ');
+      vehicleDraft.value=vehicle?['Bonjour,','','Voici notre proposition concernant votre recherche de véhicule'+(vehicleLabel?' ('+vehicleLabel+')':'')+'.','Frais de démarrage : 79 € après votre acceptation. Si vous achetez un véhicule dans le cadre de cette mission, les frais totaux correspondent à 1 % du prix d’achat final avec un minimum de 79 €. Les 79 € déjà versés sont déduits : seul le complément éventuel est facturé après l’achat. Le prix du véhicule reste distinct.','Merci de confirmer votre accord avant le démarrage de la recherche.','','Cordialement,','Mécascope'].join('\n'):'';
+     }
+     if(pieceHistory)pieceHistory.style.display=vehicle?'none':'';
+     prepareQuote.hidden=vehicle;
+     originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(vehicle?null:row);if(missionComposer)missionComposer.shortcut.hidden=missionComposer.element.hidden;directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     if(passiveDossier){
      passiveOfferStatus=card('div','meca-passive-offer-status');

@@ -16,6 +16,7 @@ export function missionDraft(d,input){
  if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(d.email||'')||/@(?:sessions\.mecascope\.fr|invalid\.local)$/i.test(d.email))throw Error('Renseignez une adresse e-mail valide dans la fiche client.');
  const notes=clean(input.notes,900);
  const total=fr.format(amount/100)+' €';
+ const ancienneEmpreinte=d.statut==='devis_envoye'&&d.mode_paiement==='empreinte';
  const text=[
   'Bonjour'+(d.contact?' '+clean(d.contact,120):'')+',',
   'Voici votre ordre de mission Mécascope pour le dossier '+d.reference+'.',
@@ -26,8 +27,8 @@ export function missionDraft(d,input){
   'Formule : '+plan.nom+' · '+total+' TTC.',
   plan.description,
   notes?'Précisions convenues : '+notes:'',
-  'Ce montant couvre la recherche, pas l’achat de la pièce ni les frais du fournisseur. Les options éventuelles et leur coût sont affichés avant votre accord.',
-  'Ce document est une proposition, pas une facture. Aucun prélèvement à l’envoi : vous pouvez consulter l’ordre, l’accepter ou le refuser via votre espace. Une empreinte bancaire n’est demandée qu’après votre choix.'
+  'Ce montant couvre la recherche, pas l’achat de la pièce ni les frais du fournisseur. '+(ancienneEmpreinte?'Les options éventuelles et leur coût sont affichés avant votre accord.':'Aucun supplément n’est compris dans ce paiement.'),
+  'Ce document est une proposition, pas une facture. Aucun prélèvement à l’envoi : vous pouvez consulter l’ordre, l’accepter ou le refuser via votre espace. '+(ancienneEmpreinte?'Une empreinte bancaire n’est demandée qu’après votre choix.':'Après acceptation, vous pourrez régler les frais de recherche sur Stripe. Si aucune pièce conforme n’est trouvée dans le délai convenu, les frais de recherche sont intégralement remboursés.')
  ].filter(Boolean).join('\n\n');
  return {amount,plan:input.offre,label:plan.nom,total,text};
 }

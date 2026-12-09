@@ -4,6 +4,22 @@ export const formats={
  france:{amount:3990,label:'Recherche humaine France'},
  expert:{amount:6990,label:'Investigation Expert'}
 };
+const stages=new Set(['vehicule_depart','vehicule_solde']);
+export function vehicleInvoiceTerms(b){
+ if(b.plan==='vehicule_depart'){
+  if(b.accord_vehicule!==true)throw stop(400,'Confirmez que le client a accepté le devis de recherche de véhicule.');
+  return {stage:b.plan,amount:7900,label:'Recherche de véhicule · démarrage (déduit des honoraires éventuels à l’achat)',price:null};
+ }
+ if(b.plan!=='vehicule_solde'||b.achat_vehicule!==true)throw stop(400,'Confirmez l’achat avant de facturer le complément.');
+ const value=typeof b.prix_vehicule==='string'?b.prix_vehicule.trim().replace(',','.'):'';
+ if(!/^[1-9]\d{0,7}(?:\.\d{1,2})?$/.test(value))throw stop(400,'Indiquez le prix d’achat final du véhicule en euros.');
+ const [euros,cents='']=value.split('.');
+ const price=Number(euros)*100+Number(cents.padEnd(2,'0'));
+ if(price>1000000000)throw stop(400,'Prix d’achat hors limite de facturation.');
+ const amount=Math.max(0,Math.floor((price+50)/100)-7900);
+ if(amount<50)throw stop(400,amount===0?'Aucun complément à facturer pour cet achat.':'Complément inférieur à 0,50 € : aucun complément ne sera facturé.');
+ return {stage:b.plan,amount,label:'Recherche de véhicule · complément à l’achat (1 % moins les 79 € réglés)',price};
+}
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const validInvoice=/^in_[A-Za-z0-9]+$/;
 const validCustomer=/^cus_[A-Za-z0-9]+$/;
@@ -34,6 +50,7 @@ const safeLink=(value,hosts)=>{
 function visible(row,inv=null){
  return {id:row.id,requestId:row.demande_id,status:row.statut,amount:row.montant_centimes,label:row.libelle,email:row.destinataire,
   created:row.cree_le,sentAt:row.envoye_le,paidAt:row.regle_le,
+  vehicleStage:row.vehicule_etape||null,purchasePriceCents:row.vehicule_prix_centimes??null,
   hostedUrl:inv?safeLink(inv.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']):null,
   pdfUrl:inv?safeLink(inv.invoice_pdf,['invoice.stripe.com','pay.stripe.com','files.stripe.com']):null,
   stripeNumber:inv?.number||null};
@@ -132,9 +149,10 @@ export async function administerInvoice(body,config){
  const {database,stripe,patch}=api(config);
  const dossierId=String(body.id||'');
  if(!uuid.test(dossierId))throw stop(400,'Dossier invalide.');
- const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,initial_paid_at,initial_session,solde_paid_at,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
+ const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,details,initial_paid_at,initial_session,solde_paid_at,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
  if(!d)throw stop(404,'Dossier introuvable.');
  const recipient=String(d.email||'').trim().toLowerCase();
+ const vehicle=d.details?._meca_intake_kind==='vehicle';
  if(body.operation==='list'){
   const rows=await listRows(database,d.id);
   const invoices=await Promise.all(rows.map(async row=>{
@@ -144,23 +162,32 @@ export async function administerInvoice(body,config){
     return visible(await sync(row,invoice,patch),invoice);
    }catch{return visible(row)}
   }));
-  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,conflict:invoiceConflict(d)};
+  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,conflict:vehicle?null:invoiceConflict(d)};
  }
  if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
  if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
- const conflict=invoiceConflict(d);
+ const conflict=vehicle?null:invoiceConflict(d);
  if(conflict)throw stop(409,conflict.message);
+ if(vehicle!==stages.has(body.plan))throw stop(400,vehicle?'Choisissez un paiement propre à la recherche de véhicule.':'Ce dossier ne correspond pas à une recherche de véhicule.');
+ const terms=vehicle?vehicleInvoiceTerms(body):null;
  let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
- if(row&&row.dossier_id!==d.id)throw stop(409,'Identifiant d’envoi déjà utilisé.');
+ if(row&&(row.dossier_id!==d.id||(vehicle&&(row.vehicule_etape!==terms.stage||row.montant_centimes!==terms.amount||Number(row.vehicule_prix_centimes??0)!==(terms.price??0)))))throw stop(409,'Identifiant d’envoi déjà utilisé.');
  if(!row){
-  const data=normalizeInvoice(body);
+  if(vehicle&&terms.stage==='vehicule_solde'){
+   const departure=first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&vehicule_etape=eq.vehicule_depart&statut=not.in.(void,uncollectible)&limit=1'));
+   if(!departure?.stripe_invoice_id)throw stop(409,'Le paiement de démarrage de 79 € doit être confirmé avant le complément.');
+   const latest=invoiceMatch(await stripe('invoices/'+departure.stripe_invoice_id),departure);
+   if(status(latest)!=='paid')throw stop(409,'Le paiement de démarrage de 79 € doit être confirmé avant le complément.');
+   await sync(departure,latest,patch);
+  }
+  const data=normalizeInvoice(vehicle?{...body,plan:'custom',amount:terms.amount,label:terms.label}:body);
   try{
    row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
-    montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference}}));
+    montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,...(vehicle?{vehicule_etape:terms.stage,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
   }catch(error){
    if(error.code!==409)throw error;
    row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&dossier_id=eq.'+eql(d.id)+'&limit=1'));
-   if(!row)throw stop(409,'Une facture est déjà ouverte pour ce dossier. Vérifiez-la avant d’en créer une autre.');
+   if(!row)throw stop(409,vehicle?'Une facture de cette étape a déjà été créée ou une facture est encore ouverte pour ce dossier.':'Une facture est déjà ouverte pour ce dossier. Vérifiez-la avant d’en créer une autre.');
   }
  }
  if(!row)throw Error('Invoice register unavailable');

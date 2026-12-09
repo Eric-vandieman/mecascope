@@ -469,7 +469,8 @@ window.mecaAdminClients=async function(main){
    for(const d of p.orders){
     const card=make('div',{className:'mc-order'}),left=make('div'),right=make('div'),ref=make('strong');
     ref.textContent=d.reference||'Dossier sans référence';
-    const info=make('p');info.textContent=[d.details?.brand,d.details?.model,d.details?.part].filter(Boolean).join(' · ')||'Pièce non précisée';info.style.margin='6px 0';
+    const vehicle=d.details?._meca_intake_kind==='vehicle';
+    const info=make('p');info.textContent=[...(vehicle?['Recherche de véhicule']:[]),d.details?.brand,d.details?.model,...(vehicle?[]:[d.details?.part])].filter(Boolean).join(' · ')||'Pièce non précisée';info.style.margin='6px 0';
     const meta=make('div',{className:'mc-muted'});meta.textContent=fmtDateTime(d.cree_le)+' · '+(d.cloture_admin_le?'📁 DOSSIER CLÔTURÉ':statusText[d.statut]||d.statut||'Statut inconnu')+' · '+(d.devis_decision==='refuse'?'Devis refusé':d.offre||'Formule non définie');
     left.append(ref,info,meta);
     if(d.cloture_admin_le){const archiveInfo=make('p',{className:'mc-muted'});archiveInfo.style.cssText='color:#ffc987;font-weight:650;margin:7px 0';archiveInfo.textContent='Clôturé le '+fmtDateTime(d.cloture_admin_le)+(d.cloture_admin_motif?' · '+d.cloture_admin_motif:'');left.append(archiveInfo)}

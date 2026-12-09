@@ -34,16 +34,11 @@ async function execute({state,group=false,amount=490,action='checkout',withConta
  return {...res,calls};
  }finally{globalThis.fetch=actualFetch}
 }
-test('first opening requires contact, forwards listed prices and links the buyer before redirect',async()=>{
- const absent=await execute({withContact:false});assert.equal(absent.code,400);
+test('never opens a new Stripe payment for an old automatic search preview',async()=>{
+ const absent=await execute({withContact:false});assert.equal(absent.code,410);
  assert.ok(!absent.calls.some(([p])=>p==='sessions'));
- for(const amount of [490,990])for(const group of [false,true]){
-  const r=await execute({amount,group});assert.equal(r.data.checkout_url,'https://checkout.stripe.com/new');
-  const [,body,headers]=r.calls.find(([p])=>p==='sessions');
-  assert.equal(Number(body.get('line_items[0][price_data][unit_amount]')),amount);
-  assert.equal(body.get('customer_email'),contact.email);
-  assert.match(headers['Idempotency-Key'],new RegExp('-0-'+(amount+(group?300:0))+'-'));
- }
+ const present=await execute();assert.equal(present.code,410);
+ assert.ok(!present.calls.some(([p])=>p==='sessions'));
 });
 test('reuses open Stripe session and does not create a duplicate payment',async()=>{
  for(const group of [false,true]){
@@ -58,10 +53,8 @@ test('waits after success and refuses unrelated Stripe sessions without opening 
  const mismatch=await execute({state:'open',mismatched:true});
  assert.equal(mismatch.code,409);assert.ok(!mismatch.calls.some(([p])=>p==='sessions'));
 });
-test('renews only after Stripe reports an expired session',async()=>{
+test('does not renew an expired legacy session or create a Stripe payment',async()=>{
  const r=await execute({state:'expired',group:true});
- assert.equal(r.data.checkout_url,'https://checkout.stripe.com/new');
- const [,body,headers]=r.calls.find(([p])=>p==='sessions');
- assert.match(headers['Idempotency-Key'],/-1-790-/);
- assert.equal(body.get('line_items[1][price_data][unit_amount]'),'300');
+ assert.equal(r.code,410);
+ assert.ok(!r.calls.some(([p])=>['sessions','meca_auto_reinitialiser_session_expiree'].includes(p)));
 });

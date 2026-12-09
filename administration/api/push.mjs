@@ -74,6 +74,7 @@ async function dispatch(id){
   demande_pro_validee:['🏢 Mécascope — Demande Pro validée','La demande professionnelle est validée.'],
   nouvelle_demande_pro:['🏢 Mécascope — Nouvelle demande Pro','Un professionnel a déposé une recherche.'],
   nouvelle_demande:['🔧 Mécascope — Nouvelle demande','Un particulier a déposé une recherche.'],
+  nouvelle_demande_vehicule:['🚗 Mécascope — Nouvelle demande véhicule','Une nouvelle recherche de véhicule a été déposée. Ouvrez le dossier pour la consulter.'],
   message_client:['💬 Mécascope — Message client','Un nouveau message client est arrivé.'],
   passif_correspondance:['🔎 Mécascope — Correspondance en veille','Une nouvelle annonce est à vérifier dans Clients passifs.'],
   passif_paiement:['💳 Mécascope — Lien passif réglé','Stripe a confirmé le règlement de 7,90 €.'],

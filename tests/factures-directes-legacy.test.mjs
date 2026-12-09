@@ -5,14 +5,14 @@ import {readFileSync} from 'node:fs';
 const script=readFileSync(new URL('../administration/factures-directes.js',import.meta.url),'utf8');
 const uuid='22000000-0000-0000-0000-000000000022';
 function node(tag=''){
- return {tag,children:[],textContent:'',value:'',style:{},isConnected:true,addEventListener(){},setAttribute(){},focus(){},reset(){},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}};
+ return {tag,children:[],textContent:'',value:'',style:{},isConnected:true,addEventListener(event,fn){this['on'+event]=fn},setAttribute(){},focus(){},reset(){},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}};
 }
 const walk=(n,fn)=>fn(n)?n:n.children.map(x=>walk(x,fn)).find(Boolean);
-function run(conflict){
+function run(conflict,invoices=[]){
  const calls=[], window={};
- vm.runInNewContext(script,{window,Intl,document:{createElement:node,createTextNode:node},fetch:async(url,init)=>{
+ vm.runInNewContext(script,{window,Intl,crypto:{randomUUID:()=>uuid},document:{createElement:node,createTextNode:node},fetch:async(url,init)=>{
   const body=JSON.parse(init.body);calls.push({url,body});
-  return {ok:true,json:async()=>({recipient:'client@example.invalid',name:'Dossier ancien',invoices:[],conflict})};
+  return {ok:true,json:async()=>({recipient:'client@example.invalid',name:'Dossier ancien',invoices,conflict})};
  }});
  return {calls,ui:window.mecaDirectInvoices()};
 }
@@ -38,4 +38,25 @@ test('protection explained rather than hiding or allowing a second payment',asyn
  assert.equal(walk(ui.element,n=>n.textContent==='Un devis est déjà actif.').hidden,false);
  await walk(ui.element,n=>n.tag==='form').onsubmit({preventDefault(){}});
  assert.equal(calls.length,2);
+});
+
+test('vehicle quote gates complement and sends explicit purchase confirmation (stub Stripe only)',async()=>{
+ const status={vehicleStage:'vehicule_depart',status:'open',label:'Recherche véhicule',amount:7900};
+ const {ui,calls}=run(null,[status]);
+ ui.setDossier({id:uuid,details:{_meca_intake_kind:'vehicle'}});
+ const get=f=>walk(ui.element,f);
+ assert.equal(get(n=>n.value==='vehicule_solde').disabled,true);
+ assert.equal(get(n=>n.value==='france'),undefined);
+ await ui.load();
+ assert.equal(get(n=>n.value==='vehicule_solde').disabled,true);
+ status.status='paid';await ui.load();
+ assert.equal(get(n=>n.value==='vehicule_solde').disabled,false);
+ const plan=get(n=>n.tag==='select');plan.value='vehicule_solde';plan.onchange();
+ get(n=>n.name==='prix_vehicule').value='9000,50';
+ get(n=>n.tag==='form').onsubmit({preventDefault(){}});
+ const agree=get(n=>n.type==='checkbox');agree.checked=true;agree.onchange();
+ await get(n=>n.textContent==='Créer la facture Stripe et envoyer l’e-mail').onclick();
+ const send=calls.find(x=>x.body.operation==='send').body;
+ assert.equal(send.plan,'vehicule_solde');assert.equal(send.prix_vehicule,'9000,50');
+ assert.equal(send.amount,1101);assert.equal(send.achat_vehicule,true);assert.equal(send.accord_vehicule,undefined);
 });

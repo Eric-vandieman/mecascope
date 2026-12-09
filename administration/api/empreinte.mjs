@@ -1,7 +1,7 @@
 // Authenticated administration gateway. Stripe and database secrets stay on the public backend.
 export const config={maxDuration:60};
 const backend='https://xn--mcascope-b1a.fr';
-const actions={facture_directe:'admin-facture-directe',list:'admin-list-empreintes',convert:'admin-convert-empreinte',verify:'admin-verify-result',capture:'admin-capture-empreinte',cancel:'admin-cancel-empreinte',request_validation:'admin-request-result-validation',notify:'admin-notify-empreinte',status:'admin-status-empreinte'};
+const actions={facture_directe:'admin-facture-directe',list:'admin-list-empreintes',convert:'admin-convert-empreinte',verify:'admin-verify-result',capture:'admin-capture-empreinte',cancel:'admin-cancel-empreinte',request_validation:'admin-request-result-validation',notify:'admin-notify-empreinte',status:'admin-status-empreinte',refund_failed_quote:'admin-fail'};
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='POST'||req.headers.origin!=='https://'+req.headers.host)return res.status(403).json({message:'Accès refusé'});

@@ -26,8 +26,8 @@ const fixture=(support=true)=>{
  const document={head,querySelector:q=>root.querySelector(q),createElement:k=>new Element(k),addEventListener(){},removeEventListener(){}};
  const id='12345678-9abc-4def-abcd-0123456789ab';
  const eventTypes=['passif_correspondance','passif_paiement','web_paiement','humaine_empreinte','humaine_capture','humaine_annulation'];
- const notifications=[{id:'p',titre:'Passif',event_type:eventTypes[0],dossier_id:id,cree_le:'2026-12-03T22:00:00Z'},{id:'w',titre:'Web',event_type:eventTypes[2],dossier_id:id,cree_le:'2026-12-03T22:00:00Z'},{id:'d',titre:'Devis Pro',source_type:'professionnel',event_type:'devis_accepte',dossier_id:id,cree_le:'2026-12-03T22:00:00Z'}];
- const preferences=eventTypes.filter(x=>x!=='humaine_annulation').map(event_type=>({event_type,push_enabled:false,center_enabled:true}));
+ const notifications=[{id:'v',titre:'Mécascope — nouvelle alerte',event_type:'nouvelle_demande_vehicule',dossier_id:id,cree_le:'2026-12-03T22:00:00Z'},{id:'p',titre:'Passif',event_type:eventTypes[0],dossier_id:id,cree_le:'2026-12-03T22:00:00Z'},{id:'w',titre:'Web',event_type:eventTypes[2],dossier_id:id,cree_le:'2026-12-03T22:00:00Z'},{id:'d',titre:'Devis Pro',source_type:'professionnel',event_type:'devis_accepte',dossier_id:id,cree_le:'2026-12-03T22:00:00Z'}];
+ const preferences=[{event_type:'nouvelle_demande_vehicule',push_enabled:true,center_enabled:true},...eventTypes.filter(x=>x!=='humaine_annulation').map(event_type=>({event_type,push_enabled:false,center_enabled:true}))];
  let rejectSave=false,failTest=false,actions=[],location={hash:'',assign(v){location.assigned=v}},window={dispatchEvent(e){window.event=e},addEventListener(){},removeEventListener(){}};
  const subOf=id=>({endpoint:'https://fcm.googleapis.com/'+id,toJSON(){return {endpoint:this.endpoint}},async unsubscribe(){subscription=null;}});
  let subscription=support?subOf('old'):null;
@@ -59,7 +59,7 @@ test('bell has direct settings and routes passive, web and legacy Pro correctly'
  const settings=find(center,n=>n.tag==='a'&&n.textContent==='Paramètres');
  assert.equal(settings.href,'#/admin/notifications');settings.onclick({preventDefault(){}});
  assert.equal(x.location.hash,'#/admin/notifications');assert.equal(center.hidden,true);
- for(const [text,route] of [['Passif','#/admin/clients-passifs?passif='+x.id],['Web','/recherches-autonomes.html'],['Devis Pro','#/admin/demandes?dossier='+x.id+'&source=professionnel']]){
+ for(const [text,route] of [['Nouvelle demande véhicule','#/admin/demandes?dossier='+x.id],['Passif','#/admin/clients-passifs?passif='+x.id],['Web','/recherches-autonomes.html'],['Devis Pro','#/admin/demandes?dossier='+x.id+'&source=professionnel']]){
   bell.onclick();await flush();
   const entry=find(center,n=>n.tag==='button'&&n.className?.startsWith('meca-push-item')&&n.textContent.includes(text));
   assert.ok(entry,text);await entry.onclick();
@@ -73,6 +73,8 @@ test('settings use only server-confirmed keys and reject unconfirmed saves',asyn
  const row=find(prefs,el=>el.className==='meca-push-prefs-row'&&el.children[0].textContent.includes('Correspondance'));
  const phone=row.children[1].children[0],bell=row.children[2].children[0];
  assert.equal(phone.checked,false);assert.equal(bell.checked,true);
+ const vehicle=find(prefs,el=>el.tag==='input'&&el.attrs['aria-label']?.includes('Téléphone : Nouvelle demande de recherche de véhicule'));
+ assert.equal(vehicle.checked,true);
  const unsupported=find(prefs,el=>el.tag==='li'&&el.textContent.includes('annulée, expirée'));
  assert.ok(unsupported);
  assert.equal(find(prefs,el=>el.tag==='input'&&el.attrs['aria-label']?.includes('annulée, expirée')),undefined);

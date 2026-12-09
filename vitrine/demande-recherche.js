@@ -1,0 +1,150 @@
+(() => {
+  'use strict';
+  const form = document.querySelector('#intake-form');
+  const nonce = globalThis.crypto?.randomUUID?.();
+  const feedback = document.querySelector('#intake-feedback');
+  const confirmation = document.querySelector('#intake-confirmation');
+  if (!form || !feedback || !confirmation) return;
+  const fields = form.elements;
+  const title = document.querySelector('#intake-title');
+  const confirmMessage = document.querySelector('#intake-confirmation-message');
+  const submit = form.querySelector('button[type=submit]');
+  const idFields = ['vin','oem','reference'];
+  const query = new URLSearchParams(location.search);
+  fields.kind.value = ['vehicule','vehicle'].includes(query.get('type')) ? 'vehicle' : 'part';
+  const text = (name) => String(fields[name]?.value || '').trim();
+  const options = ['budgetMin','mileageMax','yearMin','fuel','transmission','location','deadline','bodyStyle','seats','condition','constraints','tradeoffs','repatriation'];
+  const hasInt = (name) => text(name) !== '' && Number.isInteger(Number(text(name)));
+  const setText = (selector, value) => {document.querySelector(selector).textContent = value;};
+  function showMode() {
+    const isPart = fields.kind.value === 'part';
+    form.querySelectorAll('[data-mode]').forEach((node) => {
+      const show = node.dataset.mode === fields.kind.value;
+      node.hidden = !show;
+      if (node instanceof HTMLFieldSetElement) node.disabled = !show;
+      else node.querySelectorAll('input, select, textarea').forEach((field) => {field.disabled = !show;});
+    });
+    [...fields.category.options].filter((option) => option.hasAttribute('data-vehicle-only')).forEach((option) => {
+      if (isPart && option.selected) fields.category.value = '';
+      option.disabled = option.hidden = isPart;
+    });
+    fields.make.required = fields.model.required = isPart;
+    title.textContent = isPart ? 'Demander une pièce' : 'Demander un véhicule';
+    setText('#intake-make-label', isPart ? 'Marque *' : 'Marque souhaitée (facultatif)');
+    setText('#intake-model-label', isPart ? 'Modèle *' : 'Modèle souhaité (facultatif)');
+    setText('#intake-details-label', isPart ? 'Décrivez la pièce et le besoin *' : 'Décrivez votre besoin et vos critères *');
+    setText('#intake-details-hint', isPart ? 'Par exemple : côté gauche/droit, version, montage ou points à vérifier.' : 'Par exemple : usage quotidien, 7 places, attelage, impératifs ou compromis possibles.');
+    idFields.forEach((name) => fields[name].setCustomValidity(''));
+    fields.phone.setCustomValidity('');
+    fields.budgetMin.setCustomValidity('');
+    feedback.textContent = '';
+  }
+  function report(field, message) {
+    feedback.textContent = message;
+    if (field) {
+      field.setCustomValidity(message);
+      if (field.closest('details')) field.closest('details').open = true;
+      field.reportValidity();
+      field.focus();
+    }
+  }
+  fields.kind.addEventListener('change', showMode);
+  [...form.querySelectorAll('input, textarea, select')].forEach((field) => field.addEventListener('input', () => {
+    field.setCustomValidity('');
+    if (idFields.includes(field.name)) idFields.forEach((name) => fields[name].setCustomValidity(''));
+    if (field.name === 'budgetMax') fields.budgetMin.setCustomValidity('');
+    feedback.textContent = '';
+  }));
+  function prefills() {
+    if (fields.kind.value !== 'part') return;
+    for (const [q, field] of [['meca_piece','partName'],['meca_marque','make'],['meca_modele','model'],['meca_oem','oem']]) {
+      const value = query.get(q);
+      if (value) fields[field].value = value.slice(0, fields[field].maxLength);
+    }
+    const resume = query.get('reprise');
+    if (!['passive','alerte'].includes(resume)) return;
+    try {
+      const storageKey = 'meca2_home_prefill_v1';
+      const stored = sessionStorage.getItem(storageKey);
+      sessionStorage.removeItem(storageKey);
+      const item = JSON.parse(stored || 'null');
+      const recent = Date.now() - item?.createdAt;
+      if (!Number.isFinite(recent) || recent < 0 || recent > 15 * 60 * 1000 || !item.fields) return;
+      if (resume === 'passive' ? item.source !== 'recherche-passive' : item.fromAlert !== true) return;
+      const saved = item.fields;
+      const assign = (key, value, max) => {
+        if (typeof value === 'string' && value.trim()) fields[key].value = value.trim().slice(0,max);
+      };
+      const category = saved.vehicleType || saved.category;
+      if (['automobile','moto','scooter','quad','agricole','collection'].includes(category)) fields.category.value = category;
+      const zone = saved.searchZone || saved.zone;
+      if (['monde','international','france'].includes(zone)) fields.zone.value = zone === 'france' ? 'france' : 'international';
+      assign('make', saved.brand || saved.make, 80);
+      assign('model', saved.model, 100);
+      if (/^(18|19|20)\d{2}$/.test(String(saved.year || ''))) fields.year.value = String(saved.year);
+      assign('partName', saved.part || saved.partName, 160);
+      assign('vin', saved.vin, 24);
+      assign('oem', saved.oem || saved.ref, 80);
+      assign('reference', saved.reference || saved.gearbox_ref, 100);
+      assign('engine', saved.engine, 120);
+      assign('partTransmission', saved.gearbox || saved.transmission, 100);
+      assign('details', saved.notes || saved.description_precise || saved.details, 2500);
+      if (resume === 'passive') {
+        assign('firstName',saved.firstName,70);
+        assign('lastName',saved.lastName,70);
+        assign('email',saved.email,254);
+        assign('phone',saved.phone,30);
+      }
+    } catch { /* No prefill if unavailable; manual intake remains usable. */ }
+  }
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    feedback.dataset.ok = 'false';
+    const isPart = fields.kind.value === 'part';
+    const phone = text('phone');
+    if (!/^[+\d\s().-]+$/.test(phone) || phone.replace(/\D/g,'').length < 9 || phone.replace(/\D/g,'').length > 15) {
+      return report(fields.phone, 'Vérifiez votre numéro de téléphone.');
+    }
+    for (const name of ['firstName','lastName','details', ...(isPart?['make','model','partName']:[])]) {
+      if (!text(name)) return report(fields[name], 'Renseignez ce champ pour que nous puissions traiter votre demande.');
+    }
+    if (isPart && !idFields.some((name) => text(name).length >= 3)) return report(fields.vin, 'Indiquez un VIN, une référence OEM ou une autre référence de la pièce.');
+    if (!isPart && hasInt('budgetMin') && Number(text('budgetMin')) > Number(text('budgetMax'))) {
+      return report(fields.budgetMin, 'Le budget minimal ne peut pas dépasser le budget maximal.');
+    }
+    const data = Object.fromEntries(['kind','zone','firstName','lastName','email','phone','category','make','model','year','details'].map(name => [name,text(name)]));
+    if (nonce) data.nonce = nonce;
+    if (isPart) {
+      for (const name of ['partName','engine',...idFields]) data[name] = text(name);
+      data.transmission = text('partTransmission');
+    } else {
+      data.make ||= 'Sans préférence';
+      data.model ||= 'Sans préférence';
+      data.year = hasInt('yearMin') ? text('yearMin') : 'Sans préférence';
+      data.budgetMax = Number(text('budgetMax'));
+      for (const name of options) {
+        if (text(name)) data[name] = ['budgetMin','mileageMax','yearMin'].includes(name) ? Number(text(name)) : text(name);
+      }
+    }
+    submit.disabled = true;
+    feedback.textContent = 'Envoi en cours…';
+    feedback.dataset.ok = 'true';
+    try {
+      const res = await fetch('/api/intake-request', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+      const output = await res.json().catch(() => ({}));
+      if (!res.ok || output.sent !== true) throw new Error(typeof output.message === 'string' ? output.message : 'La demande n’a pas pu être confirmée. Réessayez dans quelques instants.');
+      const reference = output.reference || output.id;
+      if (confirmMessage && typeof output.message === 'string') confirmMessage.textContent = output.message;
+      if (confirmMessage && typeof reference === 'string' && /^[A-Za-z0-9-]{4,80}$/.test(reference)) confirmMessage.textContent += ' Référence de votre demande : '+reference+'.';
+      form.hidden = true;
+      confirmation.hidden = false;
+      confirmation.focus();
+    } catch (error) {
+      feedback.textContent = error instanceof TypeError ? 'Le site n’a pas pu confirmer l’envoi. Vérifiez votre connexion et réessayez.' : error.message;
+      feedback.dataset.ok = 'false';
+    } finally {submit.disabled = false;}
+  });
+  prefills();
+  showMode();
+  form.hidden = false;
+})();

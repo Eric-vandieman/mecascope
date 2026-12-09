@@ -394,6 +394,10 @@ export default async function handler(req,res){
  if(req.method!=='POST')return reply(res,405,'Méthode non autorisée');
  const adminEngine=req.body?.action==='admin-engine-search';
  if(!adminEngine&&!originOk(req))return reply(res,403,'Origine non autorisée');
+ const retiredAction=text(req.body?.action||'search',40);
+ if(!adminEngine&&['search','human-hold','human-hold-preview','human-direct','human-select','cart-add','auto-select-links'].includes(retiredAction))
+  return res.status(410).json({message:'La recherche passe désormais par une demande gratuite. L’équipe Mécascope vous répond sous 24 h.',demande_url:'/demande-recherche.html?type=piece'});
+
  const base=String(process.env.SUPABASE_URL||'').replace(/\/$/,''),
    pub=process.env.SUPABASE_PUBLISHABLE_KEY,admin=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!base||!pub||!admin)return reply(res,503,'Service de recherche non configuré');
@@ -413,6 +417,7 @@ export default async function handler(req,res){
    });
    const context=await parse(r);
    if(!r.ok||!context?.details||typeof context.details!=='object')return reply(res,403,'Dossier non autorisé ou introuvable');
+   if(context.details._meca_intake_kind==='vehicle')return reply(res,400,'Le moteur de pièces ne s’applique pas aux dossiers de véhicules complets.');
    const criteria=dossierSearchCriteria(context,req.body?.zone);
    if(!criteria.brand||!criteria.model||!criteria.part)return reply(res,400,'Marque, modèle et pièce nécessaires');
    const report=await computeAutoReport(criteria,{context:'admin',deadline});
@@ -488,54 +493,6 @@ export default async function handler(req,res){
  };
  const operation=text(req.body?.action||'search',40);
  if(operation==='hold-session')return res.json({ok:true});
- if(operation==='human-hold-preview'){
-  const web=text(req.body?.id,40);
-  if(!validHoldId(web))return reply(res,400,'Recherche non reconnue');
-  try{return res.json(await rpc('meca_human_empreinte_apercu',{p_recherche:web}));}
-  catch(e){return reply(res,e.status===403?403:503,'Impossible de vérifier la déduction web. Réessayez avant de valider.');}
- }
- if(operation==='human-hold'){
-  if(process.env.MECASCOPE_HUMAN_PAYMENTS_ENABLED!=='true'||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true'
-    ||!process.env.STRIPE_WEBHOOK_SECRET||!/^sk_live_/.test(process.env.STRIPE_SECRET_KEY||''))
-   return reply(res,503,'Empreinte bancaire momentanément indisponible : la recherche humaine ne démarre pas.');
-  const input=req.body||{};
-  const form=normalizeHumanHold(input);
-  if(form.error)return reply(res,400,form.error);
-  const web=input.id||null;
-  if(web!==null&&!validHoldId(web))return reply(res,400,'Recherche web non reconnue.');
-  if(web===null){
-   const lengths={vehicleType:20,brand:75,model:90,year:4,engine:120,trim:150,vin:17,registration:35,gearbox:100,
-    fuel:40,gearbox_ref:100,ref:75,part:140,colourCode:40,colourType:40};
-   const criteria=Object.fromEntries(Object.entries(lengths).map(([field,max])=>[field,text(input[field],max)]));
-   criteria.vehicleType=criteria.vehicleType||'automobile';
-   criteria.vin=criteria.vin.replace(/\s+/g,'').toUpperCase();
-   criteria.description_precise=text(input.description_precise||input.notes,1800);
-   criteria.notes=criteria.description_precise;
-   criteria.acceptCompatible=input.acceptCompatible==='oui'?'oui':'non';
-   criteria.photoCount=0;
-   const invalid=validateCriteria(criteria,{zoneRequired:false});
-   if(invalid)return reply(res,400,invalid);
-   form.criteres=criteria;
-  }
-  const secret=process.env.STRIPE_WEBHOOK_SECRET;
-  const id=humanDossierId(secret,user.id,input.nonce);
-  const token=holdToken(secret,id);
-  try{
-   const r=await fetch(base+'/rest/v1/rpc/meca_human_empreinte_deposer',{method:'POST',headers:serviceHeaders,
-    body:JSON.stringify({p_user:user.id,p_id:id,p_token_hash:holdTokenHash(token),p_input:form,p_web:web}),signal:AbortSignal.timeout(10000)});
-   const saved=await parse(r);
-   if(!r.ok||!validHoldId(saved?.id)){
-    const msg=r.status===400?text(saved?.message,220):'Impossible de préparer le dossier avec empreinte.';
-    return reply(res,r.status===400?400:r.status===403?403:503,msg||'Paramètres du dossier à vérifier.');
-   }
-   return res.json({id:saved.id,reference:saved.reference,reprise:saved.reprise===true,
-    mission:'/mission.html?t='+holdToken(secret,saved.id)+'&nouvelle=empreinte'});
-  }catch{return reply(res,503,'Impossible de préparer l’empreinte. Aucun débit effectué.');}
- }
- // No new human order may be started in the former no-hold checkout flow.
- if(['human-direct','human-select'].includes(operation))
-  return reply(res,409,'Les nouvelles recherches humaines demandent une empreinte avant leur démarrage. Actualisez la page.');
- // Les visiteurs avec session authentifiée peuvent déposer les recherches humaines et réclamations.
  if(operation==='claim-submit'){
   const id=text(req.body?.id,40),type=text(req.body?.type_demande,35),
     reason=text(req.body?.explication,3000),details=text(req.body?.details,3000),
@@ -764,142 +721,24 @@ export default async function handler(req,res){
   catch(e){return reply(res,e.status===403?403:503,'Impossible de vérifier le déblocage')}
  }
  if(['checkout','checkout-resume'].includes(operation)){
-  if(process.env.MECASCOPE_AUTO_PAYMENTS_ENABLED!=='true'
-    ||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true'
-    ||!/^sk_live_/.test(process.env.STRIPE_SECRET_KEY||'')){
-    return reply(res,503,'Le paiement automatique est en préparation. Aucun débit possible actuellement.');
-  }
+  if(process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true'||!/^sk_live_/.test(process.env.STRIPE_SECRET_KEY||''))
+   return reply(res,503,'Vérification du paiement momentanément indisponible.');
   const id=text(req.body?.id,40);
   if(!validUUID.test(id))return reply(res,400,'Recherche non reconnue');
   let pending;
   try{pending=await rpc('meca_auto_session_paiement_attente',{p_recherche:id});}
-  catch{return reply(res,503,'Impossible de vérifier si un paiement a déjà été ouvert. Aucun nouveau paiement lancé.')}
+  catch{return reply(res,503,'Impossible de vérifier le paiement existant.')}
   if(pending?.deja_paye===true)return res.json({deja_paye:true,id});
-  if(pending?.session_id){
-   if(!/^cs_live_[A-Za-z0-9_]+$/.test(pending.session_id))return reply(res,409,'Session de paiement non reconnue.');
-   const prior=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(pending.session_id),{
-    headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(10000)
-   }).catch(()=>null);
-   const existing=classifyAutoCheckout(prior?.ok?await parse(prior):null,pending,id,user.id);
-   if(existing.state==='open')return res.json({checkout_url:existing.url,reprise:true,total_centimes:pending.montant_centimes});
-   if(existing.state==='pending')return res.json({confirmation_en_attente:true});
-   if(existing.state!=='expired')return reply(res,409,'Le paiement précédent n’a pas pu être vérifié. Aucun nouveau paiement lancé.');
-   const reset=await fetch(base+'/rest/v1/rpc/meca_auto_reinitialiser_session_expiree',{
-    method:'POST',headers:serviceHeaders,body:JSON.stringify({p_commande:pending.commande_id,p_session:pending.session_id}),signal:AbortSignal.timeout(10000)
-   }).catch(()=>null);
-   if(!reset?.ok||await parse(reset)!==true)return reply(res,409,'La session de paiement vient de changer. Réessayez.');
-  }
-  if(operation==='checkout-resume')return res.json({coordonnees_requises:true});
-  const coordonnees=req.body?.coordonnees||{};
-  if(coordonnees.acceptLegal!==true)return reply(res,400,'Veuillez accepter les CGU et CGV avant le paiement.');
-  const contact=validateCheckoutContact(coordonnees);
-  if(contact.error)return reply(res,400,contact.error);
-  if(coordonnees.marketingConsent===true&&contact.email){
-   // Consentement à la publicité indépendant des conditions générales et du paiement.
-   const consent=await fetch(base+'/rest/v1/meca_auto_consentements_marketing?on_conflict=email',{
-    method:'POST',headers:{...serviceHeaders,Prefer:'resolution=merge-duplicates,return=minimal'},
-    body:JSON.stringify({email:contact.email,consentement_email_sms:true,
-     preuve_consentement_texte:'J’accepte de recevoir par e-mail les actualités et promotions Mécascope (facultatif ; désinscription possible).',
-     origine:'paiement_recherche_web_2026_12',consentement_le:new Date().toISOString(),modifie_le:new Date().toISOString()}),
-    signal:AbortSignal.timeout(9000)
-   }).catch(()=>null);
-   if(!consent?.ok)return reply(res,503,'Impossible d’enregistrer votre accord marketing. Aucun paiement lancé.');
-  }
-  const attachWithContact=(session,commande,panier=null)=>rpc('meca_auto_attacher_contact_session',{
-   p_recherche:id,p_commande:commande,p_panier:panier,p_session:session,p_contact:contact
-  }).catch(()=>false);
-  // Server-side authorization: only the verified owner's finished search can be charged.
-  let prepared;
-  try{
-   const r=await fetch(base+'/rest/v1/rpc/meca_auto_preparer_commande',{method:'POST',
-    headers,
-    body:JSON.stringify({p_recherche:id,p_utilisateur:user.id}),signal:AbortSignal.timeout(10000)});
-   const response=await parse(r);
-   if(!r.ok||!response||(!response.deja_paye&&!response.commande_id))throw Error(String(response?.message||'Aucune annonce documentaire disponible pour cette formule'));
-   prepared=response;
-  }catch(e){return reply(res,409,String(e.message||'La recherche ne dispose pas de liens à débloquer.').slice(0,160))}
-  if(prepared.deja_paye)return res.json({deja_paye:true,id});
-  if(prepared.stripe_session_id)return reply(res,409,'Un paiement a déjà été ouvert dans un autre onglet. Réessayez pour le reprendre.');
-  const revision=prepared.checkout_revision;
-  if(!Number.isSafeInteger(revision)||revision<0)return reply(res,503,'Configuration du paiement indisponible.');
-  if(![490,990].includes(prepared.montant_centimes))return reply(res,409,'Montant non conforme');
-  let cart=null;
-  try{
-   cart=await rpc('meca_auto_panier_etat',{p_parent:id});
-  }catch(e){return reply(res,e.status===403?403:409,'Impossible de vérifier le panier complémentaire. Aucun paiement lancé.')}
-  if(Number(cart?.nombre_complements||0)>0){
-   let basket;
-   try{basket=await rpc('meca_auto_panier_preparer',{p_parent:id,p_user:user.id});}
-   catch(e){return reply(res,e.status===403?403:409,String(e.message||'Panier non prêt').slice(0,180))}
-   const expected=prepared.montant_centimes+300*Number(basket.complements||0);
-   if(expected!==basket.total_centimes||basket.base_centimes!==prepared.montant_centimes
-    ||Number(basket.complements)<1||Number(basket.complements)>8)
-    return reply(res,409,'Total du panier incohérent. Aucun paiement lancé.');
-   const data=new URLSearchParams({
-    mode:'payment','allowed_payment_method_types[0]':'card',
-    'line_items[0][price_data][currency]':'eur',
-    'line_items[0][price_data][unit_amount]':String(prepared.montant_centimes),
-    'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — recherche web principale',
-    'line_items[0][quantity]':'1',
-    'line_items[1][price_data][currency]':'eur',
-    'line_items[1][price_data][unit_amount]':'300',
-    'line_items[1][price_data][product_data][name]':'Mécascope 2.0 — pièces supplémentaires avec résultats',
-    'line_items[1][quantity]':String(basket.complements),
-    'metadata[service]':'mecascope_auto_panier',
-    'metadata[panier_id]':basket.panier_id,
-    'metadata[recherche_id]':id,'metadata[utilisateur]':user.id,
-    'metadata[commande_id]':prepared.commande_id,
-    'metadata[montant_centimes]':String(basket.total_centimes),
-    'payment_intent_data[metadata][service]':'mecascope_auto_panier',
-    'payment_intent_data[metadata][panier_id]':basket.panier_id,
-    'payment_intent_data[metadata][commande_id]':prepared.commande_id,
-    'payment_intent_data[metadata][montant_centimes]':String(basket.total_centimes),
-    ...(contact.email?{customer_email:contact.email}:{}),
-    success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
-    cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
-   });
-   const paid=await fetch('https://api.stripe.com/v1/checkout/sessions',{
-    method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,
-     'Content-Type':'application/x-www-form-urlencoded',
-     'Idempotency-Key':autoCheckoutKey(prepared.commande_id,revision,basket.total_centimes,basket.panier_id)},
-    body:data,signal:AbortSignal.timeout(18000)
-   }).catch(()=>null);
-   const session=paid?await parse(paid):null;
-   if(!paid?.ok||!session?.id||!/^cs_live_/.test(session.id)||!checkoutUrl(session.url))
-    return reply(res,503,'Paiement groupé momentanément indisponible. Aucun débit effectué.');
-   const attached=await attachWithContact(session.id,prepared.commande_id,basket.panier_id);
-   if(attached!==true)return reply(res,503,'Panier non confirmé en base : aucun accès débloqué.');
-   return res.json({checkout_url:session.url,panier:true,total_centimes:basket.total_centimes});
-  }
-  const body=new URLSearchParams({
-    mode:'payment','allowed_payment_method_types[0]':'card',
-    'line_items[0][price_data][currency]':'eur',
-    'line_items[0][price_data][unit_amount]':String(prepared.montant_centimes),
-    'line_items[0][price_data][product_data][name]':'Mécascope 2.0 — accès aux liens d’annonces documentaires',
-    'line_items[0][quantity]':'1',
-    'metadata[service]':'mecascope_auto',
-    'metadata[recherche_id]':id,
-    'metadata[utilisateur]':user.id,
-    'metadata[commande_id]':prepared.commande_id,
-    'metadata[montant_centimes]':String(prepared.montant_centimes),
-    'payment_intent_data[metadata][service]':'mecascope_auto',
-    'payment_intent_data[metadata][recherche_id]':id,
-    'payment_intent_data[metadata][commande_id]':prepared.commande_id,
-    'payment_intent_data[metadata][montant_centimes]':String(prepared.montant_centimes),
-    ...(contact.email?{customer_email:contact.email}:{}),
-    success_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=retour&id='+encodeURIComponent(id),
-    cancel_url:'https://'+req.headers.host+'/recherche-automatique.html?paiement=annule&id='+encodeURIComponent(id)
-  });
-  const sessionResp=await fetch('https://api.stripe.com/v1/checkout/sessions',{
-   method:'POST',headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded',
-     'Idempotency-Key':autoCheckoutKey(prepared.commande_id,revision,prepared.montant_centimes)},
-   body,signal:AbortSignal.timeout(18000)
+  if(!pending?.session_id)return reply(res,410,'Ce paiement ne peut plus être ouvert. Les résultats déjà payés restent accessibles.');
+  if(!/^cs_live_[A-Za-z0-9_]+$/.test(pending.session_id))return reply(res,409,'Session de paiement non reconnue.');
+  const prior=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(pending.session_id),{
+   headers:{Authorization:'Bearer '+process.env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(10000)
   }).catch(()=>null);
-  const session=sessionResp?await parse(sessionResp):null;
-  if(!sessionResp?.ok||!session?.id||!/^cs_live_/.test(session.id)||!checkoutUrl(session.url))return reply(res,503,'Paiement momentanément indisponible. Aucun résultat débloqué.');
-  const attached=await attachWithContact(session.id,prepared.commande_id);
-  if(attached!==true)return reply(res,503,'Impossible de sécuriser la session de paiement. Aucun accès débloqué.');
-  return res.json({checkout_url:session.url});
+  const existing=classifyAutoCheckout(prior?.ok?await parse(prior):null,pending,id,user.id);
+  if(existing.state==='open')return res.json({checkout_url:existing.url,reprise:true,total_centimes:pending.montant_centimes});
+  if(existing.state==='pending')return res.json({confirmation_en_attente:true});
+  if(existing.state==='expired')return reply(res,410,'Cette session a expiré. Déposez une nouvelle demande gratuite.');
+  return reply(res,409,'Le paiement précédent n’a pas pu être vérifié. Aucun nouveau paiement lancé.');
  }
  if(['edit-criteria','human-contact-prefill'].includes(operation)){
   const id=text(req.body?.id,40);

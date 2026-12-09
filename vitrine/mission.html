@@ -17,9 +17,13 @@
 <label style="display:block;margin:10px 0"><input type="radio" name="reservation" value="oui"> Oui : <span id="tarif-reservation-devis">5 €</span>, uniquement si la réservation fournisseur est confirmée</label>
 <label style="display:block;margin:10px 0"><input type="radio" name="reservation" value="non"> Non — 0 €</label>
 </fieldset>
-<p class="muted">Aucun acompte ni débit immédiat : Stripe autorise le total de la prestation et des options sélectionnées. Le supplément de réservation ne sera débité que si le fournisseur confirme effectivement la réservation. Le supplément Express 24 h ou 48 h n’est remboursable qu’après expiration du délai convenu si aucune offre conforme n’a été identifiée dans ce délai ; aucun remboursement Express n’est déclenché avant l’échéance. La réservation fournisseur de 24 h est possible avec ou sans Express. Sans confirmation du fournisseur, ce supplément n’est pas débité. Le prix et la livraison de la pièce sont distincts.</p>
+<p id="meca-options-legacy" class="muted">Aucun acompte ni débit immédiat : Stripe autorise le total de la prestation et des options sélectionnées. Le supplément de réservation ne sera débité que si le fournisseur confirme effectivement la réservation. Le supplément Express 24 h ou 48 h n’est remboursable qu’après expiration du délai convenu si aucune offre conforme n’a été identifiée dans ce délai ; aucun remboursement Express n’est déclenché avant l’échéance. La réservation fournisseur de 24 h est possible avec ou sans Express. Sans confirmation du fournisseur, ce supplément n’est pas débité. Le prix et la livraison de la pièce sont distincts.</p>
 <label id="confirmation-sans-plafond" hidden style="display:block;padding:15px;margin:18px 0;border:1px solid #efac64;border-radius:10px;line-height:1.7"><input type="checkbox" id="accord-sans-plafond"> <strong>Budget de la pièce non renseigné — confirmation obligatoire.</strong> Je reconnais que Mécascope peut présenter une offre fournisseur compatible, disponible et à prix vérifié, sans plafond de prix fixé par moi. Une telle offre peut valider la mission de recherche et rendre le solde prévu au devis exigible, même si je décide de ne pas acheter cette pièce. Aucun achat ne sera effectué sans mon accord.</label>
-<div id="resume-paiement" style="font-size:18px;font-weight:700;padding:14px;background:#12202a;border-radius:8px"></div><label style="display:block;margin-top:14px"><input type="checkbox" id="accord-conditions"> Je reconnais avoir consulté les <a href="/legal.html#cgv" target="_blank" rel="noopener noreferrer" style="color:#ffbd74">conditions générales de vente</a> et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.</label>
+<div id="resume-paiement" style="font-size:18px;font-weight:700;padding:14px;background:#12202a;border-radius:8px"></div><label style="display:block;margin-top:14px"><input type="checkbox" id="accord-conditions"> Je reconnais avoir consulté les <a href="/legal.html#cgv" target="_blank" rel="noopener noreferrer" style="color:#ffbd74">conditions générales de vente</a> <span id="meca-accord-libelle">et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.</span></label>
+<div id="meca-direct-commencement" hidden><p>Par défaut, la recherche commence après la fin du délai légal de rétractation de 14 jours. Vous pouvez toutefois demander un démarrage anticipé :</p>
+<label style="display:block;margin:10px 0"><input type="checkbox" id="meca-demarrage-anticipe"> Je demande expressément que la recherche commence avant la fin du délai de rétractation, dès le paiement confirmé et les informations nécessaires réunies.</label>
+<label style="display:block;margin:10px 0"><input type="checkbox" id="meca-retractation-reconnue" disabled> Je reconnais que je perdrai mon droit de rétractation uniquement après l’exécution complète de la prestation.</label>
+<p class="muted"><a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000044563179" target="_blank" rel="noopener noreferrer">Article L. 221-25 du Code de la consommation</a></p></div>
 <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px"><button id="accepter" type="button">Valider mes options et accepter le devis</button><button id="refuser" type="button" style="background:#343e49;color:white;border:1px solid #9d8875">Refuser le devis</button></div>
 <section id="revision-demande" style="margin-top:22px;border-top:1px solid #7c664f;padding-top:19px">
  <h3 style="color:#efac64">Des informations à ajouter avant de choisir ?</h3>
@@ -113,6 +117,7 @@
  if(!token||!/^[0-9a-f]{64}$/i.test(token)){etat.textContent='Lien manquant ou incorrect.';return}
  const euro=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n);
  function selected(){
+  if(current?.paiementDirect)return {express:'',reservation:false,complete:true,extra:0};
   const express=document.querySelector('input[name="express"]:checked')?.value;
   const reservationValue=document.querySelector('input[name="reservation"]:checked')?.value;
   const complete=express!==undefined&&reservationValue!==undefined;
@@ -122,6 +127,12 @@
  function showAmount(){
   if(!current)return;
   const x=selected();
+  if(current.paiementDirect){
+   accept.disabled=($('meca-demarrage-anticipe').checked&&!$('meca-retractation-reconnue').checked)||!$('accord-conditions').checked||(current.budgetNonRenseigne&&!$('accord-sans-plafond').checked);
+   accept.textContent='Accepter le devis et payer '+euro(current.initial);
+   summary.textContent='À régler sur Stripe : '+euro(current.initial)+' TTC. Aucun solde ni supplément dans ce paiement.';
+   return;
+  }
   accept.disabled=!x.complete||!$('accord-conditions').checked||(current.budgetNonRenseigne&&!$('accord-sans-plafond').checked);
   accept.textContent=x.complete?(current.modePaiement==='empreinte'?'Accepter le devis de '+euro(current.total)+' € et autoriser ensuite '+euro(current.total+x.extra+(x.reservation?current.tarifReservation:0))+' € sans débit immédiat':'Accepter le devis de '+euro(current.total)+' € et payer '+euro((current.initial||0)+x.extra)):'Choisissez toutes les options pour accepter le devis';
   summary.textContent=current.modePaiement==='empreinte'?(x.complete?'Vos deux choix sont validés. ':'Veuillez choisir explicitement le délai ET la réservation (oui/non) avant de valider. ')+'Empreinte bancaire à autoriser : '+euro((current.total||0)+x.extra+(x.reservation?current.tarifReservation:0))+' ; aucun débit immédiat. Capture uniquement après vérification du résultat, dans la limite du délai et de la validité bancaire.':(x.complete?'Vos deux choix sont validés. ':'Veuillez choisir explicitement le délai ET la réservation (oui/non) avant de valider. ')+'À régler maintenant : '+euro((current.initial||0)+x.extra)+' (acompte '+euro(current.initial||0)+' + Express '+euro(x.extra)+'). Solde en cas de réussite : '+euro(current.solde||0)+(x.reservation?' + '+euro(current.tarifReservation)+' € uniquement si la réservation fournisseur est confirmée':'')+'. Montant total de la prestation en cas de réussite : '+euro((current.total||0)+x.extra+(x.reservation?current.tarifReservation:0))+' maximum.';
@@ -141,6 +152,11 @@
  async function refresh(){
   const data=await fetchMission('/api/unitaire?action=status&t='+encodeURIComponent(token),{cache:'no-store'});
   current=data;quote.hidden=true;payer.hidden=true;erreur.textContent='';
+  for(const field of quote.querySelectorAll('fieldset'))field.hidden=data.paiementDirect===true;
+  $('meca-options-legacy').hidden=data.paiementDirect===true;
+  $('meca-direct-commencement').hidden=data.paiementDirect!==true;
+  $('meca-accord-libelle').textContent=data.paiementDirect?'et compris le prix, les critères, le délai convenu et les conditions du remboursement.':'et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.';
+
   const resultBox=$('meca-resultat');
   const resultOpen=data.humainV2?data.resultatNotifie&&data.resultatPropose:data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'&&data.resultatPropose&&!data.resultatClientAccepte&&!data.resultatClientRefuse;
   resultBox.hidden=!resultOpen;
@@ -212,6 +228,20 @@
    etat.textContent='Votre demande de révision a été reçue. Le devis précédent est suspendu et ne peut plus être payé. Mécascope étudie vos compléments avant de vous envoyer une proposition mise à jour.';
    revisionForm.hidden=true;
    conditions.textContent='Aucun paiement à effectuer tant que le nouveau devis n’est pas disponible.';
+  }else if(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='en_attente'){
+   $('titre-document').textContent=data.ordreMission?'Ordre de mission Mécascope':'Votre devis de recherche humaine';
+   etat.textContent='Votre devis est prêt. Vous pouvez l’accepter ou le refuser sans frais.';
+   priceTable.textContent='Formule : '+data.offre+' · '+euro(data.initial)+' TTC.';
+   conditions.textContent='La recherche commence après confirmation du paiement et réception des informations nécessaires, selon le choix de démarrage ci-dessous. Si aucune pièce conforme n’est trouvée dans le délai convenu, les frais de recherche sont intégralement remboursés. La pièce n’est pas comprise.';
+   quote.hidden=false;showAmount();
+  }else if(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='accepte'){
+   etat.textContent='Devis accepté. Réglez la prestation pour démarrer la recherche.';
+   conditions.textContent='Ce paiement ne couvre que les frais de recherche convenus.';
+   payer.dataset.stage='initial';payer.textContent='Payer '+euro(data.initial)+' avec Stripe';payer.hidden=false;
+  }else if(data.paiementDirect&&data.paid){
+   etat.textContent=data.remboursementConfirme?'Remboursement intégral confirmé.':data.statut==='reussite'?'Votre recherche est terminée. Aucun solde à régler.':
+    !data.debutRechercheLe&&data.debutPrevuLe?'Paiement confirmé. Le démarrage de la recherche est prévu le '+new Date(data.debutPrevuLe).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+'.':'Paiement confirmé. Votre recherche est en cours.';
+   conditions.textContent=data.remboursementConfirme?'Le délai d’apparition sur votre compte dépend de votre banque.':'Aucun nouveau paiement n’est requis pour cette prestation.';
   }else if(data.statut==='devis_envoye'&&data.decision==='en_attente'&&data.optionsPayeesAvance){
    $('titre-document').textContent=data.ordreMission?'Ordre de mission Mécascope':'Votre devis et vos options';
    etat.textContent='Votre proposition est disponible. Vous pouvez accepter avec les options de votre choix, ou refuser sans paiement.';
@@ -244,6 +274,12 @@
   if(paymentPending())payer.hidden=true;
  }
  for(const el of document.querySelectorAll('input[name="express"],input[name="reservation"]'))el.addEventListener('change',showAmount);
+ $('meca-demarrage-anticipe').addEventListener('change',()=>{
+  const recog=$('meca-retractation-reconnue');recog.disabled=!$('meca-demarrage-anticipe').checked;
+  if(recog.disabled)recog.checked=false;
+  showAmount();
+ });
+ $('meca-retractation-reconnue').addEventListener('change',showAmount);
  $('accord-conditions').addEventListener('change',showAmount);
  $('accord-sans-plafond').addEventListener('change',showAmount);
  accept.onclick=async()=>{
@@ -251,11 +287,11 @@
   if(!choice.complete){erreur.textContent='Choisissez une option de délai ET répondez oui ou non pour la réservation.';return}
   if(!$('accord-conditions').checked){erreur.textContent='Consultez et acceptez les conditions générales avant de continuer.';return}
   if(current?.budgetNonRenseigne&&!$('accord-sans-plafond').checked){erreur.textContent='Veuillez confirmer la recherche sans plafond de prix avant d’accepter le devis.';return}
-  if(!current||!confirm(current.modePaiement==='empreinte'?'Vous acceptez le devis de '+euro(current.total)+' € et autorisez une empreinte bancaire de '+euro(current.total+choice.extra+(choice.reservation?current.tarifReservation:0))+' €, sans débit immédiat. Confirmer ?':'Vous acceptez le devis de '+euro(current.total)+' € et validez vos options. Paiement immédiat : '+euro(current.initial+choice.extra)+' € ?'))return;
+  if(!current||!confirm(current.paiementDirect?'Vous acceptez le devis et allez régler '+euro(current.initial)+' sur Stripe. Confirmer ?':current.modePaiement==='empreinte'?'Vous acceptez le devis de '+euro(current.total)+' € et autorisez une empreinte bancaire de '+euro(current.total+choice.extra+(choice.reservation?current.tarifReservation:0))+' €, sans débit immédiat. Confirmer ?':'Vous acceptez le devis de '+euro(current.total)+' € et validez vos options. Paiement immédiat : '+euro(current.initial+choice.extra)+' € ?'))return;
   accept.disabled=true;refuse.disabled=true;erreur.textContent='Enregistrement des options et ouverture de Stripe…';
   let decided=false;
   try{
-   await api({action:'decision',choice:'accepter',express:choice.express,reservation:choice.reservation,sansPlafondConfirme:!!$('accord-sans-plafond').checked});
+   await api({action:'decision',choice:'accepter',express:choice.express,reservation:choice.reservation,acceptLegal:$('accord-conditions').checked,demarrageAnticipe:$('meca-demarrage-anticipe').checked,retractationReconnue:$('meca-retractation-reconnue').checked,montantCentimes:Math.round(current.initial*100),sansPlafondConfirme:!!$('accord-sans-plafond').checked});
    decided=true;
    const d=await api({action:'checkout',stage:'initial'});
    const u=new URL(d.checkoutUrl);if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Lien Stripe non reconnu');
