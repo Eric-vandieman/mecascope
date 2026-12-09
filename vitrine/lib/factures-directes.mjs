@@ -188,7 +188,7 @@ export async function administerInvoice(body,config){
    if(body.accord_inspection!==true||location.length<2)throw stop(400,'Renseignez le lieu et confirmez que le client a accepté le devis d’inspection.');
   }else{
    if(body.inspection_terminee!==true)throw stop(400,'Confirmez que la mission est terminée et le rapport remis.');
-   const departure=first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&inspection_etape=eq.acompte&statut=not.in.(void,uncollectible)&limit=1'));
+   const departure=first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&inspection_etape=eq.acompte&statut=neq.void&limit=1'));
    if(!departure?.stripe_invoice_id)throw stop(409,'L’acompte de 70 % doit être réglé avant le solde.');
    const latest=invoiceMatch(await stripe('invoices/'+departure.stripe_invoice_id),departure);
    if(status(latest)!=='paid')throw stop(409,'Le règlement de l’acompte de 70 % n’est pas confirmé par Stripe.');
@@ -205,7 +205,7 @@ export async function administerInvoice(body,config){
   }catch(error){
    if(error.code!==409)throw error;
    row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&dossier_id=eq.'+eql(d.id)+'&inspection_etape=eq.'+inspectionStage+'&limit=1'));
-   if(!row)throw stop(409,'Une facture existe déjà pour cette étape. Consultez l’historique avant de poursuivre.');
+   if(!row)throw stop(409,'Une facture existe déjà pour cette étape. Si elle doit être remplacée, annulez-la d’abord dans Stripe.');
   }
   if(!row)throw Error('Inspection invoice register unavailable');
   return {invoice:await issue(row,d,{database,stripe,patch})};

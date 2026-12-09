@@ -16,7 +16,7 @@
  const vehicleComplement=price=>Math.max(0,Math.round(price/100)-7900);
  const inspectionAmounts=total=>{const deposit=Math.floor((total*70+50)/100);return {deposit,balance:total-deposit}};
  const inspectionPlan=plan=>['inspection_acompte','inspection_solde'].includes(plan);
- const inspectionInvoice=(data,stage)=>data?.invoices?.find(i=>i.inspectionStage===stage&&!['void','uncollectible'].includes(i.status));
+ const inspectionInvoice=(data,stage)=>data?.invoices?.find(i=>i.inspectionStage===stage&&i.status!=='void');
  const startPaid=invoices=>Array.isArray(invoices)&&invoices.some(invoice=>invoice.vehicleStage==='vehicule_depart'&&invoice.status==='paid');
  function build(){
   const root=mk('section');root.className='panel';root.hidden=true;
@@ -172,7 +172,7 @@
    disclosure.open=true;
    const deposit=inspectionInvoice(data,'acompte'),balance=inspectionInvoice(data,'solde');
    if(balance||deposit&&deposit.status!=='paid'){
-    result.textContent=balance?'Le solde d’inspection figure dans l’historique ci-dessus.':'L’acompte figure dans l’historique ci-dessus. Actualisez les factures après règlement.';
+    result.textContent=(balance||deposit)?.status==='uncollectible'?'Cette facture est marquée irrécouvrable dans Stripe mais peut encore être réglée. Annulez-la dans Stripe avant d’en créer une autre.':balance?'Le solde d’inspection figure dans l’historique ci-dessus.':'L’acompte figure dans l’historique ci-dessus. Actualisez les factures après règlement.';
     return;
    }
    select.value=deposit?'inspection_solde':'inspection_acompte';changePlan();

@@ -5,21 +5,21 @@ import {inspectionRecord,inspectionFiles,parseInspectionForm,saveInspection,admi
 function sample(overrides={},now=new Date()){
  const today=new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric'}).format(now);
  const f=new FormData;
- for(const [k,v] of Object.entries({submission_id:'22000000-0000-0000-0000-000000000022',first_name:'Jean',last_name:'Exemple',email:'exemple@example.invalid',brand:'Porsche',vehicle_type:'collection',model:'911',city:'Le Mans',postal:'72000',country:'France',preferred_date:today,consent:'1',...overrides}))f.set(k,v);
+ for(const [k,v] of Object.entries({submission_id:'22000000-0000-0000-0000-000000000022',first_name:'Jean',last_name:'Exemple',email:'exemple@example.invalid',phone:'+33 6 12 34 56 78',brand:'Porsche',vehicle_type:'collection',model:'911',city:'Le Mans',postal:'72000',country:'France',preferred_date:today,consent:'1',...overrides}))f.set(k,v);
  return f;
 }
 const pdf=()=>new Blob(['%PDF-1.4\n%%EOF'],{type:'application/pdf'});
 const reply=(x,code=200)=>new Response(JSON.stringify(x),{status:code});
-test('date from Paris, optional phone and foreign postal, no extra untrusted properties',()=>{
+test('date from Paris, required phone and optional foreign postal, no extra untrusted properties',()=>{
  const now=new Date('2026-12-09T23:30:00Z');
  const form=sample({postal:'',country:'Allemagne',draft_role:'admin'},now);
  const r=inspectionRecord(form,'mock',now);
  assert.equal(r.details.preferred_date,'2026-12-10');
- assert.equal(r.telephone,null);
+ assert.equal(r.telephone,'+33612345678');
  assert.equal(r.details.draft_role,undefined);
  assert.ok(r.reference.startsWith('INSP-'));assert.equal(r.details._meca_intake_kind,'inspection');
  assert.equal(inspectionRecord(form,'mock',now).id,r.id);
- for(const wrong of [{preferred_date:'2026-12-09'},{postal:'ab'},{consent:'0'},{listing_url:'javascript:alert(1)'},{preferred_date:'2027-02-30'}])
+ for(const wrong of [{phone:''},{phone:'abc'},{preferred_date:'2026-12-09'},{postal:'ab'},{consent:'0'},{listing_url:'javascript:alert(1)'},{preferred_date:'2027-02-30'}])
   assert.throws(()=>inspectionRecord(sample(wrong,now),'mock',now),{status:400});
 });
 test('parses actual multipart stream, validates MIME and max count',async()=>{

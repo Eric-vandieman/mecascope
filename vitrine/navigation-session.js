@@ -14,6 +14,43 @@
     if(accueil)accueil.after(about);else mainNav.prepend(about);
   }
   if(mainNav){const piece=[...mainNav.querySelectorAll('a')].find(a=>a.textContent?.trim()==='Rechercher une pièce');if(piece)piece.href='/rechercher-une-piece.html';if(piece&&!mainNav.querySelector('a[href="/rechercher-un-vehicule.html"]')){const vehicle=document.createElement('a');vehicle.href='/rechercher-un-vehicule.html';vehicle.innerHTML="<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 13 6 8h12l2 5M3 13h18v6H3z\"/><circle cx=\"7\" cy=\"19\" r=\"1\"/><circle cx=\"17\" cy=\"19\" r=\"1\"/></svg><span>Rechercher un véhicule</span>";piece.after(vehicle);}}
+  if(mainNav){
+    const vehicle=mainNav.querySelector('a[href="/rechercher-un-vehicule.html"]');
+    if(vehicle){
+      let inspection=mainNav.querySelector('a[href="/inspection-preachat.html"]');
+      if(!inspection){
+        inspection=document.createElement('a');
+        inspection.href='/inspection-preachat.html';
+        inspection.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-5"/></svg><span>Inspection de pré-achat</span>';
+        vehicle.after(inspection);
+      }
+      mainNav.classList.add('meca-nav-preachat');
+      const originalGap=()=>innerWidth>=1211?Math.max(4,Math.min(innerWidth*.0035,8)):9;
+      const resize=()=>{
+        if(innerWidth>=961){
+          const links=[...mainNav.querySelectorAll(':scope>a')];
+          const legacyWidth=links.filter(link=>link!==inspection).reduce((sum,link)=>sum+link.getBoundingClientRect().width,0);
+          const addedWidth=inspection.getBoundingClientRect().width;
+          const originalPad=innerWidth>=1211?Math.max(12,Math.min(innerWidth*.01,22)):18;
+          const oldExtra=Math.max(0,(mainNav.clientWidth-2*originalPad-legacyWidth-originalGap()*(links.length-2))/links.length);
+          const maxInset=(mainNav.clientWidth-legacyWidth-addedWidth-3*(links.length-1))/2;
+          const inset=Math.max(originalPad,Math.min(originalPad+oldExtra,maxInset));
+          mainNav.style.setProperty('--meca-nav-edge',inset+'px');
+        }else mainNav.style.removeProperty('--meca-nav-edge');
+        mainNav.classList.toggle('meca-nav-preachat-scroll', mainNav.scrollWidth>mainNav.clientWidth+1);
+        if(['/inspection-preachat.html','/demande-inspection.html'].includes(location.pathname)&&mainNav.scrollWidth>mainNav.clientWidth){
+          mainNav.scrollLeft=Math.max(0,inspection.offsetLeft-mainNav.offsetLeft-(mainNav.clientWidth-inspection.offsetWidth)/2);
+        }
+      };
+      if(typeof ResizeObserver==='function'){
+        const observer=new ResizeObserver(resize);observer.observe(mainNav);
+        for(const link of mainNav.querySelectorAll(':scope>a'))observer.observe(link);
+      }
+      window.addEventListener('resize',resize);
+      document.fonts?.ready.then(resize);
+      resize();
+    }
+  }
   // Un seul onglet actif en fonction de l'URL réelle.
   // Le hash #demande désigne la recherche sur la page d'accueil.
   const path=window.location.pathname.replace(/\/+$/,'')||'/';
@@ -22,6 +59,7 @@
     :path==='/tarifs.html'?'/tarifs.html'
     :path==='/rechercher-une-piece.html'?'/rechercher-une-piece.html'
     :path==='/rechercher-un-vehicule.html'?'/rechercher-un-vehicule.html'
+    :['/inspection-preachat.html','/demande-inspection.html'].includes(path)?'/inspection-preachat.html'
     :path==='/'||path==='/index.html'?(hash==='#demande'?'/#demande':'/')
     :['/compte.html','/espace-pro.html'].includes(path)?'/compte.html#professionnel'
     :null;

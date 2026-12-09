@@ -230,3 +230,20 @@ header.meca-common-top>nav.nav>a>span{
  }
  header.meca-common-top>nav.nav svg{display:block!important;width:16px!important;height:16px!important}
 }
+
+/* Sans toucher aux tailles, réserver les marges extérieures et rapprocher les onglets. */
+@media(min-width:961px){
+ header.meca-common-top>nav.nav.meca-nav-preachat{
+  gap:3px!important;
+  justify-content:space-between!important;
+  padding-inline:var(--meca-nav-edge,clamp(12px,1vw,22px))!important;
+ }
+}
+@media(max-width:960px){
+ header.meca-common-top>nav.nav.meca-nav-preachat{gap:10px!important}
+}
+@media(min-width:1211px){
+ header.meca-common-top>nav.nav.meca-nav-preachat-scroll{scrollbar-width:thin!important;scrollbar-color:#7793b3 transparent}
+ header.meca-common-top>nav.nav.meca-nav-preachat-scroll::-webkit-scrollbar{display:block;height:4px}
+ header.meca-common-top>nav.nav.meca-nav-preachat-scroll::-webkit-scrollbar-thumb{background:#7793b3;border-radius:4px}
+}

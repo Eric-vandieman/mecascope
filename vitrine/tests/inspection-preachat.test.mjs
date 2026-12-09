@@ -43,6 +43,7 @@ function harness(){
 test('70/30 exact to cent, rejects invalid prices',()=>{
  assert.deepEqual(inspectionAmounts(34900),{total:34900,deposit:24430,balance:10470});
  assert.deepEqual(inspectionAmounts(34901),{total:34901,deposit:24431,balance:10470});
+ assert.deepEqual(inspectionAmounts(139001),{total:139001,deposit:97301,balance:41700});
  assert.throws(()=>inspectionAmounts(34899),{status:400});assert.throws(()=>inspectionAmounts(34900.5),{status:400});
 });
 test('inspection works independently of the vehicle quote; locks totals; requires paid deposit and report',async()=>{

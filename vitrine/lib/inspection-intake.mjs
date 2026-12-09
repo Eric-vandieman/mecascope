@@ -12,8 +12,8 @@ const clean=(value,max=120)=>typeof value==='string'?value.trim().normalize('NFC
 const stop=(status,message)=>Object.assign(Error(message),{status,publicMessage:message});
 const sameOrigin=req=>{try{return new URL(req.headers.origin).host===req.headers.host}catch{return false}};
 const first=x=>Array.isArray(x)?x[0]:null;
-const required={first_name:70,last_name:70,email:254,vehicle_type:60,brand:120,model:120,city:100,country:100,preferred_date:10};
-const other={phone:30,trim:120,engine:120,year:4,mileage:8,vin:32,listing_url:1500,seller_type:60,postal:18,alternate_date:10,time_slot:120,criteria:2200,notes:2400};
+const required={first_name:70,last_name:70,email:254,vehicle_type:60,brand:120,model:120,city:100,country:100,preferred_date:10,phone:30};
+const other={trim:120,engine:120,year:4,mileage:8,vin:32,listing_url:1500,seller_type:60,postal:18,alternate_date:10,time_slot:120,criteria:2200,notes:2400};
 const isoDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s);return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s};
 export function inspectionRecord(form,key,now=new Date()){
  if(form.get('website')||form.get('consent')!=='1'||!UUID.test(String(form.get('submission_id')||'')))throw stop(400,'Vérifiez le formulaire et confirmez la transmission de votre demande.');
@@ -23,9 +23,9 @@ export function inspectionRecord(form,key,now=new Date()){
   if(form.getAll(name).length>1||value!==null&&(typeof value!=='string'||value.trim().length>max))throw stop(400,'Vérifiez la longueur des champs du formulaire.');
   fields[name]=clean(value,max);
  }
- if(Object.keys(required).some(n=>!fields[n]))throw stop(400,'Renseignez vos coordonnées, le véhicule, le lieu et la date souhaitée.');
+ if(Object.keys(required).some(n=>!fields[n]))throw stop(400,'Renseignez vos coordonnées (dont le téléphone), le véhicule, le lieu et la date souhaitée.');
  const email=fields.email.toLowerCase(),phone=fields.phone.replace(/[ ().-]/g,'');
- if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||phone&&!/^\+?[0-9]{8,15}$/.test(phone))
+ if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||!/^\+?[0-9]{8,15}$/.test(phone))
   throw stop(400,'Vérifiez votre adresse e-mail et votre numéro de téléphone.');
  if(/^(france|fr)$/i.test(fields.country)&&!/^\d{5}$/.test(fields.postal))throw stop(400,'Indiquez le code postal français à cinq chiffres.');
  const today=paris.format(now);
@@ -46,7 +46,7 @@ export function inspectionRecord(form,key,now=new Date()){
  const digest=createHmac('sha256',key).update(JSON.stringify(['inspection-preachat-v1',nonce,email])).digest('hex');
  const id=digest.slice(0,8)+'-'+digest.slice(8,12)+'-4'+digest.slice(13,16)+'-a'+digest.slice(17,20)+'-'+digest.slice(20,32);
  delete fields.email;delete fields.phone;
- return {id,reference:'INSP-'+digest.slice(0,12).toUpperCase(),email,contact:fields.first_name+' '+fields.last_name,telephone:phone||null,
+ return {id,reference:'INSP-'+digest.slice(0,12).toUpperCase(),email,contact:fields.first_name+' '+fields.last_name,telephone:phone,
   details:{...fields,_meca_intake_kind:'inspection',part:'Inspection de pré-achat',vehicleType:fields.vehicle_type,_meca_inspection_notice_at:now.toISOString()}};
 }
 const jpg=Buffer.from([255,216,255]),png=Buffer.from([137,80,78,71,13,10,26,10]);
