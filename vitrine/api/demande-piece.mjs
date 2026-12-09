@@ -1,4 +1,5 @@
 import handleInspection from '../lib/inspection-intake.mjs';
+import handleConseil from '../lib/conseil-intake.mjs';
 import intakeRequest from '../lib/intake-request.mjs';
 import {randomUUID} from 'node:crypto';
 import {normalizeMobile} from '../lib/ovh-sms.mjs';
@@ -15,6 +16,7 @@ function checkOrigin(req){
 }
 export default async function handler(req,res){
  if(req.query?.action==='inspection-intake')return handleInspection(req,res);
+ if(req.query?.action==='conseil-intake')return handleConseil(req,res);
  if(req.query?.action==='intake')return intakeRequest(req,res);
  res.setHeader('Cache-Control','private, no-store');
  if(req.method!=='POST')return res.status(405).json({message:'Méthode non autorisée'});

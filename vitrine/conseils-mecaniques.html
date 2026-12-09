@@ -56,7 +56,7 @@
 <section class="meca-conseils-form-section" id="demande-conseil" aria-labelledby="titre-demande">
 <div class="meca-conseils-form-intro"><p class="meca-conseils-surtitle">PREMIER CONTACT SANS FRAIS</p><h2 id="titre-demande">Demander une analyse mécanique</h2><p>Décrivez votre besoin. Votre demande sera enregistrée et examinée avant confirmation de la prestation. Vous ne payez rien à cette étape.</p></div>
 <noscript><p class="meca-conseils-retour meca-conseils-erreur">Activez JavaScript dans votre navigateur pour transmettre la demande.</p></noscript>
-<form id="meca-conseils-form" class="meca-conseils-form" action="/api/conseil-mecanique" method="post">
+<form id="meca-conseils-form" class="meca-conseils-form" action="/api/demande-piece?action=conseil-intake" method="post">
 <div class="meca-conseils-form-grid">
 <label class="meca-conseils-full">Prestation souhaitée *<select name="service" required><option value="">Choisir une prestation</option><option value="verdict">Mécascope Verdict — 59 €</option><option value="devis">Mécascope Devis Clair — 49 €</option><option value="fiabilite">Mécascope Fiabilité Moteur — 49 €</option></select></label>
 <label>Prénom *<input name="firstName" required autocomplete="given-name" maxlength="70"></label>
