@@ -14,6 +14,14 @@ const seatChoices=new Set(['3','5','7','9']);
 const shortlist=(v,max)=>[...new Set(clean(v,max).split(/[,;]+/).map(x=>x.trim()).filter(x=>x&&!/^sans pr[ée]f[ée]rence$/i.test(x)))].slice(0,12);
 const plausibleYear=input=>/^(18|19|20)\d{2}$/.test(String(input??''))&&Number(input)<=new Date().getUTCFullYear()+1;
 
+// Une référence exploitable peut remplacer l’identification du véhicule.
+export function hasSearchablePartReference(...values){
+ return values.some(value=>{
+  const code=clean(value,100).normalize('NFD').replace(/[^a-zA-Z0-9]/g,'');
+  return code.length>=5&&code.length<=24&&/\d/.test(code);
+ });
+}
+
 export function intakeRecord(b,id=randomUUID(),now=new Date()){
  const {kind,zone}=b;
  if(!['part','vehicle'].includes(kind)||(!zones.has(zone)&&!(kind==='vehicle'&&zone==='radius')))throw clientError('Choisissez une zone de recherche valide.');
@@ -26,11 +34,14 @@ export function intakeRecord(b,id=randomUUID(),now=new Date()){
   notes:clean(b.details,2600),brand:clean(b.make),model:clean(b.model),year:clean(String(b.year??''),4)};
  if(kind==='part'){
   const part=clean(b.partName,190),vin=clean(b.vin,40).replace(/[ -]/g,'').toUpperCase(),oem=clean(b.oem,100),reference=clean(b.reference,100);
-  if(!details.brand||!details.model||!plausibleYear(b.year)||part.length<2||details.notes.length<5)
-   throw clientError('Indiquez la marque, le modèle, l’année et le nom de la pièce.');
+  if(!plausibleYear(b.year)||part.length<2||details.notes.length<5)
+   throw clientError('Indiquez l’année, le nom de la pièce et quelques précisions.');
+  if((!details.brand||!details.model)&&!hasSearchablePartReference(oem,reference))
+   throw clientError('Indiquez la marque et le modèle, ou une référence de pièce précise.');
   if((vin&&!/^[A-HJ-NPR-Z0-9]{4,17}$/.test(vin))||Math.max(vin.length,oem.length,reference.length)<3)
    throw clientError('Indiquez un VIN ou numéro de châssis valide, une référence OEM ou la référence de la pièce.');
-  Object.assign(details,{part,vin,ref:oem||reference,oem,partReference:reference,
+  const ref=(!details.brand||!details.model)?[oem,reference].find(v=>hasSearchablePartReference(v)):oem||reference;
+  Object.assign(details,{part,vin,ref,oem,partReference:reference,
    gearbox_ref:/(bo[iî]te|transmission)/i.test(part)?reference:'',engine:clean(b.engine,120),gearbox:clean(b.transmission,100),
    _meca_reply_due_at:new Date(now.getTime()+86400000).toISOString()});
  }else{

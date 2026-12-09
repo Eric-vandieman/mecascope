@@ -43,7 +43,7 @@
       if (isPart && option.selected) fields.category.value = '';
       option.disabled = option.hidden = isPart;
     });
-    fields.make.required = fields.model.required = isPart;
+    fields.make.required = fields.model.required = false;
     title.textContent = isPart ? 'Demander une pièce' : 'Demander un véhicule';
     lead.textContent = isPart
       ? 'Décrivez la pièce que vous cherchez. Mécascope vous répond sous 24 h pour vous indiquer la suite. Aucun paiement à cette étape.'
@@ -52,8 +52,8 @@
       fields.make.placeholder='Ex. Renault, Peugeot, Toyota';
       fields.model.placeholder='Ex. Clio, 208, Yaris';
     }
-    setText('#intake-make-label', isPart ? 'Marque *' : 'Marque(s) souhaitée(s)');
-    setText('#intake-model-label', isPart ? 'Modèle *' : 'Modèle(s) souhaité(s)');
+    setText('#intake-make-label', isPart ? 'Marque' : 'Marque(s) souhaitée(s)');
+    setText('#intake-model-label', isPart ? 'Modèle' : 'Modèle(s) souhaité(s)');
     setText('#intake-details-label', isPart ? 'Décrivez la pièce et le besoin *' : 'Décrivez votre besoin et vos critères *');
     setText('#intake-details-hint', isPart ? 'Par exemple : côté gauche/droit, version, montage ou points à vérifier.' : 'Par exemple : usage quotidien, 7 places, attelage, impératifs ou compromis possibles.');
     idFields.forEach((name) => fields[name].setCustomValidity(''));
@@ -75,6 +75,8 @@
     field.setCustomValidity('');
     if (idFields.includes(field.name)) idFields.forEach((name) => fields[name].setCustomValidity(''));
     if (field.name === 'budgetMax') fields.budgetMin.setCustomValidity('');
+    fields.make.setCustomValidity('');
+    fields.model.setCustomValidity('');
     feedback.textContent = '';
   }));
   function prefills() {
@@ -126,9 +128,13 @@
     if (!/^[+\d\s().-]+$/.test(phone) || phone.replace(/\D/g,'').length < 9 || phone.replace(/\D/g,'').length > 15) {
       return report(fields.phone, 'Vérifiez votre numéro de téléphone.');
     }
-    for (const name of ['firstName','lastName','details', ...(isPart?['make','model','partName']:[])]) {
+    for (const name of ['firstName','lastName','details', ...(isPart?['partName']:[])]) {
       if (!text(name)) return report(fields[name], 'Renseignez ce champ pour que nous puissions traiter votre demande.');
     }
+    if(isPart&&(!text('make')||!text('model'))&&!['oem','reference'].some(name=>{
+      const code=text(name).normalize('NFD').replace(/[^a-zA-Z0-9]/g,'');
+      return code.length>=5&&code.length<=24&&/\d/.test(code);
+    })) return report(!text('make')?fields.make:fields.model,'Indiquez la marque et le modèle, ou une référence de pièce précise.');
     if (isPart && !idFields.some((name) => text(name).length >= 3)) return report(fields.vin, 'Indiquez un VIN, une référence OEM ou une autre référence de la pièce.');
     if (!isPart && hasInt('budgetMin') && Number(text('budgetMin')) > Number(text('budgetMax'))) {
       return report(fields.budgetMin, 'Le budget minimal ne peut pas dépasser le budget maximal.');
@@ -172,5 +178,6 @@
   });
   prefills();
   showMode();
+  window.mecaVehicleSuggest?.(form);
   form.hidden = false;
 })();

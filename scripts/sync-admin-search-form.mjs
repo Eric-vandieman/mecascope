@@ -12,3 +12,12 @@ const output='<!-- Champs générés depuis vitrine/demande-recherche.html : nod
 if(process.argv.includes('--check')){
  if(readFileSync(path,'utf8')!==output)throw Error('Resynchronisez les champs de recherche admin.');
 }else writeFileSync(path,output);
+
+for(const extension of ['js','css']){
+ const asset='intake-vehicle-suggest.'+extension;
+ const target=new URL('../administration/'+asset,import.meta.url);
+ const content=readFileSync(new URL('../vitrine/'+asset,import.meta.url),'utf8');
+ if(process.argv.includes('--check')){
+  if(readFileSync(target,'utf8')!==content)throw Error('Resynchronisez '+asset+' pour l’administration.');
+ }else writeFileSync(target,content);
+}

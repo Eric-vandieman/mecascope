@@ -9,9 +9,10 @@
 <p class="intake-small intake-full" id="intake-radius-hint">Indiquez le point de départ de la recherche. Il ne s’agit pas forcément de votre adresse.</p>
 </div>
 <label>Catégorie<select name="category" required><option value="">Sélectionnez une catégorie</option><option value="automobile">Voiture</option><option value="moto">Moto</option><option value="scooter">Scooter</option><option value="quad">Quad / SSV</option><option value="agricole">Agricole</option><option value="collection">Collection</option><option value="utilitaire" data-vehicle-only>Utilitaire</option><option value="autre" data-vehicle-only>Autre</option></select></label>
-<label><span id="intake-make-label">Marque *</span><input name="make" maxlength="180" placeholder="Ex. Renault"></label>
-<label><span id="intake-model-label">Modèle *</span><input name="model" maxlength="220" placeholder="Ex. Clio IV"></label>
+<label><span id="intake-make-label">Marque</span><input name="make" maxlength="180" placeholder="Ex. Renault"></label>
+<label><span id="intake-model-label">Modèle</span><input name="model" maxlength="220" placeholder="Ex. Clio IV"></label>
 <p class="intake-small intake-full" data-mode="vehicle" hidden>Séparez plusieurs marques ou modèles par des virgules. Laissez vide si vous êtes ouvert à d’autres choix.</p>
+<p class="intake-small intake-full" data-mode="part">Saisissez quelques lettres pour voir les suggestions. Si vous ne connaissez pas la marque ou le modèle, renseignez une référence précise de la pièce.</p>
 <label data-mode="part">Année du véhicule<input name="year" type="number" inputmode="numeric" min="1886" max="2099" step="1"></label>
 </div></fieldset>
 <fieldset data-mode="part"><legend>La pièce recherchée</legend><div class="intake-fields">

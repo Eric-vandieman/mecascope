@@ -23,10 +23,10 @@ window.mecaAdminFormulaire=async function(main,kind){
  const form=main.querySelector('form'), f=form.elements;
  const feedback=main.querySelector('[data-feedback]'), results=main.querySelector('[data-results]');
  f.kind.value=part?'part':'vehicle';
- f.make.required=f.model.required=part;
+ f.make.required=f.model.required=false;
  const label=(id,value)=>{form.querySelector('#'+id).textContent=value};
- label('intake-make-label',part?'Marque *':'Marque(s) souhaitée(s)');
- label('intake-model-label',part?'Modèle *':'Modèle(s) souhaité(s)');
+ label('intake-make-label',part?'Marque':'Marque(s) souhaitée(s)');
+ label('intake-model-label',part?'Modèle':'Modèle(s) souhaité(s)');
  label('intake-details-label',part?'Précisions sur la pièce':'Précisions sur votre besoin');
  if(!part){
   f.make.placeholder='Ex. Renault, Peugeot';f.model.placeholder='Ex. Clio, 208';
@@ -39,6 +39,7 @@ window.mecaAdminFormulaire=async function(main,kind){
  });
  for(const o of f.category.querySelectorAll('[data-vehicle-only]'))o.hidden=o.disabled=part;
  f.zone.querySelector('[value=radius]').hidden=f.zone.querySelector('[value=radius]').disabled=part;
+ window.mecaVehicleSuggest?.(form,{endpoint:'https://xn--mcascope-b1a.fr/api/vehicle-catalog'});
  const toggleRadius=()=>{
   const visible=!part&&f.zone.value==='radius';
   form.querySelector('#intake-radius').hidden=!visible;

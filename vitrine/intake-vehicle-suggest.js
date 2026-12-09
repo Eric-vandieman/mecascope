@@ -1,0 +1,102 @@
+(() => {
+ 'use strict';
+ const normalize=v=>String(v||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const token=v=>String(v||'').split(/[,;]/).pop().trim();
+ const cache=new Map();
+ let serial=0;
+ const alphabet=(a,b)=>a.localeCompare(b,'fr',{numeric:true,sensitivity:'base'});
+ const unique=items=>[...new Map(items.filter(x=>x&&typeof x.name==='string'&&x.name&&x.name.length<=180)
+  .map(x=>[normalize(x.name),x])).values()];
+ async function request(url){
+  if(cache.has(url))return cache.get(url);
+  const pending=fetch(url,{credentials:'omit',signal:AbortSignal.timeout(6000)})
+   .then(async r=>{if(!r.ok)throw Error('Catalogue indisponible');const data=await r.json();return Array.isArray(data.items)?data.items:[]})
+   .catch(()=>{cache.delete(url);return []});
+  if(cache.size>=100)cache.delete(cache.keys().next().value);
+  cache.set(url,pending);return pending;
+ }
+ window.mecaVehicleSuggest=function(form,{endpoint='/api/vehicle-catalog'}={}){
+  const {category,make,model,kind}=form.elements;
+  if(!category||!make||!model||make.dataset.suggestApplied)return;
+  make.dataset.suggestApplied='true';
+  const multiple=kind?.value==='vehicle';
+  const get=(action,extra={})=>request(endpoint+'?'+new URLSearchParams({action,type:category.value||'autre',...extra}));
+  const makes=()=>get('makes');
+  async function models(q){
+   const names=make.value.split(multiple?/[,;]/:/\x00/).map(x=>x.trim()).filter(Boolean).slice(0,12);
+   if(!names.length)return get('model-search',{q});
+   const known=await makes();
+   const sources=names.map(name=>{
+    const item=known.find(x=>normalize(x.name)===normalize(name));
+    return item?get('models',{make:item.id}).then(found=>found.map(x=>({...x,brand:item.name}))):Promise.resolve([]);
+   });
+   return (await Promise.all(sources)).flat();
+  }
+  const controls=[];
+  const attach=(input,isMake)=>{
+   const wrap=document.createElement('span'),list=document.createElement('ul'),status=document.createElement('span');
+   wrap.className='meca-suggest';list.className='meca-suggest-list';status.className='meca-suggest-status';
+   list.id='meca-suggest-'+(++serial);list.hidden=true;
+   list.setAttribute('role','listbox');list.setAttribute('aria-label',isMake?'Marques proposées':'Modèles proposés');
+   status.setAttribute('role','status');
+   input.before(wrap);wrap.append(input,list,status);
+   input.autocomplete='off';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');
+   const label=input.closest('label')?.querySelector('span[id]');
+   if(label)input.setAttribute('aria-labelledby',label.id);
+   input.setAttribute('aria-controls',list.id);input.setAttribute('aria-expanded','false');
+   let options=[],active=-1,timer,sequence=0;
+   const close=()=>{clearTimeout(timer);sequence++;list.hidden=true;options=[];active=-1;
+    input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');status.textContent='';};
+   controls.push(close);
+   const choose=i=>{
+    const item=options[i];if(!item)return;
+    const prefix=multiple?input.value.slice(0,Math.max(input.value.lastIndexOf(','),input.value.lastIndexOf(';'))+1).trimEnd():'';
+    input.value=prefix?prefix+' '+item.name:item.name;
+    close();if(document.activeElement!==input)input.focus();
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    // Un choix ne rouvre pas sa propre liste ; l’autre champ conserve la saisie.
+    close();
+   };
+   const update=()=>{
+    close();
+    const query=multiple?token(input.value):input.value.trim(),key=normalize(query);
+    if(!key||key.length<2)return;
+    const run=sequence;
+    timer=setTimeout(async()=>{
+     const found=unique(await (isMake?makes():models(query)));
+     if(run!==sequence||!input.isConnected||document.activeElement!==input)return;
+     // Les noms courts (DS, MG, C3, …) restent sélectionnables à l’identique.
+     options=found.filter(x=>key.length<3?normalize(x.name)===key:normalize(x.name).includes(key))
+      .sort((a,b)=>Number(normalize(b.name).startsWith(key))-Number(normalize(a.name).startsWith(key))||alphabet(a.name,b.name));
+     list.replaceChildren();
+     for(const [i,item] of options.entries()){
+      const option=document.createElement('li');
+      option.id=list.id+'-'+i;option.setAttribute('role','option');option.setAttribute('aria-selected','false');
+      option.textContent=item.name;
+      if(!isMake&&item.brand){const small=document.createElement('small');small.textContent=item.brand;option.append(small)}
+      option.addEventListener('mousedown',e=>e.preventDefault());
+      option.addEventListener('click',()=>choose(i));list.append(option);
+     }
+     list.hidden=!options.length;
+     input.setAttribute('aria-expanded',String(options.length>0));
+     status.textContent=options.length?options.length+' suggestion(s)':'Aucune suggestion. Vous pouvez saisir votre texte.';
+    },110);
+   };
+   input.addEventListener('input',update);input.addEventListener('focus',update);
+   input.addEventListener('blur',e=>{if(!wrap.contains(e.relatedTarget))setTimeout(()=>{if(document.activeElement!==input)close()},160)});
+   input.addEventListener('keydown',e=>{
+    if(list.hidden)return;
+    if(e.key==='Escape'){e.preventDefault();close();return;}
+    if(e.key==='Enter'&&active>=0){e.preventDefault();choose(active);return;}
+    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+    e.preventDefault();active=active<0?(e.key==='ArrowDown'?0:options.length-1):
+     (active+(e.key==='ArrowDown'?1:-1)+options.length)%options.length;
+    Array.from(list.children).forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)));
+    const choice=list.children[active];input.setAttribute('aria-activedescendant',choice.id);
+    choice.scrollIntoView({block:'nearest'});
+   });
+  };
+  attach(make,true);attach(model,false);
+  category.addEventListener('change',()=>controls.forEach(close));
+ };
+})();

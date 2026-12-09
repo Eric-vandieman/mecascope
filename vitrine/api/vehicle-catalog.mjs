@@ -41,6 +41,20 @@ for(const [type,kinds] of Object.entries(VEHICLE_TYPES)){
  for(const [brand,models] of Object.entries(supplementalModels[type]||{}))add(brand,models);
  catalog[type]=brands;
 }
+// Les nouveaux formulaires proposent aussi Utilitaire et Autre.
+const utilitaires=new Map();
+for(const kind of ['van','truck'])for(const [brand,models] of Object.entries(globalVehicleModels[kind]||{})){
+ const key=normalize(brand);
+ if(!utilitaires.has(key))utilitaires.set(key,{name:brand,models:new Map()});
+ for(const name of models)utilitaires.get(key).models.set(normalize(name),name);
+}
+catalog.utilitaire=utilitaires;
+const toutesMarques=new Map();
+for(const brands of Object.values(catalog))for(const [key,entry] of brands){
+ if(!toutesMarques.has(key))toutesMarques.set(key,{name:entry.name,models:new Map()});
+ for(const [model,name] of entry.models)toutesMarques.get(key).models.set(model,name);
+}
+catalog.autre=toutesMarques;
 const dedupe=items=>[...new Map(items.filter(x=>x.name).map(x=>[normalize(x.name),x])).values()].sort((a,b)=>alphabet(a.name,b.name));
 async function remoteVpic(action,type,make){
  const vehicleType=NHTSA_TYPES[type];
@@ -108,17 +122,30 @@ async function carqueryEngines(type,brand,model,year){
  finally{clearTimeout(timeout)}
 }
 export default async function handler(req,res){
+ // Catalogue public en lecture seule, partagé avec le tableau de bord.
+ res.setHeader('Access-Control-Allow-Origin','https://mecascope-administration.vercel.app');
  res.setHeader('Cache-Control','public, s-maxage=86400, stale-while-revalidate=86400');
  if(req.method!=='GET')return res.status(405).json({error:'Méthode interdite'});
  const type=String(req.query.type||'automobile'),action=String(req.query.action||'makes');
  const make=String(req.query.make||'');
  const model=safeValue(req.query.model,85),year=safeValue(req.query.year,4);
- if(!Object.hasOwn(VEHICLE_TYPES,type)||!['makes','models','engines'].includes(action))return res.status(400).json({error:'Catégorie ou action inconnue'});
+ if(!Object.hasOwn(catalog,type)||!['makes','models','engines','model-search'].includes(action))return res.status(400).json({error:'Catégorie ou action inconnue'});
  if(action==='engines'){
   const brand=safeValue(make,85).replace(/^local:/,'');
   if(!brand||!model||!legitYear(year))return res.status(200).json({items:[],source:'Catalogue moteur',complete:false,manualEntryAllowed:true,reason:'Choisissez marque, modèle et année pour les suggestions de motorisations.'});
   const items=await carqueryEngines(type,brand,model,year);
   return res.status(200).json({items,source:items.length?'CarQuery : fiches techniques documentées':'Aucune fiche moteur vérifiable pour cette sélection',complete:false,manualEntryAllowed:true});
+ }
+ if(action==='model-search'){
+  const query=normalize(safeValue(req.query.q,100));
+  if(query.length<2)return res.status(200).json({items:[],complete:false,manualEntryAllowed:true});
+  const found=new Map();
+  for(const entry of catalog[type].values())for(const [key,name] of entry.models)if(query.length===2?key===query:key.includes(query)){
+   if(!found.has(key))found.set(key,{id:name,name,brand:entry.name});
+   else if(found.get(key).brand!==entry.name)found.get(key).brand='';
+  }
+  const items=[...found.values()].sort((a,b)=>Number(normalize(b.name).startsWith(query))-Number(normalize(a.name).startsWith(query))||alphabet(a.name,b.name)).slice(0,120);
+  return res.status(200).json({items,source:'VehiclesDB + Mécascope',complete:false,manualEntryAllowed:true});
  }
  if(action==='makes'){
   const local=[...catalog[type].values()].map(x=>({id:'local:'+x.name,name:x.name}));

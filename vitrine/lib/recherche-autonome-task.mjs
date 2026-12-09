@@ -1,3 +1,4 @@
+import {hasSearchablePartReference} from './intake-request.mjs';
 import {adminSearchCriteria,compareOpenAI,vehicleWeb} from './admin-form-search.mjs';
 import {dossierSearchCriteria} from './admin-search-criteria.mjs';
 import {measureAuto,ownerCookie} from './auto-measurement.mjs';
@@ -446,7 +447,7 @@ export default async function handler(req,res){
    if(!r.ok||!context?.details||typeof context.details!=='object')return reply(res,403,'Dossier non autorisé ou introuvable');
    if(context.details._meca_intake_kind==='vehicle')return reply(res,400,'Le moteur de pièces ne s’applique pas aux dossiers de véhicules complets.');
    const criteria=dossierSearchCriteria(context,req.body?.zone);
-   if(!criteria.brand||!criteria.model||!criteria.part)return reply(res,400,'Marque, modèle et pièce nécessaires');
+   if(!criteria.part||((!criteria.brand||!criteria.model)&&!hasSearchablePartReference(criteria.ref)))return reply(res,400,'Indiquez la pièce et le véhicule, ou une référence précise.');
    const report=await computeAutoReport(criteria,{context:'admin',deadline});
    return res.status(200).json({moteur:'mecascope-auto2',revision:report.moteur_revision,
     criteres:criteria,resultats:report});

@@ -1,5 +1,5 @@
 import {dossierSearchCriteria} from './admin-search-criteria.mjs';
-import {intakeRecord} from './intake-request.mjs';
+import {intakeRecord,hasSearchablePartReference} from './intake-request.mjs';
 import {claimOpenAIWeb, safeCitation} from './auto-openai-web.mjs';
 
 const validation=message=>Object.assign(Error(message),{validation:true});
@@ -24,9 +24,10 @@ export function adminSearchCriteria(body){
  if(year&&(!/^\d{4}$/.test(year)||Number(year)<1886||Number(year)>new Date().getUTCFullYear()+1))throw validation('Vérifiez l’année du véhicule.');
  const vin=clean(body.vin,24).replace(/[ -]/g,'').toUpperCase();
  if(vin&&!/^[A-HJ-NPR-Z0-9]{4,17}$/.test(vin))throw validation('Vérifiez le VIN renseigné.');
- const ref=technical(body.oem,80)||technical(body.reference,100);
+ const refs=[technical(body.oem,80),technical(body.reference,100)];
  const part=technical(body.partName,160),brand=technical(body.make,180),model=technical(body.model,220);
- if(!part||!brand||!model)throw validation('Indiquez la marque, le modèle et la pièce recherchée.');
+ const ref=(!brand||!model)?refs.find(v=>hasSearchablePartReference(v)):refs.find(Boolean);
+ if(!part||((!brand||!model)&&!hasSearchablePartReference(ref)))throw validation('Indiquez la pièce, et soit la marque et le modèle, soit une référence précise.');
  return dossierSearchCriteria({details:{vehicleType:body.category,brand,model,year,part,vin,ref,
   engine:technical(body.engine,120),gearbox:technical(body.partTransmission,100),notes:technical(body.details,1500),
   searchZone:zone==='france'?'france':'monde'}});
