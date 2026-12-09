@@ -51,6 +51,30 @@
       resize();
     }
   }
+  // Remplacer l'ancien onglet professionnel par la nouvelle rubrique publique.
+  if(mainNav){
+    const legacy=[...mainNav.querySelectorAll('a')].find(a=>
+      a.getAttribute('href')==='/compte.html#professionnel' ||
+      a.getAttribute('href')==='/espace-pro.html' ||
+      a.textContent?.trim().toLowerCase()==='espace pro'
+    );
+    let link=mainNav.querySelector('a[href="/conseils-mecaniques.html"]');
+    if(legacy){
+      link=legacy;
+      link.href='/conseils-mecaniques.html';
+      link.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Conseils mécaniques</span>';
+    }else if(!link){
+      const hist=mainNav.querySelector('a[href="/historique-pieces-rares.html"]');
+      if(hist){
+        link=document.createElement('a');
+        link.href='/conseils-mecaniques.html';
+        link.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Conseils mécaniques</span>';
+        hist.after(link);
+      }
+    }
+  }
+  // L'inscription reste accessible aux comptes existants, mais n'est plus promue dans l'en-tête.
+  header.querySelector('.meca-register')?.setAttribute('hidden','');
   // Un seul onglet actif en fonction de l'URL réelle.
   // Le hash #demande désigne la recherche sur la page d'accueil.
   const path=window.location.pathname.replace(/\/+$/,'')||'/';
@@ -59,6 +83,7 @@
     :path==='/tarifs.html'?'/tarifs.html'
     :path==='/rechercher-une-piece.html'?'/rechercher-une-piece.html'
     :path==='/rechercher-un-vehicule.html'?'/rechercher-un-vehicule.html'
+    :path==='/conseils-mecaniques.html'?'/conseils-mecaniques.html'
     :['/inspection-preachat.html','/demande-inspection.html'].includes(path)?'/inspection-preachat.html'
     :path==='/'||path==='/index.html'?(hash==='#demande'?'/#demande':'/')
     :['/compte.html','/espace-pro.html'].includes(path)?'/compte.html#professionnel'
@@ -87,11 +112,7 @@
     }catch{return null}
   }
   function proNavigationLink(){
-    return [...header.querySelectorAll('nav a')].find(a=>
-      a.getAttribute('href')==='/espace-pro.html' ||
-      a.getAttribute('href')==='/compte.html#professionnel' ||
-      a.textContent?.toLowerCase().includes('espace pro')
-    );
+    return header.querySelector('.meca-login');
   }
   async function loadCredits(){
     const link=proNavigationLink();
@@ -120,11 +141,11 @@
   }
   function render(){
     if(!selected){
-      label.textContent='Connexion';
-      login.href='/connexion.html';
-      login.title='Se connecter';
+      label.textContent='Espace pro';
+      login.href='/compte.html#professionnel';
+      login.title='Accéder à l’espace professionnel';
       login.classList.remove('meca-logged-in');
-      if(register)register.hidden=false;
+      if(register)register.hidden=true;
       if(logout)logout.hidden=true;
       if(creditBadge)creditBadge.hidden=true;
       return;
@@ -134,7 +155,8 @@
     const displayName=professional
       ? (p.etablissement||p.contact||'Mon compte professionnel')
       : ([selected.prenom,selected.nom].filter(Boolean).join(' ')||selected.email||'Mon compte');
-    label.textContent=displayName;
+    label.textContent=professional?'Espace pro':'Mon espace';
+    login.dataset.accountName=displayName;
     login.href=professional?(selected.needsProfile?'/compte.html#professionnel':'/espace-pro.html'):'/mon-espace.html';
     login.title=professional?'Accéder à mon espace professionnel':'Accéder à mon tableau de bord particulier';
     login.setAttribute('aria-label',login.title+' — '+displayName);

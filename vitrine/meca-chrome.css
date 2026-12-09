@@ -247,3 +247,19 @@ header.meca-common-top>nav.nav>a>span{
  header.meca-common-top>nav.nav.meca-nav-preachat-scroll::-webkit-scrollbar{display:block;height:4px}
  header.meca-common-top>nav.nav.meca-nav-preachat-scroll::-webkit-scrollbar-thumb{background:#7793b3;border-radius:4px}
 }
+
+/* La rubrique Conseils remplace l'ancien onglet Espace pro.
+   Un seul accès professionnel à droite ; aucun bouton d'inscription public. */
+header.meca-common-top .meca-register{display:none!important}
+@media(min-width:1211px){
+ header.meca-common-top{gap:clamp(8px,.8vw,15px)!important}
+ header.meca-common-top>nav.nav{padding-inline:clamp(13px,1vw,22px)!important;gap:clamp(3px,.3vw,7px)!important}
+ header.meca-common-top>nav.nav>a{font-size:clamp(12.5px,.88vw,15px)!important;gap:4px!important}
+ header.meca-common-top>nav.nav svg{width:15px!important;height:15px!important;flex-basis:15px!important}
+ header.meca-common-top>nav.nav.meca-nav-preachat{padding-inline:clamp(13px,1vw,22px)!important;gap:clamp(3px,.3vw,7px)!important;justify-content:space-between!important}
+ header.meca-common-top>.topright a{padding:9px 10px!important;font-size:13px!important}
+}
+@media(min-width:961px) and (max-width:1210px){
+ header.meca-common-top>nav.nav>a{font-size:12.5px!important;gap:4px!important}
+ header.meca-common-top>nav.nav svg{width:15px!important;height:15px!important;flex-basis:15px!important}
+}
