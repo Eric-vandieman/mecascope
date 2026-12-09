@@ -13,7 +13,8 @@
   const submit = form.querySelector('button[type=submit]');
   const idFields = ['vin','oem','reference'];
   const query = new URLSearchParams(location.search);
-  const kind = ['vehicule','vehicle'].includes(query.get('type')) ? 'vehicle' : 'part';
+  const requestedType = query.get('type') || document.body.dataset.mecaIntakeDefaultKind || 'part';
+  const kind = ['vehicule','vehicle'].includes(requestedType) ? 'vehicle' : 'part';
   const isPart = kind === 'part';
   fields.kind.value = kind;
   const text = (name) => String(fields[name]?.value || '').trim();

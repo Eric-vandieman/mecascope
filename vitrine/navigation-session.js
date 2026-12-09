@@ -13,12 +13,15 @@
     if(location.pathname==='/qui-sommes-nous.html'){about.classList.add('current');about.setAttribute('aria-current','page');}
     if(accueil)accueil.after(about);else mainNav.prepend(about);
   }
+  if(mainNav){const piece=[...mainNav.querySelectorAll('a')].find(a=>a.textContent?.trim()==='Rechercher une pièce');if(piece)piece.href='/rechercher-une-piece.html';if(piece&&!mainNav.querySelector('a[href="/rechercher-un-vehicule.html"]')){const vehicle=document.createElement('a');vehicle.href='/rechercher-un-vehicule.html';vehicle.innerHTML="<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 13 6 8h12l2 5M3 13h18v6H3z\"/><circle cx=\"7\" cy=\"19\" r=\"1\"/><circle cx=\"17\" cy=\"19\" r=\"1\"/></svg><span>Rechercher un véhicule</span>";piece.after(vehicle);}}
   // Un seul onglet actif en fonction de l'URL réelle.
   // Le hash #demande désigne la recherche sur la page d'accueil.
   const path=window.location.pathname.replace(/\/+$/,'')||'/';
   const hash=window.location.hash;
   const activeHref=path==='/qui-sommes-nous.html'?'/qui-sommes-nous.html'
     :path==='/tarifs.html'?'/tarifs.html'
+    :path==='/rechercher-une-piece.html'?'/rechercher-une-piece.html'
+    :path==='/rechercher-un-vehicule.html'?'/rechercher-un-vehicule.html'
     :path==='/'||path==='/index.html'?(hash==='#demande'?'/#demande':'/')
     :['/compte.html','/espace-pro.html'].includes(path)?'/compte.html#professionnel'
     :null;
