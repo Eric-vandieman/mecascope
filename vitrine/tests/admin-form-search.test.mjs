@@ -21,10 +21,12 @@ test('Critères véhicule et pièce, sans coordonnées, avec validation serveur'
 test('Véhicules : requêtes localisées et liens dédupliqués',async()=>{
  const q=[];
  const response=await vehicleWeb(adminSearchCriteria(vehicle),{env:{TAVILY_API_KEY:'fake'},fetcher:async(_,init)=>{
+  if(!_.endsWith('/search'))return Response.json({results:[]});
   q.push(JSON.parse(init.body));
-  return Response.json({results:[{url:'https://annonces.fr/auto/0001',title:'Véhicule à vendre'},{url:'https://annonces.fr/search/123',title:'Recherche'}]});
+  return Response.json({results:[{url:'https://annonces.fr/annonce/toyota-yaris-0001',title:'Toyota Yaris hybride 2019',content:'Prix : 7 500 € • 121 000 km'},{url:'https://annonces.fr/search/123',title:'Recherche'}]});
  }});
- assert.equal(q.length,2);
+ assert.equal(q.length,3);
+ assert.ok(q.every(x=>!(x.query.includes('Zoe')&&x.query.includes('Yaris'))));
  for(const x of q){assert.match(x.query,/72000/);assert.equal(x.country,'france')}
  assert.equal(response.pistes.length,1);
 });
@@ -52,8 +54,10 @@ test('Route serveur : pas de recherche fournisseur avant confirmation du rôle',
  global.fetch=async (url,init)=>{
   calls.push(url);
   if(url.includes('meca_admin_stats_demandes_types'))return init.headers.Authorization==='Bearer admin'?Response.json({}):new Response('',{status:403});
+  if(url.endsWith('/extract'))return Response.json({results:[]});
+  if(url.includes('geo.api.gouv.fr'))return Response.json([]);
   assert.equal(url,'https://api.tavily.com/search');
-  return Response.json({results:[{url:'https://vendeur.fr/annonce/123',title:'Citadine à vendre'}]});
+  return Response.json({results:[{url:'https://vendeur.fr/annonce/renault-zoe-123456',title:'Renault Zoe',content:'Prix : 7 500 €'}]});
  };
  try{
   const request={method:'POST',query:{action:'recherche-auto'},body:{action:'admin-form-search',mode:'mecascope',criteria:vehicle}};

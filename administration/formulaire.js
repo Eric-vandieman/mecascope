@@ -67,15 +67,51 @@ window.mecaAdminFormulaire=async function(main,kind){
   ok:'Recherche terminée.',
   indisponible:'Le moteur est temporairement indisponible.'
  };
+ function renderVehicles(card,data){
+  const hits=Array.isArray(data.pistes)?data.pistes:[];
+  const qualified=hits.filter(p=>Number(p.pertinence_etoiles)>=4);
+  const review=hits.filter(p=>Number(p.pertinence_etoiles)<4||!p.pertinence_etoiles);
+  element('p',qualified.length?qualified.length+' annonce(s) bien documentée(s).':
+   'Aucune annonce suffisamment documentée pour tes critères. '+(data.statut==='ok'?'':statuses[data.statut]||''),card);
+  if(data.ecartees)element('p',data.ecartees+' résultat(s) écarté(s) : hors critères ou pas de fiche d’annonce exploitable.',card);
+  if(data.openai&&data.openai!=='non_active')element('p','Secours OpenAI : '+(statuses[data.openai]||'Aucune annonce retenue.'),card);
+  if(hits.length)element('p','Les étoiles reflètent ce que l’annonce indique, pas une vérification auprès du vendeur. Les distances sont à vol d’oiseau, entre communes.',card);
+  for(const [title,rows] of [['Meilleures correspondances',qualified],['Pistes à vérifier',review]]){
+   if(!rows.length)continue;
+   element('h3',title,card);
+   const list=element('ul','',card);list.className='meca-vehicle-list';
+   for(const hit of rows.slice(0,20)){
+    let url;try{url=new URL(hit.url)}catch{continue}
+    if(url.protocol!=='https:'||url.username||url.password)continue;
+    const li=element('li','',list);
+    const top=element('div','',li);top.className='meca-vehicle-result-heading';
+    element('strong',hit.titre||url.hostname,top);
+    if(Number.isInteger(hit.pertinence_etoiles)&&hit.pertinence_etoiles>=1&&hit.pertinence_etoiles<=5){
+     const rating=element('span','★'.repeat(hit.pertinence_etoiles)+'☆'.repeat(5-hit.pertinence_etoiles)+'  '+hit.pertinence_etoiles+'/5',top);
+     rating.className='meca-vehicle-rating';rating.setAttribute('aria-label',hit.pertinence_etoiles+' étoiles sur 5');
+    }
+    element('p','Source : '+(hit.site||url.hostname)+(hit.source?' · via '+hit.source:''),li);
+    const facts=[Number.isFinite(hit.prix_eur)?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(hit.prix_eur):'Prix non confirmé',
+      hit.annee_annonce,Number.isFinite(hit.kilometrage)?new Intl.NumberFormat('fr-FR').format(hit.kilometrage)+' km':null,
+      hit.energie_annonce,hit.boite_annonce,hit.lieu_annonce||hit.pays_annonce,Number.isFinite(hit.distance_km)?'≈ '+hit.distance_km+' km':null].filter(x=>x!=null);
+    element('p',facts.join(' · '),li);
+    if(hit.criteres_confirmes?.length)element('p','Indiqué dans l’annonce : '+hit.criteres_confirmes.join(', ')+'.',li);
+    if(hit.points_a_verifier?.length)element('p','À confirmer : '+hit.points_a_verifier.join(', ')+'.',li);
+    const a=element('a','Ouvrir l’annonce',li);
+    a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';
+    a.setAttribute('aria-label','Ouvrir l’annonce : '+(hit.titre||url.hostname));
+   }
+  }
+ }
  function render(mode,data){
   const card=element('section','',results);
   card.dataset.mode=mode;card.className='panel meca-form-result';
   element('h2',mode==='openai'?'OpenAI · recherche web':'Mécascope · multisource',card);
+  if(!part){renderVehicles(card,data);return;}
   const hits=Array.isArray(data.pistes)?data.pistes:[];
   element('p',hits.length?hits.length+' piste(s) à vérifier.':'Aucune piste affichée. '+(statuses[data.statut]||statuses.indisponible),card);
   if(data.openai)element('p','Secours OpenAI : '+(statuses[data.openai]||'Aucune fiche admissible retournée.'),card);
   if(data.message)element('p',data.message,card);
-  if(!part&&f.zone.value==='radius')element('p','Rayon indicatif : vérifiez l’adresse du vendeur et la distance avant de retenir une annonce.',card);
   if(hits.length){
    const list=element('ol','',card);
    for(const hit of hits.slice(0,35)){

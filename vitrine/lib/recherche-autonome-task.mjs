@@ -417,13 +417,20 @@ export default async function handler(req,res){
    const {mode,criteria}=req.body;
    if(!['mecascope','openai'].includes(mode))return reply(res,400,'Choisissez un moteur.');
    const c=adminSearchCriteria(criteria);
-   if(mode==='openai')return res.status(200).json(await compareOpenAI(criteria.kind,c));
+   if(mode==='openai')return res.status(200).json(await compareOpenAI(criteria.kind,c,{deadline:Date.now()+42000}));
    if(criteria.kind==='vehicle'){
     const standard=await vehicleWeb(c);
-    // Garder OpenAI en secours si les autres sources ne renvoient aucune piste.
-    if(standard.pistes.length)return res.status(200).json(standard);
-    const secondary=openAIAvailable('admin')?await compareOpenAI('vehicle',c):null;
-    return res.status(200).json({...standard,pistes:secondary?.pistes||[],openai:secondary?.statut||'non_active'});
+    // N’appeler OpenAI en secours que si aucune piste n’est suffisamment documentée.
+    if(standard.pistes.some(p=>p.pertinence_etoiles>=4))return res.status(200).json(standard);
+    const secondary=openAIAvailable('admin')?await compareOpenAI('vehicle',c,{deadline:deadline+4000}):null;
+    const merged=new Map();
+    for(const p of [...standard.pistes,...(secondary?.pistes||[])]){
+     if(!merged.has(p.url)||merged.get(p.url).pertinence_etoiles<p.pertinence_etoiles)merged.set(p.url,p);
+    }
+    const pistes=[...merged.values()].sort((a,b)=>b.pertinence_etoiles-a.pertinence_etoiles||
+     b.criteres_confirmes.length-a.criteres_confirmes.length);
+    return res.status(200).json({...standard,statut:pistes.length?'ok':standard.statut,pistes,
+     ecartees:(standard.ecartees||0)+(secondary?.ecartees||0),openai:secondary?.statut||'non_active'});
    }
    const report=await computeAutoReport(c,{context:'admin',deadline});
    return res.status(200).json({statut:'ok',pistes:report.pistes,message:report.message,
