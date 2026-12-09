@@ -91,7 +91,7 @@
    const seq=++generation;
    element.replaceChildren();
    if(!uuid.test(row?.id||''))return;
-   if(row?.details?._meca_intake_kind==='vehicle')return;
+   if(['vehicle','inspection'].includes(row?.details?._meca_intake_kind))return;
    const linked=webLink(row);
    const human=block('Recherche humaine',humanLines(row));
    const web=block('Recherche Web automatique',linked?[line('Règlement Web','Vérification en cours…')]:webLines(null,null));

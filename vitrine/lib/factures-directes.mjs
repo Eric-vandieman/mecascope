@@ -163,6 +163,7 @@ export async function administerInvoice(body,config){
  const recipient=String(d.email||'').trim().toLowerCase();
  const vehicle=d.details?._meca_intake_kind==='vehicle';
  const inspectionStage=inspectionPlans.get(body.plan);
+ const inspection=d.details?._meca_intake_kind==='inspection';
  if(body.operation==='list'){
   const rows=await listRows(database,d.id);
   const invoices=await Promise.all(rows.map(async row=>{
@@ -209,6 +210,7 @@ export async function administerInvoice(body,config){
   if(!row)throw Error('Inspection invoice register unavailable');
   return {invoice:await issue(row,d,{database,stripe,patch})};
  }
+ if(inspection)throw stop(400,'Pour un dossier d’inspection, choisissez l’acompte de 70 % ou le solde de 30 %.');
  const conflict=vehicle?null:invoiceConflict(d);
  if(conflict)throw stop(409,conflict.message);
  if(vehicle!==stages.has(body.plan))throw stop(400,vehicle?'Choisissez un paiement propre à la recherche de véhicule.':'Ce dossier ne correspond pas à une recherche de véhicule.');

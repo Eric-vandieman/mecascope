@@ -117,8 +117,8 @@
    const name=first(row?.contact,row?.client_nom,row?.nom_client,[row?.prenom,row?.nom].map(text).filter(Boolean).join(' '),row?.garage_nom);
    const ref=first(row?.reference,row?.numero);
    const car=first([first(details.brand,details.marque,row?.marque),first(details.model,details.modele,row?.modele),first(details.year,details.annee,row?.annee)].filter(Boolean).join(' '),row?.vehicule);
-   const fullVehicle=details._meca_intake_kind==='vehicle';
-   if(row)element.dataset.intakeKind=fullVehicle?'vehicle':'part';else delete element.dataset.intakeKind;
+   const fullVehicle=details._meca_intake_kind==='vehicle',inspection=details._meca_intake_kind==='inspection';
+   if(row)element.dataset.intakeKind=inspection?'inspection':fullVehicle?'vehicle':'part';else delete element.dataset.intakeKind;
    const requested=first(details.part,details.piece,row?.piece,row?.piece_recherchee);
    const partReference=first(details.ref,details.reference_piece,row?.reference_piece);
    const code=text(row?.statut);
@@ -126,7 +126,7 @@
    reference.textContent=ref?'Dossier '+ref:'Dossier client';
    client.textContent=name||(row?'Client non renseigné':'Sélectionnez un dossier');
    vehicle.textContent=car;vehicle.hidden=!car;
-   part.textContent=fullVehicle?'Recherche de véhicule complet':requested?'Pièce : '+requested+(partReference?' · Réf. '+partReference:''):(partReference?'Réf. pièce : '+partReference:'');
+   part.textContent=inspection?'Inspection sur place avant achat':fullVehicle?'Recherche de véhicule complet':requested?'Pièce : '+requested+(partReference?' · Réf. '+partReference:''):(partReference?'Réf. pièce : '+partReference:'');
    part.hidden=!part.textContent;
    status.textContent=row?.cloture_admin_le?'Clôturé':(code?(Object.hasOwn(statuses,code)?statuses[code]:code.replace(/_/g,' ')):'Statut non renseigné');
    status.hidden=!row;

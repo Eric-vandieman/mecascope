@@ -31,9 +31,9 @@
   const field=(label,control)=>{const l=mk('label',label);l.style.cssText='display:grid;gap:4px';l.append(control);billingFields.append(l);return l};
   const input=(key,label,max,required=true)=>{const i=mk('input');i.name=key;i.maxLength=max;i.required=required;field(label,i);return i};
   const select=mk('select');select.name='plan';
-  const planOptions=vehicle=>{
+  const planOptions=(vehicle,inspection=false)=>{
    select.replaceChildren();
-   const plans=vehicle?[['vehicule_depart','Recherche de véhicule · démarrage à 79 €'],['vehicule_solde','Recherche de véhicule · complément après achat']]:
+   const plans=inspection?[]:vehicle?[['vehicule_depart','Recherche de véhicule · démarrage à 79 €'],['vehicule_solde','Recherche de véhicule · complément après achat']]:
     [['france','Recherche humaine France · 39,90 €'],['expert','Investigation Expert · 69,90 €'],['custom','Montant libre']];
    plans.push(['inspection_acompte','Option inspection préachat · acompte de 70 %'],['inspection_solde','Option inspection préachat · solde de 30 %']);
    for(const [key,label] of plans){const o=mk('option',label);o.value=key;select.append(o);}
@@ -229,8 +229,8 @@
   function setDossier(row){
    const id=uuid.test(row?.id||'')&&row.type_dossier!=='professionnel'?row.id:null;
    if(id===current)return;
-   vehicle=row?.details?._meca_intake_kind==='vehicle';current=id;data=null;revision++;sending=false;root.hidden=!id;
-   form.reset();planOptions(vehicle);updateVehicleStages();name.value='';resetPreview();changePlan();disclosure.open=!!id;billingFields.disabled=true;inspectionShortcut.disabled=true;restriction.hidden=true;restriction.textContent='';
+   const inspection=row?.details?._meca_intake_kind==='inspection';vehicle=row?.details?._meca_intake_kind==='vehicle';current=id;data=null;revision++;sending=false;root.hidden=!id;
+   form.reset();planOptions(vehicle,inspection);updateVehicleStages();name.value='';resetPreview();changePlan();if(inspection)inspectionPlace.value=[row.details.city,row.details.country].filter(Boolean).join(', ').slice(0,120);disclosure.open=!!id;billingFields.disabled=true;inspectionShortcut.disabled=true;restriction.hidden=true;restriction.textContent='';
    results.replaceChildren();result.textContent='';lookup.textContent='Ouvrez l’onglet Paiements ou actualisez les factures.';
   }
   return {element:root,setDossier,load};

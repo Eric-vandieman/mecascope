@@ -30,6 +30,7 @@
     }
   ],
   "functions": {
+    "api/demande-piece.mjs": { "maxDuration": 60 },
     "api/particulier-auth.mjs": {
       "maxDuration": 60
     },

@@ -4,8 +4,8 @@
  const display=value=>value===true?'Oui':value===false?'Non':String(value??'').trim();
  const first=(...values)=>values.find(hasValue);
  const asObject=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
- const requestKind=row=>row?.details?._meca_intake_kind==='vehicle'?'vehicle':'part';
- const requestLabel=row=>requestKind(row)==='vehicle'?'Recherche de véhicule':'Recherche de pièce';
+ const requestKind=row=>['vehicle','inspection'].includes(row?.details?._meca_intake_kind)?row.details._meca_intake_kind:'part';
+ const requestLabel=row=>({vehicle:'Recherche de véhicule',inspection:'Inspection sur place avant achat',part:'Recherche de pièce'})[requestKind(row)];
  const parisDate=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'});
  const euro=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2});
  const withUnit=(value,unit)=>/^\d+(?:[.,]\d+)?$/.test(display(value))?new Intl.NumberFormat('fr-FR').format(Number(display(value).replace(',','.')))+' '+unit:display(value);
@@ -67,6 +67,21 @@
   ['Échéance souhaitée',['deadline']],['Rapatriement',['repatriation'],plainWords],['VIN / numéro de châssis',['vin']],
   ['Options indispensables',['requiredOptions'],display,true],['Critères impératifs',['constraints'],display,true],['Compromis acceptés',['tradeoffs'],display,true]
  ];
+ const inspectionDate=value=>{
+  const str=display(value);
+  return /^\d{4}-\d{2}-\d{2}$/.test(str)?str.split('-').reverse().join('/'):str;
+ };
+ const inspectionSpecs=[
+  ['Type de véhicule',['vehicle_type','vehicleType'],plainWords],['Marque',['brand']],['Modèle',['model']],['Finition',['trim']],
+  ['Motorisation',['engine']],['Année',['year']],['Kilométrage',['mileage'],value=>withUnit(value,'km')],
+  ['VIN / numéro de châssis',['vin']],['Annonce',['listing_url'],display,true],['Vendeur',['seller_type'],value=>({particulier:'Particulier',professionnel:'Professionnel',private:'Particulier',professional:'Professionnel'})[display(value).toLowerCase()]||display(value)],
+  ['Ville',['city']],['Code postal',['postal']],['Pays',['country']],['Date souhaitée',['preferred_date'],inspectionDate],['Autre date possible',['alternate_date'],inspectionDate],
+  ['Créneau souhaité',['time_slot'],value=>({matin:'Matin',apres_midi:'Après-midi',soir:'Soir',indifferent:'Indifférent'})[display(value).toLowerCase()]||display(value)],
+  ['Points à vérifier',['criteria'],display,true]
+ ];
+ function safeHttps(raw){
+  try{const u=new URL(String(raw));return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
+ }
  const noteFields=[
   ['Description de la pièce',['description_precise','description','details_piece','problem','probleme','motif']],
   ['Précisions du client',['notes','remarques','commentaire','message_client','informations','precisions']],
@@ -101,8 +116,8 @@
   }];
   const get=keys=>first(...sources.flatMap(source=>keys.map(key=>source[key])));
   const fields=[];
-  const vehicle=requestKind(row)==='vehicle';
-  for(const [label,keys,format=display,long=false] of (vehicle?vehicleSpecs:specs)){
+  const kind=requestKind(row),vehicle=kind==='vehicle',inspection=kind==='inspection';
+  for(const [label,keys,format=display,long=false] of (inspection?inspectionSpecs:vehicle?vehicleSpecs:specs)){
    if(vehicle&&(label==='Marque'||label==='Modèle')){
     const listKey=label==='Marque'?'brands':'models';
     const items=sources.map(source=>stringList(source[listKey])).find(list=>list.length);
@@ -118,7 +133,7 @@
     fields.push({label,value:'Indifférent',long});continue;
    }
    if(!hasValue(raw))continue;
-   fields.push({label,value:format(raw),long});
+   fields.push({label,value:format(raw),long,...(inspection&&label==='Annonce'?{href:safeHttps(raw)}:{})});
   }
   const seen=new Set(fields.map(f=>f.value));
   for(const [label,keys] of (vehicle?noteFields.filter(([label])=>label!=='Description de la pièce'):noteFields)){
@@ -132,7 +147,7 @@
  }
  function contactInfo(row){
   const details=asObject(row?.details),contact=asObject(details.coordonnees);
-  const mainName=first(row?.contact,[row?.prenom,row?.nom].filter(hasValue).map(display).join(' '),contact.nom,details.contact);
+  const mainName=first(row?.contact,[row?.prenom,row?.nom].filter(hasValue).map(display).join(' '),contact.nom,details.contact,[details.first_name,details.last_name].filter(hasValue).map(display).join(' '));
   const postalTown=[first(row?.code_postal,contact.code_postal),first(row?.ville,contact.ville)].filter(hasValue).map(display).join(' ');
   return {
    name:display(mainName),tel:display(first(row?.telephone,contact.telephone,details.telephone)),
@@ -141,6 +156,57 @@
   };
  }
  const title=(tag,name,css)=>{const n=document.createElement(tag);if(name)n.textContent=name;if(css)n.className=css;return n};
+ function inspectionFiles(){
+  const element=title('details',null,'meca-dossier-disclosure');element.hidden=true;
+  const summary=title('summary','Photos et documents privés de l’inspection');
+  const status=title('p',null,'muted');status.setAttribute('role','status');
+  const list=title('ul');
+  const reload=title('button','Actualiser les pièces jointes','btn dark small');reload.type='button';
+  element.append(summary,status,list,reload);
+  let current='',loaded=false,generation=0;
+  const call=async payload=>{
+   const r=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   if(!r.ok)throw Error('Document indisponible. Vérifiez que vous êtes connecté à l’administration.');
+   return r.json();
+  };
+  async function load(){
+   if(!current||!element.open||reload.disabled)return;
+   const id=current,ticket=++generation;reload.disabled=true;list.replaceChildren();status.textContent='Chargement des pièces jointes privées…';
+   try{
+    const reply=await call({action:'inspection_files',id});if(ticket!==generation)return;
+    const files=Array.isArray(reply.files)?reply.files.filter(f=>typeof f?.id==='string'&&f.id):[];
+    loaded=true;status.textContent=files.length?files.length+' fichier(s) privé(s). Les liens d’ouverture expirent rapidement.':'Aucune pièce jointe pour cette demande.';
+    for(const file of files){
+     const n=title('li');const size=Number.isFinite(file.size)&&file.size>0?' · '+Math.max(1,Math.round(file.size/1024))+' Ko':'';
+     n.append(title('span',(display(file.name)||'Document')+size+' '));
+     const prepare=title('button','Préparer l’ouverture','btn dark small');prepare.type='button';
+     prepare.setAttribute('aria-label','Préparer l’ouverture de '+(display(file.name)||'ce document'));
+     const link=title('a','Ouvrir le fichier (nouvel onglet)','btn dark small');link.hidden=true;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';
+     prepare.onclick=async()=>{
+      if(ticket!==generation)return;
+      prepare.disabled=true;link.hidden=true;link.removeAttribute('href');
+      try{
+       const signed=await call({action:'inspection_file',id,fileId:file.id});if(ticket!==generation||!element.open)return;
+       const url=safeHttps(signed.url);if(!url)throw Error('Lien temporaire non disponible.');
+       link.href=url;link.hidden=false;link.focus();status.textContent='Lien temporaire prêt. Ouvrez le fichier maintenant.';
+      }catch(e){if(ticket===generation)status.textContent=e.message;}
+      finally{prepare.disabled=false;}
+     };
+     n.append(prepare,link);list.append(n);
+    }
+   }catch(e){if(ticket===generation)status.textContent=e.message;}
+   finally{if(ticket===generation)reload.disabled=false;}
+  }
+  element.addEventListener('toggle',()=>{if(element.open){if(!loaded)void load();}
+   else{++generation;loaded=false;reload.disabled=false;list.replaceChildren();status.textContent='';}});
+  reload.onclick=load;
+  function setDossier(row){
+   const next=requestKind(row)==='inspection'?row.id||'':'';
+   if(next===current)return;
+   current=next;++generation;loaded=false;element.open=false;element.hidden=!next;reload.disabled=false;list.replaceChildren();status.textContent='';
+  }
+  return {element,setDossier};
+ }
  function create(onOpenMessages){
   let current='';
   const element=title('div',null,'meca-dossier-intake');
@@ -155,14 +221,15 @@
   const tracking=title('p','','meca-dossier-intake__tracking');
   const openMessages=title('button','Ouvrir les échanges','btn dark small');
   openMessages.type='button';openMessages.onclick=()=>onOpenMessages?.();
-  enquiry.append(enquiryTitle,requestType,reply,entered,empty);
+  const files=inspectionFiles();
+  enquiry.append(enquiryTitle,requestType,reply,entered,empty,files.element);
   contact.append(title('h3','Coordonnées du client'),coordinates,tracking,openMessages);
   element.append(enquiry,contact);
   function entry(name,value,{long=false,href,tone}={}){
    const block=title('div',null,[long?'meca-dossier-intake__long':'',tone?'meca-dossier-intake__highlight meca-dossier-intake__highlight--'+tone:''].filter(Boolean).join(' '));
    if(tone)block.dataset.partKey=tone;
    const term=title('dt',name),description=title('dd');
-   if(href){const a=title('a',value);a.href=href;description.append(a);}
+   if(href){const a=title('a',value);a.href=href;if(href.startsWith('https://')){a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';}description.append(a);}
    else description.textContent=value;
    block.append(term,description);return block;
   }
@@ -177,7 +244,7 @@
    reply.textContent=due?'Premier retour au client (24 h) : au plus tard le '+due+'.':'';
    reply.hidden=!due;
    const facts=searchInfo(row),c=contactInfo(row);
-   entered.replaceChildren(...facts.map(item=>entry(item.label,item.value,{long:item.long,tone:primaryFields.get(item.label)})));
+   entered.replaceChildren(...facts.map(item=>entry(item.label,item.value,{long:item.long,href:item.href,tone:primaryFields.get(item.label)})));
    empty.hidden=facts.length>0;
    const phone=/^\+?[\d ().-]{8,24}$/.test(c.tel)&&c.tel.replace(/\D/g,'').length>=9?'tel:'+c.tel.replace(/[^+\d]/g,''):undefined;
    const email=/^[^\s@<>?&]+@[^\s@<>?&]+\.[^\s@<>?&]+$/.test(c.email)?'mailto:'+encodeURIComponent(c.email).replace(/%40/i,'@'):undefined;
@@ -198,5 +265,5 @@
   return {element,setDossier,setConversation};
  }
  if(typeof window!=='undefined'){window.mecaDossierIntake=create;window.mecaIntakeKind=requestKind;window.mecaIntakeLabel=requestLabel;window.mecaIntakeReplyDeadline=replyDeadline;window.mecaSummarizeRequestedPart=summarizePart;}
- if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,summarizePart,create,requestKind,requestLabel,replyDeadline};
+ if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,summarizePart,create,requestKind,requestLabel,replyDeadline,inspectionFiles,safeHttps};
 })();

@@ -1,0 +1,28 @@
+/* This page keeps the established Mécascope photo, navigation and form layout. */
+.inspection-intake .intake-title{max-width:23ch}
+.inspection-intake .intake-lead strong{color:#ffe1b1}
+.inspection-back{display:block;width:fit-content;margin:0 0 15px;color:#ffddad;text-decoration:underline;font-weight:800;text-shadow:0 2px 6px #05090d}
+.inspection-back:focus-visible,.inspection-intake a:focus-visible,.inspection-file-list button:focus-visible{outline:2px solid #ffc680;outline-offset:3px}
+.inspection-required{margin:0;padding:8px 11px;background:#17232d;border-radius:8px;justify-self:start}
+.inspection-form .intake-fields>p{margin:0}
+.inspection-fieldset-intro{margin:0 0 12px}
+.inspection-postal-hint{align-self:end;padding-block-end:3px}
+.inspection-form input[type=date]{min-inline-size:0;color-scheme:dark;font-variant-numeric:tabular-nums}
+.inspection-form select{min-width:0;color-scheme:dark}
+.inspection-files-box{box-sizing:border-box;min-width:0;padding:12px;border:1px solid #72879a;border-radius:10px;background:#101b25}
+.inspection-files-box input[type=file]::file-selector-button{max-width:100%;margin:0 8px 3px 0;padding:6px 8px;color:#28180b;background:#ffddaa;border:0;border-radius:5px;font:inherit;font-weight:750;cursor:pointer}
+.inspection-files-box .intake-small{margin:8px 0 0}
+.inspection-file-message{margin:0;line-height:1.45;color:#dbe9f5}
+.inspection-file-message:not(:empty){margin-top:8px}
+.inspection-file-message[data-error="true"]{color:#ffc3b1}
+.inspection-file-list{display:grid;gap:6px;list-style:none;padding:0;margin:9px 0 0}
+.inspection-file-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #425a6c;padding:5px 0}
+.inspection-file-list li>span{min-width:0;overflow-wrap:anywhere}
+.inspection-file-list button{min-height:44px;padding:5px 10px;border:1px solid #8da3b8;border-radius:7px;background:#23384a;color:#fff;font:inherit;font-size:.86rem;cursor:pointer}
+.inspection-form button[type=submit]{min-height:50px}
+.inspection-form button:disabled{opacity:.68;cursor:wait}
+.inspection-consent p{margin:3px 0 0}
+.inspection-feedback{background:#231a20;border:1px solid #be7769;border-radius:8px;padding:9px 12px;scroll-margin-top:165px}
+.inspection-feedback[data-ok="true"]{background:#18332a;border-color:#79a895;color:#d4f4e3}
+.inspection-confirmation{scroll-margin-top:165px}
+@media(max-width:620px){.inspection-files-box{padding:9px}.inspection-postal-hint{align-self:auto;padding:0;margin-top:-5px!important}.inspection-form .intake-fields>label{overflow-wrap:anywhere}}

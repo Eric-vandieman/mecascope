@@ -1,3 +1,4 @@
+import {adminInspectionFiles} from '../lib/inspection-intake.mjs';
 import {adminClientIntake} from '../lib/admin-client-intake.mjs';
 import {modeDirect,devisDirect,prixDevisDirect,checkoutDevisDirect,remboursementDevisDirect} from '../lib/paiement-devis-humain.mjs';
 import {missionSubject,missionDraft,missionPreviewToken,missionPreviewConfirmed,missionBlockReason,missionRevision,vehicleQuote} from '../lib/ordre-mission.mjs';
@@ -173,6 +174,17 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode refusée'});
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
+ if(['admin-inspection-files','admin-inspection-file'].includes(extra)){
+  if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé.'});
+  try{
+   if(!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement.'});
+   const config=db();
+   return res.status(200).json(await adminInspectionFiles(req.body,{base:config.base,key:config.headers.apikey}));
+  }catch(error){
+   if(error.publicMessage)return res.status(error.status).json({message:error.publicMessage});
+   return res.status(503).json({message:'Documents temporairement indisponibles.'});
+  }
+ }
  if(extra==='admin-facture-directe'){
   if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé'});
   if(!required()||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true')return res.status(503).json({message:'Facturation indisponible'});

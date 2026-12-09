@@ -106,3 +106,7 @@
 @media(max-width:540px){.meca-intake-overview__grid{grid-template-columns:minmax(0,1fr)}}
 
 .meca-intake-kind-tag[hidden]{display:none!important}
+
+[data-intake-kind="inspection"]{--intake-surface:#393018;--intake-accent:#f0c572;--intake-pill:#58431d}
+.meca-dossier-workspace[data-intake-kind="inspection"] .meca-dossier-workspace__summary{background:linear-gradient(145deg,#463719,#292417 80%);border-color:#d6ad61}
+.meca-dossier-intake[data-intake-kind="inspection"] .meca-dossier-intake__col:first-child{background:#332916;border-color:#d6ad61}
