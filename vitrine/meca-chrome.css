@@ -135,13 +135,17 @@ header.meca-common-top>nav.nav>a>span{
    display:flex!important;
    flex:1 1 0!important;
    flex-flow:row nowrap!important;
-   justify-content:space-between!important;
+   justify-content:flex-start!important;
    align-items:center!important;
    grid-template-columns:none!important;
-   gap:0!important;
+   gap:clamp(8px,.72vw,14px)!important;
+   padding-inline:clamp(20px,1.7vw,34px)!important;
+   box-sizing:border-box!important;
    min-width:0!important;
    max-width:none!important;
-   overflow:visible!important;
+   overflow-x:auto!important;
+   overflow-y:hidden!important;
+   scrollbar-width:none!important;
  }
  header.meca-common-top>nav.nav>a{
    display:inline-flex!important;
@@ -151,13 +155,17 @@ header.meca-common-top>nav.nav>a>span{
    align-items:center!important;
    justify-content:center!important;
    gap:0!important;
-   padding:16px 2px!important;
-   font-size:clamp(12px,.96vw,15.6px)!important;
+   padding:16px 0!important;
+   font-size:clamp(13px,1.03vw,16.3px)!important;
    font-weight:700!important;
    letter-spacing:-.12px!important;
    line-height:1.2!important;
    text-align:center!important;
  }
+ /* Liens groupés au centre avec marges libres aux extrémités. */
+ header.meca-common-top>nav.nav>a:first-child{margin-left:auto!important}
+ header.meca-common-top>nav.nav>a:last-child{margin-right:auto!important}
+ header.meca-common-top>nav.nav::-webkit-scrollbar{display:none}
  /* Les icônes consommaient la largeur destinée aux intitulés. */
  header.meca-common-top>nav.nav svg{display:none!important}
  header.meca-common-top>.topright{
@@ -176,13 +184,13 @@ header.meca-common-top>nav.nav>a>span{
 @media(min-width:961px) and (max-width:1210px){
  header.meca-common-top>nav.nav{
    display:flex!important;flex-wrap:nowrap!important;
-   justify-content:space-between!important;gap:8px!important;
+   justify-content:flex-start!important;gap:9px!important;padding-inline:18px!important;
    overflow-x:auto!important;
  }
  header.meca-common-top>nav.nav>a{
    flex:none!important;min-width:max-content!important;
    padding:8px 0!important;gap:0!important;
-   font-size:13px!important;white-space:nowrap!important;
+   font-size:13.5px!important;white-space:nowrap!important;
  }
  header.meca-common-top>nav.nav svg{display:none!important}
 }
