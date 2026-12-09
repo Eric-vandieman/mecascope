@@ -50,11 +50,11 @@
 </div>
 <section class="meca-prepurchase" id="inspection-preachat" aria-labelledby="titre-inspection-preachat">
 <header class="meca-prepurchase-head">
-<div>
+<div class="meca-prepurchase-heading">
 <p class="meca-prepurchase-label">VISITE SUR PLACE · FRANCE ET EUROPE</p>
 <h2 id="titre-inspection-preachat">Option inspection de pré-achat</h2>
-<p>Vous avez repéré un véhicule rare, de collection ou de prestige ? Je me déplace personnellement chez le vendeur pour examiner le véhicule avant que vous décidiez de l’acheter. L’inspection peut être commandée seule ou en complément de la recherche de véhicule.</p>
 </div>
+<p class="meca-prepurchase-intro">Vous avez repéré un véhicule rare, de collection ou de prestige ? Je me déplace personnellement chez le vendeur pour examiner le véhicule avant que vous décidiez de l’acheter. L’inspection peut être commandée seule ou en complément de la recherche de véhicule.</p>
 <p class="meca-prepurchase-price"><span>Autour du Mans</span><strong>349 €</strong><small>jusqu’à 50 km par la route</small></p>
 </header>
 <div class="meca-prepurchase-grid">
@@ -296,34 +296,40 @@ html{scroll-behavior:smooth;scroll-padding-top:95px}
 @media(max-width:619px){.meca-prices-detailed-v3.meca-tarifs-offres{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}.meca-tarifs-offres .v15-price-heading{min-height:0!important}.meca-tarifs-offres .pill,.meca-tarifs-offres .v15-price-heading h3,.meca-tarifs-offres .meca-offer-label{min-height:0}}
 </style>
 <style id="meca-tarifs-inspection-preachat">
-.meca-prepurchase{box-sizing:border-box;min-width:0;margin:24px 0;padding:clamp(16px,3vw,34px);scroll-margin-top:145px;border:1px solid #769f9d;border-radius:20px;background:linear-gradient(145deg,#172e35 0%,#1d3039 52%,#28273e 100%);box-shadow:inset 0 1px #fff2,0 12px 30px #0005;color:#eff6f6;text-align:left;overflow-wrap:break-word}
+#inspection-preachat.meca-prepurchase{box-sizing:border-box;min-width:0;margin:24px 0;padding:clamp(16px,3vw,34px);scroll-margin-top:16px;border:2px solid #e8ab57;border-radius:20px;background:radial-gradient(ellipse at 92% 0%,#603456 0%,transparent 50%),linear-gradient(145deg,#172e51 0%,#20274c 55%,#33234b 100%);box-shadow:inset 0 1px #fff3,0 12px 30px #0005;color:#f5f2fb;text-align:left;overflow-wrap:break-word}
 .meca-prepurchase p{line-height:1.55}
-.meca-prepurchase-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:14px 28px}
-.meca-prepurchase-head h2{color:#fff7e6;font-size:clamp(1.45rem,2.7vw,2.1rem);line-height:1.15;margin:6px 0 10px}
+.meca-prepurchase-head{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"heading price" "intro price";align-items:start;gap:8px 26px}
+.meca-prepurchase-heading{grid-area:heading}
+.meca-prepurchase-head h2{color:#fff7e6;font-size:clamp(1.55rem,3vw,2.4rem);line-height:1.15;margin:6px 0 0}
 .meca-prepurchase-head p{margin:0;max-width:70ch}
-.meca-prepurchase-head .meca-prepurchase-label{color:#a7e4dc;font-size:.75rem;font-weight:850;letter-spacing:.10em}
-.meca-prepurchase-head .meca-prepurchase-price{display:grid;gap:2px;box-sizing:border-box;margin:0;padding:12px 16px;border:1px solid #98c7bd;border-radius:12px;background:#10292e;color:#eef8f7}
-.meca-prepurchase-price strong{color:#e3fff7;font-size:1.75rem;line-height:1.15}
-.meca-prepurchase-price small{color:#d2edeb}
+.meca-prepurchase-head .meca-prepurchase-label{display:inline-block;padding:4px 9px;border-radius:6px;background:#ffe5a7;color:#372512;font-size:.73rem;font-weight:850;letter-spacing:.07em}
+.meca-prepurchase-head .meca-prepurchase-intro{grid-area:intro}
+.meca-prepurchase-head .meca-prepurchase-price{grid-area:price;align-self:center;display:grid;gap:2px;box-sizing:border-box;margin:0;padding:12px 16px;border:1px solid #ffe6aa;border-radius:12px;background:linear-gradient(135deg,#fff1bc,#ffc665);color:#472b0b;box-shadow:0 6px 16px #2b143559}
+.meca-prepurchase-price strong{color:#361c05;font-size:clamp(1.85rem,3.8vw,2.65rem);line-height:1.05;font-weight:900}
+.meca-prepurchase-price small{color:#512e0c}
 .meca-prepurchase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 14px}
-.meca-prepurchase-panel{box-sizing:border-box;min-width:0;padding:clamp(12px,2vw,18px);border:1px solid #69898a;border-radius:13px;background:#0f232b}
-.meca-prepurchase h3{margin:0 0 9px;color:#d4fcf2;font-size:1.06rem;line-height:1.35}
+.meca-prepurchase-panel{box-sizing:border-box;min-width:0;padding:clamp(12px,2vw,18px);border:1px solid #94b9ef;border-radius:13px;background:#e1eeff;color:#152743}
+.meca-prepurchase-panel + .meca-prepurchase-panel{border-color:#e9a86d;background:#fff0dd;color:#462218}
+.meca-prepurchase h3{margin:0 0 9px;color:#0c3167;font-size:1.13rem;line-height:1.35}
+.meca-prepurchase-panel + .meca-prepurchase-panel h3{color:#772d19}
 .meca-prepurchase-panel ul{display:grid;gap:7px;margin:0;padding-inline-start:1.2em;line-height:1.45}
-.meca-prepurchase-panel p{margin:10px 0 0;font-size:.87rem;color:#d6e6e9}
+.meca-prepurchase-panel li::marker{color:#11519a}
+.meca-prepurchase-panel p{margin:10px 0 0;font-size:.87rem;color:inherit}
 .meca-prepurchase-rates{margin:0}
-.meca-prepurchase-rates>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:7px 0;border-bottom:1px solid #4b676a}
+.meca-prepurchase-rates>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:7px 0;border-bottom:1px solid #cfa687}
 .meca-prepurchase-rates dt{line-height:1.4}
-.meca-prepurchase-rates dd{margin:0;color:#e3fff7;font-weight:800;text-align:right}
-.meca-prepurchase-payment{padding:14px 16px;border:1px solid #d5ab73;border-radius:12px;background:#322b25;color:#fff4df}
-.meca-prepurchase-payment h3{color:#ffe0a6}
+.meca-prepurchase-rates dd{margin:0;color:#752918;font-weight:850;text-align:right}
+.meca-prepurchase-payment{padding:14px 16px;border:1px solid #d5ab73;border-left:5px solid #ffbc58;border-radius:12px;background:#412548;color:#fff4ea}
+.meca-prepurchase-payment h3{color:#ffd799}
 .meca-prepurchase-payment p{margin:0}
-.meca-prepurchase-limits{margin:12px 0 0;color:#dde7ee;font-size:.86rem}
-.meca-prepurchase-actions{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-top:14px}
-.meca-prepurchase-actions p{margin:0;flex:1 1 270px;color:#dcebed;font-size:.9rem}
-.meca-prepurchase-actions .btn{box-sizing:border-box;max-width:100%;min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:10px 14px;background:#cef6e9!important;color:#163428!important;border:1px solid #d9ffef!important;white-space:normal;line-height:1.35;text-shadow:none!important;text-decoration:none}
-.meca-prepurchase-actions .btn:hover{background:#e2fff7!important}
-.meca-prepurchase-actions .btn:focus-visible{outline:2px solid #fff4d5;outline-offset:3px}
-@media(max-width:730px){.meca-prepurchase-head,.meca-prepurchase-grid{grid-template-columns:minmax(0,1fr)}.meca-prepurchase-head .meca-prepurchase-price{justify-self:start}}
+.meca-prepurchase-limits{margin:12px 0 0;color:#f2eaf5;font-size:.86rem}
+.meca-prepurchase-actions{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-top:16px}
+.meca-prepurchase-actions p{margin:0;flex:1 1 270px;color:#f3eef8;font-size:.9rem}
+.meca-prepurchase-actions .btn{box-sizing:border-box;max-width:100%;min-height:56px;display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:12px 20px;background:linear-gradient(135deg,#ffcd69,#ff933a)!important;color:#291707!important;border:2px solid #ffe0aa!important;border-radius:11px;white-space:normal;line-height:1.25;font-size:clamp(1rem,1.8vw,1.2rem);font-weight:900;text-shadow:none!important;text-decoration:none;box-shadow:0 4px 0 #7d4118}
+.meca-prepurchase-actions .btn:hover{background:#ffde9a!important}
+.meca-prepurchase-actions .btn:focus-visible{outline:2px solid #fff4d5;outline-offset:4px}
+@media(max-width:960px){#inspection-preachat.meca-prepurchase{scroll-margin-top:34px}}
+@media(max-width:730px){.meca-prepurchase-head{grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "price" "intro";row-gap:12px}.meca-prepurchase-grid{grid-template-columns:minmax(0,1fr)}.meca-prepurchase-head .meca-prepurchase-price{justify-self:start}}
 @media(max-width:440px){.meca-prepurchase-rates>div{grid-template-columns:minmax(0,1fr)}.meca-prepurchase-rates dd{text-align:left}.meca-prepurchase-actions .btn{width:100%}}
 </style>
 </body></html>
