@@ -111,3 +111,29 @@ body.meca-secondary-bg:has(>main){display:flex;flex-direction:column}
 body.meca-secondary-bg:has(>main)>footer.meca-common-footer{margin-top:auto}
 body.meca-secondary-bg .meca-secondary-legal section[id]{scroll-margin-top:106px}
 @media(max-width:650px){body.meca-secondary-bg .meca-secondary-legal section[id]{scroll-margin-top:12px}}
+
+/* Navigation du site public : 7 onglets au lieu des 6 colonnes initiales.
+   Noms sur une seule ligne ; à largeur réduite, défilement horizontal. */
+header.meca-common-top>nav.nav>a,
+header.meca-common-top>nav.nav>a>span{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
+@media(min-width:1211px){
+ header.meca-common-top{gap:clamp(7px,.85vw,15px)!important;padding-left:clamp(10px,1.3vw,24px)!important;padding-right:clamp(10px,1.3vw,24px)!important}
+ header.meca-common-top>.brand{width:clamp(166px,14vw,218px)!important;flex:0 0 auto!important;min-width:0!important}
+ header.meca-common-top>nav.nav{display:flex!important;flex-flow:row nowrap!important;justify-content:center!important;align-items:center!important;gap:clamp(4px,.48vw,9px)!important;flex:1 1 auto!important;min-width:0!important;grid-template-columns:none!important;overflow:visible}
+ header.meca-common-top>nav.nav>a{display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;gap:3px!important;padding:0!important;font-size:clamp(10.5px,.78vw,12.3px)!important;line-height:1.1!important;text-align:center!important;letter-spacing:-.08px}
+ header.meca-common-top>nav.nav svg{width:15px!important;height:15px!important;flex:0 0 15px!important}
+ header.meca-common-top>.topright{flex:0 0 auto!important;gap:5px!important}
+ header.meca-common-top>.topright a{padding:8px 9px!important;font-size:11px!important}
+}
+@media(min-width:1211px) and (max-width:1499px){
+ header.meca-common-top>nav.nav svg{display:none!important}
+}
+@media(min-width:961px) and (max-width:1210px){
+ header.meca-common-top>nav.nav{display:flex!important;flex-wrap:nowrap!important;justify-content:center!important;gap:clamp(7px,.75vw,12px)!important;overflow-x:auto!important}
+ header.meca-common-top>nav.nav>a{flex:none!important;white-space:nowrap!important;gap:4px!important;font-size:clamp(11px,1vw,12px)!important}
+ header.meca-common-top>nav.nav svg{width:15px!important;height:15px!important}
+}
+@media(max-width:960px){
+ header.meca-common-top>nav.nav{display:flex!important;flex-flow:row nowrap!important;justify-content:flex-start!important;overflow-x:auto!important;gap:14px!important}
+ header.meca-common-top>nav.nav>a{white-space:nowrap!important;flex:0 0 auto!important}
+}

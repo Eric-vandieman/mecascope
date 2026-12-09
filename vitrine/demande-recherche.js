@@ -47,8 +47,8 @@
     fields.make.required = fields.model.required = false;
     title.textContent = isPart ? 'Demander une pièce' : 'Demander un véhicule';
     lead.textContent = isPart
-      ? 'Décrivez la pièce que vous cherchez. Mécascope vous répond sous 24 h pour vous indiquer la suite. Aucun paiement à cette étape.'
-      : 'Indiquez le véhicule recherché, votre budget et vos critères. Mécascope vous recontacte pour préciser le projet et le devis. Aucun paiement à cette étape.';
+      ? 'Décrivez la pièce recherchée : nous examinons les caractéristiques techniques du véhicule, les références et les variantes possibles. Notre objectif est de filtrer les pistes incertaines et de vérifier les informations utiles avant de vous les présenter. Dépôt gratuit, sans paiement à cette étape.'
+      : 'Confiez votre recherche à un interlocuteur qui étudie les points mécaniques connus du modèle, filtre les annonces, contrôle les historiques accessibles et contacte les vendeurs. Si nécessaire, une inspection indépendante peut être organisée sur devis. Nous vous accompagnons jusqu’à votre décision d’achat. Le dépôt est gratuit, avant échange et devis.';
     if (!isPart) {
       fields.make.placeholder='Ex. Renault, Peugeot, Toyota';
       fields.model.placeholder='Ex. Clio, 208, Yaris';
