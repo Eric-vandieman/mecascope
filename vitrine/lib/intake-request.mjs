@@ -7,11 +7,16 @@ const clean=(value,max=120)=>typeof value==='string'?value.trim().replace(/[\x00
 const emailPattern=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const clientError=message=>Object.assign(new Error(message),{validation:true});
 const money=input=>/^[1-9]\d{0,6}$/.test(String(input??''))?Number(input):null;
+const radiusChoices=new Set(['50','100','200','500']);
+const yesNo=new Set(['oui','non']);
+const fuels=new Set(['Essence','Diesel','Électrique','Hybride']);
+const seatChoices=new Set(['3','5','7','9']);
+const shortlist=(v,max)=>[...new Set(clean(v,max).split(/[,;]+/).map(x=>x.trim()).filter(x=>x&&!/^sans pr[ée]f[ée]rence$/i.test(x)))].slice(0,12);
 const plausibleYear=input=>/^(18|19|20)\d{2}$/.test(String(input??''))&&Number(input)<=new Date().getUTCFullYear()+1;
 
 export function intakeRecord(b,id=randomUUID(),now=new Date()){
  const {kind,zone}=b;
- if(!['part','vehicle'].includes(kind)||!zones.has(zone))throw clientError('Choisissez le type et la zone de recherche : France ou International.');
+ if(!['part','vehicle'].includes(kind)||(!zones.has(zone)&&!(kind==='vehicle'&&zone==='radius')))throw clientError('Choisissez une zone de recherche valide.');
  const category=clean(b.category),firstName=clean(b.firstName,60),lastName=clean(b.lastName,60);
  const email=clean(b.email,254).toLowerCase(),telephone=clean(b.phone,35).replace(/[\s().-]/g,'');
  if(!firstName||!lastName||!emailPattern.test(email)||/@sessions\.mecascope\.fr$/i.test(email)||!/^\+?[0-9]{9,15}$/.test(telephone))
@@ -29,14 +34,32 @@ export function intakeRecord(b,id=randomUUID(),now=new Date()){
    gearbox_ref:/(bo[iî]te|transmission)/i.test(part)?reference:'',engine:clean(b.engine,120),gearbox:clean(b.transmission,100),
    _meca_reply_due_at:new Date(now.getTime()+86400000).toISOString()});
  }else{
+  const postalCode=typeof b.postalCode==='string'?b.postalCode.trim():'',radiusKm=String(b.radiusKm??'');
+  if(zone==='radius'){
+   if(!/^\d{5}$/.test(postalCode)||!radiusChoices.has(radiusKm))throw clientError('Indiquez un code postal français à cinq chiffres et choisissez 50, 100, 200 ou 500 km.');
+   Object.assign(details,{searchZone:'rayon',postalCode,radiusKm});
+  }
+  const brands=shortlist(b.make,180),models=shortlist(b.model,220);
+  Object.assign(details,{brand:brands.join(', '),model:models.join(', '),brands,models});
+  const selections=['inspectionRequired','registrationRequired','serviceHistoryRequired','converted'];
+  for(const name of selections){
+   const value=clean(b[name],20);
+   if(value&&!yesNo.has(value))throw clientError('Vérifiez les critères obligatoires du véhicule.');
+   if(value)details[name]=value;
+  }
+  const seats=String(b.seats??''),fuel=clean(b.fuel,100);
+  if(b.criteriaVersion===2&&((fuel&&!fuels.has(fuel))||(seats&&!seatChoices.has(seats))))
+   throw clientError('Vérifiez l’énergie et le nombre de places.');
+  if(b.criteriaVersion===2&&selections.slice(0,3).some(k=>!yesNo.has(details[k])))
+   throw clientError('Précisez si le contrôle technique, la carte grise et l’historique sont obligatoires.');
   const budgetMax=money(b.budgetMax),budgetMin=money(b.budgetMin),yearMin=b.yearMin,mileage=String(b.mileageMax??'');
   if(!budgetMax||(b.budgetMin&&!budgetMin)||(budgetMin&&budgetMin>budgetMax))throw clientError('Indiquez un budget maximal et vérifiez la fourchette de prix.');
   if(details.notes.length<5)throw clientError('Décrivez le véhicule souhaité ou votre usage.');
   if((yearMin&&!plausibleYear(yearMin))||(mileage&&!/^\d{1,7}$/.test(mileage)))throw clientError('Vérifiez l’année et le kilométrage maximum.');
   Object.assign(details,{part:'Véhicule complet',year:plausibleYear(yearMin)?String(yearMin):'',yearMin:yearMin?String(yearMin):'',budget:String(budgetMax),
    budgetMin:budgetMin?String(budgetMin):'',mileageMax:mileage,
-   fuel:clean(b.fuel,100),gearbox:clean(b.transmission,100)});
-  for(const name of ['location','deadline','bodyStyle','seats','condition','constraints','tradeoffs','repatriation'])details[name]=clean(b[name],180);
+   fuel,gearbox:clean(b.transmission,100),constraints:clean(b.constraints,300),requiredOptions:clean(b.requiredOptions,300)});
+  for(const name of ['location','deadline','bodyStyle','seats','condition','tradeoffs','repatriation'])details[name]=clean(b[name],180);
   for(const name of ['brand','model'])if(/^sans pr[ée]f[ée]rence$/i.test(details[name]))details[name]='';
  }
  return {id,reference:'MEC-'+(kind==='part'?'PIE-':'VEH-')+id.replaceAll('-','').slice(0,12).toUpperCase(),

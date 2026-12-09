@@ -49,6 +49,11 @@
   ['Rayon de retrait (km)',['pickupRadiusKm','rayon_retrait']],
   ['Pièces compatibles acceptées',['acceptCompatible','compatibles_acceptes'],plainWords]
  ];
+ const stringList=value=>Array.isArray(value)?[...new Set(value.filter(item=>typeof item==='string').map(display).filter(Boolean))]:[];
+ const requirement=value=>{
+  const normalized=display(value).toLowerCase();
+  return normalized==='oui'?'Obligatoire':normalized==='non'?'Non obligatoire':display(value);
+ };
  const vehicleSpecs=[
   ['Type de véhicule',['vehicleType'],plainWords],['Marque',['brand']],['Modèle',['model']],['Année cible',['year']],
   ['Budget maximal d’achat',['budget','budgetMax'],budget],['Budget minimal',['budgetMin'],budget],
@@ -56,8 +61,10 @@
   ['Kilométrage maximal',['mileageMax'],value=>withUnit(value,'km')],['Année minimale',['yearMin']],
   ['Carburant',['fuel'],plainWords],['Boîte de vitesses',['gearbox'],plainWords],
   ['Carrosserie',['bodyStyle']],['Places',['seats']],['État recherché',['condition'],plainWords],
+  ['Contrôle technique',['inspectionRequired'],requirement],['Carte grise',['registrationRequired'],requirement],
+  ['Historique d’entretien',['serviceHistoryRequired'],requirement],['Véhicule aménagé',['converted'],plainWords],
   ['Échéance souhaitée',['deadline']],['Rapatriement',['repatriation'],plainWords],['VIN / numéro de châssis',['vin']],
-  ['Critères impératifs',['constraints'],display,true],['Compromis acceptés',['tradeoffs'],display,true]
+  ['Options indispensables',['requiredOptions'],display,true],['Critères impératifs',['constraints'],display,true],['Compromis acceptés',['tradeoffs'],display,true]
  ];
  const noteFields=[
   ['Description de la pièce',['description_precise','description','details_piece','problem','probleme','motif']],
@@ -93,8 +100,23 @@
   }];
   const get=keys=>first(...sources.flatMap(source=>keys.map(key=>source[key])));
   const fields=[];
-  for(const [label,keys,format=display,long=false] of (requestKind(row)==='vehicle'?vehicleSpecs:specs)){
-   const raw=get(keys);if(!hasValue(raw))continue;
+  const vehicle=requestKind(row)==='vehicle';
+  for(const [label,keys,format=display,long=false] of (vehicle?vehicleSpecs:specs)){
+   if(vehicle&&(label==='Marque'||label==='Modèle')){
+    const listKey=label==='Marque'?'brands':'models';
+    const items=sources.map(source=>stringList(source[listKey])).find(list=>list.length);
+    if(items){fields.push({label:items.length>1?label+'s':label,value:items.join(' / '),long});continue;}
+   }
+   const raw=get(keys);
+   if(vehicle&&label==='Zone de recherche'&&display(raw).toLowerCase()==='rayon'){
+    const postal=display(get(['postalCode'])),radius=display(get(['radiusKm']));
+    const formatted=/^\d{5}$/.test(postal)&&['50','100','200','500'].includes(radius)?'Dans un rayon de '+radius+' km autour du code postal '+postal:'Rayon local · code postal ou distance à confirmer';
+    fields.push({label,value:formatted,long});continue;
+   }
+   if(vehicle&&label==='Véhicule aménagé'&&!hasValue(raw)&&sources.some(source=>source.converted==='')){
+    fields.push({label,value:'Indifférent',long});continue;
+   }
+   if(!hasValue(raw))continue;
    fields.push({label,value:format(raw),long});
   }
   const seen=new Set(fields.map(f=>f.value));

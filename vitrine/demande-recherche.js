@@ -7,19 +7,34 @@
   if (!form || !feedback || !confirmation) return;
   const fields = form.elements;
   const title = document.querySelector('#intake-title');
+  const lead = document.querySelector('#intake-lead');
+  const radius = document.querySelector('#intake-radius');
   const confirmMessage = document.querySelector('#intake-confirmation-message');
   const submit = form.querySelector('button[type=submit]');
   const idFields = ['vin','oem','reference'];
   const query = new URLSearchParams(location.search);
-  fields.kind.value = ['vehicule','vehicle'].includes(query.get('type')) ? 'vehicle' : 'part';
+  const kind = ['vehicule','vehicle'].includes(query.get('type')) ? 'vehicle' : 'part';
+  const isPart = kind === 'part';
+  fields.kind.value = kind;
   const text = (name) => String(fields[name]?.value || '').trim();
-  const options = ['budgetMin','mileageMax','yearMin','fuel','transmission','location','deadline','bodyStyle','seats','condition','constraints','tradeoffs','repatriation'];
+  const options = ['budgetMin','mileageMax','yearMin','fuel','transmission','location','deadline','bodyStyle','seats','condition','constraints','tradeoffs','repatriation','inspectionRequired','registrationRequired','serviceHistoryRequired','converted','requiredOptions'];
   const hasInt = (name) => text(name) !== '' && Number.isInteger(Number(text(name)));
   const setText = (selector, value) => {document.querySelector(selector).textContent = value;};
+  function showZone() {
+    const local = !isPart && fields.zone.value === 'radius';
+    radius.hidden = !local;
+    for (const name of ['postalCode','radiusKm']) {
+      const field=fields[name];
+      field.disabled=!local;
+      field.required=local;
+    }
+  }
   function showMode() {
-    const isPart = fields.kind.value === 'part';
+    const localOption=fields.zone.querySelector('option[value="radius"]');
+    localOption.hidden=localOption.disabled=isPart;
+    showZone();
     form.querySelectorAll('[data-mode]').forEach((node) => {
-      const show = node.dataset.mode === fields.kind.value;
+      const show = node.dataset.mode === kind;
       node.hidden = !show;
       if (node instanceof HTMLFieldSetElement) node.disabled = !show;
       else node.querySelectorAll('input, select, textarea').forEach((field) => {field.disabled = !show;});
@@ -30,8 +45,15 @@
     });
     fields.make.required = fields.model.required = isPart;
     title.textContent = isPart ? 'Demander une pièce' : 'Demander un véhicule';
-    setText('#intake-make-label', isPart ? 'Marque *' : 'Marque souhaitée (facultatif)');
-    setText('#intake-model-label', isPart ? 'Modèle *' : 'Modèle souhaité (facultatif)');
+    lead.textContent = isPart
+      ? 'Décrivez la pièce que vous cherchez. Mécascope vous répond sous 24 h pour vous indiquer la suite. Aucun paiement à cette étape.'
+      : 'Indiquez le véhicule recherché, votre budget et vos critères. Mécascope vous recontacte pour préciser le projet et le devis. Aucun paiement à cette étape.';
+    if (!isPart) {
+      fields.make.placeholder='Ex. Renault, Peugeot, Toyota';
+      fields.model.placeholder='Ex. Clio, 208, Yaris';
+    }
+    setText('#intake-make-label', isPart ? 'Marque *' : 'Marque(s) souhaitée(s)');
+    setText('#intake-model-label', isPart ? 'Modèle *' : 'Modèle(s) souhaité(s)');
     setText('#intake-details-label', isPart ? 'Décrivez la pièce et le besoin *' : 'Décrivez votre besoin et vos critères *');
     setText('#intake-details-hint', isPart ? 'Par exemple : côté gauche/droit, version, montage ou points à vérifier.' : 'Par exemple : usage quotidien, 7 places, attelage, impératifs ou compromis possibles.');
     idFields.forEach((name) => fields[name].setCustomValidity(''));
@@ -48,7 +70,7 @@
       field.focus();
     }
   }
-  fields.kind.addEventListener('change', showMode);
+  fields.zone.addEventListener('change', showZone);
   [...form.querySelectorAll('input, textarea, select')].forEach((field) => field.addEventListener('input', () => {
     field.setCustomValidity('');
     if (idFields.includes(field.name)) idFields.forEach((name) => fields[name].setCustomValidity(''));
@@ -56,7 +78,7 @@
     feedback.textContent = '';
   }));
   function prefills() {
-    if (fields.kind.value !== 'part') return;
+    if (!isPart) return;
     for (const [q, field] of [['meca_piece','partName'],['meca_marque','make'],['meca_modele','model'],['meca_oem','oem']]) {
       const value = query.get(q);
       if (value) fields[field].value = value.slice(0, fields[field].maxLength);
@@ -100,7 +122,6 @@
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     feedback.dataset.ok = 'false';
-    const isPart = fields.kind.value === 'part';
     const phone = text('phone');
     if (!/^[+\d\s().-]+$/.test(phone) || phone.replace(/\D/g,'').length < 9 || phone.replace(/\D/g,'').length > 15) {
       return report(fields.phone, 'Vérifiez votre numéro de téléphone.');
@@ -114,10 +135,15 @@
     }
     const data = Object.fromEntries(['kind','zone','firstName','lastName','email','phone','category','make','model','year','details'].map(name => [name,text(name)]));
     if (nonce) data.nonce = nonce;
+    if (!isPart && data.zone === 'radius') {
+      data.postalCode=text('postalCode');
+      data.radiusKm=text('radiusKm');
+    }
     if (isPart) {
       for (const name of ['partName','engine',...idFields]) data[name] = text(name);
       data.transmission = text('partTransmission');
     } else {
+      data.criteriaVersion = 2;
       data.make ||= 'Sans préférence';
       data.model ||= 'Sans préférence';
       data.year = hasInt('yearMin') ? text('yearMin') : 'Sans préférence';

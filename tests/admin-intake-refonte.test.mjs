@@ -36,3 +36,30 @@ test('initial invoice must be paid; complement is one percent rounded to cents l
  assert.equal(invoices.vehicleComplement(invoices.parseAmount('7949')),49);
  assert.equal(invoices.vehicleComplement(invoices.parseAmount('1000')),0);
 });
+
+test('vehicle radius, multiple criteria and explicit requirement choices display clearly',()=>{
+ const vehicle={details:{_meca_intake_kind:'vehicle',searchZone:'rayon',postalCode:'01000',radiusKm:'100',brand:'Renault / Peugeot',brands:['Renault','Peugeot'],models:['Clio','208','208'],inspectionRequired:'oui',registrationRequired:'non',serviceHistoryRequired:'oui',converted:'',requiredOptions:'Climatisation et attelage',constraints:'Pas de véhicule accidenté'}};
+ const fields=intake.searchInfo(vehicle);
+ const byLabel=Object.fromEntries(fields.map(({label,value})=>[label,value]));
+ assert.equal(byLabel.Marques,'Renault / Peugeot');
+ assert.equal(byLabel['Modèles'],'Clio / 208');
+ assert.equal(byLabel['Zone de recherche'],'Dans un rayon de 100 km autour du code postal 01000');
+ assert.equal(byLabel['Contrôle technique'],'Obligatoire');
+ assert.equal(byLabel['Carte grise'],'Non obligatoire');
+ assert.equal(byLabel['Historique d’entretien'],'Obligatoire');
+ assert.equal(byLabel['Véhicule aménagé'],'Indifférent');
+ assert.equal(byLabel['Options indispensables'],'Climatisation et attelage');
+ assert.equal(byLabel['Critères impératifs'],'Pas de véhicule accidenté');
+ assert.equal(fields.find(field=>field.label==='Options indispensables').long,true);
+ assert.equal(fields.findIndex(field=>field.label==='Zone de recherche')<fields.findIndex(field=>field.label==='Contrôle technique'),true);
+});
+
+test('older vehicles keep free-text brand/model and unrelated part requests ignore vehicle-only criteria',()=>{
+ const old={details:{_meca_intake_kind:'vehicle',brand:'Ford',model:'Focus',searchZone:'france'}};
+ const toLabels=row=>Object.fromEntries(intake.searchInfo(row).map(({label,value})=>[label,value]));
+ assert.equal(toLabels(old).Marque,'Ford');
+ assert.equal(toLabels(old)['Modèle'],'Focus');
+ assert.equal(toLabels(old)['Zone de recherche'],'France');
+ assert.equal(toLabels(old)['Véhicule aménagé'],undefined);
+ assert.equal(toLabels({details:{part:'Radiateur',postalCode:'72000',inspectionRequired:'non',requiredOptions:'Hayton'}})['Contrôle technique'],undefined);
+});

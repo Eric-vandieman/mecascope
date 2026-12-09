@@ -40,3 +40,21 @@ test('vehicle stage terms use authoritative cents and do not double-charge the 7
  assert.throws(()=>complement('7920'),/inférieur à/);
  assert.throws(()=>vehicleInvoiceTerms({plan:'vehicule_solde',prix_vehicule:'12000'}),/Confirmez l’achat/);
 });
+
+test('vehicle radius and requested criteria persist as structured data without leaking to part intake',()=>{
+ const vehicle={...fields,kind:'vehicle',zone:'radius',postalCode:'01000',radiusKm:'100',budgetMax:12000,budgetMin:5000,make:'Renault, Peugeot',model:'Clio ; 208',yearMin:2016,mileageMax:100000,
+  criteriaVersion:2,fuel:'Hybride',seats:'5',converted:'non',inspectionRequired:'oui',registrationRequired:'oui',serviceHistoryRequired:'non',
+  constraints:'Faible hauteur',requiredOptions:'Attelage'};
+ const data=intakeRecord(vehicle,id,date).details;
+ assert.deepEqual(data.brands,['Renault','Peugeot']);
+ assert.deepEqual(data.models,['Clio','208']);
+ for(const [key,val] of Object.entries({searchZone:'rayon',postalCode:'01000',radiusKm:'100',fuel:'Hybride',seats:'5',inspectionRequired:'oui',registrationRequired:'oui',serviceHistoryRequired:'non',converted:'non',constraints:'Faible hauteur',requiredOptions:'Attelage'}))assert.equal(data[key],val,key);
+ for(const radiusKm of ['',99,201])assert.throws(()=>intakeRecord({...vehicle,radiusKm},id,date),/code postal/);
+ assert.throws(()=>intakeRecord({...vehicle,postalCode:'1234'},id,date),/code postal/);
+ assert.throws(()=>intakeRecord({...fields,zone:'radius'},id,date),/zone/);
+ assert.throws(()=>intakeRecord({...vehicle,fuel:'invalid'},id,date),/énergie/);
+ assert.throws(()=>intakeRecord({...vehicle,inspectionRequired:''},id,date),/contrôle technique/);
+ const national=intakeRecord({...vehicle,zone:'france'},id,date).details;
+ assert.equal(national.postalCode,undefined);
+ assert.equal(national.radiusKm,undefined);
+});
