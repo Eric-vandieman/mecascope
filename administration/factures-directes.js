@@ -68,8 +68,12 @@
   function updateVehicleStages(){
    if(!vehicle)return;
    const complement=[...select.children].find(option=>option.value==='vehicule_solde');
-   if(complement)complement.disabled=!startPaid(data?.invoices);
-   if(select.value==='vehicule_solde'&&!startPaid(data?.invoices)){select.value='vehicule_depart';changePlan();}
+   const depart=[...select.children].find(option=>option.value==='vehicule_depart');
+   const paid=data?.vehicleCheckoutPaid||startPaid(data?.invoices);
+   if(depart)depart.disabled=data?.vehicleQuote===true;
+   if(complement)complement.disabled=!paid;
+   if(data?.vehicleQuote){select.value=paid?'vehicule_solde':'';changePlan();}
+   else if(select.value==='vehicule_solde'&&!paid){select.value='vehicule_depart';changePlan();}
   }
   function changePlan(){
    const custom=select.value==='custom';amountField.hidden=!custom;labelField.hidden=!custom;
@@ -112,8 +116,11 @@
     data=reply;updateVehicleStages();
     if(!name.value)name.value=reply.name||'';
     lookup.textContent=reply.recipient?'Destinataire du dossier : '+reply.recipient:'Aucun e-mail valide dans le dossier. Complétez la fiche client.';
-    restriction.textContent=reply.conflict?.message||'';restriction.hidden=!reply.conflict;
-    billingFields.disabled=!reply.recipient||!!reply.conflict;
+    restriction.textContent=reply.conflict?.message||(reply.vehicleQuote?(reply.vehicleCheckoutPaid?'Démarrage de 79 € réglé par Stripe. Facturez uniquement le complément éventuel après achat.':'Le démarrage est payable sur le devis envoyé au client. Aucun autre paiement à créer.'): '');
+    if(reply.vehicleCheckoutPaid&&Date.parse(reply.startAt)>Date.now())
+     restriction.textContent+=' Date de démarrage prévue : '+new Date(reply.startAt).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+'.';
+    restriction.hidden=!restriction.textContent;
+    billingFields.disabled=!reply.recipient||!!reply.conflict||reply.vehicleQuote===true&&!reply.vehicleCheckoutPaid;
     if(billingFields.disabled)resetPreview();
     showRows();
    }catch(error){if(seq===revision&&attempt===loadCycle)lookup.textContent=error.message}
@@ -129,11 +136,12 @@
   form.onsubmit=event=>{
    event.preventDefault();if(!current||!data?.recipient||data.conflict||sending)return;
    const plan=select.value;
+   if(vehicle&&data.vehicleQuote&&plan!=='vehicule_solde')return;
    if(vehicle?!['vehicule_depart','vehicule_solde'].includes(plan):!['france','expert','custom'].includes(plan))return;
    const complement=plan==='vehicule_solde',price=complement?parseAmount(purchasePrice.value):0;
    if(complement&&!price){result.textContent='Renseignez le prix d’achat final du véhicule.';return;}
    const cents=complement?vehicleComplement(price):prices[plan]||parseAmount(amount.value);
-   if(complement&&!startPaid(data.invoices)){result.textContent='Confirmez d’abord le règlement de la facture de démarrage.';return;}
+   if(complement&&!data.vehicleCheckoutPaid&&!startPaid(data.invoices)){result.textContent='Confirmez d’abord le règlement de la facture de démarrage.';return;}
    if(complement&&!cents){result.textContent='Aucun complément à facturer : 1 % ne dépasse pas les 79 € déjà prévus.';return;}
    if(complement&&cents<50){result.textContent='Complément inférieur à 0,50 € : aucune facture à envoyer.';return;}
    const desc=labels[plan]||label.value.trim();

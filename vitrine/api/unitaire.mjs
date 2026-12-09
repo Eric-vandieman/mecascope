@@ -1,5 +1,5 @@
 import {modeDirect,devisDirect,prixDevisDirect,checkoutDevisDirect,remboursementDevisDirect} from '../lib/paiement-devis-humain.mjs';
-import {missionSubject,missionDraft,missionPreviewToken,missionPreviewConfirmed,missionBlockReason} from '../lib/ordre-mission.mjs';
+import {missionSubject,missionDraft,missionPreviewToken,missionPreviewConfirmed,missionBlockReason,missionRevision,vehicleQuote} from '../lib/ordre-mission.mjs';
 import {administerInvoice} from '../lib/factures-directes.mjs';
 import {CLE_RESERVATION_DEVIS,DEVIS_RESERVATION_CENTIMES,consentementEmpreinteHumaineV2,decompteEmpreinteHumaineV2,estEmpreinteHumaineV2,expressDevisDansDelai,montantAutorisationDevis,montantCaptureDevis,resultatHumainNotifie,tarifReservationDevis} from '../lib/empreinte-montant.mjs';
 import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
@@ -43,10 +43,10 @@ function minimal(d){const offer=offers[d.offre];const negotiatedTotal=Number(d.d
  const montantResultat=d.mode_paiement==='empreinte'&&d.resultat_verifie_le?montantCaptureDevis(d):null;
  const humainV2=estEmpreinteHumaineV2(d);
  const decompte=humainV2?decompteEmpreinteHumaineV2(d):null;
- return {humainV2,decompte,paiementDirect:devisDirect(d),debutPrevuLe:devisDirect(d)?d.details?._meca_devis_debut_prevu_le||null:null,debutRechercheLe:devisDirect(d)?d.recherche_debut_le||null:null,remboursementConfirme:devisDirect(d)&&Boolean(d.details?._meca_devis_rembourse_le),
+ return {humainV2,decompte,vehicleQuote:vehicleQuote(d),interactiveQuote:d.details?._meca_devis_interactif===true,paiementDirect:devisDirect(d),debutPrevuLe:devisDirect(d)?d.details?._meca_devis_debut_prevu_le||null:null,debutRechercheLe:devisDirect(d)?d.recherche_debut_le||null:null,remboursementConfirme:devisDirect(d)&&Boolean(d.details?._meca_devis_rembourse_le),
   criteresHumains:humainV2?[d.details.brand,d.details.model,d.details.year,d.details.part].filter(Boolean).join(' · '):null,
   budgetHumain:humainV2?d.details.budget||null:null,finAutorisation:humainV2?d.empreinte_capture_avant||null:null,
-  objectionType:humainV2?d.details._meca_objection_type||null:null,resultatNotifie:humainV2&&resultatHumainNotifie(d),resultatMontant:montantResultat===null?null:montantResultat/100,resultatPropose:!!d.resultat_verifie_le,resultatResumeClient:d.resultat_verifie_le?(d.resultat_resume_client||''):null,resultatClientAccepte:!!d.resultat_accepte_client_le,resultatClientRefuse:!!d.resultat_refuse_client_le,modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:(d.empreinte_montant_centimes||(d.mode_paiement==='empreinte'&&d.devis_decision==='accepte'?montantAutorisationDevis(d):0)||0)/100||null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,ordreMission:d.details?._meca_ordre_mission===true,statut:d.statut,decision:d.devis_decision||'en_attente',offre:d.details?._meca_ordre_mission===true?(d.offre==='expert'?'Investigation Expert':'Recherche humaine ciblée'):offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,tarifReservation,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:d.proposition_texte||null,budgetNonRenseigne:!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
+  objectionType:humainV2?d.details._meca_objection_type||null:null,resultatNotifie:humainV2&&resultatHumainNotifie(d),resultatMontant:montantResultat===null?null:montantResultat/100,resultatPropose:!!d.resultat_verifie_le,resultatResumeClient:d.resultat_verifie_le?(d.resultat_resume_client||''):null,resultatClientAccepte:!!d.resultat_accepte_client_le,resultatClientRefuse:!!d.resultat_refuse_client_le,modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:(d.empreinte_montant_centimes||(d.mode_paiement==='empreinte'&&d.devis_decision==='accepte'?montantAutorisationDevis(d):0)||0)/100||null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,ordreMission:d.details?._meca_ordre_mission===true,statut:d.statut,decision:d.devis_decision||'en_attente',offre:vehicleQuote(d)?'Recherche de véhicule':d.details?._meca_ordre_mission===true?(d.offre==='expert'?'Investigation Expert':'Recherche humaine ciblée'):offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,tarifReservation,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:d.proposition_texte||null,budgetNonRenseigne:!vehicleQuote(d)&&!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
 // Après paiement initial, le suivi privé exige un compte particulier confirmé.
 async function clientAccount(req,d){
  if(!estEmpreinteHumaineV2(d)&&!d?.initial_paid_at&&!(d?.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)))return false;
@@ -96,8 +96,9 @@ async function email(to,subject,html,options={}){
  const d=await obj(r);if(!d?.id)throw Error('Courriel non confirmé');
  return d.id;
 }
-async function replace(d,status,values,revisionGuard=false){
- const search='meca_demandes_unitaires?id=eq.'+d.id+'&statut=eq.'+status+(devisDirect(d)&&d.statut==='acompte_paye'?'&details->>_meca_devis_rembourse_verrou=is.null':'')+(revisionGuard?'&devis_decision=eq.'+encodeURIComponent(d.devis_decision)+'&initial_paid_at=is.null&initial_session=is.null':'');
+async function replace(d,status,values,revisionGuard=false,interactive=false){
+ const search='meca_demandes_unitaires?id=eq.'+d.id+'&statut=eq.'+status+(devisDirect(d)&&d.statut==='acompte_paye'?'&details->>_meca_devis_rembourse_verrou=is.null':'')+(revisionGuard?'&devis_decision=eq.'+encodeURIComponent(d.devis_decision)+'&initial_paid_at=is.null&initial_session=is.null':'')+
+ (interactive?'&cloture_admin_le=is.null&supprime_admin_le=is.null'+(d.modifie_le?'&modifie_le=eq.'+encodeURIComponent(d.modifie_le):''):'');
  const rows=await query(search,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({...values,modifie_le:new Date().toISOString()})});
  if(!Array.isArray(rows)||rows.length!==1)throw Error('Le dossier a changé entre-temps');
  return rows[0];
@@ -150,11 +151,11 @@ function formatClientStudy(value){
  }).join('');
 }
 function renderMissionMail(d,draft,link){
- const heading=missionSubject;
+ const heading=draft.subject||missionSubject;
  const intro='<p>Relisez la mission et le tarif convenus avant de vous engager.</p>';
  const text=formatClientStudy(draft.text);
- const button='<p style="margin:22px 0"><a href="'+safe(link)+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:14px 20px;border-radius:6px;text-decoration:none">Consulter l’ordre de mission</a></p>';
- const questionButton='<p><a href="'+safe(link)+'#question">Poser une question sur cette mission</a></p>';
+ const button='<p style="margin:22px 0"><a href="'+safe(link)+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:14px 20px;border-radius:6px;text-decoration:none">'+(draft.vehicle?'Consulter mon devis véhicule':'Consulter l’ordre de mission')+'</a></p>';
+ const questionButton='<p><a href="'+safe(link)+'#negociation">Négocier le devis</a> · <a href="'+safe(link)+'#question">Poser une question</a></p>';
  return renderProposalEmail({d,heading,intro,text,reviseCta:'',questionButton,button});
 }
 function renderProposalBody({updated,action,revisionData,offer,shownTotal,shownBalance,proposal,d}){
@@ -307,8 +308,8 @@ export default async function handler(req,res){
  if(!required()||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true')
   return res.status(503).json({message:'Service temporairement indisponible'});
  if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine refusée'});
- const b=req.body||{},ordreMission=req.method==='POST'&&b.action==='admin-send-mission',
- action=req.method==='GET'?(req.query?.action||'status'):ordreMission?'admin-quote':b.action;
+ const b=req.body||{},ordreMission=req.method==='POST'&&b.action==='admin-send-mission';
+ let action=req.method==='GET'?(req.query?.action||'status'):ordreMission?'admin-quote':b.action;
  try{
   if(action==='admin-offer-renewal'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
@@ -336,8 +337,8 @@ export default async function handler(req,res){
    if(block)return res.status(409).json({message:block});
    if((await query('meca_factures_directes?dossier_id=eq.'+d.id+'&statut=in.(preparation,open,paid,uncollectible)&select=id&limit=1'))?.length)return res.status(409).json({message:'Une facture directe existe déjà pour ce dossier. Consultez Paiements.'});
    let draft;try{draft=missionDraft(d,b)}catch(e){return res.status(400).json({message:e.message});}
-   if(d.statut==='devis_envoye'&&(d.proposition_texte!==draft.text||d.devis_total_personnalise_centimes!==draft.amount||d.offre!==draft.plan))return res.status(409).json({message:'Un envoi a déjà été préparé. Reprenez exactement la formule, le tarif et les précisions d’origine.'});
-   return res.status(200).json({html:renderMissionMail(d,draft,'https://xn--mcascope-b1a.fr/mission.html'),subject:missionSubject,to:d.email,amount:draft.amount,previewToken:missionPreviewToken(d,draft,questionSecret())});
+   if(d.statut==='devis_envoye'&&!missionRevision(d)&&(d.proposition_texte!==draft.text||d.devis_total_personnalise_centimes!==draft.amount||d.offre!==draft.plan))return res.status(409).json({message:'Un envoi a déjà été préparé. Reprenez exactement la formule, le tarif et les précisions d’origine.'});
+   return res.status(200).json({html:renderMissionMail(d,draft,'https://xn--mcascope-b1a.fr/mission.html'),subject:draft.subject||missionSubject,to:d.email,amount:draft.amount,previewToken:missionPreviewToken(d,draft,questionSecret())});
   }
   if(action==='admin-preview-quote'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
@@ -669,7 +670,7 @@ export default async function handler(req,res){
    if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Identifiant invalide'});
    const rows=await query('meca_demandes_unitaires?id=eq.'+b.id+'&select=*&limit=1');
    const d=rows?.[0];if(!d)return res.status(404).json({message:'Dossier inconnu'});
-   if(d.details?._meca_intake_kind==='vehicle')return res.status(409).json({message:'Utilisez le devis et les étapes de paiement dédiés au véhicule dans ce dossier.'});
+   if(d.details?._meca_intake_kind==='vehicle'&&!ordreMission)return res.status(409).json({message:'Utilisez le devis et les étapes de paiement dédiés au véhicule dans ce dossier.'});
    if(d.statut==='deposee'&&action==='admin-quote'&&b.offre==='web_mondiale')return res.status(410).json({message:'L’ancienne formule Web n’est plus proposée. Utilisez le lien vérifié ou un devis de recherche humaine.'});
    if(estEmpreinteHumaineV2(d))return res.status(409).json({message:'Le tarif et les options sont figés par votre client. Gérez ce dossier dans le suivi de l’empreinte.'});
    if(action==='admin-fail'){
@@ -691,7 +692,8 @@ export default async function handler(req,res){
     if((await query('meca_factures_directes?dossier_id=eq.'+d.id+'&statut=in.(preparation,open,paid,uncollectible)&select=id&limit=1'))?.length)return res.status(409).json({message:'Une facture existe déjà pour ce dossier.'});
     try{order=missionDraft(d,b)}catch(e){return res.status(400).json({message:e.message});}
     if(b.confirmed!==true||!missionPreviewConfirmed(d,order,b.previewToken,questionSecret()))return res.status(409).json({message:'Prévisualisez l’ordre de mission et confirmez son envoi.'});
-    if(d.statut==='devis_envoye'&&(d.devis_total_personnalise_centimes!==order.amount||d.offre!==order.plan))return res.status(409).json({message:'Le tarif initial de cette mission ne peut plus être modifié ici.'});
+    if(missionRevision(d))action='admin-revise-quote';
+    else if(d.statut==='devis_envoye'&&(d.devis_total_personnalise_centimes!==order.amount||d.offre!==order.plan||d.proposition_texte!==order.text))return res.status(409).json({message:'Le tarif initial de cette mission ne peut plus être modifié ici.'});
    }else if(action==='admin-quote'&&d.details?._meca_ordre_mission===true)return res.status(409).json({message:'Il s’agit d’un ordre de mission. Retrouvez son suivi dans Devis.'});
    const proposal=order?.text||String(b.proposal||'').trim();
    if(!order&&(devisDirect(d)||(d.statut==='deposee'&&action==='admin-quote'&&b.offre!=='web_mondiale'))&&
@@ -703,38 +705,41 @@ export default async function handler(req,res){
    if(action==='admin-quote'){
     if(d.revision_demandee_le)return res.status(409).json({message:'Le client a demandé une révision : utilisez Modifier le devis pour envoyer une nouvelle proposition.'});
     if(d.statut==='devis_envoye'&&!devisDirect(d)&&d.mode_paiement!=='empreinte')return res.status(409).json({message:'Cet ancien devis doit d’abord être converti en empreinte bancaire puis rédigé et envoyé à nouveau.'});
-    if(!['deposee','devis_envoye'].includes(d.statut)||!offers[b.offre]||d.initial_paid_at||d.devis_decision==='accepte')return res.status(409).json({message:'Devis non autorisé'});
+    if(!['deposee','devis_envoye'].includes(d.statut)||!offers[order?.plan||b.offre]||d.initial_paid_at||d.devis_decision==='accepte')return res.status(409).json({message:'Devis non autorisé'});
     // L'IA recommande sans jamais décider : l'administrateur choisit et confirme la formule.
     const planFige=d.qualification_ia?.formule;
     const advertised=order?order.amount/100:d.statut==='devis_envoye'&&d.devis_total_personnalise_centimes?d.devis_total_personnalise_centimes/100:offers[b.offre].total;
     if(!order&&!proposal.includes(advertised.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €'))return res.status(409).json({message:'Le message client doit mentionner le montant exact de '+advertised+' €. Envoi bloqué.'});
     if(d.statut==='devis_envoye'&&d.devis_decision!=='en_attente')return res.status(409).json({message:'Devis déjà accepté ou refusé : aucun renvoi ou changement commercial possible.'});
-    if(d.statut==='devis_envoye'&&d.offre!==b.offre)return res.status(409).json({message:'Une proposition a déjà été envoyée. Son tarif ne peut plus être modifié pendant qu’un paiement Stripe peut être en cours.'});
+    if(d.statut==='devis_envoye'&&d.offre!==(order?.plan||b.offre))return res.status(409).json({message:'Une proposition a déjà été envoyée. Son tarif ne peut plus être modifié pendant qu’un paiement Stripe peut être en cours.'});
     selectedExpress=d.statut==='devis_envoye'?d.express_option:null;
     selectedReservation=d.statut==='devis_envoye'?d.reservation_option:false;
     if(d.statut==='devis_envoye'&&(d.express_option!==selectedExpress||d.reservation_option!==selectedReservation))
       return res.status(409).json({message:'Les options déjà acceptables par paiement ne peuvent plus être modifiées sur ce devis.'});
-    plan=b.offre;stage='devis_envoye';
+    plan=order?.plan||b.offre;stage='devis_envoye';
    }else if(action==='admin-revise-quote'){
     if(!['devis_envoye','refuse'].includes(d.statut)||!['en_attente','refuse'].includes(d.devis_decision)||d.initial_paid_at||d.initial_session||d.solde_paid_at||d.empreinte_payment_intent)
       return res.status(409).json({message:'Modification impossible : devis accepté, empreinte déjà autorisée ou paiement engagé.'});
-    if(!offers[d.offre])return res.status(409).json({message:'Formule d’origine inconnue'});
+    if(!order&&!offers[d.offre])return res.status(409).json({message:'Formule d’origine inconnue'});
     const pricingMode=String(b.pricingMode||'personnalise');
     if(!['formule','personnalise'].includes(pricingMode))return res.status(400).json({message:'Choisissez une formule existante ou un prix personnalisé.'});
-    const chosenOffer=pricingMode==='formule'?String(b.offre||''):d.offre;
+    const chosenOffer=order?.plan||(pricingMode==='formule'?String(b.offre||''):d.offre);
     if(!offers[chosenOffer])return res.status(400).json({message:'Formule non reconnue'});
-    const total=pricingMode==='formule'?offers[chosenOffer].total*100:Number(b.totalCentimes);
-    if(!Number.isSafeInteger(total)||total<1900||total>200000)return res.status(400).json({message:'Montant invalide : entre 19 et 2 000 €.'});
+    const total=order?.amount??(pricingMode==='formule'?offers[chosenOffer].total*100:Number(b.totalCentimes));
+    if(!Number.isSafeInteger(total)||total<(order?50:1900)||total>200000)return res.status(400).json({message:'Montant invalide : entre 19 et 2 000 €.'});
     const euros=centimes=>(centimes/100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
-    if(!proposal.includes(euros(total))||!proposal.includes(d.reference))return res.status(400).json({message:'Le message doit contenir la référence du dossier et le montant total exact '+euros(total)+'.'});
-    if(!devisDirect(d)&&(!proposal.includes('48 h')||!proposal.includes('24 h')||!/(?:^|[^0-9])5\s*€/.test(proposal)))return res.status(400).json({message:'Les options facultatives Express 48 h, Express 24 h et réservation 5 € doivent rester expliquées au client.'});
+    if(!order&&(!proposal.includes(euros(total))||!proposal.includes(d.reference)))return res.status(400).json({message:'Le message doit contenir la référence du dossier et le montant total exact '+euros(total)+'.'});
+    if(!order&&!devisDirect(d)&&(!proposal.includes('48 h')||!proposal.includes('24 h')||!/(?:^|[^0-9])5\s*€/.test(proposal)))return res.status(400).json({message:'Les options facultatives Express 48 h, Express 24 h et réservation 5 € doivent rester expliquées au client.'});
     const version=(Number(d.devis_version)||1)+1;
     plan=chosenOffer;
-    revisionData={mode_paiement:devisDirect(d)?modeDirect:'empreinte',devis_total_personnalise_centimes:devisDirect(d)||pricingMode==='personnalise'?total:null,devis_acompte_personnalise_centimes:null,devis_version:version,
+    revisionData={mode_paiement:order||devisDirect(d)?modeDirect:'empreinte',devis_total_personnalise_centimes:order||devisDirect(d)||pricingMode==='personnalise'?total:null,devis_acompte_personnalise_centimes:null,devis_version:version,
       initial_price:null,solde_price:null,devis_accepte_le:null,devis_refuse_le:null,initial_session:null,solde_session:null,
       express_option:null,reservation_option:false,options_paiement_avance:true,devis_decision:'en_attente',
       empreinte_statut:null,empreinte_payment_intent:null,empreinte_montant_centimes:null,
       proposition_texte:proposal,devis_envoye_le:new Date().toISOString(),revision_demandee_le:null,revision_demande_details:null,
+      ...(order?{details:{...d.details,_meca_ordre_mission:true,_meca_devis_interactif:true},
+       devis_email_envoye_le:null,devis_email_resend_id:null,devis_email_ouverture_detectee_le:null,devis_email_delivre_le:null,
+       devis_email_delivre_confirme:false,devis_email_delivre_verifie_le:null,devis_page_consultee_le:null,devis_page_consultations:0}:{}),
       qualification_ia:d.qualification_ia?.formule?{...d.qualification_ia,revision_commerciale:true,formule_choisie_admin:plan}:null};
     selectedExpress=null;selectedReservation=false;stage='devis_envoye';
    }else{
@@ -756,7 +761,7 @@ export default async function handler(req,res){
     const oldDeposit=d.devis_acompte_personnalise_centimes||(offers[d.offre]?.deposit||0)*100;
     await query('meca_devis_historique?on_conflict=dossier_id,version',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({dossier_id:d.id,version:d.devis_version||1,offre:d.offre,total_centimes:oldTotal,acompte_centimes:oldDeposit,proposition_texte:d.proposition_texte})});
    }
-   const updated=(action==='admin-success'&&d.statut==='reussite')?d:await replace(d,d.statut,{statut:stage,offre:plan,jeton_hash:hash(token),...(action==='admin-success'&&devisDirect(d)&&!d.recherche_debut_le?{recherche_debut_le:d.details._meca_devis_debut_prevu_le}:{}),...(revisionData?revisionData:action==='admin-quote'&&d.statut==='devis_envoye'?{devis_envoye_le:new Date().toISOString()}:action==='admin-quote'?{mode_paiement:plan==='web_mondiale'?'empreinte':modeDirect,initial_price:null,solde_price:null,devis_total_personnalise_centimes:order?.amount??(plan==='web_mondiale'?null:Math.round(offer.total*100)),devis_acompte_personnalise_centimes:null,...(order?{details:{...(d.details||{}),_meca_ordre_mission:true},devis_envoye_le:new Date().toISOString()}:{}),express_option:selectedExpress,reservation_option:selectedReservation,options_paiement_avance:true,devis_decision:'en_attente',proposition_texte:proposal}:{express_validee:!d.options_paiement_avance&&b.expressEligible===true,reservation_validee:b.reservationConfirmed===true&&d.reservation_option===true})},!!revisionData);
+   const updated=(action==='admin-success'&&d.statut==='reussite')?d:await replace(d,d.statut,{statut:stage,offre:plan,jeton_hash:hash(token),...(action==='admin-success'&&devisDirect(d)&&!d.recherche_debut_le?{recherche_debut_le:d.details._meca_devis_debut_prevu_le}:{}),...(revisionData?revisionData:action==='admin-quote'&&d.statut==='devis_envoye'?{devis_envoye_le:new Date().toISOString()}:action==='admin-quote'?{mode_paiement:plan==='web_mondiale'?'empreinte':modeDirect,initial_price:null,solde_price:null,devis_total_personnalise_centimes:order?.amount??(plan==='web_mondiale'?null:Math.round(offer.total*100)),devis_acompte_personnalise_centimes:null,...(order?{details:{...(d.details||{}),_meca_ordre_mission:true,_meca_devis_interactif:true},devis_envoye_le:new Date().toISOString()}:{}),express_option:selectedExpress,reservation_option:selectedReservation,options_paiement_avance:true,devis_decision:'en_attente',proposition_texte:proposal}:{express_validee:!d.options_paiement_avance&&b.expressEligible===true,reservation_validee:b.reservationConfirmed===true&&d.reservation_option===true})},!!revisionData||!!order,!!order);
    const shownTotal=updated.devis_total_personnalise_centimes?updated.devis_total_personnalise_centimes/100:offer.total;
    const shownDeposit=updated.mode_paiement==='empreinte'?0:(updated.devis_acompte_personnalise_centimes?updated.devis_acompte_personnalise_centimes/100:offer.deposit);
    const shownBalance=updated.mode_paiement==='empreinte'?0:shownTotal-shownDeposit;
@@ -769,7 +774,7 @@ export default async function handler(req,res){
    const questionButton=isProposal?'<p style="margin:12px 0 22px"><a href="'+safe(link)+'#question" style="display:inline-block;background:#283b4c;color:#ffffff;font-weight:700;padding:14px 20px;border:1px solid #ed932d;border-radius:6px;text-decoration:none">Poser une question à Mécascope</a></p><p style="color:#52565c;font-size:14px">Une question avant de décider ? Écrivez-nous directement dans votre dossier. Notre équipe vous répondra dans votre conversation Mécascope.</p>':'';
    const reviseCta=isProposal?'<p style="margin:20px 0;padding:14px;border:1px solid #b8a18c;border-radius:9px"><b>Vous disposez de nouvelles informations ?</b><br>Vous pouvez demander une réévaluation de la formule avant de l’accepter, sans payer. <a href="'+safe(link)+'#revision" style="color:#a65b11;font-weight:bold">Demander une révision de ma formule et compléter mon dossier</a>.</p>':'';
    const html=order?renderMissionMail(d,order,link):renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button});
-   const subject=order?missionSubject:heading+' — '+d.reference;
+   const subject=order?(order.subject||missionSubject):heading+' — '+d.reference;
    try{
     const resendId=await email(d.email,subject,html,{devis:isProposal,...(order?{idempotencyKey:'meca-ordre-mission-'+d.id+'-v'+currentRevision}:{})});
     if(isProposal){
@@ -805,6 +810,16 @@ export default async function handler(req,res){
    return res.status(200).json({ok:true,recorded:Array.isArray(rows)&&rows.length===1});
   }
   if(action==='status')return res.status(200).json({...minimal(d),accountReady:humainV2?true:d.initial_paid_at||d.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)?await clientAccount(req,d):false});
+  if(action==='negotiate-quote'){
+   const reason=typeof b.reason==='string'?b.reason.trim():'',changes=typeof b.changes==='string'?b.changes.trim():'';
+   if(req.method!=='POST'||!devisDirect(d))return res.status(409).json({message:'La négociation n’est pas disponible pour ce devis.'});
+   if(reason.length<5||reason.length>1200||!changes||changes.length>1200)
+    return res.status(400).json({message:'Indiquez le motif de votre demande et ce que vous souhaitez modifier.'});
+   const saved=await query('rpc/meca_service_negocier_devis',{method:'POST',
+    body:JSON.stringify({p_hash:hash(token),p_version:d.devis_version||1,p_motif:reason,p_modifications:changes})});
+   if(saved!==true)return res.status(409).json({message:'Ce devis ne peut plus être négocié. Actualisez la page.'});
+   return res.status(200).json({ok:true,message:'Votre message a été transmis. Le devis est suspendu : aucun paiement n’a été déclenché.'});
+  }
   if(action==='request-revision'){
    if(req.method!=='POST')return res.status(405).json({message:'Méthode invalide'});
    if(d.statut!=='devis_envoye'||d.devis_decision!=='en_attente'||d.initial_paid_at||d.initial_session||d.revision_demandee_le)
@@ -895,7 +910,7 @@ export default async function handler(req,res){
    if(!['accepter','refuser'].includes(choice))return res.status(400).json({message:'Choix invalide'});
    if(choice==='accepter'&&(!Object.hasOwn(b,'express')||!['','24h','48h'].includes(b.express)||!Object.hasOwn(b,'reservation')||typeof b.reservation!=='boolean'))
      return res.status(400).json({message:'Veuillez valider explicitement les choix Express et réservation, y compris si vous ne souhaitez aucune option.'});
-   if(choice==='accepter'&&!String(d.details?.budget??'').trim()&&b.sansPlafondConfirme!==true)return res.status(400).json({message:'Veuillez confirmer que sans budget maximal indiqué, une offre qualifiée peut valider la recherche quel que soit le prix de la pièce. L’achat reste facultatif.'});
+   if(choice==='accepter'&&!vehicleQuote(d)&&!String(d.details?.budget??'').trim()&&b.sansPlafondConfirme!==true)return res.status(400).json({message:'Veuillez confirmer que sans budget maximal indiqué, une offre qualifiée peut valider la recherche quel que soit le prix de la pièce. L’achat reste facultatif.'});
    if(d.devis_decision!=='en_attente')return res.status(409).json({message:'Votre décision a déjà été enregistrée'});
    const express=choice==='accepter'&&['24h','48h'].includes(b.express)?b.express:null;
    const reservation=choice==='accepter'&&b.reservation===true;

@@ -77,3 +77,92 @@ test('preview, explicit send and archive use one exact price, with no Stripe cal
  assert.equal((await run('admin-send-mission',{...fields,...confirmation})).code,409);
  assert.equal(sent.length,1);
 });
+
+test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB, Resend, Stripe',async t=>{
+ const env={SUPABASE_URL:'https://mock-db.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake-role',SUPABASE_PUBLISHABLE_KEY:'fake-public',
+ STRIPE_SECRET_KEY:'sk_live_fake_never_called',STRIPE_WEBHOOK_SECRET:'fake-secret',RESEND_API_KEY:'fake',MECASCOPE_MAIL_FROM:'Mécascope <contact@xn--mcascope-b1a.fr>',MECASCOPE_ENABLE_LIVE_BILLING:'true'};
+ const old=Object.fromEntries(Object.keys(env).map(x=>[x,process.env[x]]));Object.assign(process.env,env);
+ const previousFetch=globalThis.fetch;
+ t.after(()=>{globalThis.fetch=previousFetch;for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;});
+ let d={...structuredClone(fixture),details:{_meca_intake_kind:'vehicle',brand:'Renault',model:'Clio',trim:'Intens',engine:'1.0 TCe 90',budget:'10000',searchZone:'france'}};
+ const mails=[],negotiations=[],payments=[],archives=[];
+ const R=x=>Response.json(x);
+ globalThis.fetch=async (url,options)=>{
+  const u=new URL(url),payload=options.body&&options.body.startsWith('{')?JSON.parse(options.body):null;
+  if(u.host==='api.resend.com'){mails.push(payload);return R({id:'246ac661-61c8-4fd7-8414-a383cc85f983'});}
+  if(u.host==='api.stripe.com'){
+   payments.push(new URLSearchParams(options.body));
+   assert.equal(u.pathname,'/v1/checkout/sessions');
+   return R({id:'cs_live_fake_quote_demo',livemode:true,mode:'payment',metadata:{service:'mecascope_devis_humain_v1',dossier_id:id,devis_version:String(d.devis_version)},client_reference_id:id,amount_total:7900,currency:'eur',status:'open',payment_status:'unpaid',url:'https://checkout.stripe.com/c/pay/cs_live_fake_quote_demo'});
+  }
+  assert.equal(u.host,'mock-db.invalid');
+  if(u.pathname==='/auth/v1/user')return R({id,email_confirmed_at:'confirmed'});
+  if(u.pathname.endsWith('/meca_admins'))return R([{user_id:id}]);
+  if(u.pathname.endsWith('/meca_factures_directes'))return R([]);
+  if(u.pathname.endsWith('/meca_devis_historique'))return R(null);
+  if(u.pathname.endsWith('/rpc/meca_devis_courriel_archive_v2')){archives.push(payload);return R(null);}
+  if(u.pathname.endsWith('/rpc/meca_service_negocier_devis')){
+   if(d.revision_demandee_le||d.devis_decision!=='en_attente')return R(false);
+   assert.equal(payload.p_hash,d.jeton_hash);assert.equal(payload.p_version,d.devis_version);
+   negotiations.push(payload);d.revision_demandee_le='2026-12-09T14:00:00Z';return R(true);
+  }
+  if(u.pathname.endsWith('/meca_demandes_unitaires')){
+   if(u.searchParams.has('jeton_hash')&&u.searchParams.get('jeton_hash')!=='eq.'+d.jeton_hash)return R([]);
+   if(options.method==='PATCH')d={...d,...payload};
+   return R([d]);
+  }
+  throw Error('Unexpected mocked endpoint '+u.pathname);
+ };
+ async function go(action,fields={},authorized=false){
+  let code=200,body;
+  await handler({method:'POST',headers:{host:'mecascope.test',origin:'https://mecascope.test',...(authorized?{authorization:'Bearer test-admin'}:{})},body:{action,id,...fields}},{
+   setHeader(){},status(x){code=x;return this;},json(x){body=x;return this;}
+  });
+  return {code,body};
+ }
+ async function publish(fields={}){
+  const payload={offre:'approfondie',...fields};
+  const preview=await go('admin-preview-mission',payload,true);
+  assert.equal(preview.code,200,JSON.stringify(preview.body));
+  assert.equal(preview.body.amount,7900);
+  assert.match(preview.body.html,/1 % du prix d’achat final/);
+  const send=await go('admin-send-mission',{...payload,confirmed:true,previewToken:preview.body.previewToken},true);
+  assert.equal(send.code,200,JSON.stringify(send.body));
+  return /mission\.html\?t=([a-f0-9]{64})/.exec(mails.at(-1).html)[1];
+ }
+ const before=await publish();
+ assert.equal(d.mode_paiement,'paiement_direct');assert.equal(d.details._meca_devis_interactif,true);
+ assert.equal(archives[0].p_montant,7900);
+ assert.equal((await go('negotiate-quote',{token:before,reason:'Prix trop élevé',changes:'Adapter le périmètre'})).code,200);
+ assert.equal((await go('negotiate-quote',{token:before,reason:'Prix trop élevé',changes:'Adapter le périmètre'})).code,409);
+ assert.equal(negotiations.length,1);assert.equal(payments.length,0);
+ const accepted={choice:'accepter',acceptLegal:true,montantCentimes:7900,express:'',reservation:false,demarrageAnticipe:false,retractationReconnue:false};
+ assert.equal((await go('decision',{...accepted,token:before})).code,409);
+ const revised=await publish({notes:'Vérification en France'});
+ assert.equal(d.devis_version,2);assert.notEqual(before,revised);
+ assert.equal((await go('decision',{token:before,choice:'refuser'})).code,404);
+ assert.equal((await go('decision',{token:revised,choice:'refuser'})).code,200);assert.equal(d.devis_decision,'refuse');
+ assert.equal(payments.length,0);
+ const final=await publish({notes:'Devis demandé de nouveau'});
+ assert.equal(d.devis_version,3);
+ assert.equal((await go('decision',{token:final,...accepted,montantCentimes:2})).code,400);
+ assert.equal((await go('decision',{token:final,...accepted})).code,200);
+ const checkout=await go('checkout',{token:final,stage:'initial'});
+ assert.equal(checkout.code,200,JSON.stringify(checkout.body));
+ assert.equal(payments[0].get('line_items[0][price_data][unit_amount]'),'7900');
+ assert.match(payments[0].get('line_items[0][price_data][product_data][name]'),/Recherche de véhicule/);
+ assert.equal(payments[0].get('payment_intent_data[capture_method]'),null);
+});
+
+test('Le complément à 10 000 € est de 21 € et exige le bon règlement initial',async()=>{
+ const {vehicleInvoiceTerms}=await import('../lib/factures-directes.mjs');
+ const {isPaidVehicleDeparture}=await import('../lib/paiement-devis-humain.mjs');
+ const d={id,initial_session:'cs_live_QUOTE1',initial_paid_at:'2026-12-09',mode_paiement:'paiement_direct',devis_version:1,devis_total_personnalise_centimes:7900,
+  details:{_meca_devis_interactif:true,_meca_intake_kind:'vehicle'}};
+ const paid={id:d.initial_session,livemode:true,mode:'payment',metadata:{service:'mecascope_devis_humain_v1',dossier_id:id,devis_version:'1'},client_reference_id:id,amount_total:7900,currency:'eur',status:'complete',payment_status:'paid'};
+ assert.equal(isPaidVehicleDeparture(d,paid),true);
+ assert.equal(isPaidVehicleDeparture(d,{...paid,payment_status:'unpaid'}),false);
+ assert.equal(isPaidVehicleDeparture(d,{...paid,amount_total:7899}),false);
+ assert.equal(vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule:'10000'}).amount,2100);
+ assert.throws(()=>vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule:'7900'}));
+});

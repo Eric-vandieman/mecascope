@@ -22,5 +22,8 @@
   else result.textContent='Le résultat de la recherche apparaîtra ici dès sa validation.';
  }
  send.onclick=async()=>{const value=input.value.trim();if(!value)return;send.disabled=true;status.textContent='Envoi…';try{await load(value);input.value='';status.textContent='Message enregistré dans votre dossier.'}catch(e){status.textContent=e.message}finally{send.disabled=false}};
+ document.addEventListener('meca-quote-negotiated',async event=>{
+  try{await load();status.textContent=event.detail||'Votre demande est enregistrée.';}catch(e){status.textContent='Votre demande est enregistrée. Actualisez pour consulter les messages.';}
+ });
  try{await load()}catch(e){status.textContent=e.message}
 })();

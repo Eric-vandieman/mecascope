@@ -1,3 +1,5 @@
+import {vehicleQuote} from './ordre-mission.mjs';
+import {isPaidVehicleDeparture} from './paiement-devis-humain.mjs';
 const service='mecascope_facture_directe_v1';
 const table='meca_factures_directes';
 export const formats={
@@ -149,7 +151,7 @@ export async function administerInvoice(body,config){
  const {database,stripe,patch}=api(config);
  const dossierId=String(body.id||'');
  if(!uuid.test(dossierId))throw stop(400,'Dossier invalide.');
- const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,details,initial_paid_at,initial_session,solde_paid_at,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
+ const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,details,initial_paid_at,initial_session,solde_paid_at,mode_paiement,devis_version,devis_total_personnalise_centimes,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
  if(!d)throw stop(404,'Dossier introuvable.');
  const recipient=String(d.email||'').trim().toLowerCase();
  const vehicle=d.details?._meca_intake_kind==='vehicle';
@@ -162,18 +164,24 @@ export async function administerInvoice(body,config){
     return visible(await sync(row,invoice,patch),invoice);
    }catch{return visible(row)}
   }));
-  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,conflict:vehicle?null:invoiceConflict(d)};
+  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,vehicleQuote:vehicleQuote(d),startAt:vehicleQuote(d)?d.details?._meca_devis_debut_prevu_le||null:null,vehicleCheckoutPaid:vehicleQuote(d)&&Boolean(d.initial_paid_at)&&!d.details?._meca_devis_rembourse_verrou&&!d.details?._meca_devis_rembourse_le,conflict:vehicle?null:invoiceConflict(d)};
  }
  if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
  if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
  const conflict=vehicle?null:invoiceConflict(d);
  if(conflict)throw stop(409,conflict.message);
  if(vehicle!==stages.has(body.plan))throw stop(400,vehicle?'Choisissez un paiement propre à la recherche de véhicule.':'Ce dossier ne correspond pas à une recherche de véhicule.');
+ if(vehicleQuote(d)&&body.plan==='vehicule_depart')throw stop(409,'Le démarrage se paie depuis le devis interactif, pas par une seconde facture.');
  const terms=vehicle?vehicleInvoiceTerms(body):null;
  let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
  if(row&&(row.dossier_id!==d.id||(vehicle&&(row.vehicule_etape!==terms.stage||row.montant_centimes!==terms.amount||Number(row.vehicule_prix_centimes??0)!==(terms.price??0)))))throw stop(409,'Identifiant d’envoi déjà utilisé.');
  if(!row){
-  if(vehicle&&terms.stage==='vehicule_solde'){
+  if(vehicleQuote(d)&&terms.stage==='vehicule_solde'){
+   if(!d.initial_paid_at||!/^cs_live_[A-Za-z0-9_]+$/.test(d.initial_session||''))
+    throw stop(409,'Le règlement de démarrage de 79 € doit être confirmé avant le complément.');
+   const session=await stripe('checkout/sessions/'+d.initial_session);
+   if(!isPaidVehicleDeparture(d,session))throw stop(409,'Le règlement Stripe de démarrage de 79 € n’a pas été rapproché.');
+  }else if(vehicle&&terms.stage==='vehicule_solde'){
    const departure=first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&vehicule_etape=eq.vehicule_depart&statut=not.in.(void,uncollectible)&limit=1'));
    if(!departure?.stripe_invoice_id)throw stop(409,'Le paiement de démarrage de 79 € doit être confirmé avant le complément.');
    const latest=invoiceMatch(await stripe('invoices/'+departure.stripe_invoice_id),departure);

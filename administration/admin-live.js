@@ -2415,16 +2415,14 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     vehicleSteps.hidden=true;
     const vehicleTitle=document.createElement('h3');vehicleTitle.textContent='Recherche de véhicule · suivi de la mission';
     const steps=document.createElement('ol');
-    for(const line of ['Confirmer les critères et adresser le devis au client. Conserver son accord dans le dossier.','Préparer la facture de démarrage de 79 € après accord.','Vérifier les annonces, demander les justificatifs et consigner les échanges vendeurs dans Notes et outils.','En cas d’achat, facturer seulement le complément éventuel : 1 % du prix final, moins les 79 € déjà réglés.']){
+    for(const line of ['Confirmer les critères et adresser le devis au client. Conserver son accord dans le dossier.','Le client règle les 79 € sur Stripe après avoir accepté le devis. Vérifier la confirmation avant de démarrer.','Vérifier les annonces, demander les justificatifs et consigner les échanges vendeurs dans Notes et outils.','En cas d’achat, facturer seulement le complément éventuel : 1 % du prix final, moins les 79 € déjà réglés.']){
      const li=document.createElement('li');li.textContent=line;steps.append(li);
     }
     const missionActions=card('div','meca-vehicle-mission__actions');
     for(const [tab,text] of [['quote','Préparer le devis véhicule'],['messages','Écrire au client'],['payments','Suivre la facturation'],['tools','Ouvrir les notes']]){
      const item=card('button','btn dark small');item.type='button';item.textContent=text;item.onclick=()=>workspace.select(tab,{focus:true});missionActions.append(item);
     }
-    const vehicleDraft=document.createElement('textarea');vehicleDraft.rows=8;vehicleDraft.style.cssText='width:100%;margin-top:8px;box-sizing:border-box';vehicleDraft.setAttribute('aria-label','Brouillon de devis pour la recherche de véhicule');
-    const vehicleDraftBox=disclosure('Préparer le texte du devis véhicule (aucun envoi)');vehicleDraftBox.append(vehicleDraft);
-    vehicleSteps.append(vehicleTitle,steps,missionActions);workspace.panes.research.append(vehicleSteps);vehicleDraftBox.hidden=true;
+    vehicleSteps.append(vehicleTitle,steps,missionActions);workspace.panes.research.append(vehicleSteps);
     missionComposer=window.mecaOrdreMission?.(call,async()=>{
      const id=select.value;
      workspace.select('quote',{focus:true});
@@ -2432,9 +2430,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     });
     if(missionComposer){
      const shortcut=card('button','btn orange small');shortcut.type='button';shortcut.textContent='Ordre de mission';
-     shortcut.hidden=true;shortcut.onclick=()=>{workspace.select('research');missionComposer.open();};
+     shortcut.hidden=true;shortcut.onclick=()=>{workspace.select('quote');missionComposer.open();};
      missionComposer.shortcut=shortcut;shortcuts.append(shortcut);
-     workspace.panes.research.prepend(missionComposer.element);
+     workspace.panes.quote.prepend(missionComposer.element);
     }
     if(directInvoices){
      const invoiceShortcut=card('button','btn orange small');invoiceShortcut.type='button';invoiceShortcut.textContent='Préparer une facture';
@@ -2457,7 +2455,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const replyBlock=document.createElement('div');replyBlock.append(quoteReplyTitle,quoteReplyHistory);
     quoteOverview.append(quoteOverviewTitle,quoteOverviewStatus,quoteMailHistory,replyBlock);
     const updateQuoteOverview=row=>{
-     quoteOverviewStatus.textContent=isVehicleIntake(row)?'Pour le véhicule, préparez le texte ci-dessous et conservez la preuve de l’accord dans Échanges. Ce brouillon n’envoie rien.':row?.devis_email_envoye_le?'Historique des devis dont l’envoi est confirmé.':'Aucun devis de recherche humaine avec envoi confirmé.';
+     quoteOverviewStatus.textContent=row?.revision_demandee_le?'Le client demande une révision. Son message est ci-dessous ; le devis actuel est suspendu.':
+      row?.devis_decision==='refuse'?'Le client a refusé le devis. Aucun paiement lancé.':
+      row?.initial_paid_at&&isVehicleIntake(row)?'Démarrage à 79 € réglé. Le complément éventuel se prépare dans Paiements, après achat.':
+      row?.devis_email_envoye_le?'Historique des devis dont l’envoi est confirmé.':
+      isVehicleIntake(row)?'Aucun devis véhicule envoyé. Prévisualisez puis confirmez l’envoi ci-dessus.':'Aucun devis de recherche humaine avec envoi confirmé.';
+
     };
     const refreshContacts=row=>{
      contacts.replaceChildren();
@@ -2469,15 +2472,10 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const originalSetDossier=workspace.setDossier;
     workspace.setDossier=row=>{
      const vehicle=isVehicleIntake(row);
-     vehicleSteps.hidden=!vehicle;vehicleDraftBox.hidden=!vehicle||!!row?.cloture_admin_le;runSearchShortcut.hidden=vehicle;assessmentPanel.hidden=vehicle;
-     if(vehicleSteps.dataset.dossier!==String(row?.id||'')){
-      vehicleSteps.dataset.dossier=String(row?.id||'');vehicleDraftBox.open=false;
-      const vehicleLabel=[row?.details?.brand,row?.details?.model].filter(Boolean).join(' ');
-      vehicleDraft.value=vehicle?['Bonjour,','','Voici notre proposition concernant votre recherche de véhicule'+(vehicleLabel?' ('+vehicleLabel+')':'')+'.','Frais de démarrage : 79 € après votre acceptation. Si vous achetez un véhicule dans le cadre de cette mission, les frais totaux correspondent à 1 % du prix d’achat final avec un minimum de 79 €. Les 79 € déjà versés sont déduits : seul le complément éventuel est facturé après l’achat. Le prix du véhicule reste distinct.','Merci de confirmer votre accord avant le démarrage de la recherche.','','Pour un consommateur, la recherche ne démarre avant la fin du délai de rétractation que sur demande expresse recueillie séparément.','Cordialement,','Mécascope'].join('\n'):'';
-     }
+     vehicleSteps.hidden=!vehicle;runSearchShortcut.hidden=vehicle;assessmentPanel.hidden=vehicle;
      if(pieceHistory)pieceHistory.style.display=vehicle?'none':'';
      prepareQuote.hidden=vehicle;
-     originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(vehicle?null:row);if(missionComposer)missionComposer.shortcut.hidden=missionComposer.element.hidden;directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+     originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(row);if(missionComposer){missionComposer.shortcut.hidden=missionComposer.element.hidden;missionComposer.shortcut.textContent=vehicle?'Devis véhicule':'Ordre de mission';}directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     if(passiveDossier){
      passiveOfferStatus=card('div','meca-passive-offer-status');
@@ -2493,7 +2491,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     workspace.panes.messages.append(conversationTitle,history,questionTracking,chatPanel,passiveToolsDrawer,photosDrawer);
     if(composerPanel)workspace.panes.messages.append(composerPanel);
     passiveCommercial=card('div','meca-propositions-commerciales');
-    workspace.panes.quote.append(quoteOverview,vehicleDraftBox,deliveryBox,passiveCommercial);
+    workspace.panes.quote.append(quoteOverview,deliveryBox,passiveCommercial);
     const prepareQuote=disclosure('Préparer ou réviser un devis de recherche humaine');
     prepareQuote.append(quotePanel);workspace.panes.research.append(prepareQuote);
     if(composerPanel)workspace.panes.research.append(composerPanel);
@@ -2519,7 +2517,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(remembered===deep&&window.mecaConsumePassiveSearch?.(location.hash))autoSearchDossier=remembered;
     openTreatment(remembered);sessionStorage.removeItem('meca-dossier-selected');
     if(deepParams.get('onglet')==='echanges')workspace?.select('messages');
-    if(deepParams.get('ordre')==='1')missionComposer?.open();
+    if(deepParams.get('ordre')==='1'&&missionComposer&&!missionComposer.element.hidden){workspace?.select('quote',{focus:true});missionComposer.open();}
     if(deepParams.get('onglet')==='devis')workspace?.select('quote');
     if(deepParams.get('onglet')==='paiements')workspace?.select('payments');
    }else if(deep){

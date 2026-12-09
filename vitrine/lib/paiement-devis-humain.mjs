@@ -1,3 +1,4 @@
+import {vehicleQuote} from './ordre-mission.mjs';
 export const modeDirect='paiement_direct';
 export const serviceDirect='mecascope_devis_humain_v1';
 const sessionRe=/^cs_live_[A-Za-z0-9_]+$/;
@@ -7,7 +8,7 @@ const obj=r=>r.json().catch(()=>null);
 export const devisDirect=d=>d?.mode_paiement===modeDirect;
 export function prixDevisDirect(d){
  const base=d?.devis_total_personnalise_centimes;
- return devisDirect(d)&&Number.isSafeInteger(base)&&base>=50&&base<=200000?base:null;
+ return devisDirect(d)&&Number.isSafeInteger(base)&&base>=50&&base<=200000&&(!vehicleQuote(d)||base===7900)?base:null;
 }
 const jour=86400000;
 const calendrierParis=new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -49,6 +50,11 @@ async function stripe(method,last,key,params,idempotencyKey){
  if(!r.ok)throw Error('Stripe indisponible');
  return obj(r);
 }
+export function isPaidVehicleDeparture(d,session){
+ return vehicleQuote(d)&&Boolean(d.initial_paid_at)&&prixDevisDirect(d)===7900&&session?.id===d.initial_session&&
+  sameSession(session,d,7900)&&session.status==='complete'&&session.payment_status==='paid'&&
+  !d.details?._meca_devis_rembourse_le&&!d.details?._meca_devis_rembourse_verrou;
+}
 export async function checkoutDevisDirect(d,token,{key,query}){
  const amount=prixDevisDirect(d);
  if(amount===null||!uuid.test(d.id)||d.statut!=='devis_envoye'||d.devis_decision!=='accepte'||
@@ -64,10 +70,11 @@ export async function checkoutDevisDirect(d,token,{key,query}){
   if(existing.status!=='expired'||existing.payment_status!=='unpaid')return {status:409,message:'La confirmation Stripe est en cours. Aucun nouveau paiement n’a été créé.'};
  }
  const ret='https://xn--mcascope-b1a.fr/mission.html?t='+encodeURIComponent(token);
+ const label=vehicleQuote(d)?'Recherche de véhicule · démarrage':'Recherche humaine';
  const params=new URLSearchParams({mode:'payment','payment_method_types[0]':'card','billing_address_collection':'required',
-  'invoice_creation[enabled]':'true','invoice_creation[invoice_data][description]':'Devis Mécascope '+d.reference+' · Recherche humaine. '+(executionAnticipee(d)?'Démarrage anticipé expressément demandé ; droit de rétractation perdu seulement après exécution complète.':'Démarrage après expiration du délai de rétractation.'),
+  'invoice_creation[enabled]':'true','invoice_creation[invoice_data][description]':'Devis Mécascope '+d.reference+' · '+label+'. '+(executionAnticipee(d)?'Démarrage anticipé expressément demandé ; droit de rétractation perdu seulement après exécution complète.':'Démarrage après expiration du délai de rétractation.'),
   'line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(amount),
-  'line_items[0][price_data][product_data][name]':'Mécascope — Recherche humaine '+d.reference,'line_items[0][quantity]':'1',
+  'line_items[0][price_data][product_data][name]':'Mécascope — '+label+' '+d.reference,'line_items[0][quantity]':'1',
   customer_email:d.email,client_reference_id:d.id,success_url:ret+'&paiement=retour&etape=initial',cancel_url:ret+'&paiement=annule&etape=initial',
   'metadata[service]':serviceDirect,'metadata[dossier_id]':d.id,'metadata[devis_version]':version(d),
   'payment_intent_data[metadata][service]':serviceDirect,'payment_intent_data[metadata][dossier_id]':d.id,

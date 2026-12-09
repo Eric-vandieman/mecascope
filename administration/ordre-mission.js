@@ -15,7 +15,10 @@
   const check=mk('input');check.type='checkbox';
   const amount=mk('input');amount.type='text';amount.inputMode='decimal';amount.placeholder='Ex. 54,90';amount.maxLength=7;
   const amountWrap=label('Montant exceptionnel TTC (€)',amount);amountWrap.hidden=true;amountWrap.style.display='none';
-  controls.append(label('Formule choisie par le client',select),label('Personnaliser le prix',check),amountWrap);
+  const planWrap=label('Formule proposée',select),customWrap=label('Montant libre',check);
+  const vehicleTerms=mk('p','79 € TTC au démarrage. Après achat : 1 % du prix final avec un minimum de 79 €, moins les 79 € réglés. Aucun complément sans achat.');
+  vehicleTerms.hidden=true;
+  controls.append(planWrap,customWrap,amountWrap,vehicleTerms);
   const notes=mk('textarea');notes.rows=3;notes.maxLength=900;notes.placeholder='Uniquement les précisions convenues avec le client (facultatif)';
   const prepare=mk('button','Prévisualiser l’e-mail');prepare.className='btn dark';prepare.type='submit';
   const status=mk('p');status.setAttribute('role','status');
@@ -24,7 +27,7 @@
   const send=mk('button','Envoyer l’ordre de mission');send.className='btn orange';send.type='button';send.style.marginTop='9px';
   review.append(envelope,frame,send);form.append(mk('p','Préparation sans envoi, sans facture et sans paiement. Le client reçoit un lien pour consulter l’ordre et prendre sa décision.'),controls,label('Précisions à inclure dans l’e-mail',notes),prepare,status,review);
   root.append(heading,form);root.hidden=true;
-  let current='',seq=0,draft=null;
+  let current='',seq=0,draft=null,vehicle=false;
   function reset(){
    seq++;draft=null;review.hidden=true;frame.removeAttribute('srcdoc');send.disabled=true;prepare.disabled=false;status.textContent='';
    amountWrap.style.display=check.checked?'grid':'none';amountWrap.hidden=!check.checked;amount.required=check.checked;
@@ -33,8 +36,9 @@
   form.onsubmit=async e=>{
    e.preventDefault();if(!current)return;
    reset();
-   const payload={id:current,offre:select.value,custom:check.checked,totalCentimes:check.checked?price(amount.value):null,notes:notes.value};
-   if(payload.custom&&(payload.totalCentimes===null||payload.totalCentimes<1900||payload.totalCentimes>200000)){status.textContent='Indiquez un montant entre 19 et 2 000 €.';return;}
+   const custom=!vehicle&&check.checked;
+   const payload={id:current,offre:vehicle?'approfondie':select.value,custom,totalCentimes:custom?price(amount.value):null,notes:notes.value};
+   if(payload.custom&&(payload.totalCentimes===null||payload.totalCentimes<50||payload.totalCentimes>200000)){status.textContent='Indiquez un montant entre 0,50 et 2 000 €.';return;}
    const rev=seq;
    prepare.disabled=true;status.textContent='Préparation de l’aperçu…';
    try{
@@ -48,7 +52,7 @@
    finally{if(rev===seq)prepare.disabled=false;}
   };
   send.onclick=async()=>{
-   if(!draft||send.disabled||!confirm('Envoyer cet ordre de mission à '+draft.to+' ? Aucun paiement ne sera déclenché.'))return;
+   if(!draft||send.disabled||!confirm('Envoyer ce devis à '+draft.to+' ? Aucun paiement ne sera déclenché.'))return;
    const rev=seq,{payload,previewToken}=draft;
    send.disabled=true;form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=true);
    status.textContent='Transmission à Resend…';
@@ -62,11 +66,17 @@
   function setDossier(d){
    const id=uuid.test(d?.id||'')?d.id:'',changed=current!==id;
    if(changed){form.reset();reset();current=id;root.open=false;form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=false);}
+   vehicle=d?.details?._meca_intake_kind==='vehicle';
+   heading.textContent=vehicle?'Préparer un devis de recherche de véhicule':'Préparer un ordre de mission Mécascope';
+   send.textContent=vehicle?'Envoyer le devis véhicule':'Envoyer l’ordre de mission';
+   planWrap.style.display=customWrap.style.display=vehicle?'none':'grid';vehicleTerms.hidden=!vehicle;
+   if(vehicle){check.checked=false;amount.required=false;amountWrap.style.display='none';amountWrap.hidden=true;}
    const newRequest=d?.statut==='deposee'&&!d.devis_email_envoye_le;
+   const revise=(d?.statut==='refuse'||d?.statut==='devis_envoye'&&d?.revision_demandee_le)&&(!d.offre||d.mode_paiement==='paiement_direct'||d.details?._meca_devis_interactif===true);
    const retry=d?.statut==='devis_envoye'&&d?.details?._meca_ordre_mission===true&&!d.devis_email_envoye_le;
-   root.hidden=!id||!d?.email||d.cloture_admin_le||d.initial_paid_at||d.devis_decision==='accepte'||d.type_dossier==='professionnel'||d.details?._meca_human_hold_v1===true||!(newRequest||retry);
+   root.hidden=!id||!d?.email||d.cloture_admin_le||d.initial_paid_at||d.devis_decision==='accepte'||d.type_dossier==='professionnel'||d.details?._meca_human_hold_v1===true||!(newRequest||retry||revise);
   }
-  function open(){if(root.hidden)return;root.open=true;root.scrollIntoView?.({block:'start'});select.focus();}
+  function open(){if(root.hidden)return;root.open=true;root.scrollIntoView?.({block:'start'});(vehicle?notes:select).focus();}
   return {element:root,setDossier,open};
  }
  if(typeof window!=='undefined')window.mecaOrdreMission=create;

@@ -25,6 +25,20 @@
 <label style="display:block;margin:10px 0"><input type="checkbox" id="meca-retractation-reconnue" disabled> Je reconnais que je perdrai mon droit de rétractation uniquement après l’exécution complète de la prestation.</label>
 <p class="muted"><a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000044563179" target="_blank" rel="noopener noreferrer">Article L. 221-25 du Code de la consommation</a></p></div>
 <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px"><button id="accepter" type="button">Valider mes options et accepter le devis</button><button id="refuser" type="button" style="background:#343e49;color:white;border:1px solid #9d8875">Refuser le devis</button></div>
+<section id="negociation" hidden style="margin-top:22px;border-top:1px solid #7c664f;padding-top:16px">
+ <button id="ouvrir-negociation" type="button" aria-expanded="false" aria-controls="form-negociation">Négocier le devis</button>
+ <form id="form-negociation" hidden style="margin-top:12px">
+  <p>Expliquez votre demande à Mécascope. Le devis sera suspendu le temps d’en discuter, sans paiement.</p>
+  <label style="display:block;margin:10px 0">Pourquoi souhaitez-vous revoir le devis ou son prix ?
+   <textarea id="motif-negociation" required minlength="5" maxlength="1200" rows="3" style="display:block;width:100%;box-sizing:border-box"></textarea>
+  </label>
+  <label style="display:block;margin:10px 0">Que souhaitez-vous modifier ?
+   <textarea id="changements-negociation" required maxlength="1200" rows="3" placeholder="Ex. tarif, délai, périmètre ou critères. Si vous n’avez pas encore de proposition, indiquez-le." style="display:block;width:100%;box-sizing:border-box"></textarea>
+  </label>
+  <button type="submit">Envoyer dans la conversation</button> <a href="#question">Ouvrir la messagerie</a>
+ </form>
+ <p id="statut-negociation" role="status"></p>
+</section>
 <section id="revision-demande" style="margin-top:22px;border-top:1px solid #7c664f;padding-top:19px">
  <h3 style="color:#efac64">Des informations à ajouter avant de choisir ?</h3>
  <p class="muted">Si des précisions sur votre véhicule ou votre pièce peuvent changer la difficulté de la recherche, demandez une nouvelle étude de la formule. Aucun paiement ne sera prélevé ; l'équipe Mécascope réexaminera votre dossier.</p>
@@ -61,6 +75,26 @@
  const paymentPending=()=>qs.get('paiement')==='retour'&&(current?.modePaiement==='empreinte'?!['autorisee','capturee'].includes(current?.empreinteStatut):stripeStage==='solde'?!current?.balancePaid:!current?.paid);
  const $=id=>document.getElementById(id),etat=$('etat'),payer=$('payer'),offre=$('offre'),conditions=$('conditions'),erreur=$('erreur');
  const quote=$('devis-formulaire'),intro=$('message-personnel'),summary=$('resume-paiement'),priceTable=$('tableau-tarif'),accept=$('accepter'),refuse=$('refuser');
+ const vehicleTerms='79 € TTC maintenant. En cas d’achat d’un véhicule trouvé pendant la mission, les honoraires totaux sont de 1 % du prix d’achat final, avec un minimum de 79 €. Les 79 € réglés sont déduits ; le complément éventuel est facturé séparément après l’achat, sans débit automatique. Si vous n’achetez pas, aucun complément n’est dû.';
+ const negotiation=$('negociation'),negotiationForm=$('form-negociation'),openNegotiation=$('ouvrir-negociation'),negotiationStatus=$('statut-negociation');
+ openNegotiation.onclick=()=>{
+  if(negotiation.hidden)return;
+  negotiationForm.hidden=!negotiationForm.hidden;openNegotiation.setAttribute('aria-expanded',String(!negotiationForm.hidden));
+  if(!negotiationForm.hidden)$('motif-negociation').focus();
+ };
+ negotiationForm.onsubmit=async event=>{
+  event.preventDefault();
+  const submit=negotiationForm.querySelector('button'),reason=$('motif-negociation').value.trim(),changes=$('changements-negociation').value.trim();
+  if(reason.length<5||!changes){negotiationStatus.textContent='Précisez le motif et ce que vous souhaitez modifier.';return;}
+  submit.disabled=true;
+  try{
+   const r=await api({action:'negotiate-quote',reason,changes});
+   negotiationForm.reset();negotiationForm.hidden=true;openNegotiation.setAttribute('aria-expanded','false');
+   await refresh().catch(()=>{});
+   document.dispatchEvent(new CustomEvent('meca-quote-negotiated',{detail:r.message}));
+   const conversation=document.getElementById('question');conversation?.scrollIntoView({block:'start'});
+  }catch(e){negotiationStatus.textContent=e.message;}finally{submit.disabled=false;}
+ };
  const revision=$('revision-demande'),revisionForm=$('form-revision'),revisionFields=$('revision-champs'),revisionStatus=$('revision-statut');
  const revisionSpecs=[
   ['telephone','Téléphone','tel','Ex. 06 12 34 56 78'],
@@ -130,7 +164,7 @@
   if(current.paiementDirect){
    accept.disabled=($('meca-demarrage-anticipe').checked&&!$('meca-retractation-reconnue').checked)||!$('accord-conditions').checked||(current.budgetNonRenseigne&&!$('accord-sans-plafond').checked);
    accept.textContent='Accepter le devis et payer '+euro(current.initial);
-   summary.textContent='À régler sur Stripe : '+euro(current.initial)+' TTC. Aucun solde ni supplément dans ce paiement.';
+   summary.textContent='À régler sur Stripe : '+euro(current.initial)+' TTC. '+(current.vehicleQuote?'Le complément éventuel sera facturé après l’achat.':'Aucun solde ni supplément dans ce paiement.');
    return;
   }
   accept.disabled=!x.complete||!$('accord-conditions').checked||(current.budgetNonRenseigne&&!$('accord-sans-plafond').checked);
@@ -151,11 +185,14 @@
  }
  async function refresh(){
   const data=await fetchMission('/api/unitaire?action=status&t='+encodeURIComponent(token),{cache:'no-store'});
-  current=data;quote.hidden=true;payer.hidden=true;erreur.textContent='';
+  current=data;
+  negotiation.hidden=!(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='en_attente'&&!data.revisionDemandee);
+  revision.hidden=data.paiementDirect===true;
+  quote.hidden=true;payer.hidden=true;erreur.textContent='';
   for(const field of quote.querySelectorAll('fieldset'))field.hidden=data.paiementDirect===true;
   $('meca-options-legacy').hidden=data.paiementDirect===true;
   $('meca-direct-commencement').hidden=data.paiementDirect!==true;
-  $('meca-accord-libelle').textContent=data.paiementDirect?'et compris le prix, les critères, le délai convenu et les conditions du remboursement.':'et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.';
+  $('meca-accord-libelle').textContent=data.vehicleQuote?'et compris le paiement de 79 € au démarrage et le calcul du complément éventuel après achat.':data.paiementDirect?'et compris le prix, les critères, le délai convenu et les conditions du remboursement.':'et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.';
 
   const resultBox=$('meca-resultat');
   const resultOpen=data.humainV2?data.resultatNotifie&&data.resultatPropose:data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'&&data.resultatPropose&&!data.resultatClientAccepte&&!data.resultatClientRefuse;
@@ -201,6 +238,7 @@
     }
    }).catch(()=>{});
   }
+  if(data.vehicleQuote)$('titre-document').textContent='Votre devis de recherche de véhicule';
   $('confirmation-sans-plafond').hidden=!data.budgetNonRenseigne;
   $('meca-quote-presentation').hidden=!data.proposition;intro.textContent=data.proposition||'';
   offre.textContent='Référence : '+data.reference+(data.offre?' — '+data.offre:'');
@@ -225,23 +263,23 @@
     payer.dataset.stage='initial';payer.textContent='Continuer la recherche : renouveler mon empreinte de '+euro(data.empreinteMontant||data.total)+' avec Stripe';payer.hidden=false;
    }
   }else if(data.revisionDemandee){
-   etat.textContent='Votre demande de révision a été reçue. Le devis précédent est suspendu et ne peut plus être payé. Mécascope étudie vos compléments avant de vous envoyer une proposition mise à jour.';
+   etat.textContent='Votre demande a été reçue. Le devis est suspendu et ne peut plus être payé. Retrouvez la suite dans votre conversation avec Mécascope.';
    revisionForm.hidden=true;
    conditions.textContent='Aucun paiement à effectuer tant que le nouveau devis n’est pas disponible.';
   }else if(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='en_attente'){
-   $('titre-document').textContent=data.ordreMission?'Ordre de mission Mécascope':'Votre devis de recherche humaine';
-   etat.textContent='Votre devis est prêt. Vous pouvez l’accepter ou le refuser sans frais.';
-   priceTable.textContent='Formule : '+data.offre+' · '+euro(data.initial)+' TTC.';
-   conditions.textContent='La recherche commence après confirmation du paiement et réception des informations nécessaires, selon le choix de démarrage ci-dessous. Si aucune pièce conforme n’est trouvée dans le délai convenu, les frais de recherche sont intégralement remboursés. La pièce n’est pas comprise.';
+   $('titre-document').textContent=data.vehicleQuote?'Votre devis de recherche de véhicule':data.ordreMission?'Ordre de mission Mécascope':'Votre devis de recherche humaine';
+   etat.textContent='Votre devis est prêt. Vous pouvez l’accepter, le refuser ou demander à le négocier.';
+   priceTable.textContent=data.vehicleQuote?vehicleTerms:'Formule : '+data.offre+' · '+euro(data.initial)+' TTC.';
+   conditions.textContent=data.vehicleQuote?'Le prix du véhicule ainsi que le transport et les frais de tiers ne sont pas inclus. La mission démarre selon vos choix ci-dessous, après confirmation du paiement.':'La recherche commence après confirmation du paiement et réception des informations nécessaires, selon le choix de démarrage ci-dessous. Si aucune pièce conforme n’est trouvée dans le délai convenu, les frais de recherche sont intégralement remboursés. La pièce n’est pas comprise.';
    quote.hidden=false;showAmount();
   }else if(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='accepte'){
    etat.textContent='Devis accepté. Réglez la prestation pour démarrer la recherche.';
-   conditions.textContent='Ce paiement ne couvre que les frais de recherche convenus.';
+   conditions.textContent=data.vehicleQuote?vehicleTerms:'Ce paiement ne couvre que les frais de recherche convenus.';
    payer.dataset.stage='initial';payer.textContent='Payer '+euro(data.initial)+' avec Stripe';payer.hidden=false;
   }else if(data.paiementDirect&&data.paid){
    etat.textContent=data.remboursementConfirme?'Remboursement intégral confirmé.':data.statut==='reussite'?'Votre recherche est terminée. Aucun solde à régler.':
     !data.debutRechercheLe&&data.debutPrevuLe?'Paiement confirmé. Le démarrage de la recherche est prévu le '+new Date(data.debutPrevuLe).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+'.':'Paiement confirmé. Votre recherche est en cours.';
-   conditions.textContent=data.remboursementConfirme?'Le délai d’apparition sur votre compte dépend de votre banque.':'Aucun nouveau paiement n’est requis pour cette prestation.';
+   conditions.textContent=data.vehicleQuote&&!data.remboursementConfirme?'Démarrage réglé. Aucun complément ne sera prélevé automatiquement : en cas d’achat, une facture distincte sera établie si un complément est dû.':data.remboursementConfirme?'Le délai d’apparition sur votre compte dépend de votre banque.':'Aucun nouveau paiement n’est requis pour cette prestation.';
   }else if(data.statut==='devis_envoye'&&data.decision==='en_attente'&&data.optionsPayeesAvance){
    $('titre-document').textContent=data.ordreMission?'Ordre de mission Mécascope':'Votre devis et vos options';
    etat.textContent='Votre proposition est disponible. Vous pouvez accepter avec les options de votre choix, ou refuser sans paiement.';
@@ -348,6 +386,7 @@
  const scheduleConsultation=()=>{if(document.visibilityState==='visible')setTimeout(markProposalConsulted,5000)};
  document.addEventListener('visibilitychange',scheduleConsultation,{passive:true});
  try{await refresh();scheduleConsultation()}catch(e){etat.textContent=e.message}
+ if(location.hash==='#negociation'&&!negotiation.hidden){openNegotiation.click();negotiation.scrollIntoView({block:'start'});}
  if(location.hash==='#revision'&&current&&!current.revisionDemandee&&current.statut==='devis_envoye'&&current.decision==='en_attente'&&current.optionsPayeesAvance){
    $('ouvrir-revision').click();
  }
@@ -367,4 +406,4 @@
   setTimeout(poll,3000);
  }
 })();
-</script><script src="/mission-chat.js?v=20261128-question-proposition-order-v3" defer></script><script src="/presence-live.js?v=20261202-presence-90s-v1" defer></script></body></html>
+</script><script src="/mission-chat.js?v=20261209-negociation" defer></script><script src="/presence-live.js?v=20261202-presence-90s-v1" defer></script></body></html>
