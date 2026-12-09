@@ -120,7 +120,7 @@
    fields.push({label,value:format(raw),long});
   }
   const seen=new Set(fields.map(f=>f.value));
-  for(const [label,keys] of noteFields){
+  for(const [label,keys] of (vehicle?noteFields.filter(([label])=>label!=='Description de la pièce'):noteFields)){
    for(const raw of [...new Set(sources.flatMap(source=>keys.map(key=>source[key])).filter(hasValue).map(display))]){
     if(seen.has(raw))continue;seen.add(raw);fields.push({label,value:raw,long:true});
    }
@@ -169,8 +169,9 @@
    const newId=row?.id||'';
    if(newId!==current)tracking.textContent=newId?'Suivi des échanges en cours de chargement…':'';
    current=newId;
-   enquiryTitle.textContent=requestKind(row)==='vehicle'?'Critères du véhicule recherché':'Ce que le client a demandé';
-   requestType.textContent=row?requestLabel(row):'';requestType.hidden=!row;
+   if(row)element.dataset.intakeKind=requestKind(row);else delete element.dataset.intakeKind;
+   enquiryTitle.textContent='Ce que le client a demandé';
+   requestType.textContent=row?requestLabel(row):'';requestType.className='meca-intake-kind-tag';requestType.hidden=!row;
    const due=replyDeadline(row);
    reply.textContent=due?'Premier retour au client (24 h) : au plus tard le '+due+'.':'';
    reply.hidden=!due;

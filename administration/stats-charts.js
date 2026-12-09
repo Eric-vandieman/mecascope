@@ -25,7 +25,9 @@ window.mecaAdminCharts=async function(main){
   {id:"auto_complements_eur",title:"Encaissements compléments (€)",description:"Pièces supplémentaires réellement payées",unit:"eur"},
   {id:"visiteurs",title:"Visiteurs uniques par jour",description:"Jusqu’à la correction du 3 décembre : par onglet ; ensuite : par navigateur"},
   {id:"pages",title:"Pages consultées",description:"Total de pages vues par jour"},
-  {id:"demandes",title:"Nouvelles demandes de recherche humaine",description:"Tous les nouveaux dossiers humains créés depuis le 25 novembre 2026"},
+  {id:"demandes_pieces",title:"Demandes de recherche de pièces",description:"Dossiers pièces déposés, y compris les dossiers historiques et les recherches Pro avec crédits.",color:"#70cbb4"},
+  {id:"demandes_vehicules",title:"Demandes de recherche de véhicules",description:"Dossiers déposés pour un véhicule complet, distincts des pièces.",color:"#c6a9f6"},
+  {id:"demandes",title:"Demandes à l’unité · historique",description:"Série historique qui exclut les recherches Pro avec crédits. Ne pas additionner aux deux catégories."},
   {id:"demandes_pro",title:"Demandes professionnelles",description:"Recherches des garages"},
   {id:"urgentes",title:"Demandes signalées urgentes",description:"Dossiers particuliers marqués urgents"},
   {id:"devis_envoyes",title:"Devis envoyés",description:"Date réelle d'envoi"},
@@ -97,7 +99,7 @@ window.mecaAdminCharts=async function(main){
   }
   const x=i=>xmin+(xmax-xmin)*(rows.length===1?.5:i/Math.max(1,rows.length-1));
   const yy=v=>ybase-(Math.max(0,v)/chartMax)*(ybase-ytop);
-  const color=palette[index%palette.length];
+  const color=m.color||palette[index%palette.length];
   const pairs=presented.map((v,i)=>v===null?null:[x(i),yy(v),v,i]).filter(Boolean);
   if(drawType==="bar"){
    const width=Math.max(1,Math.min(18,(xmax-xmin)/Math.max(1,rows.length)*.72));
@@ -127,7 +129,7 @@ window.mecaAdminCharts=async function(main){
 
  const categories={
  audience:["visiteurs","pages"],
- demandes:["demandes","demandes_pro","urgentes"],
+ demandes:["demandes_pieces","demandes_vehicules","demandes","demandes_pro","urgentes"],
  devis:["devis_envoyes","devis_acceptes","devis_refuses","devis_consultes","revisions","resultats_verifies","resultats_acceptes"],
  recherches:["auto_recherches","auto_tentatives","auto_reutilisees","auto_blocages","auto_terminees","recherches"],
  paiements:["auto_web_paiements","auto_humaines_paiements","auto_express_paiements","auto_complements_paiements","auto_total_eur","auto_web_eur","auto_humaines_eur","auto_express_eur","auto_complements_eur","empreintes_autorisees","empreintes_capturees","paiements_initiaux","paiements_soldes"]
@@ -141,14 +143,14 @@ window.mecaAdminCharts=async function(main){
   const measured=rows.filter(usable);
   const unique=measured.reduce((n,r)=>n+(Number(r.visiteurs)||0),0);
   const views=measured.reduce((n,r)=>n+(Number(r.pages)||0),0);
-  const demandes=measured.reduce((n,r)=>n+(Number(r.demandes)||0),0);
+  const typeValue=key=>{const value=window.mecaIntakeDashboard?.total(measured,key);return value==null?"Indisponible":format(value);};
   const autoSearches=measured.reduce((n,r)=>n+(Number(r.auto_recherches)||0),0);
   const lastSearch=measured.filter(r=>Number(r.auto_recherches)>0).at(-1)?.jour;
   const attempted=measured.filter(r=>r.auto_tentatives!=null);
   const totalAttempted=attempted.length?format(attempted.reduce((n,r)=>n+Number(r.auto_tentatives),0)):"Non mesuré";
   const autoEuro=measured.reduce((n,r)=>n+(Number(r.auto_total_eur)||0),0);
   summary.replaceChildren();
-  [["Journées mesurées",measured.length+" / "+rows.length],["Visiteurs quotidiens cumulés",format(unique)],["Pages vues",format(views)],["Demandes reçues",format(demandes)],["Nouvelles recherches Web enregistrées",format(autoSearches)],["Dernière recherche Web enregistrée sur la période",lastSearch?dayLabel(lastSearch):"Aucune"],["Tentatives Web mesurées",totalAttempted],["Encaissements 2.0 bruts",autoEuro.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})]].forEach(([l,v])=>{const item=document.createElement("div");const val=document.createElement("strong");val.textContent=v;const label=document.createElement("span");label.textContent=l;item.append(val,label);summary.append(item)});
+  [["Journées mesurées",measured.length+" / "+rows.length],["Visiteurs quotidiens cumulés",format(unique)],["Pages vues",format(views)],["Demandes de pièces",typeValue("demandes_pieces")],["Demandes de véhicules",typeValue("demandes_vehicules")],["Nouvelles recherches Web enregistrées",format(autoSearches)],["Dernière recherche Web enregistrée sur la période",lastSearch?dayLabel(lastSearch):"Aucune"],["Tentatives Web mesurées",totalAttempted],["Encaissements 2.0 bruts",autoEuro.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})]].forEach(([l,v])=>{const item=document.createElement("div");const val=document.createElement("strong");val.textContent=v;const label=document.createElement("span");label.textContent=l;item.append(val,label);summary.append(item)});
   status.textContent="Données enregistrées · actualisées le "+new Date(lastUpdate||Date.now()).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})+" · suivi depuis le 25/11/2026. Avant cette date : non mesuré. Les visiteurs quotidiens cumulés ne représentent pas des visiteurs uniques sur toute la période. Les tentatives Web sont mesurées à partir du déploiement du 07/12/2026 ; cette journée est partielle.";
  }
  async function load(force=false){
@@ -158,11 +160,12 @@ window.mecaAdminCharts=async function(main){
   }
   status.textContent="Actualisation des graphiques…";reload.disabled=true;
   try{
-   const r=await fetch("/api/reporting",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"stats_journalieres",jours:n})});
+   const [r,types]=await Promise.all([fetch("/api/reporting",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"stats_journalieres",jours:n})}),window.mecaIntakeDashboard?.load(n).catch(()=>null)]);
    const data=await r.json().catch(()=>({}));
    if(!r.ok||!Array.isArray(data.journal))throw Error(data.message||"Source journalière indisponible");
    if(requestId!==requestSerial||!main.isConnected)return;
-   rows=data.journal;lastUpdate=Date.now();rowsCache.set(key,{rows,at:lastUpdate});paint();
+   const indexed=new Map((types?.journal||[]).map(row=>[row.jour,row]));
+   rows=data.journal.map(row=>{const intake=indexed.get(row.jour);return intake?{...row,demandes_pieces:intake.demandes_pieces,demandes_vehicules:intake.demandes_vehicules}:row;});lastUpdate=Date.now();rowsCache.set(key,{rows,at:lastUpdate});paint();
   }catch(e){if(requestId===requestSerial&&main.isConnected)status.textContent="Statistiques journalières indisponibles : "+String(e.message||e)+". Aucun chiffre inventé."}
   finally{if(requestId===requestSerial)reload.disabled=false}
  }

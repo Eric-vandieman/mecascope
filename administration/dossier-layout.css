@@ -81,3 +81,28 @@
   line-height:1.4;
   text-align:left;
 }
+
+/* Couleur réservée au type de recherche, indépendamment de son statut. */
+.meca-intake-overview{margin:14px 0 20px;min-width:0}
+.meca-intake-overview h2{margin:0 0 4px}
+.meca-intake-overview__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.meca-intake-tile{min-width:0;padding:14px;border:1px solid var(--intake-accent);border-radius:11px;background:var(--intake-surface);color:#f5f8ff}
+.meca-intake-tile h3{margin:0 0 10px}
+.meca-intake-tile__counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.meca-intake-tile__counts dt{font-size:.77rem;line-height:1.2}
+.meca-intake-tile__counts dd{margin:4px 0;color:#fff;font-size:1.45rem;font-weight:800}
+[data-intake-kind="part"]{--intake-surface:#183c38;--intake-accent:#70cbb4;--intake-pill:#234940}
+[data-intake-kind="vehicle"]{--intake-surface:#372852;--intake-accent:#c6a9f6;--intake-pill:#4a3568}
+.meca-demandes-row[data-intake-kind]>td{background:var(--intake-surface);color:#f5f7fa}
+.meca-demandes-row[data-intake-kind]>td:first-child{box-shadow:inset 4px 0 var(--intake-accent)}
+.meca-intake-kind-tag{display:inline-flex;align-items:center;padding:4px 9px;border:1px solid var(--intake-accent);border-radius:999px;background:var(--intake-pill);color:#f8f6ff;font-size:.81rem;font-weight:800;line-height:1.25}
+.meca-intake-fresh{display:block;color:#ffcc8f;font-size:.8rem;margin-top:3px;font-weight:700}
+.meca-dossier-workspace[data-intake-kind="vehicle"] .meca-dossier-workspace__summary{background:linear-gradient(145deg,#392950,#221d32 80%);border-color:#a88bd6}
+.meca-dossier-intake[data-intake-kind="vehicle"] .meca-dossier-intake__col:first-child{background:#302442;border-color:#a88bd6}
+.meca-vehicle-mission{background:#292038;border:1px solid #aa8ad9;border-radius:12px;padding:14px;margin:12px 0}
+.meca-vehicle-mission ol{padding-inline-start:1.3em}
+.meca-vehicle-mission li{margin:6px 0}
+.meca-vehicle-mission__actions{display:flex;flex-wrap:wrap;gap:7px}
+@media(max-width:540px){.meca-intake-overview__grid{grid-template-columns:minmax(0,1fr)}}
+
+.meca-intake-kind-tag[hidden]{display:none!important}
