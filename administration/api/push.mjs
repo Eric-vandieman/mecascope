@@ -66,7 +66,7 @@ async function dispatch(id){
   devis_accepte:['✅ Mécascope — Devis accepté','Le client a accepté votre proposition ; paiement initial attendu.'],
   devis_refuse:['❌ Mécascope — Devis refusé','Le client a refusé votre proposition ; dossier clôturé.'],
   devis_emis:['📤 Mécascope — Devis envoyé','Votre proposition a été envoyée au client.'],
-  paiement_initial:['💳 Mécascope — Acompte confirmé','Paiement initial reçu : la recherche peut démarrer.'],
+  paiement_initial:['💳 Mécascope — Paiement reçu','Règlement confirmé. Vérifiez la date de démarrage dans le dossier.'],
   solde_regle:['💶 Mécascope — Solde réglé','Le client a réglé le solde du dossier.'],
   piece_trouvee:['✅ Mécascope — Pièce trouvée','Un résultat fournisseur a été enregistré.'],
   recherche_infructueuse:['📁 Mécascope — Recherche clôturée','Recherche terminée sans résultat.'],

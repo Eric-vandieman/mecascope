@@ -27,6 +27,9 @@
    if(!authorized&&amount(d._meca_human_hold_max_centimes)) lines.push(line('Plafond prévu',amount(d._meca_human_hold_max_centimes)+' (non encaissé)'));
   }else if(row.mode_paiement==='paiement_direct'){
    lines.push(line('Paiement des frais de recherche',row.remboursementConfirme?'Remboursés intégralement':row.remboursementEnCours?'Remboursement en cours de confirmation':row.initial_paid_at?joined('Réglés',date(row.initial_paid_at)):'Non confirmé'));
+   const scheduled=d._meca_devis_debut_prevu_le;
+   if(row.initial_paid_at&&Date.parse(scheduled)>Date.now()&&!row.remboursementConfirme)
+    lines.push(line('Démarrage de la mission','Ne pas démarrer avant le '+date(scheduled)+' (délai de rétractation).'));
   }else if(row.mode_paiement==='acompte_solde'||row.initial_paid_at||row.solde_paid_at){
    lines.push(line('Acompte',row.initial_paid_at?joined('Réglé',date(row.initial_paid_at)):'Non confirmé'));
    lines.push(line('Solde',row.solde_paid_at?joined('Réglé',date(row.solde_paid_at)):'Non confirmé'));

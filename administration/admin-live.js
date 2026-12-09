@@ -2383,7 +2383,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      if(vehicleSteps.dataset.dossier!==String(row?.id||'')){
       vehicleSteps.dataset.dossier=String(row?.id||'');vehicleDraftBox.open=false;
       const vehicleLabel=[row?.details?.brand,row?.details?.model].filter(Boolean).join(' ');
-      vehicleDraft.value=vehicle?['Bonjour,','','Voici notre proposition concernant votre recherche de véhicule'+(vehicleLabel?' ('+vehicleLabel+')':'')+'.','Frais de démarrage : 79 € après votre acceptation. Si vous achetez un véhicule dans le cadre de cette mission, les frais totaux correspondent à 1 % du prix d’achat final avec un minimum de 79 €. Les 79 € déjà versés sont déduits : seul le complément éventuel est facturé après l’achat. Le prix du véhicule reste distinct.','Merci de confirmer votre accord avant le démarrage de la recherche.','','Cordialement,','Mécascope'].join('\n'):'';
+      vehicleDraft.value=vehicle?['Bonjour,','','Voici notre proposition concernant votre recherche de véhicule'+(vehicleLabel?' ('+vehicleLabel+')':'')+'.','Frais de démarrage : 79 € après votre acceptation. Si vous achetez un véhicule dans le cadre de cette mission, les frais totaux correspondent à 1 % du prix d’achat final avec un minimum de 79 €. Les 79 € déjà versés sont déduits : seul le complément éventuel est facturé après l’achat. Le prix du véhicule reste distinct.','Merci de confirmer votre accord avant le démarrage de la recherche.','','Pour un consommateur, la recherche ne démarre avant la fin du délai de rétractation que sur demande expresse recueillie séparément.','Cordialement,','Mécascope'].join('\n'):'';
      }
      if(pieceHistory)pieceHistory.style.display=vehicle?'none':'';
      prepareQuote.hidden=vehicle;
