@@ -54,6 +54,7 @@
   const normalized=display(value).toLowerCase();
   return normalized==='oui'?'Obligatoire':normalized==='non'?'Non obligatoire':display(value);
  };
+ const clientTypeLabel=value=>display(value)==='professionnel'?'Professionnel':display(value)==='particulier'?'Particulier':'';
  const vehicleSpecs=[
   ['Type de véhicule',['vehicleType'],plainWords],['Marque',['brand']],['Modèle',['model']],['Année cible',['year']],
   ['Budget maximal d’achat',['budget','budgetMax'],budget],['Budget minimal',['budgetMin'],budget],
@@ -180,7 +181,10 @@
    empty.hidden=facts.length>0;
    const phone=/^\+?[\d ().-]{8,24}$/.test(c.tel)&&c.tel.replace(/\D/g,'').length>=9?'tel:'+c.tel.replace(/[^+\d]/g,''):undefined;
    const email=/^[^\s@<>?&]+@[^\s@<>?&]+\.[^\s@<>?&]+$/.test(c.email)?'mailto:'+encodeURIComponent(c.email).replace(/%40/i,'@'):undefined;
-   coordinates.replaceChildren(entry('Nom',c.name||'Non renseigné'),entry('Téléphone',c.tel||'Non renseigné',{href:phone}),
+   const manualDetails=asObject(row?.details),clientType=clientTypeLabel(manualDetails.clientType);
+   coordinates.replaceChildren(...(clientType?[entry('Type de client',clientType)]:[]),
+    ...(display(manualDetails.company)?[entry('Entreprise',display(manualDetails.company))]:[]),
+    ...(display(manualDetails.siretContact)?[entry('SIRET communiqué',display(manualDetails.siretContact))]:[]),entry('Nom',c.name||'Non renseigné'),entry('Téléphone',c.tel||'Non renseigné',{href:phone}),
     entry('E-mail',c.email||'Non renseigné',{href:email}),...(c.address?[entry('Adresse enregistrée',c.address)]:[]));
   }
   function setConversation(id,messages){

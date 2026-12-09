@@ -1,3 +1,4 @@
+import {adminClientIntake} from '../lib/admin-client-intake.mjs';
 import {modeDirect,devisDirect,prixDevisDirect,checkoutDevisDirect,remboursementDevisDirect} from '../lib/paiement-devis-humain.mjs';
 import {missionSubject,missionDraft,missionPreviewToken,missionPreviewConfirmed,missionBlockReason,missionRevision,vehicleQuote} from '../lib/ordre-mission.mjs';
 import {administerInvoice} from '../lib/factures-directes.mjs';
@@ -305,7 +306,8 @@ export default async function handler(req,res){
    return res.status(200).json(result);
   }catch{return res.status(503).json({message:'Dossier ou service indisponible'})}
  }
- if(!required()||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true')
+ const directIntake=req.method==='POST'&&req.body?.action==='admin-client-intake';
+ if(directIntake?!['SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SERVICE_ROLE_KEY'].every(k=>process.env[k]):(!required()||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true'))
   return res.status(503).json({message:'Service temporairement indisponible'});
  if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine refusée'});
  const b=req.body||{},ordreMission=req.method==='POST'&&b.action==='admin-send-mission';
@@ -328,6 +330,19 @@ export default async function handler(req,res){
    if(updated?.length!==1)return res.status(409).json({message:'Dossier modifié entre-temps'});
    await email(d.email,'Mécascope — prolonger votre recherche '+safe(d.reference),'<p>Bonjour,</p><p>Le délai de recherche de votre dossier <b>'+safe(d.reference)+'</b> est arrivé à son terme sans résultat confirmé. Aucune prestation n’a été encaissée.</p><p>Souhaitez-vous poursuivre la recherche ? Si oui, rendez-vous dans votre espace de suivi et autorisez une nouvelle empreinte bancaire. Aucun débit immédiat. Sinon, aucune démarche n’est nécessaire et la recherche est arrêtée.</p><p>Cordialement,<br>L’équipe Mécascope</p>');
    return res.status(200).json({ok:true,message:'Ancienne autorisation annulée, prolongation proposée au client sans débit'});
+  }
+  if(action==='admin-client-intake'){
+   if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement.'});
+   let params;try{params=adminClientIntake(b.input,process.env.SUPABASE_SERVICE_ROLE_KEY);}catch(e){if(e.validation)return res.status(400).json({message:e.message});throw e;}
+   const access=String(req.headers.authorization||'').match(/^Bearer (\S+)$/i)?.[1];
+   if(!access)return res.status(403).json({message:'Session administrateur requise.'});
+   const response=await fetch(db().base+'/rest/v1/rpc/meca_admin_creer_fiche_demande',{method:'POST',
+    headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+access,'Content-Type':'application/json'},
+    body:JSON.stringify(params),signal:AbortSignal.timeout(9000)});
+   if(!response.ok)return res.status(response.status===400?400:503).json({message:'Le dossier n’a pas pu être enregistré. Vérifiez les critères ou réessayez.'});
+   const result=await obj(response);
+   if(!result?.ok)return res.status(503).json({message:'Enregistrement non confirmé. Vous pouvez réessayer.'});
+   return res.status(201).json(result);
   }
   if(action==='admin-preview-mission'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});

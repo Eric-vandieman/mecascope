@@ -42,34 +42,15 @@ window.mecaAdminClients=async function(main){
  const createClientBtn=make('button',{type:'button',className:'mc-button'});
  createClientBtn.textContent='＋ Créer une fiche client (contact direct)';
  createClientBtn.style.cssText='display:block;margin:0 0 14px;padding:13px 18px';
- const createClientForm=make('form',{className:'mc-detail'});
- createClientForm.hidden=true;
- const newTitle=make('h3');newTitle.textContent='Nouvelle fiche client — création manuelle';
- const newHint=make('p',{className:'mc-muted'});
- newHint.textContent='Sans créer de compte pour le client. Le formulaire de recherche s’ouvrira ensuite avec ses coordonnées préremplies.';
- const newFields={};
- const newGrid=make('div');newGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px';
- for(const [key,label,type,required] of [['prenom','Prénom','text',false],['nom','Nom / raison sociale','text',true],['email','Adresse e-mail','email',true],['telephone','Téléphone','tel',false]]){
-   const wrap=make('label');wrap.style.cssText='display:flex;flex-direction:column;gap:6px';
-   const input=make('input',{type,name:key});input.required=required;input.maxLength=key==='email'?254:key==='telephone'?22:120;
-   input.style.cssText='padding:11px;border-radius:7px;background:#101923;color:#fff;border:1px solid #657a8e';
-   newFields[key]=input;wrap.append(document.createTextNode(label),input);newGrid.append(wrap);
- }
- const saveClient=make('button',{type:'submit',className:'mc-button'});saveClient.textContent='Enregistrer la fiche client';
- const createStatus=make('p');createStatus.setAttribute('role','status');
- createClientForm.append(newTitle,newHint,newGrid,saveClient,createStatus);
- createClientBtn.onclick=()=>{createClientForm.hidden=!createClientForm.hidden;if(!createClientForm.hidden)newFields.nom.focus()};
- createClientForm.onsubmit=async event=>{
-   event.preventDefault();saveClient.disabled=true;createStatus.textContent='Enregistrement…';
-   try{
-     const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create_contact',...Object.fromEntries(Object.entries(newFields).map(([k,v])=>[k,v.value.trim()]))})});
-     const response=await rr.json().catch(()=>({}));if(!rr.ok||!response.ok)throw Error(response.message||'Enregistrement impossible');
-     createStatus.textContent='Fiche créée. Chargement du suivi…';
-     sessionStorage.setItem('meca-client-open-after-create',response.email);
-     location.reload();
-   }catch(err){createStatus.textContent=err.message;saveClient.disabled=false}
+ const createArea=make('div');createArea.hidden=true;
+ let createWizard;
+ createClientBtn.setAttribute('aria-expanded','false');
+ createClientBtn.onclick=()=>{
+  createArea.hidden=!createArea.hidden;
+  createClientBtn.setAttribute('aria-expanded',String(!createArea.hidden));
+  if(!createArea.hidden){createWizard||=window.mecaClientCreation?.(createArea);createWizard?.focus();}
  };
- root.append(createClientBtn,createClientForm);
+ root.append(createClientBtn,createArea);
  const summary=make('div',{className:'mc-summary'}),list=make('div',{className:'mc-list'}),detail=make('section',{className:'mc-detail'});
  root.append(summary,list);
  const fmtDate=x=>x?new Date(x).toLocaleDateString('fr-FR'):'—';
@@ -121,7 +102,7 @@ window.mecaAdminClients=async function(main){
       && !/^eric\s+van\s*die?man$/i.test(n);
   };
   const garages=Array.isArray(data.garages)?data.garages:[];
-  for(const g of garages){const p=item('pro:'+g.id,'professionnel');addInfo(p,g.nom||g.contact,g.email,g.telephone,g.cree_le);p.subtitle=g.contact?('Contact : '+g.contact):''}
+  for(const g of garages){const p=item('pro:'+g.id,'professionnel');addInfo(p,g.nom||g.contact,g.email,g.telephone,g.cree_le);p.subtitle=g.contact?('Contact : '+g.contact):'';p.company=g.nom||'';p.siret=g.siret||'';}
   for(const c of Array.isArray(data.comptes_particuliers)?data.comptes_particuliers:[]){
    const id=lower(c.email);if(!isContactable(c.email,c.nom_complet||[c.prenom,c.nom].filter(Boolean).join(' ')))continue;
    const p=item('client:'+id,'particulier');p.profile=c;
@@ -131,6 +112,7 @@ window.mecaAdminClients=async function(main){
     const id=lower(c.email);if(!isContactable(c.email,[c.prenom,c.nom].filter(Boolean).join(' ')))continue;
     const p=item('client:'+id,'particulier');
     if(!p.profile)p.manual=true;
+    p.manualClientType=c.profil_client;p.firstName=c.prenom;p.lastName=c.nom;p.company=c.entreprise||p.company;p.siret=c.siret_contact||p.siret;
     addInfo(p,[c.prenom,c.nom].filter(Boolean).join(' ')||c.nom,c.email,c.telephone,c.cree_le);
   }
   for(const c of Array.isArray(autoContacts)?autoContacts:[]){
@@ -179,7 +161,9 @@ window.mecaAdminClients=async function(main){
    selected=p.key;syncExpansion();
    detail.replaceChildren();
    const h=make('h2');h.textContent='Suivi client — '+p.name;detail.append(h);
-   const desc=make('p');desc.className='mc-muted';desc.textContent=(p.type==='professionnel'?'Compte professionnel':'Compte particulier')+' · '+(p.email||'E-mail non renseigné')+' · '+(p.phone||'Téléphone non communiqué');detail.append(desc);
+   const clientType=p.type==='professionnel'||p.manualClientType==='professionnel'?'professionnel':'particulier';
+   const desc=make('p');desc.className='mc-muted';desc.textContent=(p.type==='professionnel'?'Compte professionnel':p.manual?'Contact '+clientType:'Compte '+clientType)+' · '+(p.email||'E-mail non renseigné')+' · '+(p.phone||'Téléphone non communiqué');detail.append(desc);
+   if(p.company||p.siret){const organisation=make('p',{className:'mc-muted'});organisation.textContent=[p.company,p.siret?'SIRET : '+p.siret:''].filter(Boolean).join(' · ');detail.append(organisation);}
    const requestPro=async payload=>{
     const rr=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',
      headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -212,8 +196,16 @@ window.mecaAdminClients=async function(main){
    }
    const total=make('p');total.textContent=(p.orders.length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
    // Nouvelle demande depuis une fiche existante : rattachement par email.
+   if(p.email){
+    const newRequest=make('button',{type:'button',className:'mc-button'});newRequest.textContent='＋ Créer une demande de pièce ou de véhicule';
+    const panel=make('div');panel.hidden=true;let w;
+    newRequest.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){w||=window.mecaClientCreation?.(panel,{client:{
+      name:p.name,email:p.email,phone:p.phone,firstName:p.firstName||p.profile?.prenom,lastName:p.lastName||p.profile?.nom,
+      isAccountPro:p.type==='professionnel',clientType,company:p.company,siret:p.siret}});w?.focus();}};
+    detail.append(newRequest,panel);
+   }
    const createRequest=make('button',{type:'button',className:'mc-button'});
-   createRequest.textContent='＋ Saisir une demande reçue en direct';
+   createRequest.textContent='Saisie avancée d’une pièce (avec photos)';
    createRequest.hidden=!p.email;
    createRequest.style.cssText='margin:14px 0';
    const requestForm=make('form',{className:'mc-detail'});requestForm.hidden=!createDirect;
@@ -469,7 +461,7 @@ window.mecaAdminClients=async function(main){
    for(const d of p.orders){
     const card=make('div',{className:'mc-order'}),left=make('div'),right=make('div'),ref=make('strong');
     ref.textContent=d.reference||'Dossier sans référence';
-    const vehicle=d.details?._meca_intake_kind==='vehicle';
+    const vehicle=d.details?._meca_intake_kind==='vehicle'||d.details?.part==='Véhicule complet';
     const info=make('p');info.textContent=[...(vehicle?['Recherche de véhicule']:[]),d.details?.brand,d.details?.model,...(vehicle?[]:[d.details?.part])].filter(Boolean).join(' · ')||'Pièce non précisée';info.style.margin='6px 0';
     const meta=make('div',{className:'mc-muted'});meta.textContent=fmtDateTime(d.cree_le)+' · '+(d.cloture_admin_le?'📁 DOSSIER CLÔTURÉ':statusText[d.statut]||d.statut||'Statut inconnu')+' · '+(d.devis_decision==='refuse'?'Devis refusé':d.offre||'Formule non définie');
     left.append(ref,info,meta);
@@ -552,7 +544,7 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
    if(!matched.length){showError('Aucun client ne correspond aux critères sélectionnés.');return}
    for(const p of matched){
     const card=make('article',{className:'mc-client'}),a=make('div'),b=make('div'),c=make('div'),d=make('div');
-    const title=make('div',{className:'mc-name'});title.textContent=p.name;const type=make('div',{className:'mc-muted'});type.textContent=p.type==='professionnel'?'Professionnel':'Particulier';
+    const title=make('div',{className:'mc-name'});title.textContent=p.name;const type=make('div',{className:'mc-muted'});type.textContent=p.type==='professionnel'||p.manualClientType==='professionnel'?'Professionnel':'Particulier';
     const latest=make('div',{className:'mc-muted'});latest.textContent=p.latest?'Dernière demande : '+fmtDate(p.latest):p.profile?'Compte inscrit · aucune demande':p.manual?'Fiche créée manuellement · aucune demande':'Aucune demande';a.append(title,type,latest);
     const mail=make('div');mail.textContent=p.email||'E-mail non renseigné';mail.style.overflowWrap='anywhere';const tel=make('div',{className:'mc-muted'});tel.textContent=p.phone||'Téléphone non communiqué';b.append(mail,tel);
     const spent=make('strong');spent.textContent=euro(p.spent);const n=make('div',{className:'mc-muted'});n.textContent=(p.orders.length+p.pro.length)+' demande(s)';c.append(spent,n);
@@ -568,7 +560,7 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
   const emailToOpen=sessionStorage.getItem('meca-client-open-after-create');
   if(emailToOpen){
     sessionStorage.removeItem('meca-client-open-after-create');
-    const p=all.find(x=>lower(x.email)===lower(emailToOpen));
+    const p=all.find(x=>x.key==='client:'+lower(emailToOpen))||all.find(x=>lower(x.email)===lower(emailToOpen));
     if(p)showDetail(p,{scroll:true,createDirect:true});
   }
  }catch(error){showError('Impossible de charger le fichier clients : '+error.message)}

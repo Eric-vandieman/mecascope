@@ -26,3 +26,6 @@
 .meca-vehicle-result-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:6px 12px}
 .meca-vehicle-rating{font-size:.92em;color:#ffcf80;white-space:nowrap;font-weight:700}
 .meca-vehicle-list li a{display:inline-block;margin-top:.35rem}
+
+.meca-client-create fieldset{margin-bottom:12px}
+.meca-client-create [aria-pressed=true]{background:#ffbf78;color:#16202a;border-color:#ffbf78}

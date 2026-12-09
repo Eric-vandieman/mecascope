@@ -181,6 +181,17 @@ if(req.body?.action==='question_photos'){
   return res.status(result.status).json(await result.json().catch(()=>({message:'Photos indisponibles'})));
  }catch{return res.status(503).json({message:'Impossible de récupérer les photos du dossier'})}
 }
+if(req.body?.action==='save_client_intake'){
+ const input=req.body.input;
+ if(!input||typeof input!=='object'||Array.isArray(input)||JSON.stringify(input).length>13500)
+  return res.status(400).json({message:'Formulaire non valide.'});
+ try{
+  const result=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{method:'POST',
+   headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
+   body:JSON.stringify({action:'admin-client-intake',input}),signal:AbortSignal.timeout(19000)});
+  return res.status(result.status).json(await result.json().catch(()=>({message:'Enregistrement indisponible.'})));
+ }catch{return res.status(503).json({message:'Enregistrement non confirmé. Vous pouvez réessayer.'})}
+}
 const quoteAction={preview_mission:'admin-preview-mission',send_mission:'admin-send-mission',preview_quote:'admin-preview-quote',preview_questions:'admin-preview-questions',quote:'admin-quote',revise_quote:'admin-revise-quote',success:'admin-success',fail:'admin-fail'}[req.body?.action];
 if(quoteAction){
  const b=req.body||{};

@@ -4,6 +4,8 @@ window.mecaAdminFormulaire=async function(main,kind){
  if(!response.ok)throw Error('Le formulaire n’a pas pu être chargé.');
  const fields=await response.text();
  if(!main.isConnected)return;
+ const fromDossier=new URLSearchParams(location.hash.split('?')[1]||'').get('origine')==='dossier'&&kind==='vehicle'?window.mecaVehicleWorkDraft:null;
+ if(fromDossier)delete window.mecaVehicleWorkDraft;
  const part=kind!=='vehicle';
  main.querySelector('#meca-form-workspace').innerHTML=`
  <nav class="meca-form-tabs" aria-label="Type de recherche">
@@ -39,6 +41,12 @@ window.mecaAdminFormulaire=async function(main,kind){
  });
  for(const o of f.category.querySelectorAll('[data-vehicle-only]'))o.hidden=o.disabled=part;
  f.zone.querySelector('[value=radius]').hidden=f.zone.querySelector('[value=radius]').disabled=part;
+ if(fromDossier&&/^[a-f0-9-]{36}$/i.test(fromDossier.id||'')){
+  const back=document.createElement('a');back.className='btn dark';back.textContent='Retour au dossier client';
+  back.href='#/admin/demandes?dossier='+encodeURIComponent(fromDossier.id);
+  main.querySelector('.meca-form-tabs')?.append(back);
+  for(const [name,value] of Object.entries(fromDossier.values||{}))if(f[name]&&value!=null&&value!=='')f[name].value=value;
+ }
  window.mecaVehicleSuggest?.(form,{endpoint:'https://xn--mcascope-b1a.fr/api/vehicle-catalog'});
  const toggleRadius=()=>{
   const visible=!part&&f.zone.value==='radius';

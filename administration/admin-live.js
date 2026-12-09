@@ -2419,6 +2419,22 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const li=document.createElement('li');li.textContent=line;steps.append(li);
     }
     const missionActions=card('div','meca-vehicle-mission__actions');
+    const runVehicle=card('button','btn orange small');runVehicle.type='button';runVehicle.textContent='Rechercher le véhicule du client';
+    runVehicle.onclick=()=>{
+     const dossier=dossiers.find(x=>x.id===select.value);
+     if(!dossier||!isVehicleIntake(dossier))return;
+     const d=dossier.details;
+     window.mecaVehicleWorkDraft={id:dossier.id,values:{
+      zone:({rayon:'radius',monde:'international',europe:'international',international:'international',france:'france'})[d.searchZone],
+      postalCode:d.postalCode,radiusKm:d.radiusKm,category:d.vehicleType,make:d.brand,model:d.model,vehicleTrim:d.trim,vehicleEngine:d.engine,
+      budgetMax:d.budget,budgetMin:d.budgetMin,yearMin:d.yearMin,mileageMax:d.mileageMax,fuel:d.fuel,seats:d.seats,converted:d.converted,
+      inspectionRequired:d.inspectionRequired,registrationRequired:d.registrationRequired,serviceHistoryRequired:d.serviceHistoryRequired,
+      constraints:d.constraints,requiredOptions:d.requiredOptions,transmission:d.gearbox,location:d.location,deadline:d.deadline,bodyStyle:d.bodyStyle,
+      condition:d.condition,repatriation:d.repatriation,tradeoffs:d.tradeoffs
+     }};
+     location.hash='#/admin/formulaire?type=vehicule&origine=dossier';
+    };
+    missionActions.append(runVehicle);
     for(const [tab,text] of [['quote','Préparer le devis véhicule'],['messages','Écrire au client'],['payments','Suivre la facturation'],['tools','Ouvrir les notes']]){
      const item=card('button','btn dark small');item.type='button';item.textContent=text;item.onclick=()=>workspace.select(tab,{focus:true});missionActions.append(item);
     }
