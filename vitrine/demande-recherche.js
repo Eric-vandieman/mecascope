@@ -130,7 +130,7 @@
     feedback.textContent = 'Envoi en cours…';
     feedback.dataset.ok = 'true';
     try {
-      const res = await fetch('/api/intake-request', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+      const res = await fetch('/api/demande-piece?action=intake', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
       const output = await res.json().catch(() => ({}));
       if (!res.ok || output.sent !== true) throw new Error(typeof output.message === 'string' ? output.message : 'La demande n’a pas pu être confirmée. Réessayez dans quelques instants.');
       const reference = output.reference || output.id;

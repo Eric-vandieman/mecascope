@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import handler,{intakeRecord} from '../api/intake-request.mjs';
+import handler,{intakeRecord} from '../lib/intake-request.mjs';
 import {vehicleInvoiceTerms} from '../lib/factures-directes.mjs';
 const date=new Date('2026-12-09T15:40:00Z');
 const id='ab3efcad-3014-49d2-a91d-5b749ed31323';

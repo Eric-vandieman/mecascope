@@ -1,3 +1,4 @@
+import intakeRequest from '../lib/intake-request.mjs';
 import {randomUUID} from 'node:crypto';
 import {normalizeMobile} from '../lib/ovh-sms.mjs';
 
@@ -12,6 +13,7 @@ function checkOrigin(req){
  try{return req.headers.origin&&new URL(req.headers.origin).host===req.headers.host}catch{return false}
 }
 export default async function handler(req,res){
+ if(req.query?.action==='intake')return intakeRequest(req,res);
  res.setHeader('Cache-Control','private, no-store');
  if(req.method!=='POST')return res.status(405).json({message:'Méthode non autorisée'});
  if(!checkOrigin(req))return res.status(403).json({message:'Origine non autorisée'});
