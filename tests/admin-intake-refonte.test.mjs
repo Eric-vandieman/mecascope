@@ -27,13 +27,13 @@ test('new piece deadline displays Paris time; invalid and legacy do not receive 
  assert.match(intake.replyDeadline({details:{_meca_intake_kind:'part',_meca_reply_due_at:'2026-12-10T14:00:00Z'}}),/10\/12\/2026.+15:00.+Paris/);
  for(const details of [{_meca_intake_kind:'part',_meca_reply_due_at:'oops'},{_meca_reply_due_at:'2026-12-10T14:00:00Z'}])assert.equal(intake.replyDeadline({details}),'');
 });
-test('initial invoice must be paid; complement is one percent rounded to cents less 79€',()=>{
+test('initial invoice must be paid; complement uses the agreed rate rounded to cents less 79€',()=>{
  assert.equal(invoices.startPaid([{vehicleStage:'vehicule_depart',status:'open'}]),false);
  assert.equal(invoices.startPaid([{vehicleStage:'vehicule_depart',status:'paid'}]),true);
  assert.equal(invoices.startPaid([{vehicleStage:'vehicule_solde',status:'paid'}]),false);
- assert.equal(invoices.vehicleComplement(invoices.parseAmount('9000,50')),1101);
- assert.equal(invoices.vehicleComplement(invoices.parseAmount('7900')),0);
- assert.equal(invoices.vehicleComplement(invoices.parseAmount('7949')),49);
+ assert.equal(invoices.vehicleComplement(invoices.parseAmount('9000,50')),19102);
+ assert.equal(invoices.vehicleComplement(invoices.parseAmount('7900'),1),0);
+ assert.equal(invoices.vehicleComplement(invoices.parseAmount('7949'),1),49);
  assert.equal(invoices.vehicleComplement(invoices.parseAmount('1000')),0);
 });
 

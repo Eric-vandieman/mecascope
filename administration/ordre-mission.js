@@ -16,7 +16,7 @@
   const amount=mk('input');amount.type='text';amount.inputMode='decimal';amount.placeholder='Ex. 54,90';amount.maxLength=7;
   const amountWrap=label('Montant exceptionnel TTC (€)',amount);amountWrap.hidden=true;amountWrap.style.display='none';
   const planWrap=label('Formule proposée',select),customWrap=label('Montant libre',check);
-  const vehicleTerms=mk('p','79 € TTC au démarrage. Après achat : 1 % du prix final avec un minimum de 79 €, moins les 79 € réglés. Aucun complément sans achat.');
+  const vehicleTerms=mk('p','79 € TTC au démarrage. Pour un nouveau devis, après achat : 3 % du prix final avec un minimum de 79 €, moins les 79 € réglés. Aucun complément sans achat.');
   vehicleTerms.hidden=true;
   controls.append(planWrap,customWrap,amountWrap,vehicleTerms);
   const notes=mk('textarea');notes.rows=3;notes.maxLength=900;notes.placeholder='Uniquement les précisions convenues avec le client (facultatif)';

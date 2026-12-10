@@ -60,5 +60,5 @@ test('vehicle quote gates complement and sends explicit purchase confirmation (s
  await get(n=>n.textContent==='Créer la facture Stripe et envoyer l’e-mail').onclick();
  const send=calls.find(x=>x.body.operation==='send').body;
  assert.equal(send.plan,'vehicule_solde');assert.equal(send.prix_vehicule,'9000,50');
- assert.equal(send.amount,1101);assert.equal(send.achat_vehicule,true);assert.equal(send.accord_vehicule,undefined);
+ assert.equal(send.amount,19102);assert.equal(send.vehicleRate,3);assert.equal(send.achat_vehicule,true);assert.equal(send.accord_vehicule,undefined);
 });

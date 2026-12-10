@@ -2419,7 +2419,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     vehicleSteps.hidden=true;
     const vehicleTitle=document.createElement('h3');vehicleTitle.textContent='Recherche de véhicule · suivi de la mission';
     const steps=document.createElement('ol');
-    for(const line of ['Confirmer les critères et adresser le devis au client. Conserver son accord dans le dossier.','Le client règle les 79 € sur Stripe après avoir accepté le devis. Vérifier la confirmation avant de démarrer.','Vérifier les annonces, demander les justificatifs et consigner les échanges vendeurs dans Notes et outils.','En cas d’achat, facturer seulement le complément éventuel : 1 % du prix final, moins les 79 € déjà réglés.']){
+    for(const line of ['Confirmer les critères et adresser le devis au client. Conserver son accord dans le dossier.','Le client règle les 79 € sur Stripe après avoir accepté le devis. Vérifier la confirmation avant de démarrer.','Vérifier les annonces, demander les justificatifs et consigner les échanges vendeurs dans Notes et outils.','En cas d’achat, facturer seulement le complément éventuel : appliquer le taux convenu sur le devis et déduire les 79 € déjà réglés.']){
      const li=document.createElement('li');li.textContent=line;steps.append(li);
     }
     const missionActions=card('div','meca-vehicle-mission__actions');

@@ -13,7 +13,7 @@
   const parsed=/^(\d{1,6})(?:[,\.](\d{1,2}))?$/.exec(String(value).trim());
   return parsed?Number(parsed[1])*100+Number((parsed[2]||'').padEnd(2,'0')):0;
  };
- const vehicleComplement=price=>Math.max(0,Math.round(price/100)-7900);
+ const vehicleComplement=(price,rate=3)=>Math.max(0,Math.floor((price*rate+50)/100)-7900);
  const inspectionAmounts=total=>{const deposit=Math.floor((total*70+50)/100);return {deposit,balance:total-deposit}};
  const inspectionPlan=plan=>['inspection_acompte','inspection_solde'].includes(plan);
  const inspectionInvoice=(data,stage)=>data?.invoices?.find(i=>i.inspectionStage===stage&&i.status!=='void');
@@ -104,7 +104,8 @@
    }
    const complement=plan==='vehicule_solde';purchasePrice.required=complement;purchasePriceField.hidden=!complement;
    purchasePriceField.style.display=complement?'grid':'none';vehicleHelp.hidden=!vehicle||isInspection||!plan;
-   vehicleHelp.textContent=complement?'Uniquement après achat : 1 % du prix d’achat final, moins les 79 € du démarrage, sans montant négatif.':'Uniquement après acceptation du devis par le client. Les 79 € sont déduits du complément éventuel après achat.';
+   const rate=data?.vehicleRate===1?1:3;
+   vehicleHelp.textContent=complement?'Uniquement après achat : '+rate+' % du prix d’achat final, avec un minimum total de 79 €. Les 79 € déjà réglés sont déduits.':'Uniquement après acceptation du devis par le client : 79 € au démarrage, déduits des honoraires totaux ('+rate+' % du prix final, minimum 79 €).';
    if(vehicle&&!complement&&!startPaid(data?.invoices))vehicleHelp.textContent+=' Le complément sera disponible après le règlement du démarrage.';
    checkText.textContent=isInspection?(deposit?' Je confirme que le client a accepté le devis, le lieu et l’échéancier et les conditions du devis, et que je peux envoyer la facture.':' Je confirme que la mission est terminée, que le rapport a été remis et que je peux envoyer le solde.'):
     vehicle?(complement?' Je confirme que le véhicule a été acheté à ce prix, que le montant a été accepté et que l’envoi est autorisé.':' Je confirme que le client a accepté le devis, que le destinataire est correct et que l’envoi est autorisé.'):' Le client a accepté la prestation et ce montant. Je confirme le destinataire et l’envoi de la facture.';
@@ -199,15 +200,16 @@
    if(vehicle?!['vehicule_depart','vehicule_solde'].includes(plan):!['france','expert','custom'].includes(plan))return;
    const complement=plan==='vehicule_solde',price=complement?parseAmount(purchasePrice.value):0;
    if(complement&&!price){result.textContent='Renseignez le prix d’achat final du véhicule.';return;}
-   const cents=complement?vehicleComplement(price):prices[plan]||parseAmount(amount.value);
+   const rate=data.vehicleRate===1?1:3;
+   const cents=complement?vehicleComplement(price,rate):prices[plan]||parseAmount(amount.value);
    if(complement&&!data.vehicleCheckoutPaid&&!startPaid(data.invoices)){result.textContent='Confirmez d’abord le règlement de la facture de démarrage.';return;}
-   if(complement&&!cents){result.textContent='Aucun complément à facturer : 1 % ne dépasse pas les 79 € déjà prévus.';return;}
+   if(complement&&!cents){result.textContent='Aucun complément à facturer : '+rate+' % ne dépasse pas les 79 € déjà prévus.';return;}
    if(complement&&cents<50){result.textContent='Complément inférieur à 0,50 € : aucune facture à envoyer.';return;}
    const desc=labels[plan]||label.value.trim();
    if(cents<50||cents>99999999||desc.length<3){result.textContent='Montant ou libellé invalide.';return;}
-   review({id:current,recipient:data.recipient,requestId:crypto.randomUUID(),plan,amount:cents,label:desc,...(complement?{prix_vehicule:purchasePrice.value.trim()}:{}),
+   review({id:current,recipient:data.recipient,requestId:crypto.randomUUID(),plan,amount:cents,label:desc,...(vehicle?{vehicleRate:rate}:{}),...(complement?{prix_vehicule:purchasePrice.value.trim()}:{}),
     name:name.value,line1:line1.value,postal:postal.value,city:city.value,country:country.value},
-    desc,cents,[...(complement?['Prix d’achat : '+money(price)]:[]),name.value,line1.value,postal.value+' '+city.value,country.value.toUpperCase()].join('\n'));
+    desc,cents,[...(complement?['Prix d’achat : '+money(price),'Taux convenu : '+rate+' % · 79 € déduits']:[]),name.value,line1.value,postal.value+' '+city.value,country.value.toUpperCase()].join('\n'));
    result.textContent='';agree.focus();
   };
   send.onclick=async()=>{

@@ -1,4 +1,4 @@
-import {vehicleQuote} from './ordre-mission.mjs';
+import {vehicleQuote,agreedVehicleRate,vehicleRateNew,vehicleRateLegacy} from './ordre-mission.mjs';
 import {isPaidVehicleDeparture} from './paiement-devis-humain.mjs';
 const service='mecascope_facture_directe_v1';
 const table='meca_factures_directes';
@@ -13,10 +13,11 @@ export function inspectionAmounts(total){
  return {total,deposit,balance:total-deposit};
 }
 const stages=new Set(['vehicule_depart','vehicule_solde']);
-export function vehicleInvoiceTerms(b){
+const storedVehicleRate=row=>row?.vehicule_taux_pct===vehicleRateNew?vehicleRateNew:vehicleRateLegacy;
+export function vehicleInvoiceTerms(b,rate=vehicleRateNew){
  if(b.plan==='vehicule_depart'){
   if(b.accord_vehicule!==true)throw stop(400,'Confirmez que le client a accepté le devis de recherche de véhicule.');
-  return {stage:b.plan,amount:7900,label:'Recherche de véhicule · démarrage (déduit des honoraires éventuels à l’achat)',price:null};
+  return {stage:b.plan,amount:7900,rate,label:'Recherche de véhicule · démarrage (déduit des honoraires éventuels à l’achat)',price:null};
  }
  if(b.plan!=='vehicule_solde'||b.achat_vehicule!==true)throw stop(400,'Confirmez l’achat avant de facturer le complément.');
  const value=typeof b.prix_vehicule==='string'?b.prix_vehicule.trim().replace(',','.'):'';
@@ -24,9 +25,9 @@ export function vehicleInvoiceTerms(b){
  const [euros,cents='']=value.split('.');
  const price=Number(euros)*100+Number(cents.padEnd(2,'0'));
  if(price>1000000000)throw stop(400,'Prix d’achat hors limite de facturation.');
- const amount=Math.max(0,Math.floor((price+50)/100)-7900);
+ const amount=Math.max(0,Math.floor((price*rate+50)/100)-7900);
  if(amount<50)throw stop(400,amount===0?'Aucun complément à facturer pour cet achat.':'Complément inférieur à 0,50 € : aucun complément ne sera facturé.');
- return {stage:b.plan,amount,label:'Recherche de véhicule · complément à l’achat (1 % moins les 79 € réglés)',price};
+ return {stage:b.plan,amount,rate,label:'Recherche de véhicule · complément à l’achat ('+rate+' % moins les 79 € réglés)',price};
 }
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const validInvoice=/^in_[A-Za-z0-9]+$/;
@@ -59,7 +60,7 @@ function visible(row,inv=null){
  return {id:row.id,requestId:row.demande_id,status:row.statut,amount:row.montant_centimes,label:row.libelle,email:row.destinataire,
   created:row.cree_le,sentAt:row.envoye_le,paidAt:row.regle_le,
   inspectionStage:row.inspection_etape||null,inspectionTotal:row.inspection_total_centimes??null,inspectionLocation:row.inspection_lieu||null,
-  vehicleStage:row.vehicule_etape||null,purchasePriceCents:row.vehicule_prix_centimes??null,
+  vehicleStage:row.vehicule_etape||null,vehicleRate:row.vehicule_etape?storedVehicleRate(row):null,purchasePriceCents:row.vehicule_prix_centimes??null,
   hostedUrl:inv?safeLink(inv.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']):null,
   pdfUrl:inv?safeLink(inv.invoice_pdf,['invoice.stripe.com','pay.stripe.com','files.stripe.com']):null,
   stripeNumber:inv?.number||null};
@@ -173,7 +174,9 @@ export async function administerInvoice(body,config){
     return visible(await sync(row,invoice,patch),invoice);
    }catch{return visible(row)}
   }));
-  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,vehicleQuote:vehicleQuote(d),startAt:vehicleQuote(d)?d.details?._meca_devis_debut_prevu_le||null:null,vehicleCheckoutPaid:vehicleQuote(d)&&Boolean(d.initial_paid_at)&&!d.details?._meca_devis_rembourse_verrou&&!d.details?._meca_devis_rembourse_le,conflict:vehicle?null:invoiceConflict(d)};
+  const departure=rows.find(row=>row.vehicule_etape==='vehicule_depart'&&!['void','uncollectible'].includes(row.statut));
+  const vehicleRate=vehicleQuote(d)?agreedVehicleRate(d):departure?storedVehicleRate(departure):vehicleRateNew;
+  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,vehicleRate:vehicle?vehicleRate:null,vehicleQuote:vehicleQuote(d),startAt:vehicleQuote(d)?d.details?._meca_devis_debut_prevu_le||null:null,vehicleCheckoutPaid:vehicleQuote(d)&&Boolean(d.initial_paid_at)&&!d.details?._meca_devis_rembourse_verrou&&!d.details?._meca_devis_rembourse_le,conflict:vehicle?null:invoiceConflict(d)};
  }
  if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
  if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
@@ -215,8 +218,14 @@ export async function administerInvoice(body,config){
  if(conflict)throw stop(409,conflict.message);
  if(vehicle!==stages.has(body.plan))throw stop(400,vehicle?'Choisissez un paiement propre à la recherche de véhicule.':'Ce dossier ne correspond pas à une recherche de véhicule.');
  if(vehicleQuote(d)&&body.plan==='vehicule_depart')throw stop(409,'Le démarrage se paie depuis le devis interactif, pas par une seconde facture.');
- const terms=vehicle?vehicleInvoiceTerms(body):null;
  let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
+ const vehicleBalance=vehicle&&body.plan==='vehicule_solde';
+ const departure=vehicleBalance&&!row&&!vehicleQuote(d)?first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&vehicule_etape=eq.vehicule_depart&statut=not.in.(void,uncollectible)&limit=1')):null;
+ if(vehicleBalance&&!row&&!vehicleQuote(d)&&!departure?.stripe_invoice_id)throw stop(409,'Le paiement de démarrage de 79 € doit être confirmé avant le complément.');
+ const rate=row?storedVehicleRate(row):vehicleQuote(d)?agreedVehicleRate(d):departure?storedVehicleRate(departure):vehicleRateNew;
+ const terms=vehicle?vehicleInvoiceTerms(body,rate):null;
+ if(vehicle&&!row&&(body.vehicleRate!==rate||(vehicleBalance&&body.amount!==terms.amount)))
+  throw stop(409,'Les conditions de la mission ont changé ou l’aperçu n’est plus valide. Régénérez l’aperçu avant de facturer.');
  if(row&&(row.dossier_id!==d.id||row.inspection_etape||(vehicle&&(row.vehicule_etape!==terms.stage||row.montant_centimes!==terms.amount||Number(row.vehicule_prix_centimes??0)!==(terms.price??0)))))throw stop(409,'Identifiant d’envoi déjà utilisé.');
  if(!row){
   if(vehicleQuote(d)&&terms.stage==='vehicule_solde'){
@@ -225,8 +234,6 @@ export async function administerInvoice(body,config){
    const session=await stripe('checkout/sessions/'+d.initial_session);
    if(!isPaidVehicleDeparture(d,session))throw stop(409,'Le règlement Stripe de démarrage de 79 € n’a pas été rapproché.');
   }else if(vehicle&&terms.stage==='vehicule_solde'){
-   const departure=first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&vehicule_etape=eq.vehicule_depart&statut=not.in.(void,uncollectible)&limit=1'));
-   if(!departure?.stripe_invoice_id)throw stop(409,'Le paiement de démarrage de 79 € doit être confirmé avant le complément.');
    const latest=invoiceMatch(await stripe('invoices/'+departure.stripe_invoice_id),departure);
    if(status(latest)!=='paid')throw stop(409,'Le paiement de démarrage de 79 € doit être confirmé avant le complément.');
    await sync(departure,latest,patch);
@@ -234,7 +241,7 @@ export async function administerInvoice(body,config){
   const data=normalizeInvoice(vehicle?{...body,plan:'custom',amount:terms.amount,label:terms.label}:body);
   try{
    row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
-    montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,...(vehicle?{vehicule_etape:terms.stage,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
+    montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,...(vehicle?{vehicule_etape:terms.stage,vehicule_taux_pct:terms.rate,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
   }catch(error){
    if(error.code!==409)throw error;
    row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&dossier_id=eq.'+eql(d.id)+'&limit=1'));

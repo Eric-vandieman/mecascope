@@ -125,13 +125,14 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
   const preview=await go('admin-preview-mission',payload,true);
   assert.equal(preview.code,200,JSON.stringify(preview.body));
   assert.equal(preview.body.amount,7900);
-  assert.match(preview.body.html,/1 % du prix d’achat final/);
+  assert.match(preview.body.html,/3 % du prix d’achat final/);
   const send=await go('admin-send-mission',{...payload,confirmed:true,previewToken:preview.body.previewToken},true);
   assert.equal(send.code,200,JSON.stringify(send.body));
   return /mission\.html\?t=([a-f0-9]{64})/.exec(mails.at(-1).html)[1];
  }
  const before=await publish();
  assert.equal(d.mode_paiement,'paiement_direct');assert.equal(d.details._meca_devis_interactif,true);
+ assert.equal(d.details._meca_devis_taux_vehicule,3);
  assert.equal(archives[0].p_montant,7900);
  assert.equal((await go('negotiate-quote',{token:before,reason:'Prix trop élevé',changes:'Adapter le périmètre'})).code,200);
  assert.equal((await go('negotiate-quote',{token:before,reason:'Prix trop élevé',changes:'Adapter le périmètre'})).code,409);
@@ -154,7 +155,7 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
  assert.equal(payments[0].get('payment_intent_data[capture_method]'),null);
 });
 
-test('Le complément à 10 000 € est de 21 € et exige le bon règlement initial',async()=>{
+test('Le complément à 10 000 € est de 221 € et exige le bon règlement initial',async()=>{
  const {vehicleInvoiceTerms}=await import('../lib/factures-directes.mjs');
  const {isPaidVehicleDeparture}=await import('../lib/paiement-devis-humain.mjs');
  const d={id,initial_session:'cs_live_QUOTE1',initial_paid_at:'2026-12-09',mode_paiement:'paiement_direct',devis_version:1,devis_total_personnalise_centimes:7900,
@@ -163,6 +164,7 @@ test('Le complément à 10 000 € est de 21 € et exige le bon règlement init
  assert.equal(isPaidVehicleDeparture(d,paid),true);
  assert.equal(isPaidVehicleDeparture(d,{...paid,payment_status:'unpaid'}),false);
  assert.equal(isPaidVehicleDeparture(d,{...paid,amount_total:7899}),false);
- assert.equal(vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule:'10000'}).amount,2100);
- assert.throws(()=>vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule:'7900'}));
+ assert.equal(vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule:'10000'}).amount,22100);
+ assert.equal(vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule:'10000'},1).amount,2100);
+ assert.throws(()=>vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule:'2500'}));
 });

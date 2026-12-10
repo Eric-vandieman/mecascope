@@ -4,8 +4,12 @@ import {administerInvoice,handleDirectInvoiceWebhook,normalizeInvoice,invoiceCon
 const a='11111111-abcd-4567-8111-abcdef123456',b='22222222-abcd-4567-8111-abcdef123456',invoiceRow='33333333-abcd-4567-8111-abcdef123456';
 const source={id:a,reference:'TEST',contact:'Client fictif',email:'exemple@example.invalid'};
 const payload={operation:'send',id:a,requestId:b,confirmed:true,recipient:source.email,plan:'france',name:'Client fictif',line1:'1 rue Fictive',postal:'72000',city:'Le Mans',country:'FR'};
-function harness({existingPayment=false,mismatch=false,missingSendAck=false}={}){
+function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehicleRate=null}={}){
  let records=[],inv;const operations=[],keys=new Map(),dossier={...source,empreinte_statut:existingPayment?'autorisee':null};
+ if(vehicleRate!==null){
+  Object.assign(dossier,{initial_paid_at:'2026-12-10',initial_session:'cs_live_QUOTE1',mode_paiement:'paiement_direct',devis_version:1,devis_total_personnalise_centimes:7900,
+   details:{_meca_devis_interactif:true,_meca_intake_kind:'vehicle',...(vehicleRate===3?{_meca_devis_taux_vehicule:3}:{})}});
+ }
  const fetcher=async(url,opt)=>{
   const u=new URL(url),p=u.pathname, method=opt.method;
   if(u.host==='db.example'){
@@ -20,6 +24,7 @@ function harness({existingPayment=false,mismatch=false,missingSendAck=false}={})
    return Response.json(rows);
   }
   assert.equal(u.host,'api.stripe.com'); assert.equal(opt.headers['Stripe-Version'],'2026-11-18.endive');
+  if(p.endsWith('/checkout/sessions/cs_live_QUOTE1'))return Response.json({id:dossier.initial_session,livemode:true,mode:'payment',metadata:{service:'mecascope_devis_humain_v1',dossier_id:a,devis_version:'1'},client_reference_id:a,amount_total:7900,currency:'eur',status:'complete',payment_status:'paid'});
   if(method==='GET')return Response.json(inv);
   const x=Object.fromEntries(opt.body),k=opt.headers['Idempotency-Key'];
   assert.match(k,/^meca-facture-/);
@@ -88,4 +93,22 @@ test('historical and archived dossiers can prepare invoices; active quote and ho
  assert.equal(invoiceConflict({devis_envoye_le:'2026-11-29',devis_decision:'en_attente'}).code,'devis_actif');
  assert.equal(invoiceConflict({empreinte_statut:'autorisee'}).code,'paiement_en_cours');
  assert.equal(invoiceConflict({solde_paid_at:'2026-11-29'}).code,'deja_regle');
+});
+
+test('new and previously agreed vehicle rates stay distinct all the way to the Stripe invoice',async()=>{
+ for(const [vehicleRate,amount] of [[3,22100],[1,2100]]){
+  const h=harness({vehicleRate});
+  const list=await administerInvoice({operation:'list',id:a},h.config);
+  assert.equal(list.vehicleRate,vehicleRate);
+  const balance={...payload,plan:'vehicule_solde',vehicleRate,amount,achat_vehicule:true,prix_vehicule:'10000'};
+  await assert.rejects(administerInvoice({...balance,amount:amount+1},h.config),/Régénérez l’aperçu/);
+  await assert.rejects(administerInvoice({...balance,vehicleRate:vehicleRate===1?3:1},h.config),/Régénérez l’aperçu/);
+  assert.equal(h.operations.length,0);
+  const out=await administerInvoice(balance,h.config);
+  assert.equal(out.invoice.amount,amount);
+  assert.equal(h.records[0].vehicule_taux_pct,vehicleRate);
+  assert.equal(h.getInvoice().total,amount);
+  await administerInvoice(balance,h.config);
+  assert.equal(h.operations.filter(x=>x.endsWith('/send')).length,1);
+ }
 });

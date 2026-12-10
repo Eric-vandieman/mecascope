@@ -1,7 +1,10 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
 export const missionSubject='Ordre de mission Mécascope';
 export const vehicleSubject='Devis Mécascope · Recherche de véhicule';
-export const vehicleTerms='79 € TTC au démarrage après acceptation. Si vous achetez un véhicule trouvé dans le cadre de la mission, les honoraires totaux sont de 1 % du prix d’achat final, avec un minimum de 79 €. Les 79 € réglés sont déduits : seul le complément éventuel est facturé après l’achat, sans débit automatique. Exemple : pour un achat à 10 000 €, 79 € au démarrage puis 21 € après l’achat. Si vous n’achetez pas, aucun complément n’est dû. Le prix du véhicule et les frais de tiers ne sont pas inclus.';
+export const vehicleRateNew=3;
+export const vehicleRateLegacy=1;
+export const agreedVehicleRate=d=>d?.details?._meca_devis_taux_vehicule===vehicleRateNew?vehicleRateNew:vehicleRateLegacy;
+const quoteVehicleTerms=rate=>'79 € TTC au démarrage après acceptation. Si vous achetez un véhicule trouvé dans le cadre de la mission, les honoraires totaux sont de '+rate+' % du prix d’achat final, avec un minimum de 79 €. Les 79 € réglés sont déduits : seul le complément éventuel est facturé après l’achat, sans débit automatique. Exemple : pour un achat à 10 000 €, 79 € au démarrage puis '+(100*rate-79)+' € après l’achat. Si vous n’achetez pas, aucun complément n’est dû. Le prix du véhicule et les frais de tiers ne sont pas inclus.';
 export const vehicleQuote=d=>d?.details?._meca_devis_interactif===true&&d?.details?._meca_intake_kind==='vehicle';
 export const missionRevision=d=>d?.statut==='refuse'||(d?.statut==='devis_envoye'&&!!d.revision_demandee_le);
 
@@ -17,6 +20,7 @@ export function missionDraft(d,input){
  if(!emailOK)throw Error('Renseignez une adresse e-mail valide dans la fiche client.');
  if(c._meca_intake_kind==='vehicle'){
   if(input.custom===true)throw Error('Le tarif de démarrage véhicule est de 79 €.');
+  const rate=d.statut==='devis_envoye'&&!missionRevision(d)?agreedVehicleRate(d):vehicleRateNew;
   const vehicle=[c.brand,c.model,c.trim,c.engine].map(x=>clean(x,90)).filter(Boolean).join(' · ');
   const preferences=[c.searchZone==='rayon'?c.radiusKm+' km autour de '+c.postalCode:({france:'France',monde:'International',europe:'Europe',international:'International'})[c.searchZone],
    Number(c.budget)>0?'Budget maximal : '+clean(c.budget,12)+' €':'',c.yearMin?'À partir de '+clean(c.yearMin,4):'',
@@ -26,10 +30,10 @@ export function missionDraft(d,input){
    'Voici votre devis Mécascope pour le dossier '+d.reference+'.',
    'Véhicule recherché : '+(vehicle||'selon les critères du dossier')+'.',preferences,
    'Mission : recherche d’annonces selon vos critères, vérifications, contact avec les vendeurs, demande de photos ou de justificatifs et aide à la négociation. Si prévu au devis, organisation du rapatriement ; les frais de tiers sont distincts et soumis à votre accord.',
-   vehicleTerms,input.notes?'Précisions convenues : '+clean(input.notes,900):'',
+   quoteVehicleTerms(rate),input.notes?'Précisions convenues : '+clean(input.notes,900):'',
    'Vous pouvez accepter, refuser ou négocier ce devis. Aucun débit à l’envoi. Le paiement des 79 € s’effectue sur Stripe après acceptation.'].filter(Boolean).join('\n\n');
   if(text.length>2800)throw Error('Le devis est trop long. Raccourcissez les précisions convenues.');
-  return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,subject:vehicleSubject};
+  return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,vehicleRate:rate,subject:vehicleSubject};
  }
  if(!Object.hasOwn(plans,input?.offre))throw Error('Choisissez une formule de recherche humaine.');
  const plan=plans[input.offre],amount=input.custom===true?input.totalCentimes:plan.centimes;

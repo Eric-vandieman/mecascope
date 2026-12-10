@@ -75,7 +75,7 @@
  const paymentPending=()=>qs.get('paiement')==='retour'&&(current?.modePaiement==='empreinte'?!['autorisee','capturee'].includes(current?.empreinteStatut):stripeStage==='solde'?!current?.balancePaid:!current?.paid);
  const $=id=>document.getElementById(id),etat=$('etat'),payer=$('payer'),offre=$('offre'),conditions=$('conditions'),erreur=$('erreur');
  const quote=$('devis-formulaire'),intro=$('message-personnel'),summary=$('resume-paiement'),priceTable=$('tableau-tarif'),accept=$('accepter'),refuse=$('refuser');
- const vehicleTerms='79 € TTC maintenant. En cas d’achat d’un véhicule trouvé pendant la mission, les honoraires totaux sont de 1 % du prix d’achat final, avec un minimum de 79 €. Les 79 € réglés sont déduits ; le complément éventuel est facturé séparément après l’achat, sans débit automatique. Si vous n’achetez pas, aucun complément n’est dû.';
+ const vehicleTerms=data=>'79 € TTC maintenant. En cas d’achat d’un véhicule trouvé pendant la mission, les honoraires totaux sont de '+(data.vehicleRate===3?3:1)+' % du prix d’achat final, avec un minimum de 79 €. Les 79 € réglés sont déduits ; le complément éventuel est facturé séparément après l’achat, sans débit automatique. Si vous n’achetez pas, aucun complément n’est dû.';
  const negotiation=$('negociation'),negotiationForm=$('form-negociation'),openNegotiation=$('ouvrir-negociation'),negotiationStatus=$('statut-negociation');
  openNegotiation.onclick=()=>{
   if(negotiation.hidden)return;
@@ -269,15 +269,15 @@
   }else if(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='en_attente'){
    $('titre-document').textContent=data.vehicleQuote?'Votre devis de recherche de véhicule':data.ordreMission?'Ordre de mission Mécascope':'Votre devis de recherche humaine';
    etat.textContent='Votre devis est prêt. Vous pouvez l’accepter, le refuser ou demander à le négocier.';
-   priceTable.textContent=data.vehicleQuote?vehicleTerms:'Formule : '+data.offre+' · '+euro(data.initial)+' TTC.';
+   priceTable.textContent=data.vehicleQuote?vehicleTerms(data):'Formule : '+data.offre+' · '+euro(data.initial)+' TTC.';
    conditions.textContent=data.vehicleQuote?'Le prix du véhicule ainsi que le transport et les frais de tiers ne sont pas inclus. La mission démarre selon vos choix ci-dessous, après confirmation du paiement.':'La recherche commence après confirmation du paiement et réception des informations nécessaires, selon le choix de démarrage ci-dessous. Si aucune pièce conforme n’est trouvée dans le délai convenu, les frais de recherche sont intégralement remboursés. La pièce n’est pas comprise.';
    quote.hidden=false;showAmount();
   }else if(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='accepte'){
    etat.textContent='Devis accepté. Réglez la prestation pour démarrer la recherche.';
-   conditions.textContent=data.vehicleQuote?vehicleTerms:'Ce paiement ne couvre que les frais de recherche convenus.';
+   conditions.textContent=data.vehicleQuote?vehicleTerms(data):'Ce paiement ne couvre que les frais de recherche convenus.';
    payer.dataset.stage='initial';payer.textContent='Payer '+euro(data.initial)+' avec Stripe';payer.hidden=false;
   }else if(data.paiementDirect&&data.paid){
-   etat.textContent=data.remboursementConfirme?'Remboursement intégral confirmé.':data.statut==='reussite'?'Votre recherche est terminée. Aucun solde à régler.':
+   etat.textContent=data.remboursementConfirme?'Remboursement intégral confirmé.':data.statut==='reussite'?(data.vehicleQuote?'Votre recherche est terminée. Un complément peut être dû uniquement en cas d’achat.':'Votre recherche est terminée. Aucun solde à régler.'):
     !data.debutRechercheLe&&data.debutPrevuLe?'Paiement confirmé. Le démarrage de la recherche est prévu le '+new Date(data.debutPrevuLe).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+'.':'Paiement confirmé. Votre recherche est en cours.';
    conditions.textContent=data.vehicleQuote&&!data.remboursementConfirme?'Démarrage réglé. Aucun complément ne sera prélevé automatiquement : en cas d’achat, une facture distincte sera établie si un complément est dû.':data.remboursementConfirme?'Le délai d’apparition sur votre compte dépend de votre banque.':'Aucun nouveau paiement n’est requis pour cette prestation.';
   }else if(data.statut==='devis_envoye'&&data.decision==='en_attente'&&data.optionsPayeesAvance){

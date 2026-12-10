@@ -34,10 +34,12 @@ test('vehicle stage terms use authoritative cents and do not double-charge the 7
  assert.equal(vehicleInvoiceTerms({plan:'vehicule_depart',accord_vehicule:true}).amount,7900);
  assert.throws(()=>vehicleInvoiceTerms({plan:'vehicule_depart'}));
  const complement=prix_vehicule=>vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule});
- assert.equal(complement('12000').amount,4100);
- assert.equal(complement('9000,50').amount,1101);
- assert.throws(()=>complement('6000'),/Aucun complément/);
- assert.throws(()=>complement('7920'),/inférieur à/);
+ assert.equal(complement('12000').amount,28100);
+ assert.equal(complement('9000,50').amount,19102);
+ assert.throws(()=>complement('2500'),/Aucun complément/);
+ assert.throws(()=>complement('2640'),/inférieur à/);
+ assert.equal(complement('2649,84').amount,50);
+ assert.equal(vehicleInvoiceTerms({plan:'vehicule_solde',achat_vehicule:true,prix_vehicule:'12000'},1).amount,4100);
  assert.throws(()=>vehicleInvoiceTerms({plan:'vehicule_solde',prix_vehicule:'12000'}),/Confirmez l’achat/);
 });
 
