@@ -293,7 +293,8 @@
     const logs = node('ul','vs-logs');
     logBlock.append(node('summary','', 'Historique des actualisations'),logs);
     sourcePanel.append(sourceHeading,node('p','vs-muted','Le stock repéré sur un catalogue diffère du stock importé. Seuls les flux dont la réutilisation est autorisée sont synchronisés.'),sourceStatus,sourceList,add,logBlock);
-    root.replaceChildren(metrics,apiStatus,filters,results,sourcePanel,dialog);
+    const catalogs=window.mecaVehicleBrandCatalogs?.();
+    root.replaceChildren(metrics,apiStatus,...(catalogs?[catalogs]:[]),filters,results,sourcePanel,dialog);
 
     const syncLabels = new Map([['manual','Manuelle'],['scheduled','Planifiée'],['daily','Planifiée'],['cron','Planifiée']]);
     function showOverview(data) {
