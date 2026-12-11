@@ -98,6 +98,7 @@
     event.preventDefault();select(tabs[target][0],{focus:true});
    });
   }
+  const setVehicleMatches=window.mecaMountVehicleMatches?.(panes.research);
   let current='',dossierKey='';
   function select(key,{focus=false}={}){
    if(!Object.hasOwn(buttons,key))return false;
@@ -112,6 +113,7 @@
    return true;
   }
   function setDossier(row){
+   setVehicleMatches?.(row);
    const details=row?.details&&typeof row.details==='object'?row.details:{};
    const key=first(row?.id,row?.dossier_id,row?.recherche_id,row?.reference);
    const name=first(row?.contact,row?.client_nom,row?.nom_client,[row?.prenom,row?.nom].map(text).filter(Boolean).join(' '),row?.garage_nom);

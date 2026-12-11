@@ -24,6 +24,19 @@ async function ouvrir(payload){
       document.head.append(transitionStyle);
     }
     document.body.innerHTML=layout.shell;
+    const vehicleStockPath=window.mecaVehicleStockRoute;
+    if(vehicleStockPath&&typeof window.mecaVehicleStock==='function'){
+      layout.pages[vehicleStockPath]=window.mecaVehicleStockPage;
+      const nav=document.createElement('a');
+      nav.href='#'+vehicleStockPath;
+      nav.setAttribute('aria-label','Moteur de recherche');
+      const icon=document.createElement('span');icon.className='mark';icon.setAttribute('aria-hidden','true');icon.textContent='🚗';
+      const label=document.createElement('span');label.className='side-label';label.textContent='Moteur de recherche';
+      nav.append(icon,label);
+      const anchor=document.querySelector('.side a[href="#/admin/formulaire"]');
+      if(anchor)anchor.after(nav);
+      else document.querySelector('.side')?.append(nav);
+    }
     // Badge des demandes nouvelles : uniquement les dossiers pas encore traités.
     let lastBadgeCount=null;
     async function updateDemandesBadge(){
@@ -109,7 +122,7 @@ async function ouvrir(payload){
       main.querySelectorAll('.note').forEach(element=>{
         element.textContent=element.textContent.replace(/démonstration|démo|fictif|fictifs/gi,'non connecté');
       });
-      if(path!=='/admin/messages'&&path!=='/admin/clients'&&path!=='/admin/formulaire'){
+      if(path!=='/admin/messages'&&path!=='/admin/clients'&&path!=='/admin/formulaire'&&path!==vehicleStockPath){
         const summary=document.createElement('div');
         summary.className='meca-admin-live-status';
         summary.textContent='Suivi réel des comptes professionnels : '+Number(data.entreprises||0)+' entreprises · '+Number(data.etablissements||0)+' établissements · '+Number(data.aVerifier||0)+' entreprises à vérifier. Les autres indicateurs attendent une source vérifiée.';
@@ -128,6 +141,8 @@ async function ouvrir(payload){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminLive?.(main,'/admin/demandes',{passiveDossier:true})).catch(e=>showError('Dossier client passif',e)));
       }else if(path==='/admin/formulaire'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminFormulaire(main,params.get('type')==='vehicule'?'vehicle':'part')).catch(e=>showError('Formulaire',e)));
+      }else if(path===vehicleStockPath){
+        tasks.push(Promise.resolve().then(()=>window.mecaVehicleStock(main)).catch(e=>showError('Moteur de recherche',e)));
       }else if(path==='/admin/clients-passifs'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminPassifs?.(main)).catch(e=>showError('Clients passifs',e)));
       }else if(path==='/admin/marketing'){
