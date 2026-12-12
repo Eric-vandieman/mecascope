@@ -257,7 +257,7 @@ export default async function handler(req,res){
         if(!user.email_confirmed_at)return res.status(403).json({message:'Validez votre adresse e-mail pour consulter vos dossiers.'});
         const admin=process.env.SUPABASE_SERVICE_ROLE_KEY,secret=process.env.STRIPE_WEBHOOK_SECRET;
         if(!admin)return res.status(503).json({message:'Suivi des dossiers indisponible'});
-        const records=await fetch(url+'/rest/v1/meca_demandes_unitaires?particulier_id=eq.'+encodeURIComponent(user.id)+'&select=id,reference,statut,offre,details,cree_le,initial_paid_at,solde_paid_at,jeton_hash,devis_version&order=cree_le.desc&limit=100',{
+        const records=await fetch(url+'/rest/v1/meca_demandes_unitaires?particulier_id=eq.'+encodeURIComponent(user.id)+'&select=id,reference,statut,offre,details,cree_le,initial_paid_at,solde_paid_at,jeton_hash,devis_version,devis_decision&order=cree_le.desc&limit=100',{
           headers:{apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},signal:AbortSignal.timeout(12000)});
         if(!records.ok)return res.status(503).json({message:'Impossible de récupérer vos demandes.'});
         const rows=await records.json();
@@ -268,7 +268,7 @@ export default async function handler(req,res){
             const t=createHmac('sha256',secret).update('meca-unitaire-v1:'+d.id+':'+stage+((d.devis_version||1)>1?':revision:'+d.devis_version:'')).digest('hex');
             if(createHash('sha256').update(t).digest('hex')===d.jeton_hash)missionUrl='/mission.html?t='+t;
           }
-          return {reference:d.reference,statut:d.statut,offre:d.offre,details:d.details,cree_le:d.cree_le,paiement_initial_confirme:!!d.initial_paid_at,solde_confirme:!!d.solde_paid_at,missionUrl};
+          return {reference:d.reference,statut:d.statut,offre:d.offre,details:d.details,cree_le:d.cree_le,paiement_initial_confirme:!!d.initial_paid_at,solde_confirme:!!d.solde_paid_at,missionUrl,retractationVehicule:!!missionUrl&&d.details?._meca_intake_kind==='vehicle'&&d.details?._meca_devis_interactif===true&&d.devis_decision==='accepte'};
         });
         return res.status(200).json({dossiers});
       }

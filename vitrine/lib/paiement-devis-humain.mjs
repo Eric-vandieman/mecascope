@@ -44,12 +44,19 @@ const sameSession=(session,d,amount)=>session?.livemode===true&&session?.mode===
 const path=d=>'meca_demandes_unitaires?id=eq.'+encodeURIComponent(d.id);
 const guard=d=>'&mode_paiement=eq.'+modeDirect+'&devis_version=eq.'+version(d)+
  '&devis_decision=eq.accepte&statut=eq.devis_envoye&revision_demandee_le=is.null&cloture_admin_le=is.null&supprime_admin_le=is.null&initial_paid_at=is.null';
+const paidOrCheckoutGuard=d=>guard(d)+'&details->>_meca_vehicule_retractation_le=is.null';
 async function stripe(method,last,key,params,idempotencyKey){
  const r=await fetch('https://api.stripe.com/v1/'+last,{method,headers:{Authorization:'Bearer '+key,
   ...(params?{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':idempotencyKey}:{})},
   ...(params?{body:params.toString()}:{}),signal:AbortSignal.timeout(12000)});
  if(!r.ok)throw Error('Stripe indisponible');
  return obj(r);
+}
+export async function expireRetiredVehicleCheckout(d,id,key){
+ if(!sessionRe.test(id||''))return;
+ const session=await stripe('GET','checkout/sessions/'+encodeURIComponent(id),key);
+ if(session?.id===id&&sameSession(session,d,7900)&&session.status==='open'&&session.payment_status==='unpaid')
+  await stripe('POST','checkout/sessions/'+encodeURIComponent(id)+'/expire',key,new URLSearchParams(),'meca-retrait-'+id);
 }
 export function isPaidVehicleDeparture(d,session){
  return vehicleQuote(d)&&Boolean(d.initial_paid_at)&&prixDevisDirect(d)===7900&&session?.id===d.initial_session&&
@@ -59,7 +66,7 @@ export function isPaidVehicleDeparture(d,session){
 export async function checkoutDevisDirect(d,token,{key,query}){
  const amount=prixDevisDirect(d);
  if(amount===null||!uuid.test(d.id)||d.statut!=='devis_envoye'||d.devis_decision!=='accepte'||
- d.revision_demandee_le||d.cloture_admin_le||d.supprime_admin_le||d.empreinte_payment_intent||d.initial_paid_at||d.solde_paid_at||
+ d.details?._meca_vehicule_retractation_le||d.revision_demandee_le||d.cloture_admin_le||d.supprime_admin_le||d.empreinte_payment_intent||d.initial_paid_at||d.solde_paid_at||
  !d.details?._meca_devis_direct_cgv_le||(!executionAnticipee(d)&&!debutApresRetractation(d.devis_accepte_le)))
   return {status:409,message:'Paiement indisponible pour cette version du devis.'};
  const prior=d.initial_session;
@@ -82,11 +89,11 @@ export async function checkoutDevisDirect(d,token,{key,query}){
   'payment_intent_data[metadata][devis_version]':version(d)});
  const next=await stripe('POST','checkout/sessions',key,params,'meca-devis-direct-'+d.id+'-v'+version(d)+'-'+(prior||'initial'));
  if(!sessionRe.test(next?.id||'')||!sameSession(next,d,amount)||next.status!=='open'||!stripeUrl.test(next.url||''))throw Error('Session non valide');
- const changed=await query(path(d)+guard(d)+'&initial_session='+(prior?'eq.'+encodeURIComponent(prior):'is.null'),{
+ const changed=await query(path(d)+paidOrCheckoutGuard(d)+'&initial_session='+(prior?'eq.'+encodeURIComponent(prior):'is.null'),{
   method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({initial_session:next.id,modifie_le:new Date().toISOString()})});
  if(changed?.[0]?.initial_session!==next.id){
-  const current=(await query(path(d)+'&select=initial_session,initial_paid_at&limit=1'))?.[0];
-  if(current?.initial_session!==next.id||current.initial_paid_at)return {status:409,message:'Le dossier a changé. Aucun nouveau lien de paiement n’a été ouvert.'};
+  const current=(await query(path(d)+'&select=initial_session,initial_paid_at,details&limit=1'))?.[0];
+  if(current?.initial_session!==next.id||current.initial_paid_at||current.details?._meca_vehicule_retractation_le)return {status:409,message:'Le dossier a changé. Aucun nouveau lien de paiement n’a été ouvert.'};
  }
  return {status:200,checkoutUrl:next.url};
 }
@@ -125,9 +132,10 @@ export async function webhookDevisDirect(event,res,{key,url,admin,vehicleInvite=
    // Si l’acceptation et le règlement ne sont pas le même jour, ne jamais
    // raccourcir la protection : le plus tardif est le point de départ retenu.
    const expires=debutApresRetractation(Date.parse(d.devis_accepte_le)>Date.parse(now)?d.devis_accepte_le:now);
-   const start=early?now:null;
-   const updated=await read(attached+guard(d)+'&select=initial_paid_at',{initial_paid_at:now,statut:'acompte_paye',recherche_debut_le:start,
-    details:{...d.details,_meca_devis_debut_prevu_le:start||expires},modifie_le:now});
+   const withdrawal=Boolean(d.details?._meca_vehicule_retractation_le);
+   const start=early&&!withdrawal?now:null;
+   const updated=await read(attached+(withdrawal?guard(d)+'&details->>_meca_vehicule_retractation_le=not.is.null':paidOrCheckoutGuard(d))+'&select=initial_paid_at',{initial_paid_at:now,statut:'acompte_paye',recherche_debut_le:start,
+    details:{...d.details,_meca_devis_debut_prevu_le:withdrawal?null:start||expires},modifie_le:now});
    if(!updated?.initial_paid_at&&!(await load())?.initial_paid_at)throw Error('Paiement à rapprocher');
   }
   if(vehicleQuote(d))await vehicleInvite(d.id);

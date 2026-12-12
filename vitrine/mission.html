@@ -73,7 +73,19 @@
   <button type="submit">Enregistrer ma demande</button>
  </form>
  <p id="meca-hold-objection-statut" role="status"></p><p><a href="mailto:contact@xn--mcascope-b1a.fr">Contacter Mécascope pour le suivi</a></p>
-</section><p id="conditions" class="muted"></p><button id="payer" hidden>Autoriser mon empreinte bancaire</button><p id="erreur" role="alert"></p><p class="muted">Lien personnel : ne le partagez pas. Le retour du navigateur ne confirme pas le paiement. Seul Stripe confirme les fonds au serveur.</p></main><footer class="footer meca-footer v15-footer meca-common-footer"><div class="footer-ray" aria-hidden="true"></div><div class="footer-inner"><div class="footer-brand"><img src="/logo-mecascope-corrige.webp" alt="Mécascope"><div><strong>Mécascope</strong><p>La recherche de pièces auto introuvables, pour passionnés et professionnels.</p></div></div><div class="footer-contact"><a href="mailto:contact@m%C3%A9cascope.fr"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m3 6 9 7 9-7"></path></svg>   contact@mécascope.fr</a><a href="tel:+33769531685"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 4 5c-2 3 5 13 10 16 2 1 5-1 7-4l-5-4-3 3c-3-2-5-4-6-7l3-2z"></path></svg>   07 69 53 16 85</a></div><div class="footer-legal" aria-label="Informations légales"><a href="/legal.html#mentions">Mentions légales</a><a href="/legal.html#cgu">CGU</a><a href="/legal.html#cgv">CGV</a><a href="/legal.html#confidentialite">Confidentialité</a><a href="/legal.html#cookies">Cookies</a><a href="/legal.html#retractation">Rétractation</a><a href="/legal.html#mediation">Médiation</a></div></div><nav class="meca-footer-resources" aria-label="Ressources Mécascope"><a href="/comment.html">Comment ça marche</a><a href="/faq.html">Questions fréquentes</a><a href="/conseils-solutions.html">Conseils &amp; solutions</a></nav></footer><script>
+</section><details id="retractation" hidden style="margin:18px 0;padding:16px;border:1px solid #bca183;border-radius:10px">
+<summary id="meca-retrait-titre" style="cursor:pointer;font-weight:700">Me rétracter</summary>
+<p>Déclarez votre rétractation pour le devis <strong id="meca-retrait-reference"></strong>. Aucun motif n’est demandé. <a href="/legal.html#retractation">Vos droits et modalités</a>.</p>
+<form id="meca-retrait-form">
+<label>Prénom <input name="prenom" required maxlength="120" autocomplete="given-name"></label>
+<label>Nom <input name="nom" required maxlength="120" autocomplete="family-name"></label>
+<label>Adresse e-mail qui a reçu le devis <input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+<p>L’accusé de réception vous sera adressé par e-mail à cette adresse.</p>
+<button type="submit">Confirmer la rétractation</button>
+</form>
+<p id="meca-retrait-etat" role="status" aria-live="polite"></p>
+<a id="meca-retrait-recu" hidden download="accuse-retractation-mecascope.txt">Télécharger mon accusé de réception</a>
+</details><p id="conditions" class="muted"></p><button id="payer" hidden>Autoriser mon empreinte bancaire</button><p id="erreur" role="alert"></p><p class="muted">Lien personnel : ne le partagez pas. Le retour du navigateur ne confirme pas le paiement. Seul Stripe confirme les fonds au serveur.</p></main><footer class="footer meca-footer v15-footer meca-common-footer"><div class="footer-ray" aria-hidden="true"></div><div class="footer-inner"><div class="footer-brand"><img src="/logo-mecascope-corrige.webp" alt="Mécascope"><div><strong>Mécascope</strong><p>La recherche de pièces auto introuvables, pour passionnés et professionnels.</p></div></div><div class="footer-contact"><a href="mailto:contact@m%C3%A9cascope.fr"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m3 6 9 7 9-7"></path></svg>   contact@mécascope.fr</a><a href="tel:+33769531685"><svg width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 4 5c-2 3 5 13 10 16 2 1 5-1 7-4l-5-4-3 3c-3-2-5-4-6-7l3-2z"></path></svg>   07 69 53 16 85</a></div><div class="footer-legal" aria-label="Informations légales"><a href="/legal.html#mentions">Mentions légales</a><a href="/legal.html#cgu">CGU</a><a href="/legal.html#cgv">CGV</a><a href="/legal.html#confidentialite">Confidentialité</a><a href="/legal.html#cookies">Cookies</a><a href="/legal.html#retractation">Rétractation</a><a href="/legal.html#mediation">Médiation</a></div></div><nav class="meca-footer-resources" aria-label="Ressources Mécascope"><a href="/comment.html">Comment ça marche</a><a href="/faq.html">Questions fréquentes</a><a href="/conseils-solutions.html">Conseils &amp; solutions</a></nav></footer><script>
 (async()=>{
  const qs=new URLSearchParams(location.search),token=qs.get('t');
  const stripeStage=qs.get('etape')==='solde'?'solde':'initial';
@@ -188,12 +200,47 @@
  async function api(payload){
   return fetchMission('/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...payload}),cache:'no-store'});
  }
+ const retrait=$('retractation'), retraitForm=$('meca-retrait-form');
+ const retraitEtat=$('meca-retrait-etat'),retraitRecu=$('meca-retrait-recu');
+ function afficherRetrait(data){
+  retrait.hidden=!data.retractationDisponible;
+  if(retrait.hidden)return;
+  $('meca-retrait-reference').textContent=data.reference;
+  $('meca-retrait-titre').textContent=data.retractationLe?'Voir ma rétractation':'Me rétracter';
+  retraitForm.querySelector('button').textContent=data.retractationLe?'Retrouver mon accusé de réception':'Confirmer la rétractation';
+  if(data.retractationLe&&!retraitEtat.textContent)retraitEtat.textContent='Votre déclaration est enregistrée. Vous pouvez retrouver votre accusé en confirmant les informations ci-dessus.';
+ }
+ retraitForm.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const button=retraitForm.querySelector('button'), fields=Object.fromEntries(new FormData(retraitForm));
+  button.disabled=true;retraitEtat.textContent='Enregistrement en cours…';
+  try{
+   const r=await api({action:'vehicle-withdrawal',confirmation:true,...fields});
+   if(retraitRecu.href.startsWith('blob:'))URL.revokeObjectURL(retraitRecu.href);
+   retraitRecu.href=URL.createObjectURL(new Blob([r.texte],{type:'text/plain;charset=utf-8'}));
+   retraitRecu.hidden=false;
+   retraitEtat.textContent=r.emailAccepte?'Déclaration enregistrée. Votre accusé de réception a été envoyé par e-mail.':'Déclaration enregistrée. L’envoi par e-mail n’a pas pu être confirmé. Téléchargez votre accusé ci-dessous ou réessayez.';
+   if(r.emailAccepte)retraitForm.hidden=true;
+   quote.hidden=true;payer.hidden=true;
+   etat.textContent='Déclaration de rétractation enregistrée.';
+   conditions.textContent='Aucun remboursement n’est confirmé à cette étape.';
+   afficherRetrait({...current,retractationLe:r.recueLe});
+  }catch(e){retraitEtat.textContent=e.message}
+  finally{button.disabled=false}
+ });
  async function refresh(){
   const data=await fetchMission('/api/unitaire?action=status&t='+encodeURIComponent(token),{cache:'no-store'});
   current=data;
   negotiation.hidden=data.vehicleQuote||!(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='en_attente'&&!data.revisionDemandee);
   revision.hidden=data.paiementDirect===true;
   quote.hidden=true;payer.hidden=true;erreur.textContent='';
+  afficherRetrait(data);
+  if(data.retractationSeulement){
+   etat.textContent='Ce lien permet de déclarer ou de consulter votre rétractation.';
+   offre.textContent='Référence : '+data.reference;
+   if(location.hash==='#retractation')retrait.open=true;
+   return;
+  }
   for(const field of quote.querySelectorAll('fieldset'))field.hidden=data.paiementDirect===true;
   $('meca-options-legacy').hidden=data.paiementDirect===true;
   $('meca-direct-commencement').hidden=data.paiementDirect!==true;
@@ -328,6 +375,11 @@
   else if(data.statut==='solde_paye')etat.textContent='Solde confirmé. Mécascope finalise votre dossier.';
   else if(data.statut==='echec')etat.textContent='Recherche infructueuse. Aucun solde de réussite à payer.';
   else etat.textContent='Demande reçue, étude en cours.';
+  if(data.retractationLe){
+   quote.hidden=true;payer.hidden=true;
+   etat.textContent='Déclaration de rétractation enregistrée.';
+   conditions.textContent=data.remboursementConfirme?'Remboursement confirmé.':'Aucun remboursement n’est confirmé à cette étape.';
+  }
   if(paymentPending())payer.hidden=true;
  }
  for(const el of document.querySelectorAll('input[name="express"],input[name="reservation"]'))el.addEventListener('change',showAmount);
@@ -411,6 +463,7 @@
  const scheduleConsultation=()=>{if(document.visibilityState==='visible')setTimeout(markProposalConsulted,5000)};
  document.addEventListener('visibilitychange',scheduleConsultation,{passive:true});
  try{await refresh();scheduleConsultation()}catch(e){etat.textContent=e.message}
+ if(location.hash==='#retractation'&&!retrait.hidden){retrait.open=true;retrait.scrollIntoView({block:'start'});}
  if(current?.vehicleQuote&&['#accepter','#refuser'].includes(location.hash)&&!quote.hidden){
   const action=$(location.hash.slice(1));
   action?.scrollIntoView({block:'center'});

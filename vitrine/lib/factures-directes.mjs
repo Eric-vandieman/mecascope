@@ -220,6 +220,7 @@ export async function administerInvoice(body,config){
  if(vehicleQuote(d)&&body.plan==='vehicule_depart')throw stop(409,'Le démarrage se paie depuis le devis interactif, pas par une seconde facture.');
  let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
  const vehicleBalance=vehicle&&body.plan==='vehicule_solde';
+ if(vehicleBalance&&d.details?._meca_vehicule_retractation_le)throw stop(409,'Rétractation enregistrée : aucun nouveau complément ne peut être demandé.');
  const departure=vehicleBalance&&!row&&!vehicleQuote(d)?first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&vehicule_etape=eq.vehicule_depart&statut=not.in.(void,uncollectible)&limit=1')):null;
  if(vehicleBalance&&!row&&!vehicleQuote(d)&&!departure?.stripe_invoice_id)throw stop(409,'Le paiement de démarrage de 79 € doit être confirmé avant le complément.');
  const rate=row?storedVehicleRate(row):vehicleQuote(d)?agreedVehicleRate(d):departure?storedVehicleRate(departure):vehicleRateNew;

@@ -1,7 +1,8 @@
+import {confirmerRetrait,retraitApplicable,retraitDate} from '../lib/retractation-vehicule.mjs';
 import {listClientMessageFiles,downloadClientMessageFile} from '../lib/client-message-files.mjs';
 import {adminInspectionFiles} from '../lib/inspection-intake.mjs';
 import {adminClientIntake} from '../lib/admin-client-intake.mjs';
-import {modeDirect,devisDirect,prixDevisDirect,checkoutDevisDirect,remboursementDevisDirect} from '../lib/paiement-devis-humain.mjs';
+import {modeDirect,devisDirect,prixDevisDirect,checkoutDevisDirect,expireRetiredVehicleCheckout,remboursementDevisDirect} from '../lib/paiement-devis-humain.mjs';
 import {vehicleCgvVersion,vehicleCgvHash,vehicleCgvFile,vehicleCgvUrl,vehicleCgvAttachment} from '../lib/annexe-cgv-vehicule.mjs';
 import {missionSubject,missionDraft,missionPreviewToken,missionPreviewConfirmed,missionBlockReason,missionRevision,vehicleQuote,agreedVehicleRate,vehicleQuoteTextWithoutNegotiation} from '../lib/ordre-mission.mjs';
 import {administerInvoice} from '../lib/factures-directes.mjs';
@@ -47,7 +48,7 @@ function minimal(d){const offer=offers[d.offre];const negotiatedTotal=Number(d.d
  const montantResultat=d.mode_paiement==='empreinte'&&d.resultat_verifie_le?montantCaptureDevis(d):null;
  const humainV2=estEmpreinteHumaineV2(d);
  const decompte=humainV2?decompteEmpreinteHumaineV2(d):null;
- return {humainV2,decompte,vehicleQuote:vehicleQuote(d),vehicleRate:vehicleQuote(d)?agreedVehicleRate(d):null,vehicleCgvUrl:vehicleQuote(d)&&d.details?._meca_devis_cgv_version===vehicleCgvVersion&&d.details?._meca_devis_cgv_sha256===vehicleCgvHash?vehicleCgvUrl:null,interactiveQuote:d.details?._meca_devis_interactif===true,paiementDirect:devisDirect(d),debutPrevuLe:devisDirect(d)?d.details?._meca_devis_debut_prevu_le||null:null,debutRechercheLe:devisDirect(d)?d.recherche_debut_le||null:null,remboursementConfirme:devisDirect(d)&&Boolean(d.details?._meca_devis_rembourse_le),
+ return {retractationDisponible:retraitApplicable(d),retractationLe:retraitDate(d),humainV2,decompte,vehicleQuote:vehicleQuote(d),vehicleRate:vehicleQuote(d)?agreedVehicleRate(d):null,vehicleCgvUrl:vehicleQuote(d)&&d.details?._meca_devis_cgv_version===vehicleCgvVersion&&d.details?._meca_devis_cgv_sha256===vehicleCgvHash?vehicleCgvUrl:null,interactiveQuote:d.details?._meca_devis_interactif===true,paiementDirect:devisDirect(d),debutPrevuLe:devisDirect(d)?d.details?._meca_devis_debut_prevu_le||null:null,debutRechercheLe:devisDirect(d)?d.recherche_debut_le||null:null,remboursementConfirme:devisDirect(d)&&Boolean(d.details?._meca_devis_rembourse_le),
   criteresHumains:humainV2?[d.details.brand,d.details.model,d.details.year,d.details.part].filter(Boolean).join(' · '):null,
   budgetHumain:humainV2?d.details.budget||null:null,finAutorisation:humainV2?d.empreinte_capture_avant||null:null,
   objectionType:humainV2?d.details._meca_objection_type||null:null,resultatNotifie:humainV2&&resultatHumainNotifie(d),resultatMontant:montantResultat===null?null:montantResultat/100,resultatPropose:!!d.resultat_verifie_le,resultatResumeClient:d.resultat_verifie_le?(d.resultat_resume_client||''):null,resultatClientAccepte:!!d.resultat_accepte_client_le,resultatClientRefuse:!!d.resultat_refuse_client_le,modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:(d.empreinte_montant_centimes||(d.mode_paiement==='empreinte'&&d.devis_decision==='accepte'?montantAutorisationDevis(d):0)||0)/100||null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,ordreMission:d.details?._meca_ordre_mission===true,statut:d.statut,decision:d.devis_decision||'en_attente',offre:vehicleQuote(d)?'Recherche de véhicule':d.details?._meca_ordre_mission===true?(d.offre==='expert'?'Investigation Expert':'Recherche humaine ciblée'):offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,tarifReservation,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:vehicleQuote(d)?vehicleQuoteTextWithoutNegotiation(d.proposition_texte):d.proposition_texte||null,budgetNonRenseigne:!vehicleQuote(d)&&!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
@@ -158,7 +159,7 @@ function renderMissionMail(d,draft,link){
  const heading=draft.subject||missionSubject;
  const intro='<p>Relisez la mission et le tarif convenus avant de vous engager.</p>'+
   (draft.cgvVersion?'<p>Les conditions générales de vente (CGV), avec le formulaire de rétractation, sont jointes en PDF. Conservez-les avec ce devis. <a href="https://xn--mcascope-b1a.fr'+vehicleCgvUrl+'">Ouvrir la même version des CGV</a>.</p>':'');
- const text=formatClientStudy(draft.vehicle?vehicleQuoteTextWithoutNegotiation(draft.text):draft.text);
+ const text=formatClientStudy(draft.vehicle?vehicleQuoteTextWithoutNegotiation(draft.text):draft.text)+(draft.vehicle?'<p style="font-size:14px">Après acceptation, le bouton « Me rétracter » est accessible depuis le lien personnel du devis ou votre espace client.</p>':'');
  const cta=(label,anchor,primary=false)=>'<a href="'+safe(link+anchor)+'" style="display:inline-block;margin:4px;padding:12px 15px;border-radius:6px;font-weight:700;text-decoration:none;background:'+
    (primary?'#ed932d;color:#171717':'#283b4c;color:#fff')+'">'+label+'</a>';
  const button=draft.vehicle?
@@ -714,6 +715,7 @@ export default async function handler(req,res){
    if(!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Identifiant invalide'});
    const rows=await query('meca_demandes_unitaires?id=eq.'+b.id+'&select=*&limit=1');
    const d=rows?.[0];if(!d)return res.status(404).json({message:'Dossier inconnu'});
+   if(retraitDate(d)&&action!=='admin-fail')return res.status(409).json({message:'Rétractation enregistrée : consultez les échanges avant de poursuivre.'});
    if(d.details?._meca_intake_kind==='vehicle'&&!ordreMission)return res.status(409).json({message:'Utilisez le devis et les étapes de paiement dédiés au véhicule dans ce dossier.'});
    if(d.statut==='deposee'&&action==='admin-quote'&&b.offre==='web_mondiale')return res.status(410).json({message:'L’ancienne formule Web n’est plus proposée. Utilisez le lien vérifié ou un devis de recherche humaine.'});
    if(estEmpreinteHumaineV2(d))return res.status(409).json({message:'Le tarif et les options sont figés par votre client. Gérez ce dossier dans le suivi de l’empreinte.'});
@@ -841,11 +843,23 @@ export default async function handler(req,res){
    return res.status(200).json({ok:true,statut:updated.statut,message:order?'Ordre de mission accepté par Resend pour envoi. Aucun paiement déclenché.':'Proposition transmise au client.'});
   }
   const token=req.method==='GET'?req.query?.t:b.token;
-  const d=await dossier(token);
+  let d=await dossier(token);
+  if(!d&&['status','vehicle-withdrawal'].includes(action)&&/^[a-f0-9]{64}$/.test(String(token||''))){
+   d=(await query('meca_demandes_unitaires?devis_retractation_lien_hash=eq.'+hash(token)+'&select=*&limit=1'))?.[0];
+   if(d&&!retraitApplicable(d))d=null;
+   if(d&&action==='status')return res.status(200).json({vehicleQuote:true,retractationDisponible:true,
+    retractationLe:retraitDate(d),reference:d.reference,retractationSeulement:true});
+  }
   if(!d)return res.status(404).json({message:'Lien invalide ou expiré'});
   const humainV2=estEmpreinteHumaineV2(d);
   if(humainV2&&!(await clientAccount(req,d)))
    return res.status(401).json({code:'hold-session',message:'Rouvrez le dossier sur le navigateur utilisé pour votre demande ou connectez-vous avec la même adresse e-mail.'});
+  if(action==='vehicle-withdrawal'){
+   if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé.'});
+   const {status,...result}=await confirmerRetrait(d,b,hash(token),{query,email,
+    expire:a=>expireRetiredVehicleCheckout(d,a.initial_session,process.env.STRIPE_SECRET_KEY)});
+   return res.status(status).json(result);
+  }
   if(action==='proposal-viewed'){
    if(req.method!=='POST')return res.status(405).json({message:'Méthode invalide'});
    if(!origin(req))return res.status(403).json({message:'Origine refusée'});
