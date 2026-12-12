@@ -1,3 +1,4 @@
+import {vehicleAccessHandler,refreshVehicleLogin,vehicleRefreshCookie} from '../lib/vehicle-account.mjs';
 import {measureAuto} from '../lib/auto-measurement.mjs';
 import openAIProbe from '../lib/openai-web-probe.mjs';
 import pieceAlertsHandler from '../lib/piece-alerts.mjs';
@@ -31,13 +32,22 @@ async function clientPush(req,res){
   const user=await response.json();
   if(!user.id||!user.email_confirmed_at||user.user_metadata?.profil!=='particulier')return res.status(403).json({message:'Compte particulier confirmé requis'});
   const headers={apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json'};
-  const action=req.method==='GET'?'config':req.body?.action==='push-subscribe'?'subscribe':req.body?.action==='push-unsubscribe'?'unsubscribe':null;
+  const action=req.method==='GET'?'config':req.body?.action==='push-subscribe'?'subscribe':req.body?.action==='push-unsubscribe'?'unsubscribe':req.body?.action==='push-status'?'status':null;
   const path=base+'/rest/v1/meca_client_push_subscriptions';
   if(action==='config'){
    const r=await fetch(path+'?utilisateur=eq.'+encodeURIComponent(user.id)+'&actif=eq.true&select=id&limit=10',{headers,signal:AbortSignal.timeout(9000)});
    if(!r.ok)throw Error('Abonnement indisponible');
    const rows=await r.json();
    return res.status(200).json({publicKey:process.env.MECA_CLIENT_VAPID_PUBLIC||null,subscriptions:rows.length});
+  }
+  if(action==='status'){
+   const endpoint=req.body?.endpoint;
+   if(typeof endpoint!=='string'||endpoint.length>1900||!clientPushEndpointAllowed(endpoint))
+    return res.status(400).json({message:'Abonnement invalide'});
+   const r=await fetch(path+'?utilisateur=eq.'+encodeURIComponent(user.id)+'&endpoint=eq.'+encodeURIComponent(endpoint)+'&actif=eq.true&select=id&limit=1',
+    {headers,signal:AbortSignal.timeout(9000)});
+   if(!r.ok)throw Error('Abonnement indisponible');
+   return res.status(200).json({active:(await r.json()).length===1});
   }
   if(action==='subscribe'){
    const s=req.body?.subscription||{},keys=s.keys||{};
@@ -170,6 +180,7 @@ export default async function handler(req,res){
   if(['piece-alert','piece-alert-cron'].includes(req.query?.action))return pieceAlertsHandler(req,res);
   if(req.query?.action==='passif')return passiveHandler(req,res);
   if(req.query?.action==='openai-probe')return openAIProbe(req,res);
+  if(req.query?.action==='vehicle-access')return vehicleAccessHandler(req,res);
   res.setHeader('Cache-Control','no-store, max-age=0');
   res.setHeader('Content-Type','application/json; charset=utf-8');
   if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode non autorisée.'});
@@ -192,7 +203,7 @@ export default async function handler(req,res){
    }catch{}
    return rechercheAutonomeHandler(req,res);
   }
-  if((req.method==='GET'&&req.query?.action==='push-config')||(req.method==='POST'&&['push-subscribe','push-unsubscribe'].includes(req.body?.action)))return clientPush(req,res);
+  if((req.method==='GET'&&req.query?.action==='push-config')||(req.method==='POST'&&['push-subscribe','push-unsubscribe','push-status'].includes(req.body?.action)))return clientPush(req,res);
   const url=process.env.SUPABASE_URL, key=process.env.SUPABASE_PUBLISHABLE_KEY;
   if(!url||!key)return res.status(503).json({message:'Le service de comptes est momentanément indisponible.'});
   const base=url.replace(/\/$/,'')+'/auth/v1/';
@@ -200,10 +211,9 @@ export default async function handler(req,res){
   try{
     if(req.method==='GET'){
       const token=readCookie(req.headers.cookie);
-      if(!token)return res.status(401).json({message:'Non connecté.'});
-      const result=await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
-      if(!result.ok){res.setHeader('Set-Cookie',cookie('',0));return res.status(401).json({message:'Session expirée.'})}
-      const user=await result.json();
+      const result=token?await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)}):null;
+      const user=result?.ok?await result.json():(await refreshVehicleLogin(req,res))?.user;
+      if(!user){if(token)res.setHeader('Set-Cookie',cookie('',0));return res.status(401).json({message:token?'Session expirée.':'Non connecté.'});}
       const m=user.user_metadata||{};
       if(m.profil!=='particulier')return res.status(403).json({message:'Ce compte ne correspond pas à un espace particulier.'});
       // Les demandes payées déposées sans compte sont automatiquement rattachées
@@ -247,7 +257,7 @@ export default async function handler(req,res){
         if(!user.email_confirmed_at)return res.status(403).json({message:'Validez votre adresse e-mail pour consulter vos dossiers.'});
         const admin=process.env.SUPABASE_SERVICE_ROLE_KEY,secret=process.env.STRIPE_WEBHOOK_SECRET;
         if(!admin)return res.status(503).json({message:'Suivi des dossiers indisponible'});
-        const records=await fetch(url+'/rest/v1/meca_demandes_unitaires?particulier_id=eq.'+encodeURIComponent(user.id)+'&select=id,reference,statut,offre,details,cree_le,initial_paid_at,solde_paid_at,jeton_hash&order=cree_le.desc&limit=100',{
+        const records=await fetch(url+'/rest/v1/meca_demandes_unitaires?particulier_id=eq.'+encodeURIComponent(user.id)+'&select=id,reference,statut,offre,details,cree_le,initial_paid_at,solde_paid_at,jeton_hash,devis_version&order=cree_le.desc&limit=100',{
           headers:{apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{})},signal:AbortSignal.timeout(12000)});
         if(!records.ok)return res.status(503).json({message:'Impossible de récupérer vos demandes.'});
         const rows=await records.json();
@@ -255,7 +265,7 @@ export default async function handler(req,res){
           let missionUrl=null;
           const stage=['devis_envoye','acompte_paye','echec'].includes(d.statut)?'devis_envoye':['reussite','solde_paye'].includes(d.statut)?'reussite':null;
           if(stage&&secret&&d.jeton_hash){
-            const t=createHmac('sha256',secret).update('meca-unitaire-v1:'+d.id+':'+stage).digest('hex');
+            const t=createHmac('sha256',secret).update('meca-unitaire-v1:'+d.id+':'+stage+((d.devis_version||1)>1?':revision:'+d.devis_version:'')).digest('hex');
             if(createHash('sha256').update(t).digest('hex')===d.jeton_hash)missionUrl='/mission.html?t='+t;
           }
           return {reference:d.reference,statut:d.statut,offre:d.offre,details:d.details,cree_le:d.cree_le,paiement_initial_confirme:!!d.initial_paid_at,solde_confirme:!!d.solde_paid_at,missionUrl};
@@ -265,7 +275,7 @@ export default async function handler(req,res){
       return res.status(200).json({email:user.email||null,prenom:m.prenom||'',nom:m.nom||'',telephone:m.telephone||'',authenticated:true});
     }
     const {action}=req.body||{};
-    if(action==='logout'){res.setHeader('Set-Cookie',cookie('',0));return res.status(200).json({message:'Déconnexion effectuée.'})}
+    if(action==='logout'){res.setHeader('Set-Cookie',[cookie('',0),vehicleRefreshCookie('',0)]);return res.status(200).json({message:'Déconnexion effectuée.'})}
     if(action==='claim'){
       const accessToken=readCookie(req.headers.cookie),missionToken=String(req.body?.missionToken||'').trim();
       if(!accessToken)return res.status(401).json({message:'Connectez-vous à votre compte particulier.'});
@@ -349,7 +359,7 @@ export default async function handler(req,res){
         return res.status(400).json({message:'Inscription impossible pour le moment. Vérifiez votre adresse ou réessayez.'});
       }
       const result=await response.json();
-      if(result.access_token){res.setHeader('Set-Cookie',cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)));return res.status(200).json({authenticated:true,message:'Votre compte particulier a été créé.'})}
+      if(result.access_token){res.setHeader('Set-Cookie',[cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)),vehicleRefreshCookie('',0)]);return res.status(200).json({authenticated:true,message:'Votre compte particulier a été créé.'})}
       return res.status(200).json({authenticated:false,message:'Si un e-mail de confirmation peut être envoyé à cette adresse, vous le recevrez pour activer votre compte. Si rien n’arrive, utilisez « Renvoyer la confirmation » ci-dessous.',canResend:true});
     }
     const response=await fetch(base+'token?grant_type=password',{method:'POST',headers,body:JSON.stringify({email,password}),signal:AbortSignal.timeout(12000)});
@@ -360,7 +370,7 @@ export default async function handler(req,res){
     if(!ur.ok)return res.status(401).json({message:'Session non vérifiée.'});
     const user=await ur.json();
     if(user.user_metadata?.profil!=='particulier')return res.status(403).json({message:'Ce compte est professionnel. Utilisez l’Espace Pro.'});
-    res.setHeader('Set-Cookie',cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)));
+    res.setHeader('Set-Cookie',[cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)),vehicleRefreshCookie('',0)]);
     return res.status(200).json({authenticated:true,message:'Connexion réussie.'});
   }catch{return res.status(503).json({message:'Le service est momentanément indisponible. Réessayez.'})}
 }

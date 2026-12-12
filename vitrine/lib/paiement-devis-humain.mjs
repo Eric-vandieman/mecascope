@@ -1,4 +1,5 @@
 import {vehicleQuote} from './ordre-mission.mjs';
+import {sendVehicleAccountInvite,vehicleReturnPath} from './vehicle-account.mjs';
 export const modeDirect='paiement_direct';
 export const serviceDirect='mecascope_devis_humain_v1';
 const sessionRe=/^cs_live_[A-Za-z0-9_]+$/;
@@ -75,7 +76,7 @@ export async function checkoutDevisDirect(d,token,{key,query}){
   'invoice_creation[enabled]':'true','invoice_creation[invoice_data][description]':'Devis Mécascope '+d.reference+' · '+label+'. '+(executionAnticipee(d)?'Démarrage anticipé expressément demandé ; droit de rétractation perdu seulement après exécution complète.':'Démarrage après expiration du délai de rétractation.'),
   'line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(amount),
   'line_items[0][price_data][product_data][name]':'Mécascope — '+label+' '+d.reference,'line_items[0][quantity]':'1',
-  customer_email:d.email,client_reference_id:d.id,success_url:ret+'&paiement=retour&etape=initial',cancel_url:ret+'&paiement=annule&etape=initial',
+  customer_email:d.email,client_reference_id:d.id,success_url:vehicleQuote(d)?'https://xn--mcascope-b1a.fr'+vehicleReturnPath(token):ret+'&paiement=retour&etape=initial',cancel_url:ret+'&paiement=annule&etape=initial',
   'metadata[service]':serviceDirect,'metadata[dossier_id]':d.id,'metadata[devis_version]':version(d),
   'payment_intent_data[metadata][service]':serviceDirect,'payment_intent_data[metadata][dossier_id]':d.id,
   'payment_intent_data[metadata][devis_version]':version(d)});
@@ -90,7 +91,7 @@ export async function checkoutDevisDirect(d,token,{key,query}){
  return {status:200,checkoutUrl:next.url};
 }
 
-export async function webhookDevisDirect(event,res,{key,url,admin}){
+export async function webhookDevisDirect(event,res,{key,url,admin,vehicleInvite=sendVehicleAccountInvite}){
  const raw=event.data?.object;
  if(raw?.metadata?.service!==serviceDirect)return false;
  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)){
@@ -129,6 +130,7 @@ export async function webhookDevisDirect(event,res,{key,url,admin}){
     details:{...d.details,_meca_devis_debut_prevu_le:start||expires},modifie_le:now});
    if(!updated?.initial_paid_at&&!(await load())?.initial_paid_at)throw Error('Paiement à rapprocher');
   }
+  if(vehicleQuote(d))await vehicleInvite(d.id);
   res.status(200).json({received:true});return true;
  }catch(error){console.error('webhook devis humain',error.message);res.status(503).json({message:'Paiement humain à synchroniser'});return true;}
 }

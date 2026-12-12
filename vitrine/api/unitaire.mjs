@@ -1,3 +1,4 @@
+import {listClientMessageFiles,downloadClientMessageFile} from '../lib/client-message-files.mjs';
 import {adminInspectionFiles} from '../lib/inspection-intake.mjs';
 import {adminClientIntake} from '../lib/admin-client-intake.mjs';
 import {modeDirect,devisDirect,prixDevisDirect,checkoutDevisDirect,remboursementDevisDirect} from '../lib/paiement-devis-humain.mjs';
@@ -285,7 +286,7 @@ export default async function handler(req,res){
    return res.status(200).json({ok:true,message:'Votre réponse a bien été transmise à Mécascope. Merci !'});
   }catch{return res.status(503).json({message:'Impossible d’enregistrer votre réponse pour le moment.'})}
  }
- if(['visit','presence','conversation','send-message'].includes(extra)){
+ if(['visit','presence','conversation','conversation-file','send-message'].includes(extra)){
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return res.status(503).json({message:'Stockage indisponible'});
   try{
@@ -310,14 +311,23 @@ export default async function handler(req,res){
     });
     return res.status(204).end();
    }
-   if(extra==='conversation'&&req.method!=='GET'||extra==='send-message'&&req.method!=='POST')return res.status(405).end();
-   const token=String(extra==='conversation'?req.query?.t||'':req.body?.token||'');
+   if(['conversation','conversation-file'].includes(extra)&&req.method!=='GET'||extra==='send-message'&&req.method!=='POST')return res.status(405).end();
+   const token=String(['conversation','conversation-file'].includes(extra)?req.query?.t||'':req.body?.token||'');
    const message=extra==='send-message'?String(req.body?.message||'').trim():null;
    if(!/^[a-f0-9]{64}$/i.test(token)||(message!==null&&(!message||message.length>3000)))return res.status(400).json({message:'Lien ou message incorrect'});
    const entry=await dossier(token);
    if(!entry)return res.status(404).json({message:'Lien de mission invalide'});
-   if((entry.initial_paid_at||estEmpreinteHumaineV2(entry))&&!(await clientAccount(req,entry)))return res.status(403).json({message:'Après paiement, connectez-vous à votre espace Mécascope confirmé (particulier ou professionnel selon la demande) pour consulter la conversation et suivre le dossier.'});
+   const accountRequired=!!entry.initial_paid_at||estEmpreinteHumaineV2(entry);
+   const owner=accountRequired&&await clientAccount(req,entry);
+   if(accountRequired&&!owner)return res.status(403).json({message:'Après paiement, connectez-vous à votre espace Mécascope confirmé (particulier ou professionnel selon la demande) pour consulter la conversation et suivre le dossier.'});
+   if(extra==='conversation-file'){
+    if(!entry.initial_paid_at||!owner)return res.status(403).json({message:'Connectez-vous au compte lié à ce dossier.'});
+    return await downloadClientMessageFile(query,res,entry.id,String(req.query?.fichier||''));
+   }
    const result=await query('rpc/meca_client_conversation',{method:'POST',body:JSON.stringify({p_jeton:token,p_message:message})});
+   if(entry.initial_paid_at&&result&&typeof result==='object'){
+    try{result.fichiers=await listClientMessageFiles(query,entry.id);}catch{result.fichiers=[];}
+   }
    if(extra==='send-message'){
      try{await email('contact@xn--mcascope-b1a.fr','Mécascope — réponse client '+safe(result.reference||''),
        '<div style="font:16px Arial"><h2>Réponse d’un client</h2><p>Dossier : '+safe(result.reference||'')+'</p><p>Consultez la conversation dans l’administration Mécascope.</p></div>')}catch{}

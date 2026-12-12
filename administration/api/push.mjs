@@ -7,9 +7,12 @@ const secret=()=>process.env.MECA_PUSH_DB_SECRET||'';
 const json=(res,code,body)=>res.status(code).json(body);
 const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
 const same=(a,b)=>{const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&x.length>0&&timingSafeEqual(x,y)};
-function setup(){
- if(!process.env.MECA_VAPID_PUBLIC||!process.env.MECA_VAPID_PRIVATE)throw Error('Clés VAPID absentes');
- webpush.setVapidDetails('mailto:contact@xn--mcascope-b1a.fr',process.env.MECA_VAPID_PUBLIC,process.env.MECA_VAPID_PRIVATE);
+function vapidDetails(client=false){
+ const publicKey=client?process.env.MECA_CLIENT_VAPID_PUBLIC:process.env.MECA_VAPID_PUBLIC;
+ const privateKey=client?(process.env.MECA_CLIENT_VAPID_PRIVATE||
+   (publicKey&&publicKey===process.env.MECA_VAPID_PUBLIC?process.env.MECA_VAPID_PRIVATE:null)):process.env.MECA_VAPID_PRIVATE;
+ if(!publicKey||!privateKey)throw Error(client?'Clés VAPID client absentes':'Clés VAPID absentes');
+ return {subject:'mailto:contact@xn--mcascope-b1a.fr',publicKey,privateKey};
 }
 async function rpc(fn,args={},token){
  const r=await fetch(base()+'/rest/v1/rpc/'+fn,{
@@ -39,11 +42,11 @@ function target(item){
  if(u.protocol!=='https:'||u.port||u.username||u.password||!(/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com)$/.test(u.hostname)||/\.push\.apple\.com$/.test(u.hostname)))throw Error('Destination Push non autorisée');
  return {endpoint:item.endpoint,keys:item.keys};
 }
-async function deliver(subscriptions,payload){
- setup();
+async function deliver(subscriptions,payload,client=false){
+ const keys=vapidDetails(client);
  const expired=[];let success=0;let errors=[];
  for(const sub of (subscriptions||[]).slice(0,40)){
-  try{await webpush.sendNotification(target(sub),JSON.stringify(payload),{TTL:3600,urgency:'high'});success++}
+  try{await webpush.sendNotification(target(sub),JSON.stringify(payload),{TTL:3600,urgency:'high',vapidDetails:keys});success++}
   catch(e){
    if([404,410].includes(e.statusCode))expired.push(sub.endpoint);
    else errors.push('Push HTTP '+String(e.statusCode||'erreur'));
@@ -102,17 +105,24 @@ async function dispatchClient(id){
  const claimed=await rpc('meca_client_push_claim',{p_secret:secret(),p_id:id});
  if(!claimed?.claimed)return {ignored:true};
  const quote=claimed.event_type==='devis_disponible';
+ const vehicleMessage=claimed.event_type==='message_vehicule';
  const payload={
   id:claimed.id,
-  title:quote?'📋 Mécascope — Votre devis est disponible':'✅ Mécascope — Une pièce a été trouvée',
-  body:quote?'Votre proposition de recherche est prête. Connectez-vous pour consulter votre devis et répondre.':'Une source de pièce a été identifiée pour votre dossier. Consultez le résultat dans votre espace Mécascope.',
+  title:vehicleMessage?'Mécascope — Nouveau message':quote?'📋 Mécascope — Votre devis est disponible':'✅ Mécascope — Une pièce a été trouvée',
+  body:vehicleMessage?'Un nouveau message est disponible. Consultez-le dans votre espace Mécascope.':quote?'Votre proposition de recherche est prête. Connectez-vous pour consulter votre devis et répondre.':'Une source de pièce a été identifiée pour votre dossier. Consultez le résultat dans votre espace Mécascope.',
   url:'/mon-espace.html#demandes',
   tag:'meca-client-'+claimed.id
  };
- const result=await deliver(claimed.subscribers,payload);
- const ok=result.success>0&&result.errors.length===0;
+ const noSubscribers=Array.isArray(claimed.subscribers)&&!claimed.subscribers.length;
+ let result;
+ try{
+  result=noSubscribers?{success:0,expired:[],errors:[]}:await deliver(claimed.subscribers,payload,true);
+ }catch{
+  result={success:0,expired:[],errors:['Configuration du service push client indisponible']};
+ }
+ const ok=noSubscribers||result.success>0&&result.errors.length===0;
  await rpc('meca_client_push_finish',{p_secret:secret(),p_id:id,p_success:ok,
-  p_error:result.success===0?'Aucun appareil atteint : '+result.errors.join(', '):result.errors.join(', '),
+  p_error:noSubscribers?null:result.success===0?'Aucun appareil atteint : '+result.errors.join(', '):result.errors.join(', '),
   p_expired:result.expired}).catch(()=>{});
  return {sent:result.success,errors:result.errors.length,expired:result.expired.length};
 }

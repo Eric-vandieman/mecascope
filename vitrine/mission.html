@@ -251,6 +251,13 @@
    }).catch(()=>{});
   }
   if(data.vehicleQuote)$('titre-document').textContent='Votre devis de recherche de véhicule';
+  if(data.vehicleQuote&&data.paid&&!data.accountReady&&!data.professional){
+   const access=$('meca-account-create');
+   access.href='/acces-vehicule.html#paiement='+encodeURIComponent(token);
+   access.textContent='Ouvrir mon espace client';
+   accountPanel.querySelector('h2').textContent='Suivez votre recherche de véhicule';
+   $('meca-account-text').textContent='Votre paiement est confirmé. Utilisez le lien personnel reçu par e-mail pour ouvrir votre espace et accéder à vos échanges.';
+  }
   $('confirmation-sans-plafond').hidden=!data.budgetNonRenseigne;
   $('meca-quote-presentation').hidden=!data.proposition;intro.textContent=data.proposition||'';
   offre.textContent='Référence : '+data.reference+(data.offre?' — '+data.offre:'');
@@ -341,7 +348,7 @@
   if(!choice.complete){erreur.textContent='Choisissez une option de délai ET répondez oui ou non pour la réservation.';return}
   if(!$('accord-conditions').checked){erreur.textContent='Consultez et acceptez les conditions générales avant de continuer.';return}
   if(current?.budgetNonRenseigne&&!$('accord-sans-plafond').checked){erreur.textContent='Veuillez confirmer la recherche sans plafond de prix avant d’accepter le devis.';return}
-  if(!current||!confirm(current.paiementDirect?'Vous acceptez le devis et allez régler '+euro(current.initial)+' sur Stripe. Confirmer ?':current.modePaiement==='empreinte'?'Vous acceptez le devis de '+euro(current.total)+' € et autorisez une empreinte bancaire de '+euro(current.total+choice.extra+(choice.reservation?current.tarifReservation:0))+' €, sans débit immédiat. Confirmer ?':'Vous acceptez le devis de '+euro(current.total)+' € et validez vos options. Paiement immédiat : '+euro(current.initial+choice.extra)+' € ?'))return;
+  if(!current||(!current.vehicleQuote&&!confirm(current.paiementDirect?'Vous acceptez le devis et allez régler '+euro(current.initial)+' sur Stripe. Confirmer ?':current.modePaiement==='empreinte'?'Vous acceptez le devis de '+euro(current.total)+' € et autorisez une empreinte bancaire de '+euro(current.total+choice.extra+(choice.reservation?current.tarifReservation:0))+' €, sans débit immédiat. Confirmer ?':'Vous acceptez le devis de '+euro(current.total)+' € et validez vos options. Paiement immédiat : '+euro(current.initial+choice.extra)+' € ?')))return;
   accept.disabled=true;refuse.disabled=true;erreur.textContent='Enregistrement des options et ouverture de Stripe…';
   let decided=false;
   try{
@@ -429,4 +436,4 @@
   setTimeout(poll,3000);
  }
 })();
-</script><script src="/mission-chat.js?v=20261209-negociation" defer></script><script src="/presence-live.js?v=20261202-presence-90s-v1" defer></script><script src="/navigation-session.js?v=20261209-conseils-v1" defer></script></body></html>
+</script><script src="/mission-chat.js?v=20261212-fichiers-client" defer></script><script src="/presence-live.js?v=20261202-presence-90s-v1" defer></script><script src="/navigation-session.js?v=20261209-conseils-v1" defer></script></body></html>

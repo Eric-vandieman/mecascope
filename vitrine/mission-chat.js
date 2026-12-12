@@ -17,6 +17,20 @@
   const r=await fetch('/api/unitaire'+(message===undefined?'?action=conversation&t='+encodeURIComponent(token):''),message===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'send-message',token,message})});
   const d=await r.json();if(!r.ok){if(r.status===403){input.hidden=true;send.hidden=true;result.textContent='🔒 Après paiement, connectez-vous à votre compte Mécascope confirmé (espace particulier ou espace professionnel selon votre dossier). Vos messages et le suivi y resteront accessibles.';}throw Error(d.message||'Conversation indisponible')};
   messages.replaceChildren();for(const m of d.messages||[]){const el=document.createElement('p');el.textContent=(m.auteur==='client'?'Vous':'Mécascope')+' — '+new Date(m.cree_le).toLocaleString('fr-FR')+'\n'+m.contenu;messages.append(el)}
+  if(Array.isArray(d.fichiers)&&d.fichiers.length){
+   const files=document.createElement('section'), heading=document.createElement('h3');
+   heading.textContent='Pièces jointes de ce dossier';files.append(heading);files.style.overflowWrap='anywhere';
+   for(const f of d.fichiers){
+    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(f?.id||''))continue;
+    const row=document.createElement('p'),link=document.createElement('a');
+    link.href='/api/unitaire?action=conversation-file&t='+encodeURIComponent(token)+'&fichier='+encodeURIComponent(f.id);
+    link.referrerPolicy='no-referrer';link.textContent='Télécharger : '+String(f.nom||'pièce jointe');
+    row.append(link);
+    if(f.cree_le)row.append(document.createTextNode(' · '+new Date(f.cree_le).toLocaleString('fr-FR')));
+    files.append(row);
+   }
+   messages.append(files);
+  }
   result.replaceChildren();
   if(d.resultat){for(const [label,value] of [['Pays',d.resultat.pays],['Prix de la pièce',new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.resultat.prix_centimes/100)],['Délai estimé',d.resultat.delai],['État',d.resultat.etat],['Compatibilité',d.resultat.compatibilite],['Fournisseur',d.resultat.fournisseur||'Coordonnées communiquées après confirmation du paiement du solde']]){const row=document.createElement('p');row.textContent=label+' : '+value;result.append(row)}}
   else result.textContent='Le résultat de la recherche apparaîtra ici dès sa validation.';

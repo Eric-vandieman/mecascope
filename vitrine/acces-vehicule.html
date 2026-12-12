@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Accéder à mon dossier véhicule · Mécascope</title>
+<link rel="icon" href="/logo-ms-officiel.webp" type="image/webp"><link rel="stylesheet" href="/site.css"><style>
+body{margin:0;background:#111720;color:#f6f7fa;font:16px/1.6 system-ui,sans-serif}.acces{max-width:640px;margin:6vh auto;padding:24px}.acces section{background:#1b2633;border:1px solid #66513c;border-radius:20px;padding:24px}.acces h1{line-height:1.2}.acces img{max-width:210px;width:100%;height:auto}.acces a,.acces a:visited{color:#ffd39e}.acces button{min-height:44px;background:#ffbc74;color:#211307;border:0;border-radius:9px;padding:11px 16px;font:inherit;font-weight:750}.acces [hidden]{display:none!important}.acces .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}.acces button:disabled{opacity:.55}
+</style></head>
+<body><main class="acces"><section><img src="/logo-horizontal-metallic.webp" alt="Mécascope"><h1 id="titre">Votre espace client Mécascope</h1>
+<p id="info" role="status" aria-live="polite">Vérification de votre accès…</p>
+<div class="actions"><button id="ouvrir" hidden type="button">Ouvrir mon espace client</button><button id="renvoi" hidden type="button">Renvoyer le lien par e-mail</button><a href="/mon-espace.html">J’ai déjà un compte Mécascope</a></div>
+<p id="aide" hidden>Connectez-vous avec l’adresse utilisée pour le devis. Le lien reçu par e-mail est personnel. Une fois connecté, vous pourrez choisir d’activer les notifications de suivi sur votre téléphone.</p>
+<noscript>Activez JavaScript pour ouvrir votre espace ou contactez Mécascope.</noscript>
+</section></main>
+<script>
+(()=>{
+const query=new URLSearchParams(location.hash.slice(1)), quote=query.get('paiement')||'', ticket=query.get('ouvrir')||'';
+if(location.hash)history.replaceState(null,'',location.pathname);
+const by=id=>document.getElementById(id);
+const info=by('info'),open=by('ouvrir'),resend=by('renvoi'), help=by('aide');
+const redirect=()=>location.replace('/mon-espace.html#accueil');
+const api=async payload=>{
+ const r=await fetch('/api/particulier-auth?action=vehicle-access',{method:'POST',credentials:'same-origin',cache:'no-store',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Service momentanément indisponible.');return d;
+};
+if(/^[a-f0-9-]{36}\.[a-f0-9]{64}$/i.test(ticket)){
+ info.textContent='Confirmez l’ouverture de votre espace. Vous n’avez pas de formulaire d’inscription à remplir.';
+ open.hidden=false;help.hidden=false;
+ open.onclick=async()=>{open.disabled=true;info.textContent='Ouverture de votre espace…';try{
+  const d=await api({action:'vehicle-redeem',ticket});if(d.authenticated)redirect();else throw Error('Accès non confirmé.');
+ }catch(e){info.textContent=e.message;open.disabled=false;}};
+ return;
+}
+if(!/^[a-f0-9]{64}$/i.test(quote)){info.textContent='Ouvrez le lien personnel envoyé à votre adresse, ou connectez-vous à votre compte.';return;}
+let attempts=0;
+async function wait(){
+ try{
+  const d=await api({action:'vehicle-return',quote});
+  if(d.authenticated){redirect();return;}
+  if(d.ready){
+   by('titre').textContent='Paiement confirmé';
+   info.textContent=d.sent?'Votre lien personnel a été envoyé par e-mail. Cliquez dessus pour ouvrir votre dossier, sans créer de mot de passe.':'Votre paiement est enregistré. Nous préparons le lien d’accès à votre dossier.';
+   help.hidden=false;resend.hidden=false;
+   if(d.sent)return;
+  }else{
+   info.textContent='Nous attendons la confirmation de Stripe. Ne refaites pas le paiement.';
+  }
+ }catch(e){info.textContent=e.message;return;}
+ if(++attempts<18)setTimeout(wait,2200);
+}
+resend.onclick=async()=>{resend.disabled=true;try{
+ const d=await api({action:'vehicle-resend',quote});
+ info.textContent=d.sent?'Vérifiez votre boîte e-mail et vos courriers indésirables. Si le lien vient d’être envoyé, vous pouvez utiliser le dernier reçu.':'Envoi en cours. Si vous ne recevez rien, contactez Mécascope.';
+}catch(e){info.textContent=e.message;}finally{setTimeout(()=>{resend.disabled=false;},3000);}};
+void wait();
+})();
+</script></body></html>
