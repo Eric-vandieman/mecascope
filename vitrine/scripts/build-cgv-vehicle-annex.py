@@ -10,7 +10,7 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-VERSION='2026-12-12'
+VERSION='2026-12-12-v2'
 root=Path(__file__).resolve().parents[1]
 src=html.fromstring((root/'legal.html').read_text())
 dest=root/'documents'/f'CGV-Mecascope-{VERSION}.pdf'
@@ -35,7 +35,7 @@ def runs(el):
         out+=x+escape(child.tail or '')
     return out
 story=[Paragraph('Mécascope',styles['AnnexHead']),Paragraph('Conditions générales de vente',styles['Title']),
-       Paragraph('Copie au 12 décembre 2026 à conserver avec votre devis.',styles['AnnexBody']),Spacer(1,7)]
+       Paragraph('Copie au 12 décembre 2026 (révision 2) à conserver avec votre devis.',styles['AnnexBody']),Spacer(1,7)]
 for section_id in ('mentions','cgv','retractation','mediation'):
     section=src.get_element_by_id(section_id)
     for el in section:

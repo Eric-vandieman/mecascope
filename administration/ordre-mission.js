@@ -73,7 +73,7 @@
     envelope.textContent='À : '+out.to+' · Objet : '+out.subject;
     attachmentList.replaceChildren();
     for(const a of Array.isArray(out.attachments)?out.attachments:[]){
-     if(!/^\/documents\/CGV-Mecascope-\d{4}-\d{2}-\d{2}\.pdf$/.test(a.url))continue;
+     if(!/^\/documents\/CGV-Mecascope-\d{4}-\d{2}-\d{2}(?:-v[1-9]\d*)?\.pdf$/.test(a.url))continue;
      const l=mk('a','Pièce jointe automatique : '+a.filename);
      l.href='https://xn--mcascope-b1a.fr'+a.url;l.target='_blank';l.rel='noopener noreferrer';
      attachmentList.append(l);

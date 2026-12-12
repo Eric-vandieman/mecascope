@@ -248,7 +248,7 @@
   $('meca-demarrage-piece').hidden=data.vehicleQuote;
   $('question-devis-vehicule').hidden=!data.vehicleQuote;
   const cgv = $('meca-lien-cgv');
-  const annexe = typeof data.vehicleCgvUrl==='string' && /^\/documents\/CGV-Mecascope-\d{4}-\d{2}-\d{2}\.pdf$/.test(data.vehicleCgvUrl);
+  const annexe = typeof data.vehicleCgvUrl==='string' && /^\/documents\/CGV-Mecascope-\d{4}-\d{2}-\d{2}(?:-v[1-9]\d*)?\.pdf$/.test(data.vehicleCgvUrl);
   cgv.href=annexe?data.vehicleCgvUrl:'/legal.html#cgv';
   cgv.textContent=annexe?'conditions générales de vente jointes au devis (PDF)':'conditions générales de vente';
   $('meca-accord-libelle').textContent=data.vehicleQuote?'et compris le paiement de 79 € au démarrage et le calcul du complément éventuel après achat.':data.paiementDirect?'et compris le prix, les critères, le délai convenu et les conditions du remboursement.':'et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.';
