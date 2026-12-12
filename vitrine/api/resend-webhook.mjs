@@ -77,17 +77,19 @@ export default async function handler(req,res){
   return res.status(200).json({ok:true,updated:true,category:'questions'});
  }
  const row=matches[0];
- let detected=new Date().toISOString();
- const eventTime=String(event.created_at||'');
- if(eventTime&&!Number.isNaN(Date.parse(eventTime))&&Math.abs(Date.now()-Date.parse(eventTime))<31*86400000)detected=new Date(eventTime).toISOString();
  const patch={};
- if(!row.devis_email_delivre_confirme){
-  patch.devis_email_delivre_confirme=true;
-  patch.devis_email_delivre_verifie_le=new Date().toISOString();
+ // The historical columns feed reminders as well; never substitute a click for a receipt or an open.
+ const hasDate=Number.isFinite(when);
+ if(type==='email.delivered'&&hasDate){
+  const detected=new Date(when).toISOString();
+  if(!row.devis_email_delivre_confirme){
+   patch.devis_email_delivre_confirme=true;
+   patch.devis_email_delivre_verifie_le=new Date().toISOString();
+  }
+  if(!row.devis_email_delivre_le||Date.parse(row.devis_email_delivre_le)>when)patch.devis_email_delivre_le=detected;
  }
- if(!row.devis_email_delivre_le)patch.devis_email_delivre_le=detected;
- if((type==='email.opened'||type==='email.clicked')&&!row.devis_email_ouverture_detectee_le){
-  patch.devis_email_ouverture_detectee_le=detected;
+ if(type==='email.opened'&&hasDate&&(!row.devis_email_ouverture_detectee_le||Date.parse(row.devis_email_ouverture_detectee_le)>when)){
+  patch.devis_email_ouverture_detectee_le=new Date(when).toISOString();
  }
  if(!Object.keys(patch).length)return res.status(200).json({ok:true,unchanged:true});
  const write=await fetch(base+'/rest/v1/meca_demandes_unitaires?id=eq.'+encodeURIComponent(row.id)+'&devis_email_resend_id=eq.'+escaped,{method:'PATCH',headers,body:JSON.stringify(patch),signal:AbortSignal.timeout(8000)});

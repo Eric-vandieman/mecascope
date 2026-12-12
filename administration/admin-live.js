@@ -867,11 +867,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const value=document.createElement('div');value.style.cssText='font-size:13px;line-height:1.5;margin-top:6px;color:'+(color||'#f2f4f6');value.textContent=content;card.append(head,value);deliveryLines.append(card);
      };
      item('1 · Accepté par Resend',format(row.devis_email_envoye_le)||'Envoi non confirmé','#e7f0ff');
-     item('2 · E-mail délivré',row.devis_email_delivre_confirme?'✓ Livraison confirmée par Resend'+(row.devis_email_delivre_le?' · '+format(row.devis_email_delivre_le):' · heure exacte indisponible'):'En attente de confirmation Resend',row.devis_email_delivre_confirme?'#a4e9b6':'#f7cf94');
-     item('3 · E-mail ouvert (signal Resend)',row.devis_email_ouverture_detectee_le?'✓ Ouverture détectée (vérifiée '+format(row.devis_email_ouverture_detectee_le)+')':row.ouverture_sans_date?'Ouverture signalée · heure indisponible':'Ouverture non mesurée ou non détectée',row.devis_email_ouverture_detectee_le?'#a4e9b6':'#f7cf94');
-     item('4 · Page du devis consultée',row.devis_page_consultee_le?'✓ '+format(row.devis_page_consultee_le):'Aucune consultation enregistrée',row.devis_page_consultee_le?'#a4e9b6':'#f7cf94');
+     const verified=row.mecaTrackingEvenementsVerifies===true;
+     item('2 · E-mail délivré',verified&&row.devis_email_delivre_confirme?'✓ Accepté par la messagerie du client'+(row.devis_email_delivre_le?' · '+format(row.devis_email_delivre_le):' · heure exacte indisponible'):verified?'En attente de confirmation Resend':'Vérification en cours',verified&&row.devis_email_delivre_confirme?'#a4e9b6':'#f7cf94');
+     item('3 · E-mail ouvert (signal Resend)',verified&&row.devis_email_ouverture_detectee_le?'Signal à '+format(row.devis_email_ouverture_detectee_le)+' · ne prouve pas une lecture':verified&&row.ouverture_sans_date?'Ouverture signalée · heure indisponible':verified?'Ouverture non mesurée ou non détectée':'Vérification en cours',verified&&row.devis_email_ouverture_detectee_le?'#a4e9b6':'#f7cf94');
+     item('4 · Première consultation du devis en ligne',row.devis_page_consultee_le?'✓ '+format(row.devis_page_consultee_le):'Aucune consultation enregistrée',row.devis_page_consultee_le?'#a4e9b6':'#f7cf94');
      const answer=row.revision_demandee_le?'Révision demandée · '+format(row.revision_demandee_le):row.devis_decision==='accepte'?'Devis accepté'+(row.devis_accepte_le?' · '+format(row.devis_accepte_le):''):row.devis_decision==='refuse'?'Devis refusé'+(row.devis_refuse_le?' · '+format(row.devis_refuse_le):''):row.initial_paid_at?'Acompte réglé':'Réponse en attente';
-     item('5 · Réponse du client',answer,row.devis_decision==='accepte'?'#a4e9b6':'#f7cf94');
+     item('5 · Décision du client (heure de Paris)',answer,row.devis_decision==='accepte'?'#a4e9b6':'#f7cf94');
    }
    async function refreshDelivery(row){
      const seq=++deliveryRequest;
@@ -881,7 +882,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const data=await call({action:'email_tracking',id:row.id});
        if(seq!==deliveryRequest||select.value!==row.id||!data?.ok)return;
        Object.assign(row,{
-         devis_email_envoye_le:data.devis_email_envoye_le,ouverture_sans_date:data.ouverture_sans_date===true,
+         mecaTrackingEvenementsVerifies:true,devis_email_envoye_le:data.devis_email_envoye_le,ouverture_sans_date:data.ouverture_sans_date===true,
          devis_email_delivre_confirme:data.devis_email_delivre_confirme,
          devis_email_delivre_le:data.devis_email_delivre_le,
          devis_email_delivre_verifie_le:data.devis_email_delivre_verifie_le,
@@ -894,7 +895,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        if(data.trackingWarning){
          deliveryNote.textContent='Suivi Resend en attente : '+data.trackingWarning+' Les événements confirmés précédemment restent affichés.';
        }else{
-         deliveryNote.textContent='Statut actualisé depuis '+(data.source==='resend'?'Resend':'la base Mécascope')+'. Une ouverture détectée ne prouve pas une lecture humaine. Les dates de détection sont les dates de constat, pas nécessairement de l’ouverture réelle.';
+         deliveryNote.textContent='Heures affichées à Paris. La livraison signifie que la messagerie a accepté l’e-mail. Aucun signal d’ouverture ou de consultation ne prouve que le devis a été lu.';
        }
      }catch(e){
        deliveryNote.textContent='Impossible de rafraîchir Resend : '+(e?.message||'erreur de connexion')+'. Le dernier état confirmé reste affiché.';

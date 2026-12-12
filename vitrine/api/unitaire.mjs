@@ -578,7 +578,15 @@ export default async function handler(req,res){
    const records=await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(b.id)+'&select=id,devis_email_resend_id,devis_email_envoye_le,devis_email_delivre_le,devis_email_delivre_confirme,devis_email_delivre_verifie_le,devis_email_ouverture_detectee_le,devis_page_consultee_le,devis_page_consultations,devis_decision,devis_accepte_le,devis_refuse_le,initial_paid_at,devis_version&limit=1');
    const item=records?.[0];if(!item)return res.status(404).json({message:'Dossier non trouvé'});
    const id=String(item.devis_email_resend_id||'');
-   let source='webhook_resend',trackingWarning=null; // Événements signés : livraison et ouverture stockées en base.
+   let source='webhook_resend',trackingWarning=null;
+   // Les anciennes colonnes de suivi pouvaient confondre clic, ouverture et livraison.
+   // Le journal signé garde une date distincte pour chaque événement.
+   const exact=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+    ?(await query('rpc/meca_service_devis_evenements',{method:'POST',body:JSON.stringify({p_dossier:item.id,p_resend:id})})||{}):{};
+   item.devis_email_delivre_le=exact['email.delivered']||null;
+   item.devis_email_delivre_confirme=!!item.devis_email_delivre_le;
+   item.devis_email_delivre_verifie_le=null;
+   item.devis_email_ouverture_detectee_le=exact['email.opened']||null;
    if(/^[0-9a-f-]{36}$/i.test(id)&&process.env.RESEND_TRACKING_READ_API==='true'){
     if(!process.env.RESEND_API_KEY){
       trackingWarning='Lecture de statut Resend non configurée ; suivi assuré par les événements webhook signés.';
@@ -589,18 +597,8 @@ export default async function handler(req,res){
      const state=String(remote.last_event||remote.status||'').toLowerCase();
      if(!state)throw new Error('Réponse Resend sans état de livraison');
      source='resend';item.resend_etat=state;
-     const delivered=['delivered','opened','clicked'].includes(state);
-     const opened=state==='opened';
-     const changes={};
-     if(delivered&&!item.devis_email_delivre_confirme){
-      changes.devis_email_delivre_confirme=true;
-      changes.devis_email_delivre_verifie_le=new Date().toISOString();
-     }
-     if(opened&&!item.devis_email_ouverture_detectee_le)item.ouverture_sans_date=true;
-     if(Object.keys(changes).length){
-      await query('meca_demandes_unitaires?id=eq.'+b.id+'&devis_email_resend_id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(changes)});
-      Object.assign(item,changes);
-     }
+     if(state==='delivered'&&!item.devis_email_delivre_confirme)item.devis_email_delivre_confirme=true;
+     if(state==='opened'&&!item.devis_email_ouverture_detectee_le)item.ouverture_sans_date=true;
     }catch(e){
       trackingWarning='Vérification Resend indisponible : '+String(e?.message||'erreur inconnue').slice(0,100);
       console.error('meca-devis-tracking',{id:b.id,error:trackingWarning});
