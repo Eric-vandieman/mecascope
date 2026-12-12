@@ -18,6 +18,45 @@ const plans={
 };
 const fr=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const clean=(s,n)=>String(s||'').trim().slice(0,n);
+const vehicleTermsSeparator='\n\nConditions tarifaires du devis\n';
+function vehicleMessageDefault(d){
+ const c=d.details||{};
+ const line=(label,value,n=260)=>clean(value,n)?'• '+label+' : '+clean(value,n):'';
+ const required=(v,yes,no)=>v==='oui'?yes:v==='non'?no:'';
+ const money=x=>Number(x)>0?Number(x).toLocaleString('fr-FR')+' €':'';
+ const zone=c.searchZone==='rayon'&&c.radiusKm&&c.postalCode?c.radiusKm+' km autour du code postal '+c.postalCode:
+   ({france:'France',monde:'International',europe:'Europe',international:'International'})[c.searchZone];
+ const budget=[money(c.budgetMin),money(c.budget)].filter(Boolean);
+ const date=/^\d{4}-\d{2}-\d{2}$/.test(c.deadline||'')?c.deadline.split('-').reverse().join('/'):c.deadline;
+ const criteria=[
+    line('Type de véhicule',({automobile:'Automobile',moto:'Moto',collection:'Collection',utilitaire:'Utilitaire',camping:'Camping-car',quad:'Quad / SSV'})[c.vehicleType]||c.vehicleType),
+    line('Marques souhaitées',c.brand),line('Modèles souhaités',c.model),line('Finition',c.trim),
+    line('Zone de recherche',zone),line('Secteur souhaité',c.location),
+    line('Budget d’achat',budget.length===2?budget[0]+' à '+budget[1]:budget.length===1?budget[0]+' maximum':''),
+    line('Carburant',c.fuel),line('Motorisation',c.engine),line('Boîte de vitesses',c.gearbox),
+    line('Année minimale',c.yearMin),line('Kilométrage maximal',c.mileageMax!==''&&c.mileageMax!=null?Number(c.mileageMax).toLocaleString('fr-FR')+' km':''),
+    line('Carrosserie',c.bodyStyle),line('Places',c.seats),line('État recherché',c.condition),
+    line('Contrôle technique',required(c.inspectionRequired,'En règle exigé','Pas exigé comme filtre de recherche')),
+    line('Carte grise',required(c.registrationRequired,'En règle exigée','Pas exigée comme filtre de recherche')),
+    line('Historique d’entretien',required(c.serviceHistoryRequired,'Exigé','Non obligatoire')),
+    line('Véhicule aménagé',required(c.converted,'Oui','Non')),
+    line('Critères impératifs',c.constraints),line('Équipements et options souhaités',c.requiredOptions),
+    line('Compromis envisageables',c.tradeoffs),line('Date souhaitée (à confirmer)',date),
+    line('Aide au rapatriement',required(c.repatriation,'À chiffrer séparément','Non demandée')),
+    line('Autres précisions',c.notes,650)
+ ].filter(Boolean);
+ return ['Bonjour'+(clean(c._meca_devis_formule_appel,120)||clean(d.contact,120)?' '+(clean(c._meca_devis_formule_appel,120)||clean(d.contact,120)):'')+',',
+  'Voici votre devis Mécascope pour la recherche de votre véhicule, dossier '+d.reference+'.',
+  'Vos critères de recherche'+(criteria.length?'\n'+criteria.join('\n'):' : selon les informations convenues dans votre dossier.'),
+  'Ce que comprend la prestation\n'+[
+    '• Recherche et sélection d’annonces selon vos critères et votre budget.',
+    '• Contact avec les vendeurs pour vérifier la disponibilité et demander les photos et justificatifs utiles.',
+    '• Examen à distance des documents disponibles : carte grise, contrôle technique, historique et justificatifs d’entretien selon le dossier.',
+    '• Vérification de la cohérence des informations et présentation des véhicules retenus, avec les points qui restent à confirmer.',
+    '• Aide à la négociation du prix du véhicule, avec votre accord, et mise en relation avec le vendeur. Vous restez libre d’acheter ou non.',
+    '• Pour un achat à l’étranger, aide à l’organisation du rapatriement si elle est convenue au devis. Les frais de transport, l’inspection sur place et les formalités restent distincts.'
+  ].join('\n')].join('\n\n');
+}
 export function missionDraft(d,input){
  const c=d.details||{};
  const emailOK=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(d.email||'')&&!/@(?:sessions\.mecascope\.fr|invalid\.local)$/i.test(d.email);
@@ -27,19 +66,22 @@ export function missionDraft(d,input){
   const rate=d.statut==='devis_envoye'&&!missionRevision(d)?agreedVehicleRate(d):vehicleRateNew;
   const fresh=d.statut!=='devis_envoye'||missionRevision(d);
   const cgvVersion=rate===vehicleRateNew&&(fresh||d.details?._meca_devis_cgv_version===vehicleCgvVersion)?vehicleCgvVersion:null;
-  const vehicle=[c.brand,c.model,c.trim,c.engine].map(x=>clean(x,90)).filter(Boolean).join(' · ');
-  const preferences=[c.searchZone==='rayon'?c.radiusKm+' km autour de '+c.postalCode:({france:'France',monde:'International',europe:'Europe',international:'International'})[c.searchZone],
-   Number(c.budget)>0?'Budget maximal : '+clean(c.budget,12)+' €':'',c.yearMin?'À partir de '+clean(c.yearMin,4):'',
-   c.mileageMax?'Kilométrage maximal : '+clean(c.mileageMax,10)+' km':'',c.fuel,c.gearbox,c.seats?c.seats+' places':'',
-   c.constraints?'Critères impératifs : '+clean(c.constraints,270):'',c.requiredOptions?'Options : '+clean(c.requiredOptions,270):''].filter(Boolean).join(' · ');
-  const text=['Bonjour'+(d.contact?' '+clean(d.contact,120):'')+',',
-   'Voici votre devis Mécascope pour le dossier '+d.reference+'.',
-   'Véhicule recherché : '+(vehicle||'selon les critères du dossier')+'.',preferences,
-   'Mission : recherche d’annonces selon vos critères, vérifications, contact avec les vendeurs, demande de photos ou de justificatifs et aide à la négociation. Si prévu au devis, organisation du rapatriement ; les frais de tiers sont distincts et soumis à votre accord.',
-   quoteVehicleTerms(rate),cgvVersion?'Le complément éventuel est payable à l’achat confirmé, sans attendre la livraison. Avec votre accord, nous pouvons demander au vendeur de confirmer la date et le prix final ; vous pouvez également nous transmettre le justificatif d’achat utile. Une disponibilité, une visite ou un essai ne déclenchent pas le complément.':'',input.notes?'Précisions convenues : '+clean(input.notes,900):'',
-   (fresh||d.proposition_texte?.includes(vehicleDecisionText)?vehicleDecisionText:vehicleDecisionLegacy)].filter(Boolean).join('\n\n');
-  if(text.length>2800)throw Error('Le devis est trop long. Raccourcissez les précisions convenues.');
-  return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,vehicleRate:rate,cgvVersion,cgvHash:cgvVersion?vehicleCgvHash:null,subject:vehicleSubject};
+  const wasStaged=!fresh&&typeof d.proposition_texte==='string';
+  const sep=wasStaged?d.proposition_texte.indexOf(vehicleTermsSeparator):-1;
+  let suggested=sep>=0?d.proposition_texte.slice(0,sep):vehicleMessageDefault(d);
+  if(input.notes&&!wasStaged)suggested+='\n\nPrécisions convenues : '+clean(input.notes,900);
+  let vehicleMessage=input.vehicleMessage===undefined?suggested:
+    typeof input.vehicleMessage==='string'?input.vehicleMessage.trim().replace(/\r\n?/g,'\n'):'';
+  if(vehicleMessage.length<20||vehicleMessage.length>4500||vehicleMessage.includes(vehicleTermsSeparator))
+   throw Error('Rédigez le message du devis véhicule (20 à 4 500 caractères).');
+  const terms=[quoteVehicleTerms(rate),
+   cgvVersion?'Le complément éventuel est payable à l’achat confirmé, sans attendre la livraison. Avec votre accord, nous pouvons demander au vendeur de confirmer la date et le prix final ; vous pouvez également nous transmettre le justificatif d’achat utile. Une disponibilité, une visite ou un essai ne déclenchent pas le complément.':'',
+   vehicleDecisionText].filter(Boolean).join('\n\n');
+  // Preserve the exact recorded offer when an older message is already staged.
+  const text=wasStaged&&sep<0?d.proposition_texte:vehicleMessage+vehicleTermsSeparator+terms;
+  if(text.length>6300)throw Error('Le devis est trop long. Raccourcissez le message.');
+  return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,vehicleRate:rate,
+   vehicleMessage:wasStaged&&sep<0?'':vehicleMessage,vehicleMessageLocked:wasStaged&&sep<0,cgvVersion,cgvHash:cgvVersion?vehicleCgvHash:null,subject:vehicleSubject};
  }
  if(!Object.hasOwn(plans,input?.offre))throw Error('Choisissez une formule de recherche humaine.');
  const plan=plans[input.offre],amount=input.custom===true?input.totalCentimes:plan.centimes;

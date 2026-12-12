@@ -92,7 +92,7 @@ async function dossier(t){
 }
 async function email(to,subject,html,options={}){
  const sender=options.devis?'Mécascope <contact@xn--mcascope-b1a.fr>':process.env.MECASCOPE_MAIL_FROM;
- const plain=String(html).replace(/<[^>]*>/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/ +/g,' ').trim();
+ const plain=options.plain??String(html).replace(/<[^>]*>/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/ +/g,' ').trim();
  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json',...(options.idempotencyKey?{'Idempotency-Key':options.idempotencyKey}:{})},
  body:JSON.stringify({from:sender,reply_to:'contact@xn--mcascope-b1a.fr',to:[to],subject,html,text:plain,...(options.attachments?.length?{attachments:options.attachments}:{})}),signal:AbortSignal.timeout(12000)});
  if(!r.ok)throw Error('Envoi du courriel impossible');
@@ -158,8 +158,13 @@ function renderMissionMail(d,draft,link){
  const intro='<p>Relisez la mission et le tarif convenus avant de vous engager.</p>'+
   (draft.cgvVersion?'<p>Les conditions générales de vente (CGV), avec le formulaire de rétractation, sont jointes en PDF. Conservez-les avec ce devis. <a href="https://xn--mcascope-b1a.fr'+vehicleCgvUrl+'">Ouvrir la même version des CGV</a>.</p>':'');
  const text=formatClientStudy(draft.vehicle?vehicleQuoteTextWithoutNegotiation(draft.text):draft.text);
- const button='<p style="margin:22px 0"><a href="'+safe(link)+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:14px 20px;border-radius:6px;text-decoration:none">'+(draft.vehicle?'Consulter mon devis véhicule':'Consulter l’ordre de mission')+'</a></p>';
- const questionButton='<p>'+(draft.vehicle?'':'<a href="'+safe(link)+'#negociation">Négocier le devis</a> · ')+'<a href="'+safe(link)+'#question">Poser une question</a></p>';
+ const cta=(label,anchor,primary=false)=>'<a href="'+safe(link+anchor)+'" style="display:inline-block;margin:4px;padding:12px 15px;border-radius:6px;font-weight:700;text-decoration:none;background:'+
+   (primary?'#ed932d;color:#171717':'#283b4c;color:#fff')+'">'+label+'</a>';
+ const button=draft.vehicle?
+  '<p style="margin:20px 0">'+cta('Accepter le devis','#accepter',true)+cta('Refuser le devis','#refuser')+cta('Poser une question','#question')+'</p>'+
+  '<p style="font-size:14px;color:#52565c">Les boutons ouvrent votre espace de devis. Aucune décision ni aucun paiement n’est enregistré depuis l’e-mail.</p>':
+  '<p style="margin:22px 0">'+cta('Consulter l’ordre de mission','',true)+'</p>';
+ const questionButton=draft.vehicle?'':'<p><a href="'+safe(link)+'#negociation">Négocier le devis</a> · <a href="'+safe(link)+'#question">Poser une question</a></p>';
  return renderProposalEmail({d,heading,intro,text,reviseCta:'',questionButton,button});
 }
 function renderProposalBody({updated,action,revisionData,offer,shownTotal,shownBalance,proposal,d}){
@@ -367,7 +372,7 @@ export default async function handler(req,res){
    if((await query('meca_factures_directes?dossier_id=eq.'+d.id+'&statut=in.(preparation,open,paid,uncollectible)&select=id&limit=1'))?.length)return res.status(409).json({message:'Une facture directe existe déjà pour ce dossier. Consultez Paiements.'});
    let draft;try{draft=missionDraft(d,b)}catch(e){return res.status(400).json({message:e.message});}
    if(d.statut==='devis_envoye'&&!missionRevision(d)&&(d.proposition_texte!==draft.text||d.devis_total_personnalise_centimes!==draft.amount||d.offre!==draft.plan))return res.status(409).json({message:'Un envoi a déjà été préparé. Reprenez exactement la formule, le tarif et les précisions d’origine.'});
-   return res.status(200).json({html:renderMissionMail(d,draft,'https://xn--mcascope-b1a.fr/mission.html'),subject:draft.subject||missionSubject,to:d.email,amount:draft.amount,attachments:draft.cgvVersion?[{filename:vehicleCgvFile,url:vehicleCgvUrl}]:[],previewToken:missionPreviewToken(d,draft,questionSecret())});
+   return res.status(200).json({html:renderMissionMail(d,draft,'https://xn--mcascope-b1a.fr/mission.html'),subject:draft.subject||missionSubject,to:d.email,amount:draft.amount,...(draft.vehicle?{vehicleMessage:draft.vehicleMessage,vehicleMessageLocked:draft.vehicleMessageLocked}:{}),attachments:draft.cgvVersion?[{filename:vehicleCgvFile,url:vehicleCgvUrl}]:[],previewToken:missionPreviewToken(d,draft,questionSecret())});
   }
   if(action==='admin-preview-quote'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});
@@ -805,7 +810,8 @@ export default async function handler(req,res){
    const html=order?renderMissionMail(d,order,link):renderProposalEmail({d,heading,intro,text,reviseCta,questionButton,button});
    const subject=order?(order.subject||missionSubject):heading+' — '+d.reference;
    try{
-    const resendId=await email(d.email,subject,html,{devis:isProposal,...(order?{idempotencyKey:'meca-ordre-mission-'+d.id+'-v'+currentRevision,...(order.cgvVersion?{attachments:[vehicleCgvAttachment]}:{})}:{})});
+    const resendId=await email(d.email,subject,html,{devis:isProposal,...(order?{idempotencyKey:'meca-ordre-mission-'+d.id+'-v'+currentRevision,...(order.cgvVersion?{attachments:[vehicleCgvAttachment]}:{}),
+     ...(order.vehicle?{plain:vehicleQuoteTextWithoutNegotiation(order.text)+'\n\nAccepter le devis : '+link+'#accepter\nRefuser le devis : '+link+'#refuser\nPoser une question : '+link+'#question'+(order.cgvVersion?'\nCGV jointes en PDF : https://xn--mcascope-b1a.fr'+vehicleCgvUrl:'')}:{} )}:{})});
     if(isProposal){
      const accepted=new Date().toISOString();
      try{await query('rpc/meca_devis_courriel_archive_v2',{method:'POST',body:JSON.stringify({p_id:resendId,p_dossier:d.id,p_version:updated.devis_version||1,p_sujet:subject,p_texte:order?order.text:(updated.proposition_texte||proposal)+'\n\nPrestation de recherche : '+offer.label+' — '+shownTotal+' €',p_date:accepted,p_offre:plan,p_montant:Math.round(shownTotal*100)})});}catch{console.error('Archivage du devis envoyé indisponible');}

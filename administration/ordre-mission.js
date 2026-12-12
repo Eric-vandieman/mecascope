@@ -20,14 +20,37 @@
   vehicleTerms.hidden=true;
   controls.append(planWrap,customWrap,amountWrap,vehicleTerms);
   const notes=mk('textarea');notes.rows=3;notes.maxLength=900;notes.placeholder='Uniquement les précisions convenues avec le client (facultatif)';
+  const editable=mk('textarea');editable.rows=19;editable.maxLength=4500;editable.spellcheck=true;
+  editable.style.cssText='width:100%;box-sizing:border-box;resize:vertical;min-height:250px;line-height:1.55';
+  editable.placeholder='Le message sera prérempli à partir des critères du dossier.';
+  const editWrap=label('Message du devis véhicule (modifiable)',editable);editWrap.hidden=true;editWrap.style.display='none';
+  const editHelp=mk('p','Le tarif et les modalités de règlement sont ajoutés en bas du devis. Modifiez le texte si nécessaire, puis prévisualisez l’e-mail complet.');
+  editHelp.hidden=true;
+  const notesWrap=label('Précisions à inclure dans l’e-mail',notes);
   const prepare=mk('button','Prévisualiser l’e-mail');prepare.className='btn dark';prepare.type='submit';
   const status=mk('p');status.setAttribute('role','status');
   const review=mk('div');review.hidden=true;
   const envelope=mk('p'),attachmentList=mk('p'),frame=mk('iframe');frame.title='Aperçu de l’ordre de mission Mécascope';frame.setAttribute('sandbox','');frame.style.cssText='display:block;width:100%;height:520px;border:0;border-radius:9px;background:#fff';
   const send=mk('button','Envoyer l’ordre de mission');send.className='btn orange';send.type='button';send.style.marginTop='9px';
-  review.append(envelope,attachmentList,frame,send);form.append(mk('p','Préparation sans envoi, sans facture et sans paiement. Le client reçoit un lien pour consulter l’ordre et prendre sa décision.'),controls,label('Précisions à inclure dans l’e-mail',notes),prepare,status,review);
+  review.append(envelope,attachmentList,frame,send);form.append(mk('p','Préparation sans envoi, sans facture et sans paiement. Le client reçoit un lien pour consulter l’ordre et prendre sa décision.'),controls,notesWrap,editWrap,editHelp,prepare,status,review);
   root.append(heading,form);root.hidden=true;
-  let current='',seq=0,draft=null,vehicle=false;
+  let current='',seq=0,draft=null,vehicle=false,loaded='',loading='',locked=false;
+  async function loadVehicleMessage(){
+   if(!vehicle||!current||loaded===current||loading===current)return;
+   const id=current;loading=id;editable.disabled=true;prepare.disabled=true;
+   status.textContent='Préparation du texte à partir du dossier…';
+   try{
+    const out=await call({action:'preview_mission',id,offre:'approfondie',custom:false});
+    if(current!==id||!vehicle)return;
+    if(typeof out.vehicleMessage!=='string')throw Error('Le texte du devis est indisponible.');
+    editable.value=out.vehicleMessage;loaded=id;locked=out.vehicleMessageLocked===true;
+    editHelp.textContent=locked?'Un envoi a déjà été préparé. L’aperçu conserve exactement le texte enregistré.':
+      'Le tarif et les modalités de règlement sont ajoutés en bas du devis. Modifiez le texte si nécessaire, puis prévisualisez l’e-mail complet.';
+    status.textContent='';
+   }catch(e){if(current===id)status.textContent=e.message;}
+   finally{if(loading===id)loading='';if(current===id){editable.disabled=locked;prepare.disabled=false;}}
+  }
+  root.addEventListener('toggle',()=>{if(root.open)void loadVehicleMessage();});
   function reset(){
    seq++;draft=null;review.hidden=true;frame.removeAttribute('srcdoc');send.disabled=true;prepare.disabled=false;status.textContent='';
    amountWrap.style.display=check.checked?'grid':'none';amountWrap.hidden=!check.checked;amount.required=check.checked;
@@ -35,9 +58,10 @@
   form.addEventListener('input',reset);
   form.onsubmit=async e=>{
    e.preventDefault();if(!current)return;
+   if(vehicle&&loaded!==current){await loadVehicleMessage();if(loaded!==current)return;}
    reset();
    const custom=!vehicle&&check.checked;
-   const payload={id:current,offre:vehicle?'approfondie':select.value,custom,totalCentimes:custom?price(amount.value):null,notes:notes.value};
+   const payload={id:current,offre:vehicle?'approfondie':select.value,custom,totalCentimes:custom?price(amount.value):null,notes:vehicle?'':notes.value,...(vehicle&&!locked?{vehicleMessage:editable.value}:{})};
    if(payload.custom&&(payload.totalCentimes===null||payload.totalCentimes<50||payload.totalCentimes>200000)){status.textContent='Indiquez un montant entre 0,50 et 2 000 €.';return;}
    const rev=seq;
    prepare.disabled=true;status.textContent='Préparation de l’aperçu…';
@@ -69,22 +93,27 @@
     if(rev!==seq)return;
     reset();status.textContent=r.message;void onSent?.();
    }catch(e){if(rev===seq)status.textContent=e.message;}
-   finally{if(current===payload.id){form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=false);send.disabled=!draft;}}
+   finally{if(current===payload.id){form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=false);editable.disabled=locked;send.disabled=!draft;}}
   };
   function setDossier(d){
    const id=uuid.test(d?.id||'')?d.id:'',changed=current!==id;
-   if(changed){form.reset();reset();current=id;root.open=false;form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=false);}
+   if(changed){form.reset();reset();current=id;loaded='';loading='';locked=false;root.open=false;form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=false);}
    vehicle=d?.details?._meca_intake_kind==='vehicle';
    heading.textContent=vehicle?'Préparer un devis de recherche de véhicule':'Préparer un ordre de mission Mécascope';
    send.textContent=vehicle?'Envoyer le devis véhicule':'Envoyer l’ordre de mission';
    planWrap.style.display=customWrap.style.display=vehicle?'none':'grid';vehicleTerms.hidden=!vehicle;
-   if(vehicle){check.checked=false;amount.required=false;amountWrap.style.display='none';amountWrap.hidden=true;}
+   notesWrap.hidden=vehicle;notesWrap.style.display=vehicle?'none':'grid';
+  editWrap.hidden=!vehicle;editWrap.style.display=vehicle?'grid':'none';editHelp.hidden=!vehicle;
+  if(vehicle){check.checked=false;amount.required=false;amountWrap.style.display='none';amountWrap.hidden=true;}
    const newRequest=d?.statut==='deposee'&&!d.devis_email_envoye_le;
    const revise=(d?.statut==='refuse'||d?.statut==='devis_envoye'&&d?.revision_demandee_le)&&(!d.offre||d.mode_paiement==='paiement_direct'||d.details?._meca_devis_interactif===true);
    const retry=d?.statut==='devis_envoye'&&d?.details?._meca_ordre_mission===true&&!d.devis_email_envoye_le;
    root.hidden=!id||!d?.email||d.cloture_admin_le||d.initial_paid_at||d.devis_decision==='accepte'||d.type_dossier==='professionnel'||d.details?._meca_human_hold_v1===true||!(newRequest||retry||revise);
   }
-  function open(){if(root.hidden)return;root.open=true;root.scrollIntoView?.({block:'start'});(vehicle?notes:select).focus();}
+  function open(){if(root.hidden)return;root.open=true;root.scrollIntoView?.({block:'start'});
+  if(vehicle)void loadVehicleMessage().then(()=>{if(!editable.disabled)editable.focus();});
+  else select.focus();
+ }
   return {element:root,setDossier,open};
  }
  if(typeof window!=='undefined')window.mecaOrdreMission=create;

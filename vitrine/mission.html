@@ -404,6 +404,11 @@
  const scheduleConsultation=()=>{if(document.visibilityState==='visible')setTimeout(markProposalConsulted,5000)};
  document.addEventListener('visibilitychange',scheduleConsultation,{passive:true});
  try{await refresh();scheduleConsultation()}catch(e){etat.textContent=e.message}
+ if(current?.vehicleQuote&&['#accepter','#refuser'].includes(location.hash)&&!quote.hidden){
+  const action=$(location.hash.slice(1));
+  action?.scrollIntoView({block:'center'});
+  action?.focus({preventScroll:true});
+ }
  if(location.hash==='#negociation'&&!negotiation.hidden){openNegotiation.click();negotiation.scrollIntoView({block:'start'});}
  if(location.hash==='#revision'&&current&&!current.revisionDemandee&&current.statut==='devis_envoye'&&current.decision==='en_attente'&&current.optionsPayeesAvance){
    $('ouvrir-revision').click();

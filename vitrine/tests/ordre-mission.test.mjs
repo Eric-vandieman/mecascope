@@ -81,13 +81,13 @@ test('preview, explicit send and archive use one exact price, with no Stripe cal
  assert.equal(sent.length,1);
 });
 
-test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB, Resend, Stripe',async t=>{
+test('Vehicle quote, editable draft, question, refusal and checkout with mocked DB, Resend, Stripe',async t=>{
  const env={SUPABASE_URL:'https://mock-db.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake-role',SUPABASE_PUBLISHABLE_KEY:'fake-public',
  STRIPE_SECRET_KEY:'sk_live_fake_never_called',STRIPE_WEBHOOK_SECRET:'fake-secret',RESEND_API_KEY:'fake',MECASCOPE_MAIL_FROM:'Mécascope <contact@xn--mcascope-b1a.fr>',MECASCOPE_ENABLE_LIVE_BILLING:'true'};
  const old=Object.fromEntries(Object.keys(env).map(x=>[x,process.env[x]]));Object.assign(process.env,env);
  const previousFetch=globalThis.fetch;
  t.after(()=>{globalThis.fetch=previousFetch;for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;});
- let d={...structuredClone(fixture),details:{_meca_intake_kind:'vehicle',brand:'Renault',model:'Clio',trim:'Intens',engine:'1.0 TCe 90',budget:'10000',searchZone:'france'}};
+ let d={...structuredClone(fixture),details:{_meca_intake_kind:'vehicle',brand:'Renault',model:'Clio',trim:'Intens',engine:'1.0 TCe 90',budget:'10000',searchZone:'france',_meca_devis_formule_appel:'Monsieur Test',inspectionRequired:'oui',registrationRequired:'oui',serviceHistoryRequired:'oui',constraints:'Caméra de recul'}};
  const mails=[],negotiations=[],payments=[],archives=[],questions=[];
  const R=x=>Response.json(x);
  globalThis.fetch=async (url,options)=>{
@@ -136,18 +136,32 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
   assert.match(preview.body.html,/à l’achat confirmé, sans attendre la livraison/);
   assert.match(preview.body.html,/jointes en PDF/);
   assert.match(preview.body.html,/Poser une question/);
+  assert.match(preview.body.vehicleMessage,/Bonjour Monsieur Test,/);
+  assert.match(preview.body.vehicleMessage,/Contrôle technique : En règle exigé/);
+  assert.match(preview.body.vehicleMessage,/Carte grise : En règle exigée/);
+  assert.match(preview.body.vehicleMessage,/Caméra de recul/);
+  for(const anchor of ['accepter','refuser','question'])assert.match(preview.body.html,new RegExp('mission\\.html#'+anchor));
   assert.doesNotMatch(preview.body.html,/#negociation|négocier/i);
   assert.deepEqual(preview.body.attachments,[{filename:vehicleCgvFile,url:vehicleCgvUrl}]);
   assert.equal(payments.length,0);
   const send=await go('admin-send-mission',{...payload,confirmed:true,previewToken:preview.body.previewToken},true);
   assert.equal(send.code,200,JSON.stringify(send.body));
   assert.deepEqual(mails.at(-1).attachments,[vehicleCgvAttachment]);
+  assert.match(mails.at(-1).text,/Refuser le devis : https:\/\/[^\n]+#refuser/);
   const pdf=Buffer.from(mails.at(-1).attachments[0].content,'base64');
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
   assert.deepEqual(pdf,readFileSync(new URL('../documents/'+vehicleCgvFile,import.meta.url)));
   assert.equal(createHash('sha256').update(pdf).digest('hex'),vehicleCgvHash);
   return /mission\.html\?t=([a-f0-9]{64})/.exec(mails.at(-1).html)[1];
  }
+ const copy={offre:'approfondie',vehicleMessage:'Bonjour Monsieur Test,\n\nVotre texte modifié <script>sans HTML</script>.'};
+ const changedPreview=await go('admin-preview-mission',copy,true);
+ assert.equal(changedPreview.code,200);
+ assert.equal(changedPreview.body.vehicleMessage,copy.vehicleMessage);
+ assert.match(changedPreview.body.html,/&lt;script&gt;sans HTML&lt;\/script&gt;/);
+ assert.match(changedPreview.body.html,/79 € TTC/);
+ assert.equal((await go('admin-send-mission',{...copy,vehicleMessage:copy.vehicleMessage+' changement',confirmed:true,previewToken:changedPreview.body.previewToken},true)).code,409);
+ assert.equal(mails.length,0);
  const before=await publish();
  assert.equal(d.mode_paiement,'paiement_direct');assert.equal(d.details._meca_devis_interactif,true);
  assert.equal(d.details._meca_devis_taux_vehicule,3);
