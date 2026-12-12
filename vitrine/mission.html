@@ -19,7 +19,7 @@
 </fieldset>
 <p id="meca-options-legacy" class="muted">Aucun acompte ni débit immédiat : Stripe autorise le total de la prestation et des options sélectionnées. Le supplément de réservation ne sera débité que si le fournisseur confirme effectivement la réservation. Le supplément Express 24 h ou 48 h n’est remboursable qu’après expiration du délai convenu si aucune offre conforme n’a été identifiée dans ce délai ; aucun remboursement Express n’est déclenché avant l’échéance. La réservation fournisseur de 24 h est possible avec ou sans Express. Sans confirmation du fournisseur, ce supplément n’est pas débité. Le prix et la livraison de la pièce sont distincts.</p>
 <label id="confirmation-sans-plafond" hidden style="display:block;padding:15px;margin:18px 0;border:1px solid #efac64;border-radius:10px;line-height:1.7"><input type="checkbox" id="accord-sans-plafond"> <strong>Budget de la pièce non renseigné — confirmation obligatoire.</strong> Je reconnais que Mécascope peut présenter une offre fournisseur compatible, disponible et à prix vérifié, sans plafond de prix fixé par moi. Une telle offre peut valider la mission de recherche et rendre le solde prévu au devis exigible, même si je décide de ne pas acheter cette pièce. Aucun achat ne sera effectué sans mon accord.</label>
-<div id="resume-paiement" style="font-size:18px;font-weight:700;padding:14px;background:#12202a;border-radius:8px"></div><label style="display:block;margin-top:14px"><input type="checkbox" id="accord-conditions"> Je reconnais avoir consulté les <a href="/legal.html#cgv" target="_blank" rel="noopener noreferrer" style="color:#ffbd74">conditions générales de vente</a> <span id="meca-accord-libelle">et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.</span></label>
+<div id="resume-paiement" style="font-size:18px;font-weight:700;padding:14px;background:#12202a;border-radius:8px"></div><label style="display:block;margin-top:14px"><input type="checkbox" id="accord-conditions"> Je reconnais avoir consulté les <a id="meca-lien-cgv" href="/legal.html#cgv" target="_blank" rel="noopener noreferrer" style="color:#ffbd74">conditions générales de vente</a> <span id="meca-accord-libelle">et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.</span></label>
 <div id="meca-direct-commencement" hidden><p>Par défaut, la recherche commence après la fin du délai légal de rétractation de 14 jours. Vous pouvez toutefois demander un démarrage anticipé :</p>
 <label style="display:block;margin:10px 0"><input type="checkbox" id="meca-demarrage-anticipe"> Je demande expressément que la recherche commence avant la fin du délai de rétractation, dès le paiement confirmé et les informations nécessaires réunies.</label>
 <label style="display:block;margin:10px 0"><input type="checkbox" id="meca-retractation-reconnue" disabled> Je reconnais que je perdrai mon droit de rétractation uniquement après l’exécution complète de la prestation.</label>
@@ -192,6 +192,10 @@
   for(const field of quote.querySelectorAll('fieldset'))field.hidden=data.paiementDirect===true;
   $('meca-options-legacy').hidden=data.paiementDirect===true;
   $('meca-direct-commencement').hidden=data.paiementDirect!==true;
+  const cgv = $('meca-lien-cgv');
+  const annexe = typeof data.vehicleCgvUrl==='string' && /^\/documents\/CGV-Mecascope-\d{4}-\d{2}-\d{2}\.pdf$/.test(data.vehicleCgvUrl);
+  cgv.href=annexe?data.vehicleCgvUrl:'/legal.html#cgv';
+  cgv.textContent=annexe?'conditions générales de vente jointes au devis (PDF)':'conditions générales de vente';
   $('meca-accord-libelle').textContent=data.vehicleQuote?'et compris le paiement de 79 € au démarrage et le calcul du complément éventuel après achat.':data.paiementDirect?'et compris le prix, les critères, le délai convenu et les conditions du remboursement.':'et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.';
 
   const resultBox=$('meca-resultat');
@@ -273,7 +277,7 @@
    conditions.textContent=data.vehicleQuote?'Le prix du véhicule ainsi que le transport et les frais de tiers ne sont pas inclus. La mission démarre selon vos choix ci-dessous, après confirmation du paiement.':'La recherche commence après confirmation du paiement et réception des informations nécessaires, selon le choix de démarrage ci-dessous. Si aucune pièce conforme n’est trouvée dans le délai convenu, les frais de recherche sont intégralement remboursés. La pièce n’est pas comprise.';
    quote.hidden=false;showAmount();
   }else if(data.paiementDirect&&data.statut==='devis_envoye'&&data.decision==='accepte'){
-   etat.textContent='Devis accepté. Réglez la prestation pour démarrer la recherche.';
+   etat.textContent='Devis accepté. Réglez le montant initial sur Stripe. Le démarrage dépend du choix indiqué lors de l’acceptation.';
    conditions.textContent=data.vehicleQuote?vehicleTerms(data):'Ce paiement ne couvre que les frais de recherche convenus.';
    payer.dataset.stage='initial';payer.textContent='Payer '+euro(data.initial)+' avec Stripe';payer.hidden=false;
   }else if(data.paiementDirect&&data.paid){
@@ -369,7 +373,7 @@
  };
  payer.onclick=async()=>{
   if(current?.modePaiement==='empreinte'&&!confirm('Vous souhaitez poursuivre la recherche et autoriser une nouvelle empreinte bancaire sans débit immédiat ?'))return;
-  payer.disabled=true;erreur.textContent='Préparation de votre autorisation bancaire sécurisée…';
+  payer.disabled=true;erreur.textContent=current?.paiementDirect?'Ouverture du paiement sécurisé Stripe…':'Préparation de votre autorisation bancaire sécurisée…';
   try{
    const d=await api({action:'checkout',stage:payer.dataset.stage});
    const u=new URL(d.checkoutUrl);if(u.protocol!=='https:'||!u.hostname.endsWith('.stripe.com'))throw Error('Lien Stripe non reconnu');

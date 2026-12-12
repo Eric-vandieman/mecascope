@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/unitaire.mjs';
 import {missionDraft,missionBlockReason,missionPreviewToken,missionPreviewConfirmed,missionSubject} from '../lib/ordre-mission.mjs';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {vehicleCgvAttachment,vehicleCgvFile,vehicleCgvHash,vehicleCgvUrl,vehicleCgvVersion} from '../lib/annexe-cgv-vehicule.mjs';
 import {montantAutorisationDevis} from '../lib/empreinte-montant.mjs';
 
 const id='41304801-003a-4f73-bba2-ac3a8b7b76b5';
@@ -126,13 +129,24 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
   assert.equal(preview.code,200,JSON.stringify(preview.body));
   assert.equal(preview.body.amount,7900);
   assert.match(preview.body.html,/3 % du prix d’achat final/);
+  assert.match(preview.body.html,/à l’achat confirmé, sans attendre la livraison/);
+  assert.match(preview.body.html,/jointes en PDF/);
+  assert.deepEqual(preview.body.attachments,[{filename:vehicleCgvFile,url:vehicleCgvUrl}]);
+  assert.equal(payments.length,0);
   const send=await go('admin-send-mission',{...payload,confirmed:true,previewToken:preview.body.previewToken},true);
   assert.equal(send.code,200,JSON.stringify(send.body));
+  assert.deepEqual(mails.at(-1).attachments,[vehicleCgvAttachment]);
+  const pdf=Buffer.from(mails.at(-1).attachments[0].content,'base64');
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  assert.deepEqual(pdf,readFileSync(new URL('../documents/'+vehicleCgvFile,import.meta.url)));
+  assert.equal(createHash('sha256').update(pdf).digest('hex'),vehicleCgvHash);
   return /mission\.html\?t=([a-f0-9]{64})/.exec(mails.at(-1).html)[1];
  }
  const before=await publish();
  assert.equal(d.mode_paiement,'paiement_direct');assert.equal(d.details._meca_devis_interactif,true);
  assert.equal(d.details._meca_devis_taux_vehicule,3);
+ assert.equal(d.details._meca_devis_cgv_version,vehicleCgvVersion);
+ assert.equal(d.details._meca_devis_cgv_sha256,vehicleCgvHash);
  assert.equal(archives[0].p_montant,7900);
  assert.equal((await go('negotiate-quote',{token:before,reason:'Prix trop élevé',changes:'Adapter le périmètre'})).code,200);
  assert.equal((await go('negotiate-quote',{token:before,reason:'Prix trop élevé',changes:'Adapter le périmètre'})).code,409);
@@ -147,7 +161,10 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
  const final=await publish({notes:'Devis demandé de nouveau'});
  assert.equal(d.devis_version,3);
  assert.equal((await go('decision',{token:final,...accepted,montantCentimes:2})).code,400);
+ assert.equal((await go('decision',{token:final,...accepted,acceptLegal:false})).code,400);
+ assert.equal((await go('decision',{token:final,...accepted,demarrageAnticipe:true})).code,400);
  assert.equal((await go('decision',{token:final,...accepted})).code,200);
+ assert.equal(d.details._meca_devis_direct_conditions,'vehicule-cgv-'+vehicleCgvVersion);
  const checkout=await go('checkout',{token:final,stage:'initial'});
  assert.equal(checkout.code,200,JSON.stringify(checkout.body));
  assert.equal(payments[0].get('line_items[0][price_data][unit_amount]'),'7900');

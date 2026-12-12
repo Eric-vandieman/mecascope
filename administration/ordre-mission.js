@@ -23,9 +23,9 @@
   const prepare=mk('button','Prévisualiser l’e-mail');prepare.className='btn dark';prepare.type='submit';
   const status=mk('p');status.setAttribute('role','status');
   const review=mk('div');review.hidden=true;
-  const envelope=mk('p'),frame=mk('iframe');frame.title='Aperçu de l’ordre de mission Mécascope';frame.setAttribute('sandbox','');frame.style.cssText='display:block;width:100%;height:520px;border:0;border-radius:9px;background:#fff';
+  const envelope=mk('p'),attachmentList=mk('p'),frame=mk('iframe');frame.title='Aperçu de l’ordre de mission Mécascope';frame.setAttribute('sandbox','');frame.style.cssText='display:block;width:100%;height:520px;border:0;border-radius:9px;background:#fff';
   const send=mk('button','Envoyer l’ordre de mission');send.className='btn orange';send.type='button';send.style.marginTop='9px';
-  review.append(envelope,frame,send);form.append(mk('p','Préparation sans envoi, sans facture et sans paiement. Le client reçoit un lien pour consulter l’ordre et prendre sa décision.'),controls,label('Précisions à inclure dans l’e-mail',notes),prepare,status,review);
+  review.append(envelope,attachmentList,frame,send);form.append(mk('p','Préparation sans envoi, sans facture et sans paiement. Le client reçoit un lien pour consulter l’ordre et prendre sa décision.'),controls,label('Précisions à inclure dans l’e-mail',notes),prepare,status,review);
   root.append(heading,form);root.hidden=true;
   let current='',seq=0,draft=null,vehicle=false;
   function reset(){
@@ -47,6 +47,14 @@
     if(!out.html||!out.previewToken)throw Error('Aperçu non confirmé.');
     draft={payload,previewToken:out.previewToken,to:out.to};
     envelope.textContent='À : '+out.to+' · Objet : '+out.subject;
+    attachmentList.replaceChildren();
+    for(const a of Array.isArray(out.attachments)?out.attachments:[]){
+     if(!/^\/documents\/CGV-Mecascope-\d{4}-\d{2}-\d{2}\.pdf$/.test(a.url))continue;
+     const l=mk('a','Pièce jointe automatique : '+a.filename);
+     l.href='https://xn--mcascope-b1a.fr'+a.url;l.target='_blank';l.rel='noopener noreferrer';
+     attachmentList.append(l);
+    }
+    attachmentList.hidden=!attachmentList.childNodes.length;
     frame.srcdoc=out.html;review.hidden=false;send.disabled=false;status.textContent='Aucun message envoyé. Les liens personnels sont ajoutés lors de l’envoi.';
    }catch(e){if(rev===seq)status.textContent=e.message;}
    finally{if(rev===seq)prepare.disabled=false;}

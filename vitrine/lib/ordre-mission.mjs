@@ -1,4 +1,5 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
+import {vehicleCgvVersion,vehicleCgvHash} from './annexe-cgv-vehicule.mjs';
 export const missionSubject='Ordre de mission Mécascope';
 export const vehicleSubject='Devis Mécascope · Recherche de véhicule';
 export const vehicleRateNew=3;
@@ -21,6 +22,8 @@ export function missionDraft(d,input){
  if(c._meca_intake_kind==='vehicle'){
   if(input.custom===true)throw Error('Le tarif de démarrage véhicule est de 79 €.');
   const rate=d.statut==='devis_envoye'&&!missionRevision(d)?agreedVehicleRate(d):vehicleRateNew;
+  const fresh=d.statut!=='devis_envoye'||missionRevision(d);
+  const cgvVersion=rate===vehicleRateNew&&(fresh||d.details?._meca_devis_cgv_version===vehicleCgvVersion)?vehicleCgvVersion:null;
   const vehicle=[c.brand,c.model,c.trim,c.engine].map(x=>clean(x,90)).filter(Boolean).join(' · ');
   const preferences=[c.searchZone==='rayon'?c.radiusKm+' km autour de '+c.postalCode:({france:'France',monde:'International',europe:'Europe',international:'International'})[c.searchZone],
    Number(c.budget)>0?'Budget maximal : '+clean(c.budget,12)+' €':'',c.yearMin?'À partir de '+clean(c.yearMin,4):'',
@@ -30,10 +33,10 @@ export function missionDraft(d,input){
    'Voici votre devis Mécascope pour le dossier '+d.reference+'.',
    'Véhicule recherché : '+(vehicle||'selon les critères du dossier')+'.',preferences,
    'Mission : recherche d’annonces selon vos critères, vérifications, contact avec les vendeurs, demande de photos ou de justificatifs et aide à la négociation. Si prévu au devis, organisation du rapatriement ; les frais de tiers sont distincts et soumis à votre accord.',
-   quoteVehicleTerms(rate),input.notes?'Précisions convenues : '+clean(input.notes,900):'',
+   quoteVehicleTerms(rate),cgvVersion?'Le complément éventuel est payable à l’achat confirmé, sans attendre la livraison. Avec votre accord, nous pouvons demander au vendeur de confirmer la date et le prix final ; vous pouvez également nous transmettre le justificatif d’achat utile. Une disponibilité, une visite ou un essai ne déclenchent pas le complément.':'',input.notes?'Précisions convenues : '+clean(input.notes,900):'',
    'Vous pouvez accepter, refuser ou négocier ce devis. Aucun débit à l’envoi. Le paiement des 79 € s’effectue sur Stripe après acceptation.'].filter(Boolean).join('\n\n');
   if(text.length>2800)throw Error('Le devis est trop long. Raccourcissez les précisions convenues.');
-  return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,vehicleRate:rate,subject:vehicleSubject};
+  return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,vehicleRate:rate,cgvVersion,cgvHash:cgvVersion?vehicleCgvHash:null,subject:vehicleSubject};
  }
  if(!Object.hasOwn(plans,input?.offre))throw Error('Choisissez une formule de recherche humaine.');
  const plan=plans[input.offre],amount=input.custom===true?input.totalCentimes:plan.centimes;
@@ -59,7 +62,7 @@ export function missionDraft(d,input){
  if(text.length>2800)throw Error('Le devis est trop long. Raccourcissez les précisions convenues.');
  return {amount,plan:input.offre,label:plan.nom,total,text};
 }
-const digest=(d,draft,expires,secret)=>createHmac('sha256',secret).update(JSON.stringify(['ordre-mission-preview-v1',d.id,d.email,d.devis_version||1,d.statut,d.revision_demandee_le||null,draft.plan,draft.amount,draft.text,expires])).digest('hex');
+const digest=(d,draft,expires,secret)=>createHmac('sha256',secret).update(JSON.stringify(['ordre-mission-preview-v1',d.id,d.email,d.devis_version||1,d.statut,d.revision_demandee_le||null,draft.plan,draft.amount,draft.text,...(draft.cgvHash?[draft.cgvHash]:[]),expires])).digest('hex');
 export function missionPreviewToken(d,draft,secret,now=Date.now()){
  const expires=Math.floor(now/1000)+1800;
  return expires+'.'+digest(d,draft,expires,secret);
