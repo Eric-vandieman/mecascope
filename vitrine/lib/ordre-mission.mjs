@@ -6,6 +6,9 @@ export const vehicleRateNew=3;
 export const vehicleRateLegacy=1;
 export const agreedVehicleRate=d=>d?.details?._meca_devis_taux_vehicule===vehicleRateNew?vehicleRateNew:vehicleRateLegacy;
 const quoteVehicleTerms=rate=>'79 € TTC au démarrage après acceptation. Si vous achetez un véhicule trouvé dans le cadre de la mission, les honoraires totaux sont de '+rate+' % du prix d’achat final, avec un minimum de 79 €. Les 79 € réglés sont déduits : seul le complément éventuel est facturé après l’achat, sans débit automatique. Exemple : pour un achat à 10 000 €, 79 € au démarrage puis '+(100*rate-79)+' € après l’achat. Si vous n’achetez pas, aucun complément n’est dû. Le prix du véhicule et les frais de tiers ne sont pas inclus.';
+const vehicleDecisionLegacy='Vous pouvez accepter, refuser ou négocier ce devis. Aucun débit à l’envoi. Le paiement des 79 € s’effectue sur Stripe après acceptation.';
+const vehicleDecisionText='Vous pouvez accepter le devis, le refuser ou poser une question. Poser une question ne change pas votre devis et ne déclenche aucun paiement. Le paiement des 79 € s’effectue sur Stripe après acceptation. Sans demande expresse de votre part, la recherche ne commencera qu’après la fin du délai légal de rétractation de 14 jours. Pour démarrer plus tôt, cochez la case facultative sur la page du devis.';
+export const vehicleQuoteTextWithoutNegotiation=text=>String(text||'').replace(vehicleDecisionLegacy,vehicleDecisionText);
 export const vehicleQuote=d=>d?.details?._meca_devis_interactif===true&&d?.details?._meca_intake_kind==='vehicle';
 export const missionRevision=d=>d?.statut==='refuse'||(d?.statut==='devis_envoye'&&!!d.revision_demandee_le);
 
@@ -34,7 +37,7 @@ export function missionDraft(d,input){
    'Véhicule recherché : '+(vehicle||'selon les critères du dossier')+'.',preferences,
    'Mission : recherche d’annonces selon vos critères, vérifications, contact avec les vendeurs, demande de photos ou de justificatifs et aide à la négociation. Si prévu au devis, organisation du rapatriement ; les frais de tiers sont distincts et soumis à votre accord.',
    quoteVehicleTerms(rate),cgvVersion?'Le complément éventuel est payable à l’achat confirmé, sans attendre la livraison. Avec votre accord, nous pouvons demander au vendeur de confirmer la date et le prix final ; vous pouvez également nous transmettre le justificatif d’achat utile. Une disponibilité, une visite ou un essai ne déclenchent pas le complément.':'',input.notes?'Précisions convenues : '+clean(input.notes,900):'',
-   'Vous pouvez accepter, refuser ou négocier ce devis. Aucun débit à l’envoi. Le paiement des 79 € s’effectue sur Stripe après acceptation.'].filter(Boolean).join('\n\n');
+   (fresh||d.proposition_texte?.includes(vehicleDecisionText)?vehicleDecisionText:vehicleDecisionLegacy)].filter(Boolean).join('\n\n');
   if(text.length>2800)throw Error('Le devis est trop long. Raccourcissez les précisions convenues.');
   return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,vehicleRate:rate,cgvVersion,cgvHash:cgvVersion?vehicleCgvHash:null,subject:vehicleSubject};
  }

@@ -88,7 +88,7 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
  const previousFetch=globalThis.fetch;
  t.after(()=>{globalThis.fetch=previousFetch;for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;});
  let d={...structuredClone(fixture),details:{_meca_intake_kind:'vehicle',brand:'Renault',model:'Clio',trim:'Intens',engine:'1.0 TCe 90',budget:'10000',searchZone:'france'}};
- const mails=[],negotiations=[],payments=[],archives=[];
+ const mails=[],negotiations=[],payments=[],archives=[],questions=[];
  const R=x=>Response.json(x);
  globalThis.fetch=async (url,options)=>{
   const u=new URL(url),payload=options.body&&options.body.startsWith('{')?JSON.parse(options.body):null;
@@ -104,6 +104,10 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
   if(u.pathname.endsWith('/meca_factures_directes'))return R([]);
   if(u.pathname.endsWith('/meca_devis_historique'))return R(null);
   if(u.pathname.endsWith('/rpc/meca_devis_courriel_archive_v2')){archives.push(payload);return R(null);}
+  if(u.pathname.endsWith('/rpc/meca_client_conversation')){
+   if(payload.p_message)questions.push(payload.p_message);
+   return R({reference:d.reference,messages:[]});
+  }
   if(u.pathname.endsWith('/rpc/meca_service_negocier_devis')){
    if(d.revision_demandee_le||d.devis_decision!=='en_attente')return R(false);
    assert.equal(payload.p_hash,d.jeton_hash);assert.equal(payload.p_version,d.devis_version);
@@ -131,6 +135,8 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
   assert.match(preview.body.html,/3 % du prix d’achat final/);
   assert.match(preview.body.html,/à l’achat confirmé, sans attendre la livraison/);
   assert.match(preview.body.html,/jointes en PDF/);
+  assert.match(preview.body.html,/Poser une question/);
+  assert.doesNotMatch(preview.body.html,/#negociation|négocier/i);
   assert.deepEqual(preview.body.attachments,[{filename:vehicleCgvFile,url:vehicleCgvUrl}]);
   assert.equal(payments.length,0);
   const send=await go('admin-send-mission',{...payload,confirmed:true,previewToken:preview.body.previewToken},true);
@@ -148,11 +154,16 @@ test('Vehicle quote, negotiation, revision, refusal and checkout with mocked DB,
  assert.equal(d.details._meca_devis_cgv_version,vehicleCgvVersion);
  assert.equal(d.details._meca_devis_cgv_sha256,vehicleCgvHash);
  assert.equal(archives[0].p_montant,7900);
- assert.equal((await go('negotiate-quote',{token:before,reason:'Prix trop élevé',changes:'Adapter le périmètre'})).code,200);
  assert.equal((await go('negotiate-quote',{token:before,reason:'Prix trop élevé',changes:'Adapter le périmètre'})).code,409);
- assert.equal(negotiations.length,1);assert.equal(payments.length,0);
+ assert.equal((await go('request-revision',{token:before,explanation:'Question'})).code,409);
+ const mailCount=mails.length;
+ assert.equal((await go('send-message',{token:before,message:'Quel délai pour la recherche ?'})).code,200);
+ assert.deepEqual(questions,['Quel délai pour la recherche ?']);
+ assert.equal(mails.length,mailCount+1); // notification simulée à Mécascope
+ assert.equal(d.devis_decision,'en_attente');assert.equal(d.revision_demandee_le??null,null);
+ assert.equal(negotiations.length,0);assert.equal(payments.length,0);
  const accepted={choice:'accepter',acceptLegal:true,montantCentimes:7900,express:'',reservation:false,demarrageAnticipe:false,retractationReconnue:false};
- assert.equal((await go('decision',{...accepted,token:before})).code,409);
+ assert.equal((await go('decision',{token:before,choice:'refuser'})).code,200);
  const revised=await publish({notes:'Vérification en France'});
  assert.equal(d.devis_version,2);assert.notEqual(before,revised);
  assert.equal((await go('decision',{token:before,choice:'refuser'})).code,404);

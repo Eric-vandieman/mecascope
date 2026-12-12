@@ -2,7 +2,7 @@ import {adminInspectionFiles} from '../lib/inspection-intake.mjs';
 import {adminClientIntake} from '../lib/admin-client-intake.mjs';
 import {modeDirect,devisDirect,prixDevisDirect,checkoutDevisDirect,remboursementDevisDirect} from '../lib/paiement-devis-humain.mjs';
 import {vehicleCgvVersion,vehicleCgvHash,vehicleCgvFile,vehicleCgvUrl,vehicleCgvAttachment} from '../lib/annexe-cgv-vehicule.mjs';
-import {missionSubject,missionDraft,missionPreviewToken,missionPreviewConfirmed,missionBlockReason,missionRevision,vehicleQuote,agreedVehicleRate} from '../lib/ordre-mission.mjs';
+import {missionSubject,missionDraft,missionPreviewToken,missionPreviewConfirmed,missionBlockReason,missionRevision,vehicleQuote,agreedVehicleRate,vehicleQuoteTextWithoutNegotiation} from '../lib/ordre-mission.mjs';
 import {administerInvoice} from '../lib/factures-directes.mjs';
 import {CLE_RESERVATION_DEVIS,DEVIS_RESERVATION_CENTIMES,consentementEmpreinteHumaineV2,decompteEmpreinteHumaineV2,estEmpreinteHumaineV2,expressDevisDansDelai,montantAutorisationDevis,montantCaptureDevis,resultatHumainNotifie,tarifReservationDevis} from '../lib/empreinte-montant.mjs';
 import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
@@ -49,7 +49,7 @@ function minimal(d){const offer=offers[d.offre];const negotiatedTotal=Number(d.d
  return {humainV2,decompte,vehicleQuote:vehicleQuote(d),vehicleRate:vehicleQuote(d)?agreedVehicleRate(d):null,vehicleCgvUrl:vehicleQuote(d)&&d.details?._meca_devis_cgv_version===vehicleCgvVersion&&d.details?._meca_devis_cgv_sha256===vehicleCgvHash?vehicleCgvUrl:null,interactiveQuote:d.details?._meca_devis_interactif===true,paiementDirect:devisDirect(d),debutPrevuLe:devisDirect(d)?d.details?._meca_devis_debut_prevu_le||null:null,debutRechercheLe:devisDirect(d)?d.recherche_debut_le||null:null,remboursementConfirme:devisDirect(d)&&Boolean(d.details?._meca_devis_rembourse_le),
   criteresHumains:humainV2?[d.details.brand,d.details.model,d.details.year,d.details.part].filter(Boolean).join(' · '):null,
   budgetHumain:humainV2?d.details.budget||null:null,finAutorisation:humainV2?d.empreinte_capture_avant||null:null,
-  objectionType:humainV2?d.details._meca_objection_type||null:null,resultatNotifie:humainV2&&resultatHumainNotifie(d),resultatMontant:montantResultat===null?null:montantResultat/100,resultatPropose:!!d.resultat_verifie_le,resultatResumeClient:d.resultat_verifie_le?(d.resultat_resume_client||''):null,resultatClientAccepte:!!d.resultat_accepte_client_le,resultatClientRefuse:!!d.resultat_refuse_client_le,modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:(d.empreinte_montant_centimes||(d.mode_paiement==='empreinte'&&d.devis_decision==='accepte'?montantAutorisationDevis(d):0)||0)/100||null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,ordreMission:d.details?._meca_ordre_mission===true,statut:d.statut,decision:d.devis_decision||'en_attente',offre:vehicleQuote(d)?'Recherche de véhicule':d.details?._meca_ordre_mission===true?(d.offre==='expert'?'Investigation Expert':'Recherche humaine ciblée'):offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,tarifReservation,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:d.proposition_texte||null,budgetNonRenseigne:!vehicleQuote(d)&&!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
+  objectionType:humainV2?d.details._meca_objection_type||null:null,resultatNotifie:humainV2&&resultatHumainNotifie(d),resultatMontant:montantResultat===null?null:montantResultat/100,resultatPropose:!!d.resultat_verifie_le,resultatResumeClient:d.resultat_verifie_le?(d.resultat_resume_client||''):null,resultatClientAccepte:!!d.resultat_accepte_client_le,resultatClientRefuse:!!d.resultat_refuse_client_le,modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:(d.empreinte_montant_centimes||(d.mode_paiement==='empreinte'&&d.devis_decision==='accepte'?montantAutorisationDevis(d):0)||0)/100||null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,ordreMission:d.details?._meca_ordre_mission===true,statut:d.statut,decision:d.devis_decision||'en_attente',offre:vehicleQuote(d)?'Recherche de véhicule':d.details?._meca_ordre_mission===true?(d.offre==='expert'?'Investigation Expert':'Recherche humaine ciblée'):offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,tarifReservation,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:vehicleQuote(d)?vehicleQuoteTextWithoutNegotiation(d.proposition_texte):d.proposition_texte||null,budgetNonRenseigne:!vehicleQuote(d)&&!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
 // Après paiement initial, le suivi privé exige un compte particulier confirmé.
 async function clientAccount(req,d){
  if(!estEmpreinteHumaineV2(d)&&!d?.initial_paid_at&&!(d?.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)))return false;
@@ -157,9 +157,9 @@ function renderMissionMail(d,draft,link){
  const heading=draft.subject||missionSubject;
  const intro='<p>Relisez la mission et le tarif convenus avant de vous engager.</p>'+
   (draft.cgvVersion?'<p>Les conditions générales de vente (CGV), avec le formulaire de rétractation, sont jointes en PDF. Conservez-les avec ce devis. <a href="https://xn--mcascope-b1a.fr'+vehicleCgvUrl+'">Ouvrir la même version des CGV</a>.</p>':'');
- const text=formatClientStudy(draft.text);
+ const text=formatClientStudy(draft.vehicle?vehicleQuoteTextWithoutNegotiation(draft.text):draft.text);
  const button='<p style="margin:22px 0"><a href="'+safe(link)+'" style="display:inline-block;background:#ed932d;color:#171717;font-weight:700;padding:14px 20px;border-radius:6px;text-decoration:none">'+(draft.vehicle?'Consulter mon devis véhicule':'Consulter l’ordre de mission')+'</a></p>';
- const questionButton='<p><a href="'+safe(link)+'#negociation">Négocier le devis</a> · <a href="'+safe(link)+'#question">Poser une question</a></p>';
+ const questionButton='<p>'+(draft.vehicle?'':'<a href="'+safe(link)+'#negociation">Négocier le devis</a> · ')+'<a href="'+safe(link)+'#question">Poser une question</a></p>';
  return renderProposalEmail({d,heading,intro,text,reviseCta:'',questionButton,button});
 }
 function renderProposalBody({updated,action,revisionData,offer,shownTotal,shownBalance,proposal,d}){
@@ -840,6 +840,7 @@ export default async function handler(req,res){
   }
   if(action==='status')return res.status(200).json({...minimal(d),accountReady:humainV2?true:d.initial_paid_at||d.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)?await clientAccount(req,d):false});
   if(action==='negotiate-quote'){
+   if(vehicleQuote(d))return res.status(409).json({message:'La négociation n’est pas proposée pour ce devis véhicule. Utilisez « Poser une question ».'});
    const reason=typeof b.reason==='string'?b.reason.trim():'',changes=typeof b.changes==='string'?b.changes.trim():'';
    if(req.method!=='POST'||!devisDirect(d))return res.status(409).json({message:'La négociation n’est pas disponible pour ce devis.'});
    if(reason.length<5||reason.length>1200||!changes||changes.length>1200)
@@ -850,6 +851,7 @@ export default async function handler(req,res){
    return res.status(200).json({ok:true,message:'Votre message a été transmis. Le devis est suspendu : aucun paiement n’a été déclenché.'});
   }
   if(action==='request-revision'){
+   if(vehicleQuote(d))return res.status(409).json({message:'Utilisez « Poser une question » pour écrire à Mécascope sur ce devis véhicule.'});
    if(req.method!=='POST')return res.status(405).json({message:'Méthode invalide'});
    if(d.statut!=='devis_envoye'||d.devis_decision!=='en_attente'||d.initial_paid_at||d.initial_session||d.revision_demandee_le)
     return res.status(409).json({message:'La révision n’est plus disponible pour ce devis ou elle a déjà été demandée.'});
