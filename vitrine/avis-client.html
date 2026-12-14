@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Votre avis sur Mécascope</title>
+<link rel="stylesheet" href="/avis-client.css?v=1">
+<script src="/avis-client.js?v=1" defer></script>
+</head>
+<body>
+<header class="brand"><a href="/" aria-label="Accueil Mécascope"><img src="/logo-horizontal-metallic.webp" alt="Mécascope" width="264" height="75"></a></header>
+<main class="wrap">
+<p id="preview" class="preview" hidden>Aperçu du formulaire client. Rien ne sera enregistré.</p>
+<div class="intro">
+<p class="tag">Votre expérience · Environ une minute</p>
+<h1>Et si vous nous donniez votre avis&nbsp;?</h1>
+<p>Votre retour nous aide à améliorer Mécascope. Dites-nous ce qui vous a plu et ce qu’on pourrait mieux faire.</p>
+</div>
+<p id="etat" class="status" role="status" tabindex="-1">Vérification de votre invitation…</p>
+<form id="avis" hidden>
+<fieldset>
+<legend>1. Quelle note donneriez-vous à la prestation&nbsp;?</legend>
+<div class="stars" data-rating="quality"></div>
+</fieldset>
+<fieldset>
+<legend>2. Comment avez-vous trouvé nos échanges&nbsp;?</legend>
+<div class="stars" data-rating="relationship"></div>
+</fieldset>
+<fieldset>
+<legend>3. Recommanderiez-vous Mécascope à un proche&nbsp;?</legend>
+<div class="choice">
+<label><input type="radio" name="recommend" value="oui"> Oui</label>
+<label><input type="radio" name="recommend" value="peut-etre"> Peut-être</label>
+<label><input type="radio" name="recommend" value="non"> Non</label>
+</div>
+</fieldset>
+<section class="fields">
+<label>4. Quel service aimeriez-vous que Mécascope propose&nbsp;? <small>Facultatif</small>
+<input type="text" name="wish" maxlength="280" placeholder="Une idée, un besoin…"></label>
+<label>Un commentaire sur votre expérience&nbsp;? <small>Facultatif</small>
+<textarea name="comment" rows="4" maxlength="1200" placeholder="Ce qui vous a aidé, ou ce qu’on pourrait améliorer…"></textarea></label>
+<p class="fine">Merci de ne pas indiquer d’adresse, de numéro de téléphone, d’immatriculation ou de VIN dans votre commentaire.</p>
+</section>
+<section class="consent" aria-label="Autorisation de publication">
+<label class="consent-check"><input type="checkbox" name="consent" aria-controls="public-meta"> <span>J’autorise Mécascope à publier mon commentaire sur le site mécascope.fr.</span></label>
+<p class="fine">Sans votre accord, le commentaire reste privé. En cas de publication, jamais de nom de famille complet : seulement le prénom, l’initiale du nom, la ville et la prestation concernée, si renseignés. Les autres réponses restent privées.</p>
+<div id="public-meta" class="profile" hidden>
+<label>Votre prénom <small>Facultatif</small><input type="text" name="first" autocomplete="given-name" maxlength="35"></label>
+<label>Initiale du nom <small>Facultatif</small><input type="text" name="initial" maxlength="1"></label>
+<label>Votre ville <small>Facultatif</small><input type="text" name="city" autocomplete="address-level2" maxlength="60"></label>
+</div>
+</section>
+<button id="envoyer" type="submit">Envoyer mon avis</button>
+<p id="form-message" class="status" role="status"></p>
+</form>
+<footer>Votre avis est lié à votre dossier et accessible à l’équipe Mécascope. Pour le retirer ou exercer vos droits, écrivez à <a href="mailto:contact@xn--mcascope-b1a.fr">contact@mécascope.fr</a>. <a href="/legal.html">Informations légales</a></footer>
+</main>
+</body></html>

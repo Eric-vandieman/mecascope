@@ -50,7 +50,15 @@
   const title=mk('h3','Facture et lien de paiement');const note=mk('p','Préparez la facture puis vérifiez l’aperçu. Le client règle lui-même sur Stripe, sans empreinte bancaire ni débit automatique. Les abonnements Pro restent gérés séparément.');
   const lookup=mk('p');lookup.setAttribute('role','status');
   const restriction=mk('p');restriction.setAttribute('role','note');restriction.hidden=true;
-  const results=mk('ul');const refresh=btn('Actualiser les factures');
+  const results=mk('ul');
+  const reviewBox=mk('section');reviewBox.style.cssText='padding:14px;margin:14px 0;border:1px solid #6f7882;border-radius:10px';
+  const reviewTitle=mk('h4','Avis client');
+  const reviewStatus=mk('p');reviewStatus.setAttribute('role','status');
+  const reviewDetails=mk('div');
+  const previewForm=mk('a','Voir le formulaire de satisfaction');previewForm.className='btn dark small';
+  previewForm.href='https://xn--mcascope-b1a.fr/avis-client.html?apercu=1';previewForm.target='_blank';previewForm.rel='noopener noreferrer';
+  reviewBox.append(reviewTitle,reviewStatus,reviewDetails,previewForm);
+  const refresh=btn('Actualiser les factures');
   const inspectionShortcut=btn('Option inspection préachat');inspectionShortcut.style.marginInlineStart='8px';inspectionShortcut.disabled=true;
   const disclosure=mk('details');const summary=mk('summary','Préparer une facture avec lien de paiement');const form=mk('form');form.noValidate=true;
   const billingFields=mk('fieldset');billingFields.style.cssText='display:contents';form.append(billingFields);
@@ -123,7 +131,9 @@
   };
   const paymentEditor=createMailEditor('1. Demande de paiement','du mail de paiement',true);
   const receiptEditor=createMailEditor('2. Confirmation et PDF après paiement','du mail avec le PDF',false);
-  mailBox.append(mailTitle,mailInfo,paymentEditor.group,receiptEditor.group,refreshMail,resetMail,mailStatus);
+  const visitForm=mk('a','Voir ce que le client verra dans le formulaire d’avis');visitForm.className='btn dark small';
+  visitForm.href=previewForm.href;visitForm.target='_blank';visitForm.rel='noopener noreferrer';
+  mailBox.append(mailTitle,mailInfo,paymentEditor.group,receiptEditor.group,refreshMail,resetMail,visitForm,mailStatus);
   const quote=mk('textarea');quote.readOnly=true;quote.rows=7;quote.hidden=true;quote.style.width='100%';
   quote.setAttribute('aria-label','Récapitulatif à transmettre au client avant l’acompte');
   const agree=mk('input');agree.type='checkbox';
@@ -131,7 +141,7 @@
   const send=btn('Envoyer le lien de paiement Stripe');send.className='btn orange';send.disabled=true;
   const result=mk('p');result.setAttribute('role','status');
   billingFields.append(previewButton);preview.append(heading,text,warning,mailBox,pdfBox,quote,check,mk('p'),send);
-  disclosure.append(summary,form,preview,result);root.append(title,note,lookup,restriction,disclosure,detailTitle,results,refresh,inspectionShortcut);
+  disclosure.append(summary,form,preview,result);root.append(title,note,lookup,restriction,disclosure,detailTitle,results,refresh,inspectionShortcut,reviewBox);
   let vehicle=false,current=null,data=null,prepared=null,revision=0,sending=false,loadCycle=0;
   const call=async payload=>{
    const session=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),cache:'no-store'});
@@ -245,6 +255,29 @@
    if(['line1','city','postal'].includes(event.target?.name))billingTouched.add(event.target.name);
    resetPreview();
   });select.addEventListener('change',changePlan);changePlan();
+  function showReview(avis){
+   reviewDetails.replaceChildren();
+   reviewStatus.textContent=avis?'Avis reçu dans ce dossier. Rien n’est publié automatiquement.':'Aucun avis reçu pour ce dossier.';
+   if(!avis)return;
+   const received=avis.recu_le?new Date(avis.recu_le).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}):'';
+   const scores=mk('p','Prestation : '+avis.qualite+'/5 · Échanges : '+avis.relation+'/5'+(received?' · Reçu le '+received:''));
+   const recommendation={oui:'Oui','peut-etre':'Peut-être',non:'Non'};
+   reviewDetails.append(scores,mk('p','Recommandation : '+(recommendation[avis.recommander]||'non renseignée')));
+   if(avis.souhaite)reviewDetails.append(mk('p','Idée de service : '+avis.souhaite));
+   if(avis.commentaire){const quote=mk('blockquote',avis.commentaire);quote.style.whiteSpace='pre-wrap';reviewDetails.append(quote);}
+   if(!avis.accord_publication){reviewDetails.append(mk('p','Commentaire privé : aucune autorisation de publication.'));return;}
+   reviewDetails.append(mk('p','Publication autorisée sur mécascope.fr. Relisez le commentaire avant de l’utiliser : ne publiez ni coordonnées, ni plaque, ni VIN.'));
+   const exportText=[avis.category+(avis.part?' : '+avis.part:''),[avis.publicName,avis.ville_publique].filter(Boolean).join(' · '),received?'Avis reçu le '+received:'','« '+avis.commentaire+' »'].filter(Boolean).join('\n');
+   const copy=btn('Copier l’avis autorisé');
+   const copyState=mk('p');copyState.setAttribute('role','status');
+   copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(exportText);copyState.textContent='Avis copié. Il n’a pas été publié.';}
+    catch{
+     const content=mk('textarea');content.readOnly=true;content.setAttribute('aria-label','Avis autorisé à copier');content.value=exportText;
+     content.style.width='100%';copyState.replaceChildren(content);content.focus();content.select();
+    }
+   };reviewDetails.append(copy,copyState);
+  }
   function showRows(){
    results.replaceChildren();
    for(const inv of data.invoices||[]){
@@ -296,7 +329,7 @@
     restriction.hidden=!restriction.textContent;
     billingFields.disabled=!reply.recipient;inspectionShortcut.disabled=!reply.recipient;
     if(billingFields.disabled)resetPreview();
-    showRows();
+    showRows();showReview(reply.review);
    }catch(error){if(seq===revision&&attempt===loadCycle)lookup.textContent=error.message}
    finally{if(seq===revision&&attempt===loadCycle)refresh.disabled=false;}
   }
@@ -404,7 +437,7 @@
    const values=billingPrefill(row);
    for(const [field,key] of [[name,'name'],[line1,'line1'],[postal,'postal'],[city,'city'],[country,'country']])field.value=values[key]||(key==='country'?'FR':'');
    updateVehicleStages();resetPreview();changePlan();if(inspection)inspectionPlace.value=[row.details.city,row.details.country].filter(Boolean).join(', ').slice(0,120);disclosure.open=!!id;billingFields.disabled=true;inspectionShortcut.disabled=true;restriction.hidden=true;restriction.textContent='';
-   results.replaceChildren();result.textContent='';lookup.textContent='Ouvrez l’onglet Facture ou actualisez les factures.';
+   results.replaceChildren();reviewDetails.replaceChildren();reviewStatus.textContent='Avis à charger.';result.textContent='';lookup.textContent='Ouvrez l’onglet Facture ou actualisez les factures.';
   }
   return {element:root,setDossier,load};
  }

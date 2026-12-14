@@ -5,6 +5,7 @@ import {adminClientIntake} from '../lib/admin-client-intake.mjs';
 import {modeDirect,devisDirect,prixDevisDirect,checkoutDevisDirect,expireRetiredVehicleCheckout,remboursementDevisDirect} from '../lib/paiement-devis-humain.mjs';
 import {vehicleCgvVersion,vehicleCgvHash,vehicleCgvFile,vehicleCgvUrl,vehicleCgvAttachment} from '../lib/annexe-cgv-vehicule.mjs';
 import {missionSubject,missionDraft,missionPreviewToken,missionPreviewConfirmed,missionBlockReason,missionRevision,vehicleQuote,agreedVehicleRate,vehicleQuoteTextWithoutNegotiation} from '../lib/ordre-mission.mjs';
+import {collectInvoiceReview,reviewSecret} from '../lib/avis-facture.mjs';
 import {administerInvoice} from '../lib/factures-directes.mjs';
 import {CLE_RESERVATION_DEVIS,DEVIS_RESERVATION_CENTIMES,consentementEmpreinteHumaineV2,decompteEmpreinteHumaineV2,estEmpreinteHumaineV2,expressDevisDansDelai,montantAutorisationDevis,montantCaptureDevis,resultatHumainNotifie,tarifReservationDevis} from '../lib/empreinte-montant.mjs';
 import empreinteCronTask from '../lib/empreinte-cron-task.mjs';
@@ -191,6 +192,12 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode refusée'});
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
+ if(extra==='facture-avis'){
+  res.setHeader('Cache-Control','no-store');
+  if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé.'});
+  try{return res.status(200).json(await collectInvoiceReview(req.body,query,reviewSecret()));}
+  catch(error){return res.status(error.publicMessage?error.status:503).json({message:error.publicMessage||'Le formulaire est momentanément indisponible.'});}
+ }
  if(['admin-inspection-files','admin-inspection-file'].includes(extra)){
   if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé.'});
   try{
