@@ -65,11 +65,6 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
  const set=(id,value)=>{const x=main.querySelector('#'+id);if(x)x.textContent=value};
  const eur=x=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(x)||0)/100);
  const label=(name,value)=>{for(const m of main.querySelectorAll('.metric')){if(m.querySelector('.label')?.textContent.includes(name)){const v=m.querySelector('.value');if(v)v.textContent=String(value);break}}};
- if(path==='/admin'||path==='/admin/statistiques')window.mecaAdminStatsV2?.(main,path).catch(error=>{
-  const block=main.querySelector('#meca-auto-operations, #meca-v2-analytics-status');
-  if(block)block.textContent='Statistiques des recherches momentanément indisponibles.';
-  console.warn('Indicateurs Mécascope 2.0',error);
- });
  // Présence active réelle (et non total des visites) : actualisation toutes les 10 secondes.
  if(path==='/admin'&&main.querySelector('#meca-live-users')){
   const counter=main.querySelector('#meca-live-users');
@@ -104,47 +99,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
   document.addEventListener('visibilitychange',onVisible);
   // L'écouteur devient inerte après navigation, l'intervalle s'arrête dès le changement de page.
  }
- // Mécascope 2.0: independent live data from authenticated administration API.
- // Fail closed on access/session errors: no invented counters and no client details.
- if(path==='/admin'&&main.querySelector('#meca-admin-v2')){
-  (async()=>{
-   const status=main.querySelector('#meca-v2-dashboard-status');
-   try{
-    await ensureSession();
-    const post=async action=>{
-     const response=await fetch('/api/prix-piece',{
-      method:'POST',credentials:'same-origin',cache:'no-store',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({action})
-     });
-     const result=await response.json().catch(()=>({}));
-     if(!response.ok)throw Error(result.message||'Données Mécascope 2.0 indisponibles');
-     return result;
-    };
-    const [operations,reclamations]=await Promise.all([post('auto-operation-queues'),post('auto-claim-list')]);
-    if(!main.isConnected)return;
-    const humans=Array.isArray(operations.recherches_humaines)?operations.recherches_humaines:[];
-    const express=Array.isArray(operations.commandes_express)?operations.commandes_express:[];
-    const claims=Array.isArray(reclamations.reclamations)?reclamations.reclamations:[];
-    const activeClaims=claims.filter(x=>['a_examiner','en_verification','complements_demandes','remboursement_a_effectuer'].includes(x.statut)).length;
-    const activeHuman=humans.filter(x=>['a_traiter','en_cours','resultat_a_verifier'].includes(x.statut)).length;
-    set('meca-v2-human-count',activeHuman);
-    set('meca-v2-claims-count',activeClaims);
-    set('meca-v2-express-count',express.filter(x=>x.remboursement_necessaire===true).length);
-    if(status)status.textContent='Opérations 2.0 synchronisées · '+new Date().toLocaleString('fr-FR',{timeZone:'Europe/Paris'});
-   }catch(error){
-    if(status)status.textContent='Synchronisation Mécascope 2.0 impossible : '+String(error.message||error)+
-      '. Accédez au module pour retrouver les dossiers.';
-   }
-  })();
- }
-
-
  try{
   const d=await call({action:'reporting'});
   const summary=main.querySelector('.meca-admin-live-status');
   if(summary)summary.textContent='Statistiques synchronisées avec la base Mécascope. Les encaissements comptés correspondent aux paiements confirmés côté serveur.';
 
-  for(const [id,key] of Object.entries({'meca-single-month':'paiements_uniques_mois','meca-single-previous':'paiements_uniques_precedent','meca-single-total':'paiements_uniques_total','meca-type-targeted':'unitaire_ciblee','meca-type-deep':'unitaire_approfondie','meca-type-expert':'unitaire_expert','meca-start-payments':'paiements_initiaux','meca-success-payments':'paiements_soldes','meca-pro-priority':'abonnements_priorite','meca-pro-five':'abonnements_pro5','meca-pro-ten':'abonnements_pro10'}))set(id,d[key]??0);
+  for(const [id,key] of Object.entries({'meca-single-month':'paiements_uniques_mois','meca-single-previous':'paiements_uniques_precedent','meca-single-total':'paiements_uniques_total','meca-start-payments':'paiements_initiaux','meca-success-payments':'paiements_soldes','meca-pro-priority':'abonnements_priorite','meca-pro-five':'abonnements_pro5','meca-pro-ten':'abonnements_pro10'}))set(id,d[key]??0);
   set('meca-oneoff-revenue',eur(d.ca_unitaire_centimes));
   label('Nouvelles demandes',d.nouvelles_demandes||0);label('Recherches en cours',d.recherches_en_cours||0);
   // La synchronisation Stripe se charge sans bloquer l'affichage des onglets.
@@ -643,11 +603,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(composerPanel){composerPanel.hidden=true;composerPanel.style.display='none'}
     const params=new URLSearchParams(location.hash.split('?')[1]||'');
     const fromPassifs=passiveDossier||params.get('retour')==='passifs';
-    const close=document.createElement('button');close.type='button';close.className='btn dark small';close.textContent=fromPassifs?'← Retour aux clients passifs':'← Fermer le dossier et revenir aux demandes';
+    const close=document.createElement('button');close.type='button';close.className='btn dark small';close.textContent=fromPassifs?'← Revenir aux clients':'← Fermer le dossier et revenir aux demandes';
     close.style.cssText='margin-bottom:12px';
     close.onclick=()=>{
       if(fromPassifs){
-       location.hash=window.mecaPassiveListUrl?.(params.get('vue'))||'#/admin/clients-passifs';return;
+       location.hash='#/admin/clients';return;
       }
       select.value='';select.dispatchEvent(new Event('change'));
       wrap.hidden=true;wrap.style.display='none';
@@ -2694,8 +2654,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const missing=document.createElement('p');missing.className='meca-admin-live-status';
     missing.textContent=passiveDossier?'Ce dossier client passif n’est pas accessible.':'Ce dossier n’est pas accessible dans la liste des demandes.';
     if(passiveDossier){
-     const back=document.createElement('a');back.className='btn dark';back.textContent='Retour aux clients passifs';
-     back.href=window.mecaPassiveListUrl?.(deepParams.get('vue'))||'#/admin/clients-passifs';missing.append(' ',back);
+     const back=document.createElement('a');back.className='btn dark';back.textContent='Retour aux clients';
+     back.href='#/admin/clients';missing.append(' ',back);
     }
     main.prepend(missing);
    }

@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Recherches automatiques — Administration Mécascope</title>
+<meta name="robots" content="noindex,nofollow"><title>Archives des recherches Web — Administration Mécascope</title>
 <link rel="icon" href="/logo-ms-officiel.webp">
 <style>*,*:before,*:after{box-sizing:border-box}body{background:#0d141e;color:#eef6ff;font:15px/1.6 system-ui,Arial,sans-serif;margin:0}main{max-width:1180px;margin:auto;padding:20px 16px 70px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -23,11 +23,9 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 .search-summary dt{font-weight:750;font-size:13px}.search-summary dd{margin:3px 0 0;font-size:14px}
 .internal-check{border:1px solid #607c95;border-radius:9px;padding:8px 11px;margin:12px 0 0}
 .internal-check summary{cursor:pointer;font-weight:650}
-</style><main><header><div><h1>Recherches automatiques 2.0</h1><p class="muted">Suivi des recherches et paiements · Administration uniquement</p></div><a href="/">Retour au tableau de bord</a></header>
-<div class="intro"><strong>Ce que toi et le client voyez</strong><p>Les pistes internes sont réservées à l’administration. Le client voit gratuitement un aperçu des annonces retenues, sans lien direct ni coordonnées du vendeur. Les liens ne sont débloqués qu’après confirmation du paiement. Le contrôle interne est facultatif : il ne déclenche ni ne bloque le paiement.</p>
+</style><main><header><div><h1>Archives des recherches Web</h1><p class="muted">Suivi des recherches et paiements · Administration uniquement</p></div><a href="/">Retour au tableau de bord</a></header>
+<div class="intro"><strong>Ancien parcours client</strong><p>Les pistes internes sont réservées à l’administration. Le client voit gratuitement un aperçu des annonces retenues, sans lien direct ni coordonnées du vendeur. Les liens ne sont débloqués qu’après confirmation du paiement. Le contrôle interne est facultatif : il ne déclenche ni ne bloque le paiement.</p>
 <button id="reload" type="button">Actualiser les recherches</button><div id="status" role="status" aria-live="polite"></div></div>
-<section id="meca-auto-operations" class="intro" aria-label="Statistiques des recherches automatiques"><p>Chargement des recherches par période…</p></section>
-<div id="metrics" class="cards" style="margin-bottom:20px"></div>
 <section class="intro" id="customer-complaints-panel">
 <h2 style="margin:0 0 8px">Remboursements, crédits et réclamations clients</h2>
 <p class="muted">Dossiers privés. Vérifiez la demande initiale, les annonces débloquées et les échanges fournisseurs avant toute décision. Une acceptation de remboursement ne déclenche pas automatiquement de virement Stripe.</p>
@@ -46,7 +44,7 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 <div id="human-requests-list" class="cards"></div>
 </section>
 <section class="intro" id="liste-recherches">
-<h2>Recherches rapides par jour</h2>
+<h2>Dossiers historiques par date</h2>
 <p class="muted">Recherches réelles sur le site, hors tests. Dates et heures de Paris.</p>
 <label for="meca-search-day">Journée</label>
 <select id="meca-search-day"></select>
@@ -56,11 +54,9 @@ fieldset label{display:flex;align-items:flex-start;font-weight:450}fieldset inpu
 </section>
 <script src="/interaction-clock.js?v=20261207-dates-echanges"></script>
 <script src="/dossier-engine.js?v=20261207-relance-dossiers"></script>
-<script src="/auto-operations-metrics.js?v=20261204-recherches-par-jour"></script>
 <script>
 'use strict';
 const entries=document.getElementById('entries'),status=document.getElementById('status'),reload=document.getElementById('reload');
-const metrics=document.getElementById('metrics');
 const daySelect=document.getElementById('meca-search-day'),dayStatus=document.getElementById('meca-search-day-status'),more=document.getElementById('meca-search-more');
 const requestedDay=new URLSearchParams(location.search).get('jour');
 let days=[],dayGeneration=0,page=0;
@@ -277,33 +273,12 @@ async function load(){
    humanRequestsList.append(el);
   }
 
-  metrics.replaceChildren();
   const stats=summary.statistiques||{};
-  const apiStats=summary.statistiques_api||{};
-  window.mecaRenderAutoOperations(document.getElementById('meca-auto-operations'),stats,summary.journal);
-  for(const [name,value] of [
-   ['Avec pistes internes sur 30 jours',stats.avec_pistes_30j],
-   ['À clarifier (variantes)',stats.avec_variantes_30j],
-   ['Vérifications internes enregistrées',stats.offres_verifiees_30j],
-   ['Prestations payées',stats.prestations_payees_30j],
-   ['CA 30 jours',(Number(stats.ca_prestations_centimes_30j||0)/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})],
-   ['Tavily — recherches',apiStats.tavily_recherches_30j],
-   ['Tavily — pages extraites',apiStats.tavily_extractions_30j],
-   ['Tavily — recherches OEM',apiStats.tavily_oem_30j],
-   ['Coût API en €','À rapprocher']
-  ]){
-   const tile=document.createElement('article');
-   tile.style.cssText='padding:12px 16px';
-   const label=document.createElement('div');label.textContent=name;label.className='muted';
-   const number=document.createElement('strong');number.style.cssText='font-size:23px;color:#ffca88';number.textContent=value==null?'—':String(value);
-   tile.append(label,number);metrics.append(tile)
-  }
-
-  status.textContent='Opérations 2.0 synchronisées. Les recherches de test ne sont pas comptées.';
+  status.textContent='Archives chargées. Pour le suivi courant, ouvrez Demandes.';
   const selected=daySelect.value||requestedDay;
   days=Array.isArray(stats.recherches_par_jour)?stats.recherches_par_jour:[];
   daySelect.replaceChildren(...days.map((d,i)=>new Option(
-    (i===0?'Aujourd’hui · ':i===1?'Hier · ':'')+new Date(d.jour+'T12:00:00Z').toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' ('+d.total+')',d.jour)));
+    (i===0?'Aujourd’hui · ':i===1?'Hier · ':'')+new Date(d.jour+'T12:00:00Z').toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}),d.jour)));
   if(days.some(d=>d.jour===selected))daySelect.value=selected;
   await loadDay(true);
  }catch(e){status.textContent=e.message+' — reconnectez-vous à l’administration si nécessaire.'}
@@ -315,7 +290,7 @@ async function loadDay(reset){
  more.disabled=true;more.hidden=true;
  const day=daySelect.value,total=days.find(d=>d.jour===day)?.total;
  if(total===0){dayStatus.textContent='Aucune recherche réelle ce jour.';return;}
- if(!day){dayStatus.textContent='Statistiques par jour momentanément indisponibles.';return;}
+ if(!day){dayStatus.textContent='Historique par date momentanément indisponible.';return;}
  dayStatus.textContent='Chargement des recherches…';
  try{
   const result=await call('auto-search-day',{jour:day,page:page+1});

@@ -58,47 +58,24 @@ async function ouvrir(payload){
       }catch{}
     }
     setInterval(()=>{if(document.visibilityState==='visible')updateDemandesBadge()},30000);
-    const passiveLink=document.querySelector('.side a[href="#/admin/clients-passifs"]');
-    let passiveBadgeSequence=0;
-    async function updatePassiveBadge(){
-      if(!passiveLink)return;
-      const sequence=++passiveBadgeSequence;
-      try{
-        const r=await fetch('/api/passif',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'badge'})});
-        if(!r.ok)return;
-        const response=await r.json();
-        if(sequence!==passiveBadgeSequence||response.ok!==true||!Number.isSafeInteger(response.count)||response.count<0)return;
-        const n=response.count;
-        let badge=passiveLink.querySelector('.meca-passif-unread');
-        if(!n){badge?.remove();passiveLink.href='#/admin/clients-passifs';passiveLink.setAttribute('aria-label','Clients passifs');return;}
-        if(!badge){
-          badge=document.createElement('span');
-          badge.className='meca-passif-unread';
-          badge.style.cssText='display:inline-flex;flex:none;margin-inline-start:auto;justify-content:center;min-width:1.75em;padding:2px 6px;border-radius:22px;background:#ffbc63;color:#1b2b35;font-size:12px;font-weight:800';
-          badge.setAttribute('aria-hidden','true');
-          passiveLink.append(badge);
-        }
-        badge.textContent=String(n);
-        passiveLink.href='#/admin/clients-passifs?vue=nouvelles';
-        passiveLink.setAttribute('aria-label','Clients passifs : '+n+(n===1?' dossier avec des correspondances à examiner':' dossiers avec des correspondances à examiner'));
-      }catch{/* Une indisponibilité ne doit pas masquer le dernier chiffre confirmé. */}
-    }
-    window.mecaUpdatePassiveBadge=updatePassiveBadge;
-    setInterval(()=>{if(document.visibilityState==='visible')updatePassiveBadge()},30000);
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updatePassiveBadge()});
     let renderSequence=0;
     const afficher=()=>{
       const sequence=++renderSequence;
       const requested=location.hash.slice(1).split('?')[0];
-      const path=Object.hasOwn(layout.pages,requested)?requested:'/admin';
       const params=new URLSearchParams(location.hash.split('?')[1]||'');
-      const passiveDossier=path==='/admin/clients-passifs'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(params.get('dossier')||'');
+      const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+      const passiveDossier=requested==='/admin/clients-passifs'&&uuid.test(params.get('dossier')||'');
+      const passiveReference=requested==='/admin/clients-passifs'&&uuid.test(params.get('passif')||'');
+      const replaced=requested==='/admin/statistiques-pieces'?'/admin/statistiques':
+       requested==='/admin/clients-passifs'&&!passiveDossier&&!passiveReference?'/admin/clients':null;
+      if(replaced)history.replaceState(null,'','#'+replaced);
+      const path=replaced||(Object.hasOwn(layout.pages,requested)?requested:'/admin');
       document.querySelector('main').outerHTML=layout.pages[passiveDossier?'/admin/demandes':path];
       document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('active',a.hash.split('?')[0]==='#'+path));
       const main=document.querySelector('main');
       if(passiveDossier){
         main.querySelector('.pagehead h1').textContent='Dossier client passif';
-        main.querySelector('.pagehead .muted').textContent='Clients passifs · Recherche et suivi';
+        main.querySelector('.pagehead .muted').textContent='Archive de veille · Dossier historique';
         const demandesList=main.querySelector('#list-content')?.closest('.panel');
         if(demandesList)demandesList.hidden=true;
       }
@@ -117,7 +94,6 @@ async function ouvrir(payload){
         loading.remove();
       };
       updateDemandesBadge();
-      updatePassiveBadge();
       main.querySelectorAll('.metric .value,.stat-tile strong').forEach(value=>value.textContent='—');
       main.querySelectorAll('.note').forEach(element=>{
         element.textContent=element.textContent.replace(/démonstration|démo|fictif|fictifs/gi,'non connecté');
@@ -148,9 +124,6 @@ async function ouvrir(payload){
       }else if(path==='/admin/marketing'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminMarketing?.(main))
           .catch(e=>showError('Marketing',e)));
-      }else if(path==='/admin/statistiques-pieces'){
-        tasks.push(Promise.resolve().then(()=>window.mecaAdminStatistiquesPieces?.(main))
-          .catch(e=>showError('Statistiques pièces',e)));
       }else if(path==='/admin/sms'){
         tasks.push(Promise.resolve().then(()=>window.mecaSmsModels?.(main)).catch(e=>showError('Messages SMS',e)));
       }else if(path==='/admin/clients'){

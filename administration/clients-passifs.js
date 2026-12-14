@@ -216,15 +216,15 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    if(d.passif){passiveMessages=d.messages||[];show(d.passif);}
    return;
   }
-  const d=await call({action:'list'});if(rev!==loadRevision)return;
-  clients=Array.isArray(d.clients)?d.clients:[];draw();status.textContent=clients.length+' dossier(s) passif(s) chargé(s).';
-  if(!selected)return;
-  const p=clients.find(x=>x.id===selected);
-  if(!p){detail.hidden=false;detail.textContent='Ce dossier passif est introuvable.';return;}
-  if(linkedPassif(p)){location.replace(passiveFolderUrl(p,filter.value));return;}
-  const context=await call({action:'offer-context',passif_id:p.id}).catch(()=>null);
-  if(rev!==loadRevision)return;
-  passiveMessages=context?.messages||[];detail.hidden=false;show(p);
+  // Un ancien lien peut ouvrir un dossier précis, pas la file de veille.
+  head.replaceChildren(status);
+  list.remove();detail.hidden=false;
+  if(!selected){detail.textContent='Ce dossier historique est introuvable.';return;}
+  const context=await call({action:'offer-context',passif_id:selected});
+  if(rev!==loadRevision||!root.isConnected)return;
+  if(!context.passif){detail.textContent='Ce dossier historique est introuvable.';return;}
+  passiveMessages=context.messages||[];
+  show(context.passif);
  }
  function show(p){
   const notice=embedded&&p.contestation_non_lue; if(notice&&embedded.host.parentElement?.tagName==='DETAILS')embedded.host.parentElement.open=true;
@@ -244,7 +244,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
    const row={...p,_meca_admin_passive:true,reference:'Veille passive',contact:[p.prenom,p.nom].filter(Boolean).join(' '),details:p.criteres||{}};
    const intake=window.mecaDossierIntake?.(()=>shared.select('messages',{focus:true}));
    if(intake){intake.setDossier(row);shared.header.append(intake.element)}else shared.header.append(identity);
-   const back=mk('a','btn dark small','← Retour aux clients passifs');back.href=passiveListUrl(passifViewSlug(filter.value));shared.header.append(back);
+   const back=mk('a','btn dark small','← Retour aux clients');back.href='#/admin/clients';shared.header.append(back);
    shared.setDossier(row);
    const proposalsBrief=window.mecaDossierPropositions?.(shared);
    if(proposalsBrief){shared.header.append(proposalsBrief.element);proposalsBrief.setDossier(p,'passif');}

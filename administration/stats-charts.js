@@ -9,20 +9,6 @@ window.mecaAdminCharts=async function(main){
  root.dataset.chartsInitialized="1";
  const palette=["#f7ad53","#5fd3c0","#6daafa","#cb9cff","#ff8095","#9fdf85"];
  const metrics=[
-  {id:"auto_recherches",title:"Nouvelles recherches web enregistrées",description:"Un dossier créé par recherche. Tests identifiés exclus. Les reprises et les simples visites ne créent pas un nouveau dossier."},
-  {id:"auto_tentatives",title:"Tentatives de recherche web",description:"Formulaires valides envoyés, qu’ils aboutissent ou non. Suivi ajouté le 7 décembre, sans estimation rétroactive."},
-  {id:"auto_reutilisees",title:"Recherches web reprises",description:"Un dossier pour les mêmes critères existait déjà. Ces reprises ne gonflent pas le nombre de nouveaux dossiers."},
-  {id:"auto_blocages",title:"Blocages avant le lancement",description:"Erreurs détectées de session, de critères serveur ou d’enregistrement du dossier."},
-  {id:"auto_terminees",title:"Recherches automatiques terminées",description:"Recherches dont le statut actuel est terminé (classées à la date de création)"},
-  {id:"auto_web_paiements",title:"Commandes web payées",description:"Commandes automatiques avec paiement confirmé"},
-  {id:"auto_humaines_paiements",title:"Prestations humaines 2.0 payées",description:"Paiements confirmés des dossiers humains"},
-  {id:"auto_express_paiements",title:"Options Express payées",description:"Paiements Express effectivement enregistrés"},
-  {id:"auto_complements_paiements",title:"Pièces web supplémentaires payées",description:"Commandes complémentaires encaissées"},
-  {id:"auto_total_eur",title:"Encaissements Mécascope 2.0 (€)",description:"Brut enregistré, avant remboursements et frais Stripe",unit:"eur"},
-  {id:"auto_web_eur",title:"Encaissements recherches web (€)",description:"Montants encaissés sur les commandes web",unit:"eur"},
-  {id:"auto_humaines_eur",title:"Encaissements prestations humaines (€)",description:"Montants réglés des prestations humaines",unit:"eur"},
-  {id:"auto_express_eur",title:"Encaissements options Express (€)",description:"Options Express encaissées",unit:"eur"},
-  {id:"auto_complements_eur",title:"Encaissements compléments (€)",description:"Pièces supplémentaires réellement payées",unit:"eur"},
   {id:"visiteurs",title:"Visiteurs uniques par jour",description:"Jusqu’à la correction du 3 décembre : par onglet ; ensuite : par navigateur"},
   {id:"pages",title:"Pages consultées",description:"Total de pages vues par jour"},
   {id:"demandes_pieces",title:"Demandes de recherche de pièces",description:"Dossiers pièces déposés, y compris les dossiers historiques et les recherches Pro avec crédits.",color:"#70cbb4"},
@@ -35,11 +21,8 @@ window.mecaAdminCharts=async function(main){
   {id:"devis_refuses",title:"Devis refusés",description:"Date du refus explicite"},
   {id:"devis_consultes",title:"Dossiers dont le devis a été consulté",description:"Première date de consultation enregistrée"},
   {id:"revisions",title:"Révisions demandées",description:"Date de la demande de révision"},
-  {id:"recherches",title:"Recherches humaines effectuées",description:"Recherches réellement lancées après autorisation de l’empreinte bancaire ou paiement initial confirmé"},
   {id:"resultats_verifies",title:"Résultats vérifiés",description:"Pièces validées au niveau du dossier"},
   {id:"resultats_acceptes",title:"Résultats acceptés par les clients",description:"Date d'acceptation"},
-  {id:"empreintes_autorisees",title:"Empreintes bancaires autorisées",description:"Autorisations sans débit immédiat"},
-  {id:"empreintes_capturees",title:"Empreintes bancaires capturées",description:"Captures effectivement enregistrées"},
   {id:"paiements_initiaux",title:"Paiements initiaux historiques",description:"Paiements réellement horodatés"},
   {id:"paiements_soldes",title:"Paiements de solde historiques",description:"Paiements réellement horodatés"}
  ];
@@ -60,7 +43,7 @@ window.mecaAdminCharts=async function(main){
 
  const groupLabel=document.createElement("label");groupLabel.textContent="Famille de graphiques";
  const group=document.createElement("select");group.setAttribute("aria-label","Famille de graphiques");
- [["all","Tous les graphiques"],["audience","Audience"],["demandes","Demandes"],["devis","Devis et résultats"],["recherches","Moteur et recherches"],["paiements","Paiements et encaissements"]].forEach(([n,t])=>{let o=document.createElement("option");o.value=n;o.textContent=t;group.append(o)});
+ [["all","Tous les graphiques"],["audience","Audience"],["demandes","Demandes"],["devis","Devis et résultats"],["paiements","Paiements et encaissements"]].forEach(([n,t])=>{let o=document.createElement("option");o.value=n;o.textContent=t;group.append(o)});
  group.value="all";groupLabel.append(group);
  const reload=document.createElement("button");reload.type="button";reload.className="btn dark";reload.textContent="↻ Actualiser maintenant";reload.style.margin="0";
  control.append(periodLabel,typeLabel,groupLabel,reload);
@@ -131,8 +114,7 @@ window.mecaAdminCharts=async function(main){
  audience:["visiteurs","pages"],
  demandes:["demandes_pieces","demandes_vehicules","demandes","demandes_pro","urgentes"],
  devis:["devis_envoyes","devis_acceptes","devis_refuses","devis_consultes","revisions","resultats_verifies","resultats_acceptes"],
- recherches:["auto_recherches","auto_tentatives","auto_reutilisees","auto_blocages","auto_terminees","recherches"],
- paiements:["auto_web_paiements","auto_humaines_paiements","auto_express_paiements","auto_complements_paiements","auto_total_eur","auto_web_eur","auto_humaines_eur","auto_express_eur","auto_complements_eur","empreintes_autorisees","empreintes_capturees","paiements_initiaux","paiements_soldes"]
+ paiements:["paiements_initiaux","paiements_soldes"]
  };
  function filterCards(){const active=group.value;cards.forEach((card,i)=>{card.hidden=active!=="all"&&!(categories[active]||[]).includes(metrics[i].id);card.style.display=card.hidden?"none":""})}
  group.addEventListener("change",filterCards);
@@ -144,14 +126,9 @@ window.mecaAdminCharts=async function(main){
   const unique=measured.reduce((n,r)=>n+(Number(r.visiteurs)||0),0);
   const views=measured.reduce((n,r)=>n+(Number(r.pages)||0),0);
   const typeValue=key=>{const value=window.mecaIntakeDashboard?.total(measured,key);return value==null?"Indisponible":format(value);};
-  const autoSearches=measured.reduce((n,r)=>n+(Number(r.auto_recherches)||0),0);
-  const lastSearch=measured.filter(r=>Number(r.auto_recherches)>0).at(-1)?.jour;
-  const attempted=measured.filter(r=>r.auto_tentatives!=null);
-  const totalAttempted=attempted.length?format(attempted.reduce((n,r)=>n+Number(r.auto_tentatives),0)):"Non mesuré";
-  const autoEuro=measured.reduce((n,r)=>n+(Number(r.auto_total_eur)||0),0);
   summary.replaceChildren();
-  [["Journées mesurées",measured.length+" / "+rows.length],["Visiteurs quotidiens cumulés",format(unique)],["Pages vues",format(views)],["Demandes de pièces",typeValue("demandes_pieces")],["Demandes de véhicules",typeValue("demandes_vehicules")],["Nouvelles recherches Web enregistrées",format(autoSearches)],["Dernière recherche Web enregistrée sur la période",lastSearch?dayLabel(lastSearch):"Aucune"],["Tentatives Web mesurées",totalAttempted],["Encaissements 2.0 bruts",autoEuro.toLocaleString("fr-FR",{style:"currency",currency:"EUR"})]].forEach(([l,v])=>{const item=document.createElement("div");const val=document.createElement("strong");val.textContent=v;const label=document.createElement("span");label.textContent=l;item.append(val,label);summary.append(item)});
-  status.textContent="Données enregistrées · actualisées le "+new Date(lastUpdate||Date.now()).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})+" · suivi depuis le 25/11/2026. Avant cette date : non mesuré. Les visiteurs quotidiens cumulés ne représentent pas des visiteurs uniques sur toute la période. Les tentatives Web sont mesurées à partir du déploiement du 07/12/2026 ; cette journée est partielle.";
+  [["Journées mesurées",measured.length+" / "+rows.length],["Visiteurs quotidiens cumulés",format(unique)],["Pages vues",format(views)],["Demandes de pièces",typeValue("demandes_pieces")],["Demandes de véhicules",typeValue("demandes_vehicules")]].forEach(([l,v])=>{const item=document.createElement("div");const val=document.createElement("strong");val.textContent=v;const label=document.createElement("span");label.textContent=l;item.append(val,label);summary.append(item)});
+  status.textContent="Données enregistrées · actualisées le "+new Date(lastUpdate||Date.now()).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})+" · suivi depuis le 25/11/2026. Avant cette date : non mesuré. Les visiteurs quotidiens cumulés ne représentent pas des visiteurs uniques sur toute la période.";
  }
  async function load(force=false){
   const n=Number(period.value);const key=String(n);const requestId=++requestSerial;
@@ -173,7 +150,7 @@ window.mecaAdminCharts=async function(main){
  type.addEventListener("change",paint);
  reload.addEventListener("click",()=>load(true));
  const sections={
-  "frequentation":["meca-v2-stats-page","meca-analytics","meca-pages-report"],
+  "frequentation":["meca-analytics","meca-pages-report"],
   "conversion":["meca-stats-conversion","meca-stats-volumes"],
   "evolution":["meca-stats-monthly"],
   "prestations":["meca-stats-services","meca-stats-pro"],
