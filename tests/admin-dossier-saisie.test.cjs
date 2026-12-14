@@ -50,3 +50,19 @@ test('Le dossier véhicule restitue la finition et la motorisation du formulaire
  assert.ok(facts.some(row=>row.label==='Finition'&&row.value==='Allure'));
  assert.ok(facts.some(row=>row.label==='Motorisation'&&row.value==='1.5 BlueHDi 130'));
 });
+
+test('admin criteria keeps original values and submits only nonempty differences',()=>{
+ const {editFields,changedCriteria}=moduleContext.exports;
+ const row={details:{saisie_formulaire:{brand:'Renault',model:'Kadjar',part:'Connecteur'},vin:'FAUX-VIN'}};
+ const original=JSON.stringify(row);
+ const fields=editFields(row);
+ assert.equal(fields.find(f=>f.key==='brand').initial,'Renault');
+ assert.equal(fields.find(f=>f.key==='registration').initial,'');
+ const values=Object.fromEntries(fields.map(f=>[f.key,f.initial]));
+ assert.deepEqual(changedCriteria(fields,values),{});
+ values.registration='  AB-123-CD  ';values.ref='OEM-EXEMPLE';values.colourCode='   ';
+ assert.deepEqual(changedCriteria(fields,values),{ref:'OEM-EXEMPLE',registration:'AB-123-CD'});
+ assert.equal(JSON.stringify(row),original);
+ assert.ok(editFields({details:{_meca_intake_kind:'vehicle'}}).some(f=>f.key==='requiredOptions'));
+ assert.ok(editFields({details:{_meca_intake_kind:'inspection'}}).some(f=>f.key==='preferred_date'));
+});

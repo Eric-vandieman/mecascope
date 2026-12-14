@@ -241,7 +241,7 @@ window.mecaAdminPassifs=async function(main,embedded=null){
   const shared=!embedded&&window.mecaCreateDossierWorkspace?.();
   let pane=detail;
   if(shared){
-   const row={...p,reference:'Veille passive',contact:[p.prenom,p.nom].filter(Boolean).join(' '),details:p.criteres||{}};
+   const row={...p,_meca_admin_passive:true,reference:'Veille passive',contact:[p.prenom,p.nom].filter(Boolean).join(' '),details:p.criteres||{}};
    const intake=window.mecaDossierIntake?.(()=>shared.select('messages',{focus:true}));
    if(intake){intake.setDossier(row);shared.header.append(intake.element)}else shared.header.append(identity);
    const back=mk('a','btn dark small','← Retour aux clients passifs');back.href=passiveListUrl(passifViewSlug(filter.value));shared.header.append(back);

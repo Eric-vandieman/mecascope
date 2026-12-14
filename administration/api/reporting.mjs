@@ -42,6 +42,25 @@ if(req.method!=='POST')return res.status(405).end();
 try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).end()}catch{return res.status(403).end()}
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
+if(req.body?.action==='dossier_criteria'){
+ const b=req.body;
+ const saving=Object.hasOwn(b,'data');
+ if(!uuidPattern.test(String(b.id||''))||!['unit','pro','passive'].includes(b.scope)||
+    (saving&&(!b.data||typeof b.data!=='object'||Array.isArray(b.data)||!Number.isSafeInteger(b.version)||b.version<0||b.version>=2147483647||Buffer.byteLength(JSON.stringify(b.data))>24000)))
+  return res.status(400).json({message:'Dossier ou compléments invalides.'});
+ try{
+  const result=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_complements_criteres',{
+   method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({p_id:b.id,p_scope:b.scope,p_data:saving?b.data:null,p_version:saving?b.version:null}),signal:AbortSignal.timeout(12000)
+  });
+  const reply=await result.json().catch(()=>({}));
+  if(result.ok)return res.status(200).json(reply);
+  if(reply.code==='40001')return res.status(409).json({message:'Compléments modifiés ailleurs. Copie tes changements, puis actualise la page.'});
+  if(reply.code==='P0002')return res.status(404).json({message:'Dossier introuvable.'});
+  if(reply.code==='22023')return res.status(400).json({message:'Un champ est invalide ou trop long.'});
+  return res.status(result.status===401||result.status===403?result.status:503).json({message:'Impossible de charger ou d’enregistrer les compléments.'});
+ }catch{return res.status(503).json({message:'Service indisponible. Réessaie sans fermer le formulaire.'});}
+}
 if(req.body?.action==='google_search'){
  // Mesures réelles GSC uniquement, accès réservé aux administrateurs validés par Supabase.
  try{

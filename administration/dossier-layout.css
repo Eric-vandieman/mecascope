@@ -110,3 +110,15 @@
 [data-intake-kind="inspection"]{--intake-surface:#393018;--intake-accent:#f0c572;--intake-pill:#58431d}
 .meca-dossier-workspace[data-intake-kind="inspection"] .meca-dossier-workspace__summary{background:linear-gradient(145deg,#463719,#292417 80%);border-color:#d6ad61}
 .meca-dossier-intake[data-intake-kind="inspection"] .meca-dossier-intake__col:first-child{background:#332916;border-color:#d6ad61}
+
+/* Private criteria editor, scoped to the existing intake tile. */
+.meca-dossier-criteria__heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.meca-dossier-criteria__heading h3{margin:0}
+.meca-dossier-criteria__heading button{margin:0}
+.meca-dossier-criteria__added,.meca-dossier-criteria__editor{margin-top:12px;padding:10px;border:1px solid #536a83;border-radius:8px;background:#142230}
+.meca-dossier-criteria__added h4{margin:0 0 7px;color:#ffd69c}
+.meca-dossier-criteria__editor[hidden],.meca-dossier-criteria__added[hidden],.meca-dossier-criteria__heading button[hidden]{display:none!important}
+.meca-dossier-criteria__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin-bottom:12px}
+.meca-dossier-criteria__grid label{min-width:0;font-size:.86rem}
+.meca-dossier-criteria__grid input,.meca-dossier-criteria__grid textarea{box-sizing:border-box;width:100%;margin:4px 0 0;color:#f6f9fc;background:#101b27;border:1px solid #64809c;border-radius:6px;padding:8px;font:inherit}
+@media(max-width:480px){.meca-dossier-criteria__grid{grid-template-columns:minmax(0,1fr)}}

@@ -145,6 +145,29 @@
   return [...primaryFields.keys()].flatMap(label=>fields.filter(field=>field.label===label))
    .concat(fields.filter(field=>!primaryFields.has(field.label)));
  }
+ const extraFields={
+  part:[['Autre référence de la pièce',['otherReference']],['Équipements / options',['requiredOptions'],display,true],['Autres critères',['constraints'],display,true]],
+  vehicle:[['Immatriculation',['registration','plate','plaque']],['Couleur souhaitée',['colourType','colorType','couleur']],['Code couleur',['colourCode','colorCode']],['Code postal de recherche',['postalCode']],['Rayon de recherche (km)',['radiusKm']]],
+  inspection:[['Immatriculation',['registration','plate','plaque']],['Couleur',['colourType','colorType','couleur']],['Code couleur',['colourCode','colorCode']],['Prix annoncé',['askingPrice']],['Adresse ou lieu du rendez-vous',['location']]]
+ };
+ function editFields(row){
+  const kind=requestKind(row), details=asObject(row?.details), original=asObject(details.saisie_formulaire);
+  const known=searchInfo(row);
+  return [...(kind==='part'?specs:kind==='vehicle'?vehicleSpecs:inspectionSpecs),...extraFields[kind],
+   ...noteFields.filter(([name])=>kind==='part'||name==='Précisions du client')].map(([label,keys,format=display,long=false])=>{
+   const recorded=known.filter(f=>f.label===label||(label==='Marque'||label==='Modèle')&&f.label===label+'s');
+   const raw=first(...[original,details].flatMap(o=>keys.map(k=>o[k])));
+   // Show the actual stored radius flag when editing, not its derived description.
+   const initial=label==='Zone de recherche'&&display(raw)==='rayon'?'Rayon':recorded.map(f=>f.value).join('\n')||format(raw);
+   return {key:keys[0],label,initial,long:long||noteFields.some(([n])=>n===label),limit:long||noteFields.some(([n])=>n===label)?2500:240};
+  });
+ }
+ function changedCriteria(fields, values){
+  return Object.fromEntries(fields.flatMap(field=>{
+   const value=display(values[field.key]);
+   return value&&value!==field.initial.trim()?[[field.key,value]]:[];
+  }));
+ }
  function contactInfo(row){
   const details=asObject(row?.details),contact=asObject(details.coordonnees);
   const mainName=first(row?.contact,[row?.prenom,row?.nom].filter(hasValue).map(display).join(' '),contact.nom,details.contact,[details.first_name,details.last_name].filter(hasValue).map(display).join(' '));
@@ -222,7 +245,82 @@
   const openMessages=title('button','Ouvrir les échanges','btn dark small');
   openMessages.type='button';openMessages.onclick=()=>onOpenMessages?.();
   const files=inspectionFiles();
-  enquiry.append(enquiryTitle,requestType,reply,entered,empty,files.element);
+  const heading=title('div',null,'meca-dossier-criteria__heading');
+  const edit=title('button','Modifier','btn dark small');edit.type='button';edit.hidden=true;edit.setAttribute('aria-expanded','false');
+  heading.append(enquiryTitle,edit);
+  const added=title('section',null,'meca-dossier-criteria__added');added.hidden=true;
+  const addedItems=title('dl',null,'meca-dossier-intake__data');
+  added.append(title('h4','Compléments administrateur'),addedItems);
+  const editor=title('form',null,'meca-dossier-criteria__editor');editor.hidden=true;
+  const grid=title('div',null,'meca-dossier-criteria__grid');
+  const actions=title('div',null,'meca-dossier-criteria__heading');
+  const save=title('button','Enregistrer les compléments','btn orange small');save.type='submit';
+  const cancel=title('button','Annuler','btn dark small');cancel.type='button';
+  actions.append(save,cancel);
+  const status=title('p',null,'meca-dossier-intake__tracking');status.setAttribute('role','status');
+  editor.append(title('p','Les informations d’origine sont préremplies. Les changements restent internes et ne modifient pas les devis.','meca-dossier-intake__tracking'),grid,actions);
+  enquiry.append(heading,requestType,reply,entered,empty,added,editor,status,files.element);
+  let liveRow, state, pending, sequence=0, fields=[], inputs=new Map();
+  const canEdit=id=>/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id||'');
+  const source=row=>row?.type_dossier==='professionnel'?'pro':row?._meca_admin_passive?'passive':'unit';
+  function paintAdded(){
+   const facts=editFields(liveRow).filter(f=>hasValue(state?.data?.[f.key]));
+   added.hidden=!facts.length;
+   addedItems.replaceChildren(...facts.map(f=>entry(f.label,display(state.data[f.key]),{long:f.long,tone:primaryFields.get(f.label)})));
+  }
+  async function criteriaCall(payload,id,scope){
+   const res=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'dossier_criteria',id,scope,...payload})});
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok)throw Error(data.message||'Compléments indisponibles. Vérifiez votre connexion.');
+   if(!Number.isSafeInteger(data.version)||!data.data||Array.isArray(data.data)||typeof data.data!=='object')throw Error('Compléments indisponibles.');
+   return data;
+  }
+  function loadCriteria(){
+   if(pending)return pending;
+   const ticket=sequence,id=liveRow.id,scope=source(liveRow);
+   pending=criteriaCall({},id,scope).then(result=>{
+    if(ticket!==sequence)return false;
+    state=result;paintAdded();status.textContent='';return true;
+   }).catch(e=>{if(ticket===sequence)status.textContent=e.message;return false;}).finally(()=>{if(ticket===sequence)pending=null;});
+   return pending;
+  }
+  function hideEditor(){
+   editor.hidden=true;edit.setAttribute('aria-expanded','false');grid.replaceChildren();inputs=new Map();
+  }
+  cancel.onclick=()=>{hideEditor();status.textContent='';edit.focus();};
+  edit.onclick=async()=>{
+   if(!editor.hidden){hideEditor();return;}
+   const ticket=sequence;
+   if(!state){status.textContent='Chargement des compléments…';if(!await loadCriteria()||ticket!==sequence)return;}
+   fields=editFields(liveRow);
+   grid.replaceChildren();
+   inputs=new Map();
+   for(const f of fields){
+    const label=title('label',f.label,f.long?'meca-dossier-intake__long':undefined);
+    const input=title(f.long?'textarea':'input');input.name=f.key;input.maxLength=Math.max(f.limit,f.initial.length);input.autocomplete='off';
+    if(f.long)input.rows=2;
+    input.value=state.data[f.key]??f.initial;
+    label.append(input);grid.append(label);inputs.set(f.key,input);
+   }
+   editor.hidden=false;edit.setAttribute('aria-expanded','true');
+   (inputs.get('registration')||inputs.values().next().value)?.focus();
+  };
+  editor.onsubmit=async ev=>{
+   ev.preventDefault();if(!state||save.disabled||!liveRow)return;
+   const patch=changedCriteria(fields,Object.fromEntries([...inputs].map(([key,input])=>[key,input.value])));
+   const previous=state.data;
+   if(Object.keys(patch).length===Object.keys(previous).length&&Object.entries(patch).every(([k,v])=>previous[k]===v)){
+    hideEditor();status.textContent='Aucun changement à enregistrer.';edit.focus();return;
+   }
+   const ticket=sequence,id=liveRow.id,scope=source(liveRow);
+   save.disabled=true;cancel.disabled=true;edit.disabled=true;status.textContent='Enregistrement…';
+   try{
+    const result=await criteriaCall({data:patch,version:state.version},id,scope);
+    if(ticket!==sequence)return;
+    state=result;paintAdded();hideEditor();status.textContent='Compléments enregistrés.';
+   }catch(e){if(ticket===sequence)status.textContent=e.message;}
+   finally{if(ticket===sequence){save.disabled=false;cancel.disabled=false;edit.disabled=false;if(editor.hidden)edit.focus();}}
+  };
   contact.append(title('h3','Coordonnées du client'),coordinates,tracking,openMessages);
   element.append(enquiry,contact);
   function entry(name,value,{long=false,href,tone}={}){
@@ -235,8 +333,15 @@
   }
   function setDossier(row){
    const newId=row?.id||'';
-   if(newId!==current)tracking.textContent=newId?'Suivi des échanges en cours de chargement…':'';
-   current=newId;
+   const switched=newId!==current||source(row)!==source(liveRow);
+   if(switched){
+    tracking.textContent=newId?'Suivi des échanges en cours de chargement…':'';
+    ++sequence;state=null;pending=null;hideEditor();status.textContent='';
+    save.disabled=false;cancel.disabled=false;edit.disabled=false;added.hidden=true;addedItems.replaceChildren();
+   }
+   current=newId;liveRow=row;
+   edit.hidden=!canEdit(newId);
+   if(switched&&!edit.hidden)void loadCriteria();
    if(row)element.dataset.intakeKind=requestKind(row);else delete element.dataset.intakeKind;
    enquiryTitle.textContent='Ce que le client a demandé';
    requestType.textContent=row?requestLabel(row):'';requestType.className='meca-intake-kind-tag';requestType.hidden=!row;
@@ -265,5 +370,5 @@
   return {element,setDossier,setConversation};
  }
  if(typeof window!=='undefined'){window.mecaDossierIntake=create;window.mecaIntakeKind=requestKind;window.mecaIntakeLabel=requestLabel;window.mecaIntakeReplyDeadline=replyDeadline;window.mecaSummarizeRequestedPart=summarizePart;}
- if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,summarizePart,create,requestKind,requestLabel,replyDeadline,inspectionFiles,safeHttps};
+ if(typeof module!=='undefined')module.exports={searchInfo,contactInfo,summarizePart,create,requestKind,requestLabel,replyDeadline,inspectionFiles,safeHttps,editFields,changedCriteria};
 })();
