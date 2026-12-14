@@ -66,3 +66,13 @@ test('admin criteria keeps original values and submits only nonempty differences
  assert.ok(editFields({details:{_meca_intake_kind:'vehicle'}}).some(f=>f.key==='requiredOptions'));
  assert.ok(editFields({details:{_meca_intake_kind:'inspection'}}).some(f=>f.key==='preferred_date'));
 });
+
+test('la plaque est le premier champ dans tous les formulaires Modifier',()=>{
+ const {editFields}=moduleContext.exports;
+ for(const kind of ['part','vehicle','inspection']){
+  const [plate]=editFields({details:{_meca_intake_kind:kind,saisie_formulaire:{plate:'AB-123-CD'}}});
+  assert.equal(plate.key,'registration');
+  assert.equal(plate.label,'Numéro de plaque d’immatriculation');
+  assert.equal(plate.initial,'AB-123-CD');
+ }
+});

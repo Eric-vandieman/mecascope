@@ -153,14 +153,15 @@
  function editFields(row){
   const kind=requestKind(row), details=asObject(row?.details), original=asObject(details.saisie_formulaire);
   const known=searchInfo(row);
-  return [...(kind==='part'?specs:kind==='vehicle'?vehicleSpecs:inspectionSpecs),...extraFields[kind],
+  const fields=[...(kind==='part'?specs:kind==='vehicle'?vehicleSpecs:inspectionSpecs),...extraFields[kind],
    ...noteFields.filter(([name])=>kind==='part'||name==='Précisions du client')].map(([label,keys,format=display,long=false])=>{
    const recorded=known.filter(f=>f.label===label||(label==='Marque'||label==='Modèle')&&f.label===label+'s');
    const raw=first(...[original,details].flatMap(o=>keys.map(k=>o[k])));
    // Show the actual stored radius flag when editing, not its derived description.
    const initial=label==='Zone de recherche'&&display(raw)==='rayon'?'Rayon':recorded.map(f=>f.value).join('\n')||format(raw);
-   return {key:keys[0],label,initial,long:long||noteFields.some(([n])=>n===label),limit:long||noteFields.some(([n])=>n===label)?2500:240};
+   return {key:keys[0],label:keys[0]==='registration'?'Numéro de plaque d’immatriculation':label,initial,long:long||noteFields.some(([n])=>n===label),limit:long||noteFields.some(([n])=>n===label)?2500:240};
   });
+  return fields.sort((a,b)=>Number(b.key==='registration')-Number(a.key==='registration'));
  }
  function changedCriteria(fields, values){
   return Object.fromEntries(fields.flatMap(field=>{
