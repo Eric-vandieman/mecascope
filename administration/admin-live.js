@@ -2237,7 +2237,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        table.replaceChildren();
        main.querySelectorAll('.meca-demandes-counter,.meca-demandes-empty,.meca-demandes-pagination,.meca-demandes-filter-note').forEach(x=>x.remove());
        const counter=document.createElement('p');counter.className='meca-demandes-counter';
-       counter.textContent='Prospects en jaune pastel, pièces en vert, véhicules complets en violet. Le statut indique les demandes à traiter. Les dossiers archivés sont accessibles via « Dossiers clôturés ».';
+       counter.textContent='Prospects en bleu, pièces en vert, véhicules complets en violet. Le statut indique les demandes à traiter. Les dossiers archivés sont accessibles via « Dossiers clôturés ».';
        toolbar.after(counter);
        // Une colonne de contact supplémentaire apparaît seulement pour la liste de relance.
        const headerRow=main.querySelector('#list-content thead tr');
