@@ -79,10 +79,10 @@ test('la plaque est le premier champ dans tous les formulaires Modifier',()=>{
 
 test('contact preferences keep location, delivery and the two different scopes separate',()=>{
  const {contactPreferenceFields,changedCriteria}=moduleContext.exports;
- const row={details:{_meca_intake_kind:'vehicle',postalCode:'72000',searchZone:'international',budgetMax:'5000',coordonnees:{ville:'Angers',code_postal:'49000'},recoveryMethod:'delivery'}};
+ const row={details:{_meca_intake_kind:'vehicle',postalCode:'72000',searchZone:'international',budgetMax:'5000',coordonnees:{adresse:'8 rue des Fleurs',ville:'Angers',code_postal:'49000'},recoveryMethod:'delivery'}};
  const fields=contactPreferenceFields(row);
  const initial=Object.fromEntries(fields.map(f=>[f.key,f.initial]));
- assert.deepEqual(initial,{city:'Angers',postal:'49000',budget:'5000',delivery:'oui',webZone:'',manualZone:''});
- assert.deepEqual(changedCriteria(fields,{...initial,webZone:'france',manualZone:'international'}),{webZone:'france',manualZone:'international'});
+ assert.deepEqual(initial,{street:'8 rue des Fleurs',city:'Angers',postal:'49000',budget:'5000',delivery:'oui',webZone:'',manualZone:''});
+ assert.deepEqual(changedCriteria(fields,{...initial,street:'2 rue Exemple',webZone:'france',manualZone:'international'}),{street:'2 rue Exemple',webZone:'france',manualZone:'international'});
  assert.equal(contactPreferenceFields({details:{postalCode:'72000',searchZone:'international'}})[1].initial,'');
 });

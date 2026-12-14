@@ -183,14 +183,16 @@
  const deliveryChoices={oui:'Oui',non:'Non',indifferent:'Sans préférence'};
  function contactPreferenceFields(row){
   const d=asObject(row?.details),original=asObject(d.saisie_formulaire),c=asObject(d.coordonnees);
+  const street=display(first(row?.adresse,c.adresse,d.contactStreet,d.adresse_contact));
   const city=display(first(row?.ville,c.ville,d.contactCity,d.ville_contact));
   const postal=display(first(row?.code_postal,c.code_postal,d.contactPostal,d.code_postal_contact));
   const rawBudget=display(first(original.budgetMax,original.budget,d.budgetMax,d.budget)).replace(',','.');
   const initialBudget=/^\d{1,8}(?:\.\d{1,2})?$/.test(rawBudget)?rawBudget:'';
   const delivery=display(first(original.recoveryMethod,d.recoveryMethod,original.mode_recuperation,d.mode_recuperation)).toLowerCase();
   return [
-   {key:'city',label:'Ville',initial:city,limit:120},
+   {key:'street',label:'Adresse (numéro, rue, complément)',initial:street,limit:180,autocomplete:'street-address'},
    {key:'postal',label:'Code postal',initial:postal,limit:16},
+   {key:'city',label:'Ville',initial:city,limit:120},
    {key:'budget',label:'Budget indicatif (€)',initial:initialBudget,type:'number',format:budget},
    {key:'delivery',label:'Livraison souhaitée',initial:({delivery:'oui',pickup:'non',both:'indifferent'})[delivery]||'',options:deliveryChoices},
    {key:'webZone',label:'Achat en ligne',initial:'',options:contactZoneChoices},
@@ -289,7 +291,7 @@
    if(!state){status.textContent='Chargement des préférences…';if(!await load()||ticket!==sequence)return;}
    fields=contactPreferenceFields(row);grid.replaceChildren();
    for(const f of fields){
-    const label=title('label',f.label), input=title(f.options?'select':'input');input.name=f.key;input.autocomplete='off';
+    const label=title('label',f.label), input=title(f.options?'select':'input');input.name=f.key;input.autocomplete=f.autocomplete||'off';
     if(f.options){
      input.setAttribute('aria-label',f.label);
      for(const [key,value] of [['','Non renseigné'],...Object.entries(f.options)]){
@@ -306,6 +308,7 @@
   editor.onsubmit=async ev=>{
    ev.preventDefault();if(!state||save.disabled||!id)return;
    const patch=changedCriteria(fields,Object.fromEntries([...inputs].map(([key,input])=>[key,input.value])));
+   if(state.data.street&&!display(inputs.get('street')?.value))patch.street='';
    if(Object.keys(patch).length===Object.keys(state.data).length&&Object.entries(patch).every(([k,v])=>state.data[k]===v)){
     close();status.textContent='Aucun changement à enregistrer.';edit.focus();return;
    }
@@ -456,7 +459,7 @@
    coordinates.replaceChildren(...(clientType?[entry('Type de client',clientType)]:[]),
     ...(display(manualDetails.company)?[entry('Entreprise',display(manualDetails.company))]:[]),
     ...(display(manualDetails.siretContact)?[entry('SIRET communiqué',display(manualDetails.siretContact))]:[]),entry('Nom',c.name||'Non renseigné'),entry('Téléphone',c.tel||'Non renseigné',{href:phone}),
-    entry('E-mail',c.email||'Non renseigné',{href:email}),...(c.address?[entry('Adresse enregistrée',c.address)]:[]));
+    entry('E-mail',c.email||'Non renseigné',{href:email}),...(!canEdit(newId)&&c.address?[entry('Adresse enregistrée',c.address)]:[]));
   }
   function setConversation(id,messages){
    if(id!==current)return;

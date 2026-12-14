@@ -182,7 +182,11 @@
     ['vehicule_depart','vehicule_solde'].includes(plan)?(complement?' Je confirme que le véhicule a été acheté à ce prix, que le montant a été accepté et que l’envoi est autorisé.':' Je confirme que le client a accepté le devis, que le destinataire est correct et que l’envoi est autorisé.'):' Le client a accepté la prestation et ce montant. Je confirme le destinataire et l’envoi de la facture.';
    resetPreview();
   }
-  form.addEventListener('input',resetPreview);select.addEventListener('change',changePlan);changePlan();
+  const billingTouched=new Set();
+  form.addEventListener('input',event=>{
+   if(['line1','city','postal'].includes(event.target?.name))billingTouched.add(event.target.name);
+   resetPreview();
+  });select.addEventListener('change',changePlan);changePlan();
   function showRows(){
    results.replaceChildren();
    for(const inv of data.invoices||[]){
@@ -222,8 +226,9 @@
     if(seq!==revision||attempt!==loadCycle||!root.isConnected)return;
     data=reply;updateVehicleStages();
     if(!name.value)name.value=reply.name||'';
-    if(prefs?.city&&!city.value)city.value=String(prefs.city).slice(0,100);
-    if(prefs?.postal&&!postal.value)postal.value=String(prefs.postal).slice(0,20);
+    for(const [field,key] of [[line1,'street'],[city,'city'],[postal,'postal']]){
+     if(typeof prefs?.[key]==='string'&&!billingTouched.has(field.name))field.value=prefs[key].slice(0,field.maxLength);
+    }
     lookup.textContent=reply.recipient?'Destinataire du dossier : '+reply.recipient:'Aucun e-mail valide dans le dossier. Complétez la fiche client.';
     restriction.textContent=reply.conflict?.message||(reply.vehicleQuote?(reply.vehicleCheckoutPaid?'Démarrage de 79 € réglé par Stripe. Facturez uniquement le complément éventuel après achat.':'Le démarrage est payable sur le devis envoyé au client. Aucun autre paiement à créer.'): '');
     if(reply.vehicleCheckoutPaid&&Date.parse(reply.startAt)>Date.now())
@@ -336,7 +341,7 @@
    const id=uuid.test(row?.id||'')&&row.type_dossier!=='professionnel'?row.id:null;
    if(id===current)return;
    const inspection=row?.details?._meca_intake_kind==='inspection';vehicle=row?.details?._meca_intake_kind==='vehicle';current=id;data=null;revision++;sending=false;root.hidden=!id;
-   form.reset();if(scope.dataset)delete scope.dataset.plan;planOptions(vehicle,inspection);
+   form.reset();billingTouched.clear();if(scope.dataset)delete scope.dataset.plan;planOptions(vehicle,inspection);
    const values=billingPrefill(row);
    for(const [field,key] of [[name,'name'],[line1,'line1'],[postal,'postal'],[city,'city'],[country,'country']])field.value=values[key]||(key==='country'?'FR':'');
    updateVehicleStages();resetPreview();changePlan();if(inspection)inspectionPlace.value=[row.details.city,row.details.country].filter(Boolean).join(', ').slice(0,120);disclosure.open=!!id;billingFields.disabled=true;inspectionShortcut.disabled=true;restriction.hidden=true;restriction.textContent='';
