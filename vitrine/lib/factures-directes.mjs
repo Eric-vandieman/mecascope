@@ -126,7 +126,7 @@ async function sendDocumentEmail(fetcher,row,type,subject,html,plain,attachment)
   signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw Error('Envoi du document non confirmé');
  const received=await response.json();
- if(!received?.id)throw Error('Envoi du document non confirmé');
+ if(typeof received?.id!=='string'||!uuid.test(received.id))throw Error('Envoi du document non confirmé');
  return received.id;
 }
 async function deliverPaidPdf(row,inv,{patch,database,fetcher}){
@@ -188,6 +188,7 @@ async function issue(initial,dossier,{stripe,patch,database,fetcher=fetch}){
   if(!row||row.statut!=='open')throw Error('Invoice no longer open');
  }
  if(!row.envoye_le){
+  let paymentMailId;
   if(row.document_data){
    const url=safeLink(invoice.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']);
    const msg='Vous pouvez régler '+invoiceEuro(row.montant_centimes)+' pour la prestation « '+row.libelle+' » via le lien Stripe ci-dessous. La facture PDF vous sera envoyée après confirmation de votre règlement.';
@@ -198,9 +199,9 @@ async function issue(initial,dossier,{stripe,patch,database,fetcher=fetch}){
     html:mailShell('Votre lien de paiement','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p><p><a style="color:#823c00;font-weight:bold" href="'+escapeHtml(url)+'">Régler sur Stripe</a></p>'+(tracking?'<p>'+escapeHtml(tracking)+'</p>':'')),
     text:'Bonjour,\n\n'+msg+'\n\n'+url+(tracking?'\n\n'+tracking:'')+'\n\nMécascope'
    };
-   await sendDocumentEmail(fetcher,row,'lien-paiement',mail.subject,mail.html,mail.text);
+   paymentMailId=await sendDocumentEmail(fetcher,row,'lien-paiement',mail.subject,mail.html,mail.text);
   }else invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id+'/send',{fields:{},idem:idem('send')}),row);
-  row=await patch(row,{envoye_le:stamp()},'&envoye_le=is.null')||await rowById(database,row.id);
+  row=await patch(row,{envoye_le:stamp(),...(paymentMailId?{paiement_resend_id:paymentMailId}:{})},'&envoye_le=is.null')||await rowById(database,row.id);
  }
  return visible(await sync(row,invoice,patch),invoice);
 }
@@ -294,7 +295,16 @@ export async function administerInvoice(body,config){
     return visible(await sync(row,invoice,patch),invoice);
    }catch{return visible(row)}
   }));
-  const feedback=await adminInvoiceReview(database,d);
+  const [feedback,tracking]=await Promise.all([
+   adminInvoiceReview(database,d),
+   rows.some(row=>row.envoye_le||row.pdf_envoye_le)
+    ?database('rpc/meca_service_factures_courriels',{method:'POST',body:{p_dossier:d.id}}).catch(()=>null)
+    :Promise.resolve({})
+  ]);
+  for(const invoice of invoices){
+   invoice.mailTracking=tracking?.[invoice.id]??null;
+   invoice.mailTrackingUnavailable=tracking===null;
+  }
   const departure=rows.find(row=>row.vehicule_etape==='vehicule_depart'&&!['void','uncollectible'].includes(row.statut));
   const vehicleRate=vehicleQuote(d)?agreedVehicleRate(d):departure?storedVehicleRate(departure):vehicleRateNew;
   const phone=telephoneDecision(d);

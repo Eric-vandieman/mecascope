@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {administerInvoice,handleDirectInvoiceWebhook,normalizeInvoice,invoiceConflict} from '../lib/factures-directes.mjs';
 const a='11111111-abcd-4567-8111-abcdef123456',b='22222222-abcd-4567-8111-abcdef123456',invoiceRow='33333333-abcd-4567-8111-abcdef123456';
+const mailId=i=>'44444444-abcd-4567-8111-'+String(i).padStart(12,'0');
+const sentEvents={'email.delivered':'2026-12-14T14:31:21.230Z','email.opened':'2026-12-14T14:31:23.741Z'};
 const source={id:a,reference:'TEST',contact:'Client fictif',email:'exemple@example.invalid'};
 const payload={operation:'send',id:a,requestId:b,confirmed:true,recipient:source.email,plan:'france',name:'Client fictif',line1:'1 rue Fictive',postal:'72000',city:'Le Mans',country:'FR'};
-function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehicleRate=null,dossierDetails={},activeQuote=false}={}){
+function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehicleRate=null,dossierDetails={},activeQuote=false,trackingDown=false}={}){
  let records=[],inv;const operations=[],mail=[],keys=new Map(),dossier={...source,details:dossierDetails,empreinte_statut:existingPayment?'autorisee':null,...(activeQuote?{devis_envoye_le:'2026-11-30',devis_decision:'en_attente'}:{})};
  if(vehicleRate!==null){
   Object.assign(dossier,{initial_paid_at:'2026-12-10',initial_session:'cs_live_QUOTE1',mode_paiement:'paiement_direct',devis_version:1,devis_total_personnalise_centimes:7900,
@@ -15,6 +17,14 @@ function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehi
   if(u.host==='db.example'){
    if(p.endsWith('meca_demandes_unitaires'))return Response.json([dossier]);
    const body=opt.body&&JSON.parse(opt.body),query=Object.fromEntries(u.searchParams);
+   if(p.endsWith('/rpc/meca_service_factures_courriels')){
+    assert.deepEqual(body,{p_dossier:a});
+    if(trackingDown)return new Response('',{status:503});
+    return Response.json(Object.fromEntries(records.filter(r=>r.dossier_id===body.p_dossier).map(r=>[r.id,{
+     payment:r.paiement_resend_id?{acceptedAt:r.envoye_le,events:sentEvents}:null,
+     receipt:r.pdf_resend_id?{acceptedAt:r.pdf_envoye_le,events:{}}:null
+    }])));
+   }
    if(method==='POST'){
     if(records.some(x=>x.demande_id===body.demande_id||['preparation','open'].includes(x.statut)))return new Response('',{status:409});
     const row={...body,id:invoiceRow,statut:'preparation',cree_le:new Date().toISOString()};records.push(row);return Response.json([row]);
@@ -28,7 +38,7 @@ function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehi
   }
   if(u.host==='api.resend.com'){
    const k=opt.headers['Idempotency-Key'];
-   if(!keys.has(k)){mail.push(JSON.parse(opt.body));keys.set(k,{id:'stub_mail_'+mail.length});}
+   if(!keys.has(k)){mail.push(JSON.parse(opt.body));keys.set(k,{id:mailId(mail.length)});}
    return Response.json(keys.get(k));
   }
   assert.equal(u.host,'api.stripe.com'); assert.equal(opt.headers['Stripe-Version'],'2026-11-18.endive');
@@ -205,5 +215,32 @@ test('editable mails preview the amount without an active link, then send throug
   assert.match(h.mail[1].attachments[0].content,/^JVBER/);
   await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
   assert.equal(h.mail.length,2);
+ }finally{if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;}
+});
+
+test('invoice email tracking is dossier-only and separates payment mail from paid PDF',async()=>{
+ const originalKey=process.env.RESEND_API_KEY;process.env.RESEND_API_KEY='mock';
+ try{
+  const h=harness();
+  const input={...payload,document:{serviceDate:'2025-12-10',includes:'Recherche de références'}};
+  await administerInvoice(input,h.config);
+  assert.equal(h.records[0].paiement_resend_id,mailId(1));
+  assert.equal(h.records[0].pdf_resend_id,undefined);
+  await administerInvoice(input,h.config);
+  assert.equal(h.mail.length,1);
+  const first=(await administerInvoice({operation:'list',id:a},h.config)).invoices[0];
+  assert.deepEqual(first.mailTracking,{payment:{acceptedAt:first.sentAt,events:sentEvents},receipt:null});
+  assert.equal(JSON.stringify(first).includes(mailId(1)),false);
+  const inv=h.getInvoice();inv.status='paid';inv.amount_paid=3990;inv.status_transitions.paid_at=1797250100;
+  const res={status(n){this.code=n;return this},json(b){this.body=b;return this}};
+  await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
+  const paid=(await administerInvoice({operation:'list',id:a},h.config)).invoices[0];
+  assert.equal(h.records[0].pdf_resend_id,mailId(2));
+  assert.deepEqual(paid.mailTracking.receipt,{acceptedAt:paid.pdfSentAt,events:{}});
+  assert.equal(h.mail.length,2);
+  const degraded=harness({trackingDown:true});
+  await administerInvoice(input,degraded.config);
+  const stillVisible=(await administerInvoice({operation:'list',id:a},degraded.config)).invoices[0];
+  assert.equal(stillVisible.status,'open');assert.equal(stillVisible.mailTrackingUnavailable,true);
  }finally{if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;}
 });

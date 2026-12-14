@@ -27,6 +27,34 @@
  };
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
  const firstText=(...values)=>values.find(value=>typeof value==='string'&&value.trim())?.trim()||'';
+ const mailTime=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ function invoiceMailStatus(title,mail,sentAt,provider,unavailable){
+  const box=mk('section');
+  box.style.cssText='margin:.6rem 0;padding:.6rem .8rem;border:1px solid currentColor;border-radius:8px;line-height:1.55;font-size:.86rem';
+  box.append(mk('strong',title));
+  const steps=mk('ul');steps.style.cssText='padding-inline-start:1.15rem;margin:.25rem 0 0';
+  const event=(label,date,unknown)=>{
+   const li=mk('li');const parsed=typeof date==='string'?new Date(date):null;
+   if(parsed&&Number.isFinite(parsed.getTime())){
+    const time=mk('time',mailTime.format(parsed));time.dateTime=parsed.toISOString();
+    li.append(label+' : ',time);
+   }else if(unknown)li.textContent=unknown;
+   else return;
+   steps.append(li);
+  };
+  if(mail){
+   event('Envoyé à Resend',mail.acceptedAt,'Envoi non daté');
+   event('Livré au serveur destinataire',mail.events?.['email.delivered'],'Livraison non confirmée');
+   event('Ouverture détectée',mail.events?.['email.opened'],'Aucune ouverture détectée');
+   event('Clic détecté',mail.events?.['email.clicked']);
+   steps.append(mk('li','Une ouverture détectée ne prouve pas la lecture.'));
+  }else{
+   event(provider==='Stripe'?'Envoi demandé à Stripe':'Envoi enregistré',sentAt,'Envoi non confirmé');
+   steps.append(mk('li',unavailable?'Suivi temporairement indisponible. Actualisez les factures.':provider==='Stripe'?'Envoi géré par Stripe, sans suivi Resend.':'Suivi Resend non relié à cet envoi.'));
+  }
+  box.append(steps);
+  return box;
+ }
  function billingPrefill(row){
   const d=row?.details||{},c=d.coordonnees||{},b=d.adresse_facturation||{};
   return {name:firstText(b.nom,row?.contact),line1:firstText(b.line1,b.adresse,row?.adresse,c.adresse),
@@ -392,6 +420,8 @@
      };
      row.append(document.createTextNode(' · '+(inv.pdfSentAt?'Facture PDF envoyée':'Envoi PDF non confirmé')+' · '),dl);
     }
+    if(inv.sentAt)row.append(invoiceMailStatus('Suivi e-mail · lien de paiement',inv.mailTracking?.payment,inv.sentAt,inv.branded?'Resend':'Stripe',inv.mailTrackingUnavailable));
+    if(inv.pdfSentAt)row.append(invoiceMailStatus('Suivi e-mail · facture acquittée',inv.mailTracking?.receipt,inv.pdfSentAt,'Resend',inv.mailTrackingUnavailable));
     results.append(row);
    }
   }
