@@ -123,10 +123,12 @@
 .meca-dossier-criteria__grid input,.meca-dossier-criteria__grid textarea,.meca-dossier-criteria__grid select{box-sizing:border-box;width:100%;margin:4px 0 0;color:#f6f9fc;background:#101b27;border:1px solid #64809c;border-radius:6px;padding:8px;font:inherit}
 @media(max-width:480px){.meca-dossier-criteria__grid{grid-template-columns:minmax(0,1fr)}}
 
-/* Prospects are visually separate from part and vehicle requests. */
-.meca-demandes-row[data-prospect="true"]>td{background:#fff0b9;color:#30260e}
-.meca-demandes-row[data-prospect="true"]>td:first-child{box-shadow:inset 4px 0 #c49319}
-.meca-demandes-row[data-prospect="true"] .meca-intake-kind-tag{background:#f8df83;color:#3b2a04;border-color:#a2771b}
+/* Keep prospective requests blue, including above the generic table hover rule. */
+#list-content .meca-demandes-row[data-prospect="true"]>td{background:#dceeff;color:#142d46}
+#list-content .meca-demandes-row[data-prospect="true"]:is(:hover,:focus-within)>td{background:#c9e5fc;color:#142d46}
+#list-content .meca-demandes-row[data-prospect="true"]>td:first-child{box-shadow:inset 4px 0 #327bb0}
+#list-content .meca-demandes-row[data-prospect="true"]>td>small{color:#244665!important}
+#list-content .meca-demandes-row[data-prospect="true"] .meca-intake-kind-tag{background:#b4d9f6;color:#102d45;border-color:#3979a9}
 .meca-prospect-followup{background:#fff0b9!important;color:#30260e;border-color:#c49319!important;margin:12px 0;padding:16px}
 .meca-prospect-followup label{display:grid;gap:6px;max-width:250px;font-weight:650}
 .meca-prospect-followup input[type=date]{min-width:0;max-width:100%;margin:0}
