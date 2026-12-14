@@ -63,7 +63,13 @@
   const disclosure=mk('details');const summary=mk('summary','Préparer une facture avec lien de paiement');const form=mk('form');form.noValidate=true;
   const billingFields=mk('fieldset');billingFields.style.cssText='display:contents';form.append(billingFields);
   form.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0';
-  const field=(label,control)=>{const l=mk('label',label);l.style.cssText='display:grid;gap:4px';control.setAttribute('aria-label',label);l.append(control);billingFields.append(l);return l};
+  const field=(label,control)=>{
+   const l=mk('label',label);
+   l.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0';
+   // La largeur native d'un select dépend de son option la plus longue.
+   Object.assign(control.style,{width:'100%',minWidth:'0',maxWidth:'100%',boxSizing:'border-box'});
+   control.setAttribute('aria-label',label);l.append(control);billingFields.append(l);return l;
+  };
   const input=(key,label,max,required=true)=>{const i=mk('input');i.name=key;i.maxLength=max;i.required=required;field(label,i);return i};
   const select=mk('select');select.name='plan';
   const planOptions=(vehicle,inspection=false)=>{
