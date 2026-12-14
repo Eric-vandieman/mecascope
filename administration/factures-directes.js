@@ -65,7 +65,7 @@
  const startPaid=invoices=>Array.isArray(invoices)&&invoices.some(invoice=>invoice.vehicleStage==='vehicule_depart'&&invoice.status==='paid');
  function build(loadContactPreferences){
   const root=mk('section');root.className='panel';root.hidden=true;root.style.cssText='max-width:100%;overflow-wrap:anywhere';
-  const title=mk('h3','Facture et lien de paiement');const note=mk('p','Préparez la facture puis vérifiez l’aperçu. Le client règle lui-même sur Stripe, sans empreinte bancaire ni débit automatique. Les abonnements Pro restent gérés séparément.');
+  const title=mk('h3','Facture et lien de paiement');const note=mk('p','Préparez la facture puis vérifiez l’aperçu. Le numéro officiel et la référence de suivi mensuelle seront attribués à l’émission, pas sur le brouillon. Le client règle lui-même sur Stripe, sans empreinte bancaire ni débit automatique. Les abonnements Pro restent gérés séparément.');
   const lookup=mk('p');lookup.setAttribute('role','status');
   const restriction=mk('p');restriction.setAttribute('role','note');restriction.hidden=true;
   const results=mk('ul');
@@ -368,7 +368,7 @@
   function showRows(){
    results.replaceChildren();
    for(const inv of data.invoices||[]){
-    const row=mk('li',(`${inv.stripeNumber?inv.stripeNumber+' · ':''}${inv.label} · ${money(inv.amount)} · ${statuses[inv.status]||inv.status} · ${inv.sentAt?(inv.branded?'Lien de paiement envoyé':'E-mail demandé à Stripe'):'E-mail non confirmé'}`));
+    const row=mk('li',(`${inv.trackingReference?'Réf. Mécascope '+inv.trackingReference+' · ':''}${inv.stripeNumber?'Facture n° '+inv.stripeNumber+' · ':''}${inv.label} · ${money(inv.amount)} · ${statuses[inv.status]||inv.status} · ${inv.sentAt?(inv.branded?'Lien de paiement envoyé':'E-mail demandé à Stripe'):'E-mail non confirmé'}`));
     for(const [label,url] of [['Ouvrir le lien de paiement',inv.hostedUrl],['Facture PDF',inv.pdfUrl]])if(url){
      const a=mk('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(document.createTextNode(' · '),a);
     }

@@ -68,7 +68,7 @@ function visible(row,inv=null){
   vehicleStage:row.vehicule_etape||null,vehicleRate:row.vehicule_etape?storedVehicleRate(row):null,purchasePriceCents:row.vehicule_prix_centimes??null,
   hostedUrl:inv?safeLink(inv.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']):null,
   pdfUrl:inv&&!row.document_data?safeLink(inv.invoice_pdf,['invoice.stripe.com','pay.stripe.com','files.stripe.com']):null,
-  stripeNumber:inv?.number||null,branded:row.document_data?.version===1,pdfSentAt:row.pdf_envoye_le||null};
+  stripeNumber:inv?.number||row.numero_stripe||null,trackingReference:row.reference_mensuelle||null,branded:row.document_data?.version===1,pdfSentAt:row.pdf_envoye_le||null};
 }
 export function normalizeInvoice(b){
  const plan=Object.hasOwn(formats,b.plan)?formats[b.plan]:null;
@@ -101,7 +101,10 @@ function api({key,url,admin,fetcher=fetch}){
 const rowById=(database,id)=>database(table+'?id=eq.'+eql(id)+'&limit=1').then(first);
 const listRows=(database,id)=>database(table+'?dossier_id=eq.'+eql(id)+'&order=cree_le.desc&limit=30');
 async function sync(row,inv,patch){
- const next=status(inv);
+ const next=status(inv),issued=inv.status_transitions?.finalized_at;
+ if(next&&!row.numero_stripe&&typeof inv.number==='string'&&inv.number.trim()&&Number.isSafeInteger(issued)&&issued>0){
+  row=await patch(row,{numero_stripe:inv.number,emission_stripe_le:new Date(issued*1000).toISOString()})||row;
+ }
  if(!next||row.statut===next||row.statut==='paid')return row;
  return await patch(row,{statut:next,...(next==='paid'?{regle_le:inv.status_transitions?.paid_at?new Date(inv.status_transitions.paid_at*1000).toISOString():stamp()}:{} )},'&statut=neq.paid')||row;
 }
@@ -112,7 +115,7 @@ const pdfName=n=>'Mecascope-Facture-'+String(n).replace(/[^a-zA-Z0-9._-]/g,'-')+
 function invoiceDocument(row,inv){
  const paid=inv.status_transitions?.paid_at,issued=inv.status_transitions?.finalized_at;
  if(!row.document_data||status(inv)!=='paid'||!inv.number||!paid||!issued)throw Error('Document de règlement non confirmé');
- return {document:row.document_data,ref:row.reference_dossier,label:row.libelle,amount:row.montant_centimes,number:inv.number,
+ return {document:row.document_data,ref:row.reference_dossier,label:row.libelle,amount:row.montant_centimes,number:inv.number,trackingReference:row.reference_mensuelle||null,
   issued:new Date(issued*1000).toISOString(),paid:new Date(paid*1000).toISOString()};
 }
 async function sendDocumentEmail(fetcher,row,type,subject,html,plain,attachment){
@@ -137,8 +140,9 @@ async function deliverPaidPdf(row,inv,{patch,database,fetcher}){
  const content=(await makeInvoicePDF(doc)).toString('base64');
  const subject='Votre facture acquittée Mécascope · '+doc.number;
  const msg='Nous avons reçu votre règlement de '+invoiceEuro(doc.amount)+'. Votre facture PDF '+doc.number+' est jointe à ce message.';
+ const tracking=doc.trackingReference?'Référence de suivi Mécascope : '+doc.trackingReference:'';
  const message=doc.document.messages?.receipt;
- const mail=message?renderInvoiceMail('receipt',message,{amount:doc.amount,number:doc.number}):{subject,html:mailShell('Facture acquittée','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p>'),text:'Bonjour,\n\n'+msg+'\n\nMécascope'};
+ const mail=message?renderInvoiceMail('receipt',message,{amount:doc.amount,number:doc.number,trackingReference:doc.trackingReference}):{subject,html:mailShell('Facture acquittée','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p>'+(tracking?'<p>'+escapeHtml(tracking)+'</p>':'')),text:'Bonjour,\n\n'+msg+(tracking?'\n\n'+tracking:'')+'\n\nMécascope'};
  const id=await sendDocumentEmail(fetcher,row,'facture-acquittee',mail.subject,mail.html,mail.text,{filename:pdfName(doc.number),content});
  return await patch(row,{pdf_envoye_le:stamp(),pdf_resend_id:id},'&pdf_envoye_le=is.null')||await rowById(database,row.id);
 }
@@ -187,11 +191,12 @@ async function issue(initial,dossier,{stripe,patch,database,fetcher=fetch}){
   if(row.document_data){
    const url=safeLink(invoice.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']);
    const msg='Vous pouvez régler '+invoiceEuro(row.montant_centimes)+' pour la prestation « '+row.libelle+' » via le lien Stripe ci-dessous. La facture PDF vous sera envoyée après confirmation de votre règlement.';
+   const tracking=row.reference_mensuelle?'Référence de suivi Mécascope : '+row.reference_mensuelle:'';
    const message=row.document_data.messages?.payment;
-   const mail=message?renderInvoiceMail('payment',message,{amount:row.montant_centimes,url,reviewUrl:reviewLink(row,reviewSecret())}):{
+   const mail=message?renderInvoiceMail('payment',message,{amount:row.montant_centimes,url,trackingReference:row.reference_mensuelle,reviewUrl:reviewLink(row,reviewSecret())}):{
     subject:'Votre lien de paiement Mécascope',
-    html:mailShell('Votre lien de paiement','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p><p><a style="color:#823c00;font-weight:bold" href="'+escapeHtml(url)+'">Régler sur Stripe</a></p>'),
-    text:'Bonjour,\n\n'+msg+'\n\n'+url+'\n\nMécascope'
+    html:mailShell('Votre lien de paiement','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p><p><a style="color:#823c00;font-weight:bold" href="'+escapeHtml(url)+'">Régler sur Stripe</a></p>'+(tracking?'<p>'+escapeHtml(tracking)+'</p>':'')),
+    text:'Bonjour,\n\n'+msg+'\n\n'+url+(tracking?'\n\n'+tracking:'')+'\n\nMécascope'
    };
    await sendDocumentEmail(fetcher,row,'lien-paiement',mail.subject,mail.html,mail.text);
   }else invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id+'/send',{fields:{},idem:idem('send')}),row);

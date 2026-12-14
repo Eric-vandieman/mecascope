@@ -20,7 +20,10 @@ function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehi
     const row={...body,id:invoiceRow,statut:'preparation',cree_le:new Date().toISOString()};records.push(row);return Response.json([row]);
    }
    const rows=records.filter(r=>Object.entries(query).filter(([k,v])=>v.startsWith('eq.')||k==='statut'&&v==='neq.paid'||k==='envoi_tente_le'&&v==='is.null').every(([k,v])=>v==='neq.paid'?r[k]!=='paid':v==='is.null'?!r[k]:r[k]===v.slice(3)));
-   if(method==='PATCH')rows.forEach(x=>Object.assign(x,body));
+   if(method==='PATCH')rows.forEach(x=>{
+    if(body.numero_stripe&&!x.numero_stripe&&!x.envoi_tente_le)x.reference_mensuelle='MS-1226001';
+    Object.assign(x,body);
+   });
    return Response.json(rows);
   }
   if(u.host==='api.resend.com'){
@@ -67,7 +70,7 @@ test('confirmation, exact amount, direct pay, and replay cannot send twice',asyn
  const {config,operations}=harness();
  await assert.rejects(administerInvoice({...payload,confirmed:false},config),/Confirmez/);
  const first=await administerInvoice(payload,config);
- assert.equal(first.invoice.status,'open');assert.ok(first.invoice.sentAt);
+ assert.equal(first.invoice.status,'open');assert.ok(first.invoice.sentAt);assert.equal(first.invoice.trackingReference,'MS-1226001');assert.equal(first.invoice.stripeNumber,'MECA-572');
  assert.equal(first.invoice.hostedUrl,'https://invoice.stripe.com/i/fictif');
  await administerInvoice(payload,config);
  assert.deepEqual(operations,['/v1/customers','/v1/invoices','/v1/invoiceitems','/v1/invoices/in_Test/finalize','/v1/invoices/in_Test/send']);
@@ -145,7 +148,7 @@ test('branded PDF preview is read-only and the customer PDF is sent only after p
   const created=await administerInvoice(input,h.config);
   assert.equal(created.invoice.branded,true);
   assert.equal(created.invoice.pdfUrl,null);
-  assert.equal(h.mail.length,1);assert.equal(h.mail[0].subject,'Votre lien de paiement Mécascope');assert.equal(h.mail[0].attachments,undefined);
+  assert.equal(h.mail.length,1);assert.equal(h.mail[0].subject,'Votre lien de paiement Mécascope');assert.equal(h.mail[0].attachments,undefined);assert.match(h.mail[0].text,/MS-1226001/);
   assert.equal(h.operations.some(p=>p.endsWith('/send')),false);
   assert.equal(h.records[0].document_data.address.line1,input.line1);
   await assert.rejects(administerInvoice({id:a,operation:'paid_pdf',invoiceId:invoiceRow},h.config),/indisponible/);
@@ -156,7 +159,7 @@ test('branded PDF preview is read-only and the customer PDF is sent only after p
   inv.status='paid';inv.amount_paid=3990;inv.status_transitions.paid_at=1797250100;
   await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
   assert.equal(res.code,200);assert.equal(h.mail.length,2);
-  assert.match(h.mail[1].attachments[0].content,/^JVBER/);
+  assert.match(h.mail[1].attachments[0].content,/^JVBER/);assert.match(h.mail[1].text,/MS-1226001/);
   assert.equal(h.mail[1].attachments[0].filename,'Mecascope-Facture-MECA-572.pdf');
   assert.ok(h.records[0].pdf_envoye_le);
   const downloaded=await administerInvoice({id:a,operation:'paid_pdf',invoiceId:invoiceRow},h.config);

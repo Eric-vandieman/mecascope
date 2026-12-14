@@ -65,6 +65,7 @@ export async function makeInvoicePDF(data){
  page.drawImage(logo,{x:left,y:H-83,width:249,height:249*logo.height/logo.width});
  align(paid?'FACTURE ACQUITTÉE':'APERÇU DE FACTURE',right,40,bold,13,white);
  align(paid?data.number:'Brouillon · non émis',right,62,regular,10,orange);
+ if(paid&&data.trackingReference)align('Réf. Mécascope : '+data.trackingReference,right,80,regular,9,white);
  };
  header();
  write('ÉMETTEUR',left,138,bold,9,muted);
