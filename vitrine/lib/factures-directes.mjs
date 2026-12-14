@@ -219,12 +219,35 @@ export function invoiceConflict(d){
   return {code:'devis_actif',message:'Un devis déjà envoyé est encore actif. Clôturez-le avant de facturer la même prestation en direct.'};
  return null;
 }
+export async function pendingDirectInvoices(config){
+ const {database,stripe}=api(config);
+ const rows=await database(table+'?envoye_le=not.is.null&stripe_invoice_id=not.is.null&statut=not.in.(paid,void)&select=id,dossier_id,stripe_invoice_id,stripe_customer_id,montant_centimes&limit=201');
+ if(!Array.isArray(rows)||rows.length>200)throw Error('Pending invoice reconciliation unavailable');
+ let amount=0,count=0;
+ const deadline=Date.now()+32000;
+ for(let i=0;i<rows.length;i+=12){
+  if(Date.now()>deadline)throw Error('Pending invoice reconciliation timed out');
+  const invoices=await Promise.all(rows.slice(i,i+12).map(async row=>{
+   if(!validInvoice.test(row.stripe_invoice_id))throw Error('Invalid invoice register entry');
+   return invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row);
+  }));
+  for(const inv of invoices){
+   if(['paid','void','uncollectible'].includes(inv.status))continue;
+   if(inv.status!=='open'||!Number.isSafeInteger(inv.amount_remaining)||inv.amount_remaining<0||inv.amount_remaining>inv.total)
+    throw Error('Pending invoice balance could not be verified');
+   if(inv.amount_remaining>0){amount+=inv.amount_remaining;count++;}
+  }
+ }
+ return {amount,count};
+}
 export async function administerInvoice(body,config){
  const {database,stripe,patch,fetcher}=api(config);
+ if(body.operation==='pending_summary')return pendingDirectInvoices(config);
  const dossierId=String(body.id||'');
  if(!uuid.test(dossierId))throw stop(400,'Dossier invalide.');
- const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,details,initial_paid_at,initial_session,solde_paid_at,solde_session,empreinte_payment_intent,offre,mode_paiement,devis_version,devis_total_personnalise_centimes,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
+ const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,details,statut,initial_paid_at,initial_session,solde_paid_at,solde_session,empreinte_payment_intent,offre,mode_paiement,devis_version,devis_total_personnalise_centimes,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
  if(!d)throw stop(404,'Dossier introuvable.');
+ if(d.statut==='prospect'&&body.operation==='send')throw stop(409,'Convertissez le prospect en demande avant de facturer.');
  const recipient=String(d.email||'').trim().toLowerCase();
  const vehicle=d.details?._meca_intake_kind==='vehicle';
  const inspectionStage=inspectionPlans.get(body.plan);

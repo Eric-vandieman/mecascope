@@ -55,8 +55,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
   }
   container.append(area);
  };
- const kindOf=row=>['vehicle','inspection'].includes(row?.details?._meca_intake_kind)?row.details._meca_intake_kind:'part';
- const kindLabel=row=>({vehicle:'Véhicule complet',inspection:'Inspection sur place',part:'Pièce'})[kindOf(row)];
+ const isProspect=row=>row?.statut==='prospect';
+ const prospectSource=row=>({leboncoin:'Le Bon Coin',telephone:'Téléphone',email:'E-mail',autre:'Autre'})[row?.details?._meca_prospect_source]||'Contact direct';
+ const kindOf=row=>['vehicle','inspection','prospect'].includes(row?.details?._meca_intake_kind)?row.details._meca_intake_kind:'part';
+ const kindLabel=row=>isProspect(row)?'Prospect':({vehicle:'Véhicule complet',inspection:'Inspection sur place',part:'Pièce',prospect:'Contact'})[kindOf(row)];
+ const prospectDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeZone:'Europe/Paris'}).format(new Date(value+'T12:00:00Z')):'';
  const kindTag=row=>{const badge=document.createElement('span');badge.className='meca-intake-kind-tag';badge.textContent=kindLabel(row);return badge};
  if(!passiveDossier&&['/admin','/admin/demandes','/admin/statistiques'].includes(path))window.mecaIntakeDashboard?.mount(main,call,path==='/admin'?'home':path==='/admin/statistiques'?'stats':'list');
  const set=(id,value)=>{const x=main.querySelector('#'+id);if(x)x.textContent=value};
@@ -307,18 +310,28 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const previous=main.querySelector('#meca-proposals-awaiting-tile');
      if(previous)previous.after(tile);else block.append(tile);
    }
-   if(block&&!main.querySelector('#meca-revisions-tile')){
-     const revisions=document.createElement('div');revisions.className='metric';revisions.id='meca-revisions-tile';
-     revisions.style.cssText='cursor:pointer;border:2px solid #d5a5e5;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;gap:8px';
-     revisions.tabIndex=0;revisions.setAttribute('role','button');
-     const labelRevision=document.createElement('div');labelRevision.className='label';labelRevision.textContent='Devis à réviser';labelRevision.style.cssText='white-space:normal;overflow-wrap:break-word;line-height:1.4';
-     const countRevision=document.createElement('div');countRevision.className='value';countRevision.textContent=String(d.revisions_en_attente||0);
-     const hint=document.createElement('small');hint.textContent='Demandes clients à examiner';hint.style.cssText='display:block;white-space:normal;overflow-wrap:break-word;line-height:1.45';
-     countRevision.style.cssText='display:block;text-align:center;font-size:34px;font-weight:900;margin:6px 0';hint.style.textAlign='center';
-     revisions.append(labelRevision,countRevision,hint);
-     revisions.onclick=()=>{location.hash='#/admin/demandes?filtre=revision_demandee'};
-     revisions.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();revisions.click()}};
-     block.append(revisions);
+   if(block&&!main.querySelector('#meca-paiements-attente-tile')){
+     const tile=document.createElement('div');tile.className='metric';tile.id='meca-paiements-attente-tile';
+     tile.style.cssText='border:2px solid #e6b23c;background:#ffed9c;color:#2c2313;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;gap:8px';
+     const title=document.createElement('div');title.className='label';title.style.cssText='white-space:normal;color:inherit;font-weight:800';title.textContent='Paiement en attente';
+     const value=document.createElement('div');value.className='value';value.style.cssText='color:inherit;display:block;text-align:center;font-size:34px;font-weight:900;margin:6px 0';value.textContent='—';
+     const hint=document.createElement('small');hint.style.cssText='color:inherit;display:block;white-space:normal;line-height:1.45';hint.setAttribute('role','status');
+     const refresh=document.createElement('button');refresh.className='btn dark small';refresh.type='button';refresh.textContent='Actualiser';
+     const load=async()=>{
+      if(refresh.disabled)return;
+      refresh.disabled=true;hint.textContent='Vérification auprès de Stripe…';
+      try{
+       await ensureSession();
+       const response=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'facture_directe',operation:'pending_summary'})});
+       const data=await response.json();
+       if(!response.ok||!Number.isSafeInteger(data.amount)||data.amount<0||!Number.isSafeInteger(data.count)||data.count<0)throw Error('Solde non vérifié');
+       value.textContent=eur(data.amount);
+       hint.textContent=data.count===0?'Aucune facture envoyée en attente de règlement':data.count===1?'1 facture envoyée encore à régler':data.count+' factures envoyées encore à régler';
+      }catch{value.textContent='—';hint.textContent='Solde non vérifié. Réessaie avec Actualiser.';}
+      finally{refresh.disabled=false;}
+     };
+     refresh.onclick=()=>void load();tile.append(title,value,hint,refresh);block.append(tile);
+     void load();
    }
   }
   const dossiers=Array.isArray(d.dossiers)?d.dossiers:[];
@@ -2194,7 +2207,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un client, un devis ou une facture…';search.setAttribute('aria-label','Rechercher toutes les demandes');
        search.style.cssText='flex:1;min-width:210px;padding:10px';
        const status=document.createElement('select');status.setAttribute('aria-label','Statut des demandes');
-       for(const [value,label] of [['tous','Tous les statuts'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Résultat trouvé'],['solde_paye','Terminées payées'],['refuse','Refusées'],['dossiers_clotures','Dossiers clôturés']]){const o=new Option(label,value);status.append(o)}
+       for(const [value,label] of [['tous','Tous les statuts'],['prospect','Prospects à suivre'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Résultat trouvé'],['solde_paye','Terminées payées'],['refuse','Refusées'],['dossiers_clotures','Dossiers clôturés']]){const o=new Option(label,value);status.append(o)}
        const type=document.createElement('select');type.setAttribute('aria-label','Type de client');
        for(const [value,label] of [['tous','Particuliers et professionnels'],['particulier','Particuliers'],['professionnel','Professionnels']])type.append(new Option(label,value));
        const kind=document.createElement('select');kind.setAttribute('aria-label','Type de recherche');kind.dataset.intakeFilter='1';
@@ -2204,7 +2217,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        toolbar.append(search,status,type,kind,clear,notice);
        host.prepend(toolbar);
        const requested=new URLSearchParams(location.hash.split('?')[1]||'');
-       if(['devis_en_attente','revision_demandee','clients_a_contacter_48h','dossiers_clotures'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
+       if(['prospect','devis_en_attente','revision_demandee','clients_a_contacter_48h','dossiers_clotures'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
        if(['vehicle','part','inspection'].includes(requested.get('kind'))){demandesKind=requested.get('kind');kind.value=demandesKind}
        let timer;
        search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{demandesSearch=search.value.trim();demandesPage=1;renderDemandesTable().catch(()=>{})},280)});
@@ -2224,7 +2237,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        table.replaceChildren();
        main.querySelectorAll('.meca-demandes-counter,.meca-demandes-empty,.meca-demandes-pagination,.meca-demandes-filter-note').forEach(x=>x.remove());
        const counter=document.createElement('p');counter.className='meca-demandes-counter';
-       counter.textContent='Pièces en vert, véhicules complets en violet. Le statut indique les demandes à traiter. Les dossiers archivés sont accessibles via « Dossiers clôturés ».';
+       counter.textContent='Prospects en jaune pastel, pièces en vert, véhicules complets en violet. Le statut indique les demandes à traiter. Les dossiers archivés sont accessibles via « Dossiers clôturés ».';
        toolbar.after(counter);
        // Une colonne de contact supplémentaire apparaît seulement pour la liste de relance.
        const headerRow=main.querySelector('#list-content thead tr');
@@ -2249,8 +2262,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          const pro=row.type_dossier==='professionnel';
          const tr=document.createElement('tr'),fresh=!row.cloture_admin_le&&(!!row.revision_demandee_le||(row.statut==='deposee'&&(!row.questions_envoyees_le||!!row.questions_reponse_client_le))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut)));
          tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(row);
+         if(isProspect(row))tr.dataset.prospect='true';
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
-         const statut=row.cloture_admin_le?'Clôturé':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
+         const statut=row.cloture_admin_le?'Clôturé':isProspect(row)?'Prospect à suivre':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
          const target=row.details||{};
          const vehicleFocus=[target.vehicleType,(target.searchZone==='rayon'&&target.postalCode&&target.radiusKm)?target.radiusKm+' km autour de '+target.postalCode:({france:'France',international:'International',monde:'International'}[target.searchZone]||target.searchZone),Number(target.budget)>0?eur(Number(target.budget)*100)+' max':''].filter(Boolean).join(' · ');
          const inspectionFocus=['Inspection sur place',target.city,target.country].filter(Boolean).join(' · ');
@@ -2266,6 +2280,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
              number.textContent='Facturation : '+row.facture_references;td.append(number);
            }
            if(index===4)td.append(kindTag(row));
+           if(index===5&&isProspect(row)){
+            const followup=document.createElement('small');followup.style.cssText='display:block;color:#624607;font-weight:650';
+            const date=prospectDate(row.details?._meca_prospect_followup_on);
+            followup.textContent=prospectSource(row)+' · '+(date?'Relance le '+date:'Relance non planifiée');td.append(followup);
+           }
            if(index===5&&fresh){const emphasis=document.createElement('small');emphasis.className='meca-intake-fresh';emphasis.textContent='À traiter';td.append(emphasis);}
            if(index===3){
              td.className='meca-part-cell';
@@ -2562,13 +2581,57 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       const a=card('a','btn dark small');a.textContent='Appeler le client';a.href='tel:'+tel.replace(/[^+\d]/g,'');contacts.append(a);
      }
     };
+    const prospectPanel=card('section','panel meca-prospect-followup');prospectPanel.hidden=true;
+    workspace.panes.research.prepend(prospectPanel);
+    function showProspectFollowup(row){
+     prospectPanel.hidden=!isProspect(row);prospectPanel.replaceChildren();
+     if(prospectPanel.hidden)return;
+     prospectPanel.dataset.dossier=row.id;
+     const heading=card('h3'),hint=card('p'),label=card('label'),date=card('input'),status=card('p');
+     heading.textContent='Suivi du prospect';
+     hint.textContent='Origine : '+prospectSource(row)+' · Fiche créée le '+(clock.parse(row.cree_le)?clock.format(row.cree_le):'—');
+     status.setAttribute('role','status');
+     label.textContent='Date de relance';date.type='date';date.min='2000-01-01';date.max='2100-12-31';date.value=row.details?._meca_prospect_followup_on||'';label.append(date);
+     const save=card('button','btn dark small'),convert=card('button','btn dark small'),close=card('button','btn dark small');
+     for(const b of [save,convert,close])b.type='button';
+     save.textContent='Enregistrer la date';convert.textContent='Convertir en demande';close.textContent='Clôturer le suivi';
+     const actions=card('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:9px 0';
+     prospectPanel.append(heading,hint);
+     const note=row.details?._meca_prospect_note;if(note){const text=card('p');text.textContent='Note interne : '+note;prospectPanel.append(text);}
+     prospectPanel.append(label,actions,status);label.hidden=!!row.cloture_admin_le;
+     if(row.cloture_admin_le){status.textContent='Suivi clôturé.';return;}
+     actions.append(save,close);
+     const canConvert=['part','vehicle'].includes(row.details?._meca_intake_kind);
+     if(canConvert)actions.append(convert);
+     else{
+      const go=card('button','btn dark small');go.type='button';go.textContent='Ouvrir sa fiche client pour créer une demande';
+      go.onclick=()=>{sessionStorage.setItem('meca-client-open-after-create',row.email||'');location.hash='#/admin/clients';};
+      actions.append(go);status.textContent='Aucun critère enregistré. Depuis la fiche client, crée une demande de pièce ou de véhicule ; ce suivi reste séparé.';
+     }
+     let saving=false;
+     async function saveFollowup(operation){
+      if(saving||operation==='date'&&!date.reportValidity())return;
+      if(operation==='convertir'&&!confirm('Convertir ce prospect en demande de recherche ? Aucun message ni paiement ne sera envoyé.'))return;
+      if(operation==='cloturer'&&!confirm('Clôturer ce suivi prospect ? La fiche reste dans l’historique.'))return;
+      saving=true;for(const b of [save,convert,close])b.disabled=true;status.textContent='Enregistrement…';
+      try{
+       const reply=await call({action:'prospect_followup',id:row.id,operation,followupDate:operation==='date'?date.value:null});
+       if(reply.ok!==true)throw Error(reply.message||'Enregistrement non confirmé.');
+       await syncDemandesAfterAction(row.id);
+       if(prospectPanel.dataset.dossier===row.id&&!prospectPanel.hidden)prospectPanel.querySelector('[role=status]').textContent=reply.message;
+      }catch(e){if(status.isConnected)status.textContent=e.message;}
+      finally{saving=false;for(const b of [save,convert,close])b.disabled=false;}
+     }
+     save.onclick=()=>void saveFollowup('date');convert.onclick=()=>void saveFollowup('convertir');close.onclick=()=>void saveFollowup('cloturer');
+    }
     const originalSetDossier=workspace.setDossier;
     workspace.setDossier=row=>{
      const vehicle=isVehicleIntake(row);
-     vehicleSteps.hidden=!vehicle;runSearchShortcut.hidden=isNonPartIntake(row);assessmentPanel.hidden=isNonPartIntake(row);
+     showProspectFollowup(row);
+     vehicleSteps.hidden=!vehicle||isProspect(row);runSearchShortcut.hidden=isNonPartIntake(row);assessmentPanel.hidden=isNonPartIntake(row);
      if(pieceHistory)pieceHistory.style.display=isNonPartIntake(row)?'none':'';
      prepareQuote.hidden=isNonPartIntake(row);
-     originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(isInspectionIntake(row)?null:row);if(missionComposer){missionComposer.shortcut.hidden=missionComposer.element.hidden;missionComposer.shortcut.textContent=vehicle?'Devis véhicule':'Ordre de mission';}directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.invoice.hidden;if(!workspace.panes.invoice.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+     originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(isInspectionIntake(row)?null:row);if(missionComposer){missionComposer.shortcut.hidden=missionComposer.element.hidden;missionComposer.shortcut.textContent=vehicle?'Devis véhicule':'Ordre de mission';}directInvoices?.setDossier(isProspect(row)?null:row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.invoice.hidden;if(!workspace.panes.invoice.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     if(passiveDossier){
      passiveOfferStatus=card('div','meca-passive-offer-status');

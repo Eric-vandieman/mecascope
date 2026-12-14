@@ -9,7 +9,7 @@ export default async function handler(req,res){
  if(!token)return res.status(403).json({message:'Session administrateur requise'});
  const b=req.body||{},mapped=actions[String(b.action||'')];
  if(!mapped)return res.status(400).json({message:'Action inconnue'});
- if(mapped!=='admin-list-empreintes'&&!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
+ if(mapped!=='admin-list-empreintes'&&!(mapped==='admin-facture-directe'&&b.operation==='pending_summary')&&!/^[a-f0-9-]{36}$/i.test(String(b.id||'')))return res.status(400).json({message:'Dossier invalide'});
  try{
   const upstream=await fetch(backend+'/api/unitaire',{method:'POST',headers:{'Content-Type':'application/json','Origin':backend,'Authorization':'Bearer '+decodeURIComponent(token)},body:JSON.stringify({...b,action:mapped}),signal:AbortSignal.timeout(mapped==='admin-facture-directe'?57000:22000)});
   const data=await upstream.json().catch(()=>({message:'Réponse serveur invalide'}));

@@ -34,10 +34,12 @@ window.mecaAdminClients=async function(main){
  const controls=document.createElement('div');controls.className='mc-toolbar';
  const search=make('input',{type:'search',placeholder:'Nom, e-mail, téléphone, référence…'});
  const from=make('input',{type:'date'}),to=make('input',{type:'date'});
- const order=make('select');
+ const order=make('select'),category=make('select');
+ for(const [value,label] of [['tous','Clients et prospects'],['clients','Clients hors prospects'],['prospects','Prospects à suivre']])category.add(new Option(label,value));
  for(const [value,label] of [['recent','Clients les plus récents'],['old','Clients les plus anciens'],['spent','Dépenses décroissantes'],['low','Dépenses croissantes'],['orders','Plus de demandes'],['name','Nom A à Z']]){const option=make('option',{value});option.textContent=label;order.append(option)}
- for(const [label,control] of [['Rechercher un client',search],['Demande depuis',from],['Demande jusqu’au',to],['Trier les clients',order]]){const wrap=make('label');wrap.append(document.createTextNode(label),control);controls.append(wrap)}
+ for(const [label,control] of [['Rechercher un client',search],['Demande depuis',from],['Demande jusqu’au',to],['Trier les clients',order],['Catégorie',category]]){const wrap=make('label');wrap.append(document.createTextNode(label),control);controls.append(wrap)}
  root.append(controls);
+ window.mecaClientNumberSearch?.(controls);
  // La création manuelle reste distincte d'un compte d'authentification client.
  const createClientBtn=make('button',{type:'button',className:'mc-button'});
  createClientBtn.textContent='＋ Créer une fiche client (contact direct)';
@@ -54,11 +56,12 @@ window.mecaAdminClients=async function(main){
  const summary=make('div',{className:'mc-summary'}),list=make('div',{className:'mc-list'}),detail=make('section',{className:'mc-detail'});
  root.append(summary,list);
  const fmtDate=x=>x?new Date(x).toLocaleDateString('fr-FR'):'—';
+ const prospectSource=x=>({leboncoin:'Le Bon Coin',telephone:'Téléphone',email:'E-mail',autre:'Autre'})[x]||'Contact direct';
  const fmtDateTime=x=>x?new Date(x).toLocaleString('fr-FR'):'—';
  const euro=c=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((Number(c)||0)/100);
  const clean=x=>String(x||'').trim();
  const lower=x=>clean(x).toLocaleLowerCase('fr-FR');
- const statusText={deposee:'Demande reçue',devis_envoye:'Proposition envoyée',acompte_paye:'Recherche en cours',reussite:'Pièce trouvée — solde attendu',solde_paye:'Terminée — solde réglé',echec:'Recherche infructueuse',refuse:'Devis refusé'};
+ const statusText={prospect:'Prospect à suivre',deposee:'Demande reçue',devis_envoye:'Proposition envoyée',acompte_paye:'Recherche en cours',reussite:'Pièce trouvée — solde attendu',solde_paye:'Terminée — solde réglé',echec:'Recherche infructueuse',refuse:'Devis refusé'};
  function make(tag,attributes={}){const node=document.createElement(tag);for(const [k,v] of Object.entries(attributes)){if(k==='className')node.className=v;else node.setAttribute(k,v)}return node}
  function revenue(d){
   const prices={ciblee:[1900,2000],approfondie:[3900,4000],expert:[6900,8000]};
@@ -142,6 +145,7 @@ window.mecaAdminClients=async function(main){
   }
   let selected=null;
   const all=[...groups.values()];
+  for(const p of all)p.prospect=p.orders.find(d=>d.statut==='prospect'&&!d.cloture_admin_le)||null;
   const panels=new Map();
   const panelIds=new Map(all.map((p,i)=>[p.key,'meca-client-panel-'+(i+1)]));
   function syncExpansion(){
@@ -160,7 +164,7 @@ window.mecaAdminClients=async function(main){
    if(!panels.has(p.key))return;
    selected=p.key;syncExpansion();
    detail.replaceChildren();
-   const h=make('h2');h.textContent='Suivi client — '+p.name;detail.append(h);
+   const h=make('h2');h.textContent=(p.prospect?'Suivi prospect — ':'Suivi client — ')+p.name;detail.append(h);
    const clientType=p.type==='professionnel'||p.manualClientType==='professionnel'?'professionnel':'particulier';
    const desc=make('p');desc.className='mc-muted';desc.textContent=(p.type==='professionnel'?'Compte professionnel':p.manual?'Contact '+clientType:'Compte '+clientType)+' · '+(p.email||'E-mail non renseigné')+' · '+(p.phone||'Téléphone non communiqué');detail.append(desc);
    if(p.company||p.siret){const organisation=make('p',{className:'mc-muted'});organisation.textContent=[p.company,p.siret?'SIRET : '+p.siret:''].filter(Boolean).join(' · ');detail.append(organisation);}
@@ -194,7 +198,7 @@ window.mecaAdminClients=async function(main){
      registration.textContent='Inscription : '+fmtDateTime(p.profile.cree_le)+' · E-mail : '+(p.profile.email_confirme_le?'confirmé le '+fmtDateTime(p.profile.email_confirme_le):'non confirmé')+' · Dernière connexion : '+fmtDateTime(p.profile.derniere_connexion_le);
      detail.append(registration);
    }
-   const total=make('p');total.textContent=(p.orders.length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
+   const total=make('p');total.textContent=(p.orders.filter(d=>d.statut!=='prospect').length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
    // Nouvelle demande depuis une fiche existante : rattachement par email.
    if(p.email){
     const newRequest=make('button',{type:'button',className:'mc-button'});newRequest.textContent='＋ Créer une demande de pièce ou de véhicule';
@@ -531,23 +535,29 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
   function render(){
    const q=lower(search.value),after=from.value,before=to.value;
    const matched=all.filter(p=>{
+    if((category.value==='prospects'&&!p.prospect)||(category.value==='clients'&&p.prospect))return false;
     if(q&&!lower([p.name,p.email,p.phone,p.subtitle,...p.orders.map(d=>d.reference)].join(' ')).includes(q))return false;
     if(after||before){const dates=[...p.orders.map(d=>d.cree_le),...p.pro.map(d=>d.cree_le)].map(x=>String(x||'').slice(0,10));if(!dates.some(dt=>dt&&(!after||dt>=after)&&(!before||dt<=before)))return false}
     return true;
    });
    const mode=order.value;
    matched.sort((a,b)=>mode==='spent'?b.spent-a.spent:mode==='low'?a.spent-b.spent:mode==='old'?String(a.first||'').localeCompare(String(b.first||'')):mode==='orders'?(b.orders.length+b.pro.length)-(a.orders.length+a.pro.length):mode==='name'?a.name.localeCompare(b.name,'fr'):String(b.latest||b.first||'').localeCompare(String(a.latest||a.first||'')));
-   summary.replaceChildren();addStat('Clients visibles',String(matched.length));addStat('Inscrits sans demande',String(matched.filter(p=>p.profile&&!p.orders.length&&!p.pro.length).length));addStat('Demandes visibles',String(matched.reduce((n,p)=>n+p.orders.length+p.pro.length,0)));
+   summary.replaceChildren();addStat('Clients visibles',String(matched.length));addStat('Inscrits sans demande',String(matched.filter(p=>p.profile&&!p.orders.length&&!p.pro.length).length));addStat('Demandes visibles',String(matched.reduce((n,p)=>n+p.orders.filter(d=>d.statut!=='prospect').length+p.pro.length,0)));
    addStat('Encaissé à l’unité',euro(matched.reduce((n,p)=>n+p.spent,0)));
    list.replaceChildren();panels.clear();
    if(selected&&!matched.some(p=>p.key===selected))selected=null;
    if(!matched.length){showError('Aucun client ne correspond aux critères sélectionnés.');return}
    for(const p of matched){
     const card=make('article',{className:'mc-client'}),a=make('div'),b=make('div'),c=make('div'),d=make('div');
-    const title=make('div',{className:'mc-name'});title.textContent=p.name;const type=make('div',{className:'mc-muted'});type.textContent=p.type==='professionnel'||p.manualClientType==='professionnel'?'Professionnel':'Particulier';
-    const latest=make('div',{className:'mc-muted'});latest.textContent=p.latest?'Dernière demande : '+fmtDate(p.latest):p.profile?'Compte inscrit · aucune demande':p.manual?'Fiche créée manuellement · aucune demande':'Aucune demande';a.append(title,type,latest);
+    const title=make('div',{className:'mc-name'});title.textContent=p.name;const type=make('div',{className:'mc-muted'});type.textContent=(p.prospect?'Prospect · ':'')+(p.type==='professionnel'||p.manualClientType==='professionnel'?'Professionnel':'Particulier');
+    const latest=make('div',{className:'mc-muted'});latest.textContent=p.latest?'Dernière demande : '+fmtDate(p.latest):p.profile?'Compte inscrit · aucune demande':p.manual?'Fiche créée manuellement · aucune demande':'Aucune demande';if(p.prospect){
+     card.style.borderColor='#e7c56e';
+     const relance=p.prospect.details?._meca_prospect_followup_on;
+     latest.textContent=prospectSource(p.prospect.details?._meca_prospect_source)+' · '+(relance?'Relance le '+fmtDate(relance):'Pas de relance datée');
+    }
+    a.append(title,type,latest);
     const mail=make('div');mail.textContent=p.email||'E-mail non renseigné';mail.style.overflowWrap='anywhere';const tel=make('div',{className:'mc-muted'});tel.textContent=p.phone||'Téléphone non communiqué';b.append(mail,tel);
-    const spent=make('strong');spent.textContent=euro(p.spent);const n=make('div',{className:'mc-muted'});n.textContent=(p.orders.length+p.pro.length)+' demande(s)';c.append(spent,n);
+    const spent=make('strong');spent.textContent=euro(p.spent);const n=make('div',{className:'mc-muted'});n.textContent=(p.orders.filter(d=>d.statut!=='prospect').length+p.pro.length)+' demande(s)';c.append(spent,n);
     const panelId=panelIds.get(p.key),row=make('div'),panel=make('div',{id:panelId,className:'mc-client-panel'});
     const button=make('button',{type:'button',className:'mc-button','aria-controls':panelId,'aria-expanded':'false'});
     button.onclick=()=>{if(selected===p.key){selected=null;syncExpansion()}else showDetail(p)};d.append(button);
@@ -555,7 +565,7 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
    }
    syncExpansion();
   }
-  for(const ctrl of [search,from,to,order])ctrl.addEventListener(ctrl===order?'change':'input',render);
+  for(const ctrl of [search,from,to,order,category])ctrl.addEventListener([order,category].includes(ctrl)?'change':'input',render);
   render();
   const emailToOpen=sessionStorage.getItem('meca-client-open-after-create');
   if(emailToOpen){

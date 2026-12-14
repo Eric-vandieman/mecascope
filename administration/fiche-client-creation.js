@@ -36,6 +36,20 @@
    const pro=clientType.value==='professionnel'; company.hidden=siret.hidden=!pro;fields.company.disabled=fields.siret.disabled=!pro;
   };
   clientType.addEventListener('change',showPro);showPro();
+  const prospect=get('input');prospect.type='checkbox';prospect.name='prospect';
+  const prospectLabel=get('label'),prospectText=get('span','Cette fiche concerne un prospect');
+  prospectLabel.style.cssText='display:flex;align-items:center;gap:8px;font-weight:700;margin:12px 0';
+  prospect.style.cssText='width:20px;height:20px;flex:none;accent-color:#f6d565';
+  prospectLabel.append(prospect,prospectText);
+  const prospectFields=get('fieldset');prospectFields.hidden=true;prospectFields.disabled=true;
+  const prospectGrid=get('div','','intake-fields'),source=get('select'),date=get('input'),note=get('input');
+  source.name='prospectSource';date.name='followupDate';date.type='date';date.min='2000-01-01';date.max='2100-12-31';
+  note.name='prospectNote';note.maxLength=500;note.placeholder='Ex. attend la réponse de son garagiste';
+  for(const [key,name] of [['leboncoin','Le Bon Coin'],['telephone','Téléphone'],['email','E-mail'],['autre','Autre']])source.append(new Option(name,key));
+  for(const [label,control] of [['Origine du contact',source],['Date de relance (facultative)',date],['Note de suivi interne (facultative)',note]]){
+   const wrap=get('label',label);wrap.append(control);prospectGrid.append(wrap);
+  }
+  prospectFields.append(get('legend','Suivi du prospect'),prospectGrid,get('p','Suivi interne dans Demandes. Aucun e-mail, appel, rappel automatique ni paiement.','intake-small'));
   const next=()=>get('button','','mc-button');
   const only=next();only.type='button';only.textContent='Enregistrer la fiche seule';
   const choose=get('fieldset'),buttons=get('div','','meca-form-actions'),body=get('div');
@@ -46,18 +60,25 @@
   }
   const status=get('p');status.setAttribute('role','status');
   contact.onsubmit=e=>e.preventDefault();
-  contact.append(info,step1);
-  if(!client)contact.append(only);
+  contact.append(info,step1,prospectLabel,prospectFields);
+  contact.append(only);
+  const showProspect=()=>{
+   prospectFields.hidden=prospectFields.disabled=!prospect.checked;
+   only.hidden=!!client&&!prospect.checked;
+   only.textContent=prospect.checked?'Enregistrer le prospect sans critères':'Enregistrer la fiche seule';
+   if(currentForm)currentForm.querySelector('button[type="submit"]').textContent=prospect.checked?'Enregistrer le prospect avec ces critères':kind==='part'?'Créer le dossier de recherche de pièce':'Créer le dossier de recherche de véhicule';
+  };
+  prospect.addEventListener('change',showProspect);
   contact.append(choose);
   root.append(title,contact,body,status);
   container.append(root);
   let busy=false,version=0,kind='',currentForm,fieldsPromise;
-  const drafts={};
+  const drafts={};showProspect();
   const nonce=crypto.randomUUID();
   const report=t=>{status.textContent=t;};
   async function save(form){
    if(busy||!contact.reportValidity()||form&&!form.reportValidity())return;
-   const data={...formData(contact),...(form?formData(form):{kind:'contact'}),nonce};
+   const data={...formData(contact),...(form?formData(form):{kind:'contact'}),nonce,prospect:prospect.checked};
    if(form&&data.kind==='part')data.transmission=data.partTransmission;
    const disabled=[...root.querySelectorAll('button')].filter(x=>!x.disabled);
    disabled.forEach(x=>{x.disabled=true});busy=true;report('Enregistrement…');
@@ -66,8 +87,8 @@
      body:JSON.stringify({action:'save_client_intake',input:data}),signal:AbortSignal.timeout(22000)});
     const result=await r.json().catch(()=>({}));
     if(!r.ok||result.ok!==true)throw Error(result.message||'Enregistrement non confirmé.');
-    if(form&&uid.test(result.id||'')){
-     report('Dossier '+result.reference+' créé. Ouverture de la fiche…');
+    if((form||data.prospect)&&uid.test(result.id||'')){
+     report((data.prospect?'Prospect ':'Dossier ')+result.reference+' créé. Ouverture de la fiche…');
      sessionStorage.setItem('meca-dossier-selected',result.id);
      location.hash='#/admin/demandes?dossier='+encodeURIComponent(result.id);
     }else if(!form&&result.email){
@@ -132,7 +153,7 @@
     };
     f.zone.addEventListener('change',toggleRadius);toggleRadius();
     window.mecaVehicleSuggest?.(form,{endpoint:catalog});
-    const submit=next();submit.type='submit';submit.textContent=part?'Créer le dossier de recherche de pièce':'Créer le dossier de recherche de véhicule';
+    const submit=next();submit.type='submit';submit.textContent=prospect.checked?'Enregistrer le prospect avec ces critères':part?'Créer le dossier de recherche de pièce':'Créer le dossier de recherche de véhicule';
     form.append(submit);form.onsubmit=e=>{e.preventDefault();void save(form);};
     currentForm=form;body.append(get('h3',part?'3. Critères de la pièce':'3. Critères du véhicule'),form);
     f.zone.focus();report('');
