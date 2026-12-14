@@ -311,7 +311,10 @@
   $('tarif-reservation-devis').textContent=euro(data.tarifReservation)+' €';
   const webOnly=data.offre?.includes('Web uniquement')||data.offre?.includes('Web internationale');
   for(const radio of document.querySelectorAll('input[name="reservation"]')){radio.disabled=webOnly;if(webOnly)radio.checked=radio.value==='non'}
-  if(data.humainV2&&data.objectionType&&data.empreinteStatut!=='capturee'){
+  if(data.decisionTelephone){
+   etat.textContent=data.decisionTelephone==='accepte'?'Votre accord par téléphone a été enregistré.':'Votre refus par téléphone a été enregistré.';
+   conditions.textContent=data.decisionTelephone==='accepte'?'Ce devis ne peut plus être payé depuis ce lien. La demande de règlement vous est adressée séparément.':'Aucun règlement ne vous est demandé pour ce devis.';
+  }else if(data.humainV2&&data.objectionType&&data.empreinteStatut!=='capturee'){
    etat.textContent='Votre signalement est enregistré. Contactez Mécascope pour le suivi.';
    conditions.textContent='Aucun nouveau débit ne sera lancé avant examen. Un débit déjà lancé peut nécessiter un remboursement.';
   }else if(data.humainV2&&data.empreinteStatut==='autorisee'){

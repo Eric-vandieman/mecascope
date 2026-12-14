@@ -1,3 +1,4 @@
+import {telephoneDecision} from './devis-telephone.mjs';
 import {vehicleQuote,agreedVehicleRate,vehicleRateNew,vehicleRateLegacy} from './ordre-mission.mjs';
 import {isPaidVehicleDeparture} from './paiement-devis-humain.mjs';
 import {issuer,documentInput,invoiceEuro,makeInvoicePDF} from './facture-document.mjs';
@@ -203,6 +204,12 @@ export function invoiceConflict(d){
   return {code:'deja_regle',message:'Un règlement existe déjà dans ce dossier. Vérifiez le paiement avant toute nouvelle facture.'};
  if(d.initial_session||['autorisee','validee','en_cours','renouvellement_en_cours'].includes(d.empreinte_statut))
   return {code:'paiement_en_cours',message:'Un paiement ou une autorisation est déjà en cours dans ce dossier. Ne facturez pas deux fois la même prestation.'};
+ const answer=telephoneDecision(d);
+ if(answer?.decision==='refuse')return {code:'devis_refuse_telephone',message:'Le devis a été refusé par téléphone. Proposez un nouveau devis avant de facturer cette prestation.'};
+ if(answer?.decision==='accepte'){
+  if(d.solde_session||d.empreinte_payment_intent||d.empreinte_statut)return {code:'paiement_en_cours',message:'Un paiement ou une empreinte est déjà associé au devis. Vérifiez le dossier avant de poursuivre.'};
+  return null;
+ }
  if(d.devis_envoye_le&&!d.cloture_admin_le&&!['refuse','annule','expire'].includes(d.devis_decision))
   return {code:'devis_actif',message:'Un devis déjà envoyé est encore actif. Clôturez-le avant de facturer la même prestation en direct.'};
  return null;
@@ -211,7 +218,7 @@ export async function administerInvoice(body,config){
  const {database,stripe,patch,fetcher}=api(config);
  const dossierId=String(body.id||'');
  if(!uuid.test(dossierId))throw stop(400,'Dossier invalide.');
- const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,details,initial_paid_at,initial_session,solde_paid_at,mode_paiement,devis_version,devis_total_personnalise_centimes,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
+ const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,details,initial_paid_at,initial_session,solde_paid_at,solde_session,empreinte_payment_intent,offre,mode_paiement,devis_version,devis_total_personnalise_centimes,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
  if(!d)throw stop(404,'Dossier introuvable.');
  const recipient=String(d.email||'').trim().toLowerCase();
  const vehicle=d.details?._meca_intake_kind==='vehicle';
@@ -262,7 +269,8 @@ export async function administerInvoice(body,config){
   const feedback=await adminInvoiceReview(database,d);
   const departure=rows.find(row=>row.vehicule_etape==='vehicule_depart'&&!['void','uncollectible'].includes(row.statut));
   const vehicleRate=vehicleQuote(d)?agreedVehicleRate(d):departure?storedVehicleRate(departure):vehicleRateNew;
-  return {recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,review:feedback.review,vehicleRate:vehicle?vehicleRate:null,vehicleQuote:vehicleQuote(d),startAt:vehicleQuote(d)?d.details?._meca_devis_debut_prevu_le||null:null,vehicleCheckoutPaid:vehicleQuote(d)&&Boolean(d.initial_paid_at)&&!d.details?._meca_devis_rembourse_verrou&&!d.details?._meca_devis_rembourse_le,conflict:vehicle?null:invoiceConflict(d),customConflict:invoiceConflict(d)};
+  const phone=telephoneDecision(d);
+  return {telephoneAmount:phone?.decision==='accepte'?phone.montant_centimes:null,telephoneOffer:phone?.decision==='accepte'?d.offre:null,recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,review:feedback.review,vehicleRate:vehicle?vehicleRate:null,vehicleQuote:vehicleQuote(d),startAt:vehicleQuote(d)?d.details?._meca_devis_debut_prevu_le||null:null,vehicleCheckoutPaid:vehicleQuote(d)&&Boolean(d.initial_paid_at)&&!d.details?._meca_devis_rembourse_verrou&&!d.details?._meca_devis_rembourse_le,conflict:vehicle?null:invoiceConflict(d),customConflict:invoiceConflict(d)};
  }
  if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
  if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
@@ -329,6 +337,11 @@ export async function administerInvoice(body,config){
    await sync(departure,latest,patch);
   }
   const data=normalizeInvoice(vehicleStage?{...body,plan:'custom',amount:terms.amount,label:terms.label}:body);
+  const phone=telephoneDecision(d);
+  if(!vehicleStage&&phone?.decision==='accepte'){
+   if(data.amount!==phone.montant_centimes)throw stop(409,'Le montant de la facture doit correspondre au montant confirmé par téléphone.');
+   if((await database(table+'?dossier_id=eq.'+eql(d.id)+'&inspection_etape=is.null&statut=neq.void&select=id&limit=1'))?.length)throw stop(409,'Une facture existe déjà pour cet accord. Consultez son suivi.');
+  }
   try{
    row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
     montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,

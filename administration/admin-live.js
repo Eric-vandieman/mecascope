@@ -871,7 +871,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      item('2 · E-mail délivré',verified&&row.devis_email_delivre_confirme?'✓ Accepté par la messagerie du client'+(row.devis_email_delivre_le?' · '+format(row.devis_email_delivre_le):' · heure exacte indisponible'):verified?'En attente de confirmation Resend':'Vérification en cours',verified&&row.devis_email_delivre_confirme?'#a4e9b6':'#f7cf94');
      item('3 · E-mail ouvert (signal Resend)',verified&&row.devis_email_ouverture_detectee_le?'Signal à '+format(row.devis_email_ouverture_detectee_le)+' · ne prouve pas une lecture':verified&&row.ouverture_sans_date?'Ouverture signalée · heure indisponible':verified?'Ouverture non mesurée ou non détectée':'Vérification en cours',verified&&row.devis_email_ouverture_detectee_le?'#a4e9b6':'#f7cf94');
      item('4 · Première consultation du devis en ligne',row.devis_page_consultee_le?'✓ '+format(row.devis_page_consultee_le):'Aucune consultation enregistrée',row.devis_page_consultee_le?'#a4e9b6':'#f7cf94');
-     const answer=row.revision_demandee_le?'Révision demandée · '+format(row.revision_demandee_le):row.devis_decision==='accepte'?'Devis accepté'+(row.devis_accepte_le?' · '+format(row.devis_accepte_le):''):row.devis_decision==='refuse'?'Devis refusé'+(row.devis_refuse_le?' · '+format(row.devis_refuse_le):''):row.initial_paid_at?'Acompte réglé':'Réponse en attente';
+     const phone=row.details?._meca_devis_reponse_telephone;
+     const viaPhone=phone?.version===Number(row.devis_version||1)&&phone?.decision===row.devis_decision;
+     const answer=viaPhone?(phone.decision==='accepte'?'Accord par téléphone':'Refus par téléphone')+' · Noté le '+format(phone.enregistre_le):row.revision_demandee_le?'Révision demandée · '+format(row.revision_demandee_le):row.devis_decision==='accepte'?'Devis accepté'+(row.devis_accepte_le?' · '+format(row.devis_accepte_le):''):row.devis_decision==='refuse'?'Devis refusé'+(row.devis_refuse_le?' · '+format(row.devis_refuse_le):''):row.initial_paid_at?'Acompte réglé':'Réponse en attente';
      item('5 · Décision du client (heure de Paris)',answer,row.devis_decision==='accepte'?'#a4e9b6':'#f7cf94');
    }
    async function refreshDelivery(row){
@@ -2400,7 +2402,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const response=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'dossier_contact_preferences',id,scope:'unit'})});
      return response.ok?(await response.json()).data:null;
     });
-    const card=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node};
+    const card=(tag,cls='')=>{const node=document.createElement(tag);node.className=cls;return node};
     const disclosure=(text)=>{
       const group=card('details','meca-dossier-disclosure');
       const title=document.createElement('summary');title.textContent=text;group.append(title);return group;
@@ -2477,9 +2479,64 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     quoteReplyHistory=card('div','meca-devis-reponses');
     const quoteReplyTitle=document.createElement('h3');quoteReplyTitle.textContent='Réponses depuis le devis';
     const replyBlock=document.createElement('div');replyBlock.append(quoteReplyTitle,quoteReplyHistory);
-    quoteOverview.append(quoteOverviewTitle,quoteOverviewStatus,quoteMailHistory,replyBlock);
+    const phoneBox=card('div','panel');phoneBox.style.cssText='padding:14px;margin:12px 0;border:1px solid #c98642;border-radius:10px';
+    const phoneTitle=card('h4');phoneTitle.textContent='Réponse du client par téléphone';phoneTitle.style.margin='0 0 8px';
+    const phoneStatus=card('p','muted');phoneStatus.setAttribute('role','status');
+    const phoneControls=card('div');phoneControls.style.cssText='display:flex;flex-wrap:wrap;gap:10px;align-items:end';
+    const phoneLabel=card('label');phoneLabel.textContent='Montant TTC confirmé par le client';
+    const phoneAmount=card('input');phoneAmount.type='text';phoneAmount.inputMode='decimal';phoneAmount.maxLength=10;phoneAmount.placeholder='Ex. 39,90';phoneLabel.append(phoneAmount);
+    const phoneAccept=card('button','btn orange small'),phoneRefuse=card('button','btn dark small'),phoneInvoice=card('button','btn dark small');
+    phoneAccept.textContent='Accepté par le client';phoneRefuse.textContent='Refusé par le client';phoneInvoice.textContent='Préparer la facture';
+    for(const button of [phoneAccept,phoneRefuse,phoneInvoice])button.type='button';
+    phoneControls.append(phoneLabel,phoneAccept,phoneRefuse);
+    phoneBox.append(phoneTitle,phoneStatus,phoneControls,phoneInvoice);
+    phoneInvoice.onclick=()=>workspace.select('invoice',{focus:true});
+    const phoneEuro=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
+    let phoneCurrent='',phoneSaving=false;
+    const showPhoneDecision=row=>{
+     const v=Number(row?.devis_version||1),p=row?.details?._meca_devis_reponse_telephone;
+     const recorded=p?.version===v&&p.decision===row.devis_decision&&['accepte','refuse'].includes(p.decision);
+     const possible=row&&row.statut==='devis_envoye'&&row.devis_decision==='en_attente'&&row.devis_envoye_le&&!row.cloture_admin_le&&!row.revision_demandee_le&&!row.initial_paid_at&&!row.solde_paid_at&&!row.initial_session&&!row.solde_session&&!row.empreinte_statut&&!row.details?._meca_human_hold_v1&&
+      !isNonPartIntake(row)&&!row.garage_id&&row.type_dossier!=='professionnel'&&['ciblee','approfondie','expert'].includes(row.offre);
+     const key=(row?.id||'')+':'+v;
+     if(phoneCurrent!==key){phoneCurrent=key;phoneSaving=false;phoneAmount.value=row?.devis_total_personnalise_centimes?(row.devis_total_personnalise_centimes/100).toFixed(2).replace('.',','):'';}
+     phoneBox.hidden=!recorded&&!possible;
+     phoneControls.hidden=!possible;
+     phoneControls.style.display=possible?'flex':'none';
+     phoneInvoice.hidden=!recorded||p.decision!=='accepte';
+     phoneAccept.disabled=phoneRefuse.disabled=phoneAmount.disabled=phoneSaving;
+     if(recorded){
+      phoneStatus.textContent=(p.decision==='accepte'?'Accord téléphonique enregistré : '+phoneEuro.format(p.montant_centimes/100)+' TTC':'Refus téléphonique enregistré')+' · '+clock.format(p.enregistre_le)+'. '+(p.decision==='accepte'?'Aucune facture envoyée automatiquement.':'Aucune facture à envoyer pour ce devis.');
+     }else if(possible&&!phoneSaving){
+      phoneStatus.textContent='Saisissez le montant réellement accepté au téléphone. L’accord rend la facture disponible et désactive le paiement de l’ancien devis. Cette action n’envoie rien au client.';
+     }
+    };
+    async function recordPhoneDecision(decision){
+     const row=dossiers.find(x=>x.id===select.value),key=phoneCurrent;
+     if(!row||phoneSaving||phoneControls.hidden)return;
+     const raw=phoneAmount.value.trim().replace(',','.');
+     const amount=/^\d{1,6}(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):0;
+     if(decision==='accepte'&&amount<50){phoneStatus.textContent='Indiquez le montant TTC réellement accepté par le client.';phoneAmount.focus();return;}
+     if(!confirm((decision==='accepte'?'Enregistrer l’accord téléphonique pour '+phoneEuro.format(amount/100)+' TTC':'Enregistrer le refus téléphonique')+' pour '+(row.contact||'ce client')+' ? Aucun e-mail ni paiement ne sera déclenché.'))return;
+     phoneSaving=true;showPhoneDecision(row);phoneStatus.textContent='Enregistrement de la réponse…';
+     try{
+      const answer=await call({action:'devis_telephone',id:row.id,decision,quoteVersion:Number(row.devis_version||1),montant:decision==='accepte'?amount:null,confirmed:true});
+      if(phoneCurrent!==key)return;
+      row.devis_decision=answer.decision;
+      if(answer.decision==='refuse')row.statut='refuse';
+      row.details={...row.details,_meca_devis_reponse_telephone:{version:Number(row.devis_version||1),decision:answer.decision,montant_centimes:answer.montant,enregistre_le:answer.at}};
+      updateQuoteOverview(row);showPhoneDecision(row);
+      try{await syncDemandesAfterAction(row.id);}catch{}
+     }catch(error){if(phoneCurrent===key)phoneStatus.textContent=error.message;}
+     finally{if(phoneCurrent===key){phoneSaving=false;phoneAccept.disabled=phoneRefuse.disabled=phoneAmount.disabled=false;}}
+    }
+    phoneAccept.onclick=()=>void recordPhoneDecision('accepte');
+    phoneRefuse.onclick=()=>void recordPhoneDecision('refuse');
+    quoteOverview.append(quoteOverviewTitle,quoteOverviewStatus,phoneBox,quoteMailHistory,replyBlock);
     const updateQuoteOverview=row=>{
-     quoteOverviewStatus.textContent=row?.revision_demandee_le?'Le client demande une révision. Son message est ci-dessous ; le devis actuel est suspendu.':
+     showPhoneDecision(row);
+     const telephone=row?.details?._meca_devis_reponse_telephone;
+     quoteOverviewStatus.textContent=telephone?.version===Number(row?.devis_version||1)&&telephone?.decision===row?.devis_decision?'Décision consignée par Mécascope, et non prise en ligne.':row?.revision_demandee_le?'Le client demande une révision. Son message est ci-dessous ; le devis actuel est suspendu.':
       row?.devis_decision==='refuse'?'Le client a refusé le devis. Aucun paiement lancé.':
       row?.initial_paid_at&&isVehicleIntake(row)?'Démarrage à 79 € réglé. Le complément éventuel se prépare dans Facture, après achat.':
       row?.devis_email_envoye_le?'Historique des devis dont l’envoi est confirmé.':

@@ -1,3 +1,4 @@
+import {telephoneDecision,registerTelephoneDecision} from '../lib/devis-telephone.mjs';
 import {confirmerRetrait,retraitApplicable,retraitDate} from '../lib/retractation-vehicule.mjs';
 import {listClientMessageFiles,downloadClientMessageFile} from '../lib/client-message-files.mjs';
 import {adminInspectionFiles} from '../lib/inspection-intake.mjs';
@@ -36,12 +37,12 @@ async function getAdmin(req){
  if(!r.ok)return false;
  const u=await obj(r);if(!u?.id||!u.email_confirmed_at)return false;
  const a=await query('meca_admins?user_id=eq.'+encodeURIComponent(u.id)+'&select=user_id&limit=1');
- if(Array.isArray(a)&&a.length===1)return true;
+ if(Array.isArray(a)&&a.length===1)return u.id;
  // L'administration historique utilise un autre registre d'habilitation.
  const verify=await fetch(db().base+'/rest/v1/rpc/synthese_administration',{
   method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
   body:'{}',signal:AbortSignal.timeout(10000)});
- return verify.ok;
+ return verify.ok?u.id:false;
 }
 function vehicleCgvFor(d){
  if(!vehicleQuote(d))return null;
@@ -57,7 +58,7 @@ function minimal(d){const offer=offers[d.offre];const negotiatedTotal=Number(d.d
  const montantResultat=d.mode_paiement==='empreinte'&&d.resultat_verifie_le?montantCaptureDevis(d):null;
  const humainV2=estEmpreinteHumaineV2(d);
  const decompte=humainV2?decompteEmpreinteHumaineV2(d):null;
- return {retractationDisponible:retraitApplicable(d),retractationLe:retraitDate(d),humainV2,decompte,vehicleQuote:vehicleQuote(d),vehicleRate:vehicleQuote(d)?agreedVehicleRate(d):null,vehicleCgvUrl:vehicleCgvFor(d)?.url||null,interactiveQuote:d.details?._meca_devis_interactif===true,paiementDirect:devisDirect(d),debutPrevuLe:devisDirect(d)?d.details?._meca_devis_debut_prevu_le||null:null,debutRechercheLe:devisDirect(d)?d.recherche_debut_le||null:null,remboursementConfirme:devisDirect(d)&&Boolean(d.details?._meca_devis_rembourse_le),
+ return {decisionTelephone:telephoneDecision(d)?.decision||null,retractationDisponible:retraitApplicable(d),retractationLe:retraitDate(d),humainV2,decompte,vehicleQuote:vehicleQuote(d),vehicleRate:vehicleQuote(d)?agreedVehicleRate(d):null,vehicleCgvUrl:vehicleCgvFor(d)?.url||null,interactiveQuote:d.details?._meca_devis_interactif===true,paiementDirect:devisDirect(d),debutPrevuLe:devisDirect(d)?d.details?._meca_devis_debut_prevu_le||null:null,debutRechercheLe:devisDirect(d)?d.recherche_debut_le||null:null,remboursementConfirme:devisDirect(d)&&Boolean(d.details?._meca_devis_rembourse_le),
   criteresHumains:humainV2?[d.details.brand,d.details.model,d.details.year,d.details.part].filter(Boolean).join(' · '):null,
   budgetHumain:humainV2?d.details.budget||null:null,finAutorisation:humainV2?d.empreinte_capture_avant||null:null,
   objectionType:humainV2?d.details._meca_objection_type||null:null,resultatNotifie:humainV2&&resultatHumainNotifie(d),resultatMontant:montantResultat===null?null:montantResultat/100,resultatPropose:!!d.resultat_verifie_le,resultatResumeClient:d.resultat_verifie_le?(d.resultat_resume_client||''):null,resultatClientAccepte:!!d.resultat_accepte_client_le,resultatClientRefuse:!!d.resultat_refuse_client_le,modePaiement:d.mode_paiement||'acompte_solde',empreinteStatut:d.empreinte_statut||null,empreinteMontant:(d.empreinte_montant_centimes||(d.mode_paiement==='empreinte'&&d.devis_decision==='accepte'?montantAutorisationDevis(d):0)||0)/100||null,rechercheFinMax:d.recherche_fin_max_le||null,reference:d.reference,ordreMission:d.details?._meca_ordre_mission===true,statut:d.statut,decision:d.devis_decision||'en_attente',offre:vehicleQuote(d)?'Recherche de véhicule':d.details?._meca_ordre_mission===true?(d.offre==='expert'?'Investigation Expert':'Recherche humaine ciblée'):offer?.label||null,initial,total:offer?fullAmount:null,solde:offer?fullAmount-baseDeposit+(d.statut==='reussite'||d.statut==='solde_paye'?later:0):null,versionDevis:d.devis_version||1,expressOption:d.express_option||null,reservationOption:!!d.reservation_option,tarifReservation,optionsPayeesAvance:prepaid,conditionalMax:(prepaid?0:expressFee)+reservationFee,paid:!!d.initial_paid_at,professional:!!d.garage_id,balancePaid:!!d.solde_paid_at,proposition:vehicleQuote(d)?vehicleQuoteTextWithoutNegotiation(d.proposition_texte):d.proposition_texte||null,budgetNonRenseigne:!vehicleQuote(d)&&!String(d.details?.budget??'').trim(),sansPlafondConfirme:!!d.sans_plafond_confirme,revisionDemandee:!!d.revision_demandee_le,champsManquants:Object.fromEntries(['engine','trim','vin','fuel','gearbox','ref','budget'].map(k=>[k,!String(d.details?.[k]??'').trim()])),telephoneManquant:!String(d.telephone||'').trim()};}
@@ -208,6 +209,14 @@ export default async function handler(req,res){
    if(error.publicMessage)return res.status(error.status).json({message:error.publicMessage});
    return res.status(503).json({message:'Documents temporairement indisponibles.'});
   }
+ }
+ if(extra==='admin-devis-telephone'){
+  if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé.'});
+  try{
+   const actor=await getAdmin(req);if(!actor)return res.status(403).json({message:'Administration uniquement.'});
+   const {status,...result}=await registerTelephoneDecision(req.body,query,actor);
+   return res.status(status).json(result);
+  }catch{return res.status(503).json({message:'Réponse téléphonique non confirmée. Actualisez le dossier avant de réessayer.'});}
  }
  if(extra==='admin-facture-directe'){
   if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé'});
@@ -998,6 +1007,7 @@ export default async function handler(req,res){
   }
 
   if(action!=='checkout')return res.status(400).json({message:'Action inconnue'});
+  if(telephoneDecision(d))return res.status(409).json({message:'La réponse au devis a été enregistrée par téléphone. Aucun paiement ne peut être effectué sur ce lien.'});
   if(devisDirect(d)){
    if(req.method!=='POST'||!origin(req)||b.stage!=='initial'||process.env.MECASCOPE_ENABLE_LIVE_BILLING!=='true')return res.status(403).json({message:'Paiement indisponible.'});
    const {status,...result}=await checkoutDevisDirect(d,token,{key:process.env.STRIPE_SECRET_KEY,query});

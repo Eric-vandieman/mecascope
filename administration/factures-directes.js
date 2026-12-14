@@ -315,7 +315,18 @@
    try{
     const [reply,prefs]=await Promise.all([call({operation:'list',id}),loadContactPreferences?Promise.resolve(loadContactPreferences(id)).catch(()=>null):null]);
     if(seq!==revision||attempt!==loadCycle||!root.isConnected)return;
+    const priorAmount=data?.telephoneAmount;
     data=reply;updateVehicleStages();
+    if(reply.telephoneAmount&&reply.telephoneAmount!==priorAmount){
+     const preferred=reply.telephoneOffer==='expert'?'expert':'france';
+     select.value=prices[preferred]===reply.telephoneAmount&&reply.telephoneOffer!=='approfondie'?preferred:'custom';
+     if(select.value==='custom'){
+      amount.value=(reply.telephoneAmount/100).toFixed(2).replace('.',',');
+      label.value=reply.telephoneOffer==='expert'?'Investigation Expert':'Recherche manuelle de pièces';
+     }
+     changePlan();
+     if(select.value==='custom'&&!scope.value)scope.value=defaultDetails[preferred];
+    }
     if(!name.value)name.value=reply.name||'';
     for(const [field,key] of [[line1,'street'],[city,'city'],[postal,'postal']]){
      if(typeof prefs?.[key]==='string'&&!billingTouched.has(field.name))field.value=prefs[key].slice(0,field.maxLength);
@@ -325,7 +336,8 @@
     if(reply.vehicleCheckoutPaid&&Date.parse(reply.startAt)>Date.now())
      restriction.textContent+=' Date de démarrage prévue : '+new Date(reply.startAt).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+'.';
     restriction.hidden=!restriction.textContent;
-    if(reply.conflict||reply.vehicleQuote&&!reply.vehicleCheckoutPaid)restriction.textContent+=' L’inspection préachat est indépendante et reste disponible.';
+    if(reply.telephoneAmount&&!reply.conflict)restriction.textContent='Accord par téléphone : '+money(reply.telephoneAmount)+' TTC. Vérifiez la facture avant de l’envoyer.';
+    if(reply.vehicleQuote&&!reply.vehicleCheckoutPaid)restriction.textContent+=' L’inspection préachat est indépendante et reste disponible.';
     restriction.hidden=!restriction.textContent;
     billingFields.disabled=!reply.recipient;inspectionShortcut.disabled=!reply.recipient;
     if(billingFields.disabled)resetPreview();
@@ -344,7 +356,7 @@
     if(!advance&&!serviceDate.value)missing.push('Date réelle de la prestation');
     payload.document={includes:scope.value||'',serviceDate:advance?'':serviceDate.value||'',messages:mailDraft};
    }
-   const blocker=special?null:data?.customConflict||data?.conflict;
+   const blocker=special?null:data?.customConflict||data?.conflict||(data?.telephoneAmount&&cents!==data.telephoneAmount?{message:'Reprenez le montant confirmé par téléphone : '+money(data.telephoneAmount)+' TTC.'}:null);
    resetPreview();prepared=resume&&!blocker?payload:null;agree.checked=false;agree.disabled=!prepared;send.disabled=true;
    text.textContent='À : '+payload.recipient+'\nPrestation : '+labelText+'\nTotal à régler : '+money(cents)+'\n'+details+'\nPaiement ponctuel par lien Stripe. Le PDF définitif est généré à l’émission.';
    warning.textContent=[missing.length?'À compléter avant envoi : '+missing.join(', ')+'.':'',blocker?.message].filter(Boolean).join(' ');
