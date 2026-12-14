@@ -33,3 +33,22 @@ test('The pilot contains catalog references, never imports unauthorized Renault 
  assert.match(sql,/Europe\/Paris/);
  assert.doesNotMatch(sql.slice(sql.indexOf('with pilot(')),/insert into vehicle_listings/i);
 });
+
+test('Car & Classic opens verified public listings without sending data or importing stock', async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const asset=(name)=>readFileSync(new URL('../administration/'+name,import.meta.url),'utf8');
+ const state={window:{},URL,document:{createElement:(tag)=>({tag,children:[],append(...children){this.children.push(...children);},setAttribute(){}})}};
+ runInNewContext(asset('vehicle-brand-catalogs.js'),state);
+ const panel=state.window.mecaVehicleCarClassic();
+ assert.equal(panel.children[0].children[0].textContent,'Car & Classic');
+ const links=panel.children[2].children;
+ assert.equal(links.length,3);
+ assert.deepEqual(links.map(a=>[a.href,a.target,a.rel]),[
+  ['https://www.carandclassic.com/fr/recherche','_blank','noopener noreferrer'],
+  ['https://www.carandclassic.com/country/france/','_blank','noopener noreferrer'],
+  ['https://www.carandclassic.com/fr/encheres','_blank','noopener noreferrer']
+ ]);
+ assert.match(panel.children[1].textContent,/ne sont pas importées/);
+ assert.match(asset('vehicle-stock.js'),/mecaVehicleCarClassic/);
+ assert.match(asset('formulaire.js'),/if\(!part\)\{\s+const marketplace=window\.mecaVehicleCarClassic/);
+});

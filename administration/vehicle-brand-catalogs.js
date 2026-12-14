@@ -134,6 +134,24 @@
     a.href=href.href; a.target='_blank'; a.rel='noopener noreferrer';
     return a;
   }
+  // External marketplace: human navigation only, no import or stock check.
+  window.mecaVehicleCarClassic = function () {
+    const panel=el('section','panel vs-panel vbc-panel');
+    panel.setAttribute('aria-labelledby','meca-car-classic-titre');
+    const heading=el('div','vs-section-heading');
+    const title=el('h2','', 'Car & Classic');
+    title.id='meca-car-classic-titre';
+    heading.append(title,el('span','vs-pill','Consultation sur le site'));
+    const actions=el('div','vs-actions');
+    const links=[
+      ['https://www.carandclassic.com/fr/recherche','Annonces internationales','btn orange'],
+      ['https://www.carandclassic.com/country/france/','Véhicules en France','btn dark'],
+      ['https://www.carandclassic.com/fr/encheres','Enchères en cours','btn dark']
+    ];
+    for(const [url,label,style] of links) actions.append(external(url,style,label));
+    panel.append(heading,el('p','vs-muted','Voitures de prestige, de collection et youngtimers. Les annonces s’ouvrent dans un nouvel onglet et ne sont pas importées dans Mécascope.'),actions);
+    return panel;
+  };
   window.mecaVehicleBrandCatalogs = function () {
     const panel=el('section','panel vs-panel vbc-panel');
     panel.id='meca-catalogues-officiels';

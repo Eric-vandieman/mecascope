@@ -23,6 +23,10 @@ window.mecaAdminFormulaire=async function(main,kind){
  </form>
  <div class="meca-form-results" data-results></div>`;
  const form=main.querySelector('form'), f=form.elements;
+ if(!part){
+  const marketplace=window.mecaVehicleCarClassic?.();
+  if(marketplace)form.before(marketplace);
+ }
  const feedback=main.querySelector('[data-feedback]'), results=main.querySelector('[data-results]');
  f.kind.value=part?'part':'vehicle';
  f.make.required=f.model.required=false;

@@ -294,7 +294,8 @@
     logBlock.append(node('summary','', 'Historique des actualisations'),logs);
     sourcePanel.append(sourceHeading,node('p','vs-muted','Le stock repéré sur un catalogue diffère du stock importé. Seuls les flux dont la réutilisation est autorisée sont synchronisés.'),sourceStatus,sourceList,add,logBlock);
     const catalogs=window.mecaVehicleBrandCatalogs?.();
-    root.replaceChildren(metrics,apiStatus,...(catalogs?[catalogs]:[]),filters,results,sourcePanel,dialog);
+    const marketplace=window.mecaVehicleCarClassic?.();
+    root.replaceChildren(metrics,apiStatus,...(marketplace?[marketplace]:[]),...(catalogs?[catalogs]:[]),filters,results,sourcePanel,dialog);
 
     const syncLabels = new Map([['manual','Manuelle'],['scheduled','Planifiée'],['daily','Planifiée'],['cron','Planifiée']]);
     function showOverview(data) {
