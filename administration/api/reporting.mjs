@@ -42,14 +42,15 @@ if(req.method!=='POST')return res.status(405).end();
 try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).end()}catch{return res.status(403).end()}
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
-if(req.body?.action==='dossier_criteria'){
+if(['dossier_criteria','dossier_contact_preferences'].includes(req.body?.action)){
  const b=req.body;
  const saving=Object.hasOwn(b,'data');
  if(!uuidPattern.test(String(b.id||''))||!['unit','pro','passive'].includes(b.scope)||
     (saving&&(!b.data||typeof b.data!=='object'||Array.isArray(b.data)||!Number.isSafeInteger(b.version)||b.version<0||b.version>=2147483647||Buffer.byteLength(JSON.stringify(b.data))>24000)))
   return res.status(400).json({message:'Dossier ou compléments invalides.'});
  try{
-  const result=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_complements_criteres',{
+  const rpc=b.action==='dossier_contact_preferences'?'meca_admin_preferences_dossier':'meca_admin_complements_criteres';
+  const result=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/'+rpc,{
    method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({p_id:b.id,p_scope:b.scope,p_data:saving?b.data:null,p_version:saving?b.version:null}),signal:AbortSignal.timeout(12000)
   });

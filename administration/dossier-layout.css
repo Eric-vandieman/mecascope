@@ -120,5 +120,5 @@
 .meca-dossier-criteria__editor[hidden],.meca-dossier-criteria__added[hidden],.meca-dossier-criteria__heading button[hidden]{display:none!important}
 .meca-dossier-criteria__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin-bottom:12px}
 .meca-dossier-criteria__grid label{min-width:0;font-size:.86rem}
-.meca-dossier-criteria__grid input,.meca-dossier-criteria__grid textarea{box-sizing:border-box;width:100%;margin:4px 0 0;color:#f6f9fc;background:#101b27;border:1px solid #64809c;border-radius:6px;padding:8px;font:inherit}
+.meca-dossier-criteria__grid input,.meca-dossier-criteria__grid textarea,.meca-dossier-criteria__grid select{box-sizing:border-box;width:100%;margin:4px 0 0;color:#f6f9fc;background:#101b27;border:1px solid #64809c;border-radius:6px;padding:8px;font:inherit}
 @media(max-width:480px){.meca-dossier-criteria__grid{grid-template-columns:minmax(0,1fr)}}
