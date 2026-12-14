@@ -1,3 +1,4 @@
+import {searchAdminDeepWeb} from './admin-deep-web.mjs';
 import {hasSearchablePartReference} from './intake-request.mjs';
 import {adminSearchCriteria,compareOpenAI,vehicleWeb} from './admin-form-search.mjs';
 import {dossierSearchCriteria} from './admin-search-criteria.mjs';
@@ -415,8 +416,9 @@ export default async function handler(req,res){
     body:JSON.stringify({p_jours:7}),signal:AbortSignal.timeout(6000),redirect:'error'});
    if(!role.ok)return reply(res,[401,403].includes(role.status)?403:503,'Accès administrateur non confirmé.');
    const {mode,criteria}=req.body;
-   if(!['mecascope','openai'].includes(mode))return reply(res,400,'Choisissez un moteur.');
+   if(!['mecascope','openai','web'].includes(mode))return reply(res,400,'Choisissez un moteur.');
    const c=adminSearchCriteria(criteria);
+   if(mode==='web')return res.status(200).json(await searchAdminDeepWeb(criteria.kind,c,criteria));
    if(mode==='openai')return res.status(200).json(await compareOpenAI(criteria.kind,c,{deadline:Date.now()+42000}));
    if(criteria.kind==='vehicle'){
     const standard=await vehicleWeb(c);

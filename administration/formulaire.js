@@ -15,10 +15,10 @@ window.mecaAdminFormulaire=async function(main,kind){
  <form class="meca-form-search">${fields}
  <p class="intake-small">Utilisez uniquement des critères techniques. N’indiquez pas de nom, d’e-mail ou de numéro de téléphone dans les précisions. Aucun dossier, paiement ou message n’est créé.</p>
  <div class="meca-form-actions">
-  <button type="submit" name="engineMode" value="mecascope">Lancer Mécascope</button>
-  <button type="submit" name="engineMode" value="openai">Comparer avec OpenAI</button>
+  <button type="submit" name="engineMode" value="web">Rechercher sur le web avec OpenAI</button>
+  <button type="submit" name="engineMode" value="mecascope">Utiliser le moteur Mécascope</button>
  </div>
- <p class="intake-small">Mécascope interroge ses sources habituelles pour les pièces et le web des annonces pour les véhicules. OpenAI est utilisé en secours si nécessaire. « Comparer avec OpenAI » lance une recherche web séparée : ses résultats ne sont pas forcément ceux affichés dans ChatGPT.</p>
+ <p class="intake-small">La recherche web OpenAI est le premier choix pour les pièces et les véhicules. Elle affiche une synthèse et les liens des annonces, avec les critères restant à vérifier. Le moteur Mécascope reste accessible séparément.</p>
  <p data-feedback role="status" aria-live="polite"></p>
  </form>
  <div class="meca-form-results" data-results></div>`;
@@ -63,6 +63,11 @@ window.mecaAdminFormulaire=async function(main,kind){
   const n=document.createElement(tag);if(value)n.textContent=value;parent?.append(n);return n;
  };
  const statuses={
+  acces_openai:'La clé API OpenAI n’autorise pas cette recherche.',
+  modele_indisponible:'Le modèle web approfondi n’est pas accessible à ce compte OpenAI.',
+  format_indisponible:'OpenAI a cherché mais n’a pas renvoyé un résultat exploitable. Tu peux relancer.',
+  reponse_incomplete:'OpenAI n’a pas terminé cette recherche. Tu peux relancer avec moins de critères.',
+  delai_web:'La recherche web OpenAI a dépassé le délai. Tu peux relancer.',
   non_active:'OpenAI non activé en secours.',
   non_configure:'Le moteur n’est pas configuré.',
   evite_resultat_admissible:'OpenAI non appelé : le moteur a retenu au moins une piste admissible.',
@@ -115,10 +120,43 @@ window.mecaAdminFormulaire=async function(main,kind){
    }
   }
  }
+ function renderDeep(card,data){
+  const hits=Array.isArray(data.pistes)?data.pistes:[];
+  element('p',hits.length?hits.length+' annonce(s) repérée(s) sur le web.':statuses[data.statut]||statuses.indisponible,card);
+  if(data.synthese)element('p',data.synthese,card);
+  if(data.ecartees)element('p',data.ecartees+' annonce(s) écartée(s).',card);
+  if(hits.length)element('p','Les étoiles reflètent les indices trouvés sur le web. Elles ne garantissent ni le stock, ni le prix, ni la compatibilité.',card);
+  for(const [key,title] of [['documentee','Correspondances documentées'],['incertaine','Annonces à vérifier'],['alternative','Alternatives']]){
+   const rows=hits.filter(hit=>hit.etat===key);
+   if(!rows.length)continue;
+   element('h3',title,card);
+   const ul=element('ul','',card);ul.className='meca-vehicle-list';
+   for(const hit of rows){
+    let url;try{url=new URL(hit.url)}catch{continue}
+    if(url.protocol!=='https:'||url.username||url.password)continue;
+    const li=element('li','',ul);
+    const top=element('div','',li);top.className='meca-vehicle-result-heading';
+    element('strong',hit.titre||url.hostname,top);
+    const n=Number(hit.pertinence_etoiles);
+    if(Number.isInteger(n)&&n>=1&&n<=5){
+     const rating=element('span','★'.repeat(n)+'☆'.repeat(5-n)+' '+n+'/5',top);
+     rating.className='meca-vehicle-rating';rating.setAttribute('aria-label',n+' étoiles sur 5');
+    }
+    element('p','Source : '+url.hostname+(hit.page_consultee?' · Fiche ouverte par la recherche web':' · Repérée dans le moteur, fiche non ouverte'),li);
+    const price=Number.isFinite(hit.prix_eur)?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(hit.prix_eur):hit.prix_affiche||'Prix non confirmé';
+    element('p',[price,hit.lieu,hit.annee_annonce,Number.isFinite(hit.kilometrage)?new Intl.NumberFormat('fr-FR').format(hit.kilometrage)+' km':null].filter(Boolean).join(' · '),li);
+    if(hit.correspondance)element('p','Pourquoi cette annonce : '+hit.correspondance,li);
+    if(hit.a_verifier)element('p','À vérifier : '+hit.a_verifier,li);
+    const a=element('a','Ouvrir l’annonce',li);a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';
+    a.setAttribute('aria-label','Ouvrir l’annonce : '+(hit.titre||url.hostname));
+   }
+  }
+ }
  function render(mode,data){
   const card=element('section','',results);
   card.dataset.mode=mode;card.className='panel meca-form-result';
-  element('h2',mode==='openai'?'OpenAI · recherche web':'Mécascope · multisource',card);
+  element('h2',mode==='web'?'OpenAI · recherche web approfondie':'Mécascope · multisource',card);
+  if(mode==='web'){renderDeep(card,data);return;}
   if(!part){renderVehicles(card,data);return;}
   const hits=Array.isArray(data.pistes)?data.pistes:[];
   element('p',hits.length?hits.length+' piste(s) à vérifier.':'Aucune piste affichée. '+(statuses[data.statut]||statuses.indisponible),card);
@@ -148,7 +186,7 @@ window.mecaAdminFormulaire=async function(main,kind){
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(form.dataset.busy==='true')return;
-  const mode=e.submitter?.value==='openai'?'openai':'mecascope';
+  const mode=e.submitter?.value==='mecascope'?'mecascope':'web';
   const criteria=Object.fromEntries(new FormData(form));
   if(!part&&f.budgetMin.value&&Number(f.budgetMin.value)>Number(f.budgetMax.value)){
    feedback.textContent='Le budget minimal ne peut pas dépasser le budget maximal.';f.budgetMin.focus();return;
@@ -160,11 +198,11 @@ window.mecaAdminFormulaire=async function(main,kind){
   form.dataset.busy='true';
   const disabled=[...form.elements].filter(el=>!el.disabled);
   for(const el of disabled)el.disabled=true;
-  feedback.textContent=mode==='openai'?'Recherche web via OpenAI en cours…':'Recherche Mécascope en cours…';
+  feedback.textContent=mode==='web'?'OpenAI cherche sur plusieurs sites et examine les annonces…':'Recherche Mécascope en cours…';
   try{
    const r=await fetch('/api/prix-piece',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-form-search',mode,criteria}),
-    signal:AbortSignal.timeout(55000)});
+    signal:AbortSignal.timeout(59000)});
    const data=await r.json().catch(()=>({}));
    if(!r.ok)throw Error(r.status===401?'Reconnectez-vous à l’administration.':(data.message||'La recherche a échoué.'));
    if(!main.isConnected)return;

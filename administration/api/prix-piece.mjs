@@ -33,7 +33,7 @@ export default async function handler(req,res){
     return respond(res,400,'Critères de recherche non valides.');
    const engine=await fetch('https://xn--mcascope-b1a.fr/api/particulier-auth?action=recherche-auto',{
     method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+decodeURIComponent(token)},
-    body:JSON.stringify({action,mode,criteria}),signal:AbortSignal.timeout(51000),cache:'no-store',redirect:'error'});
+    body:JSON.stringify({action,mode,criteria}),signal:AbortSignal.timeout(56500),cache:'no-store',redirect:'error'});
    const result=await parse(engine);
    if(!result)return respond(res,502,'Le moteur n’a pas répondu.');
    return res.status(engine.status).json(result);
