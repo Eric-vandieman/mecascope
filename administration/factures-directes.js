@@ -4,7 +4,7 @@
  const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
  const money=c=>eur.format(c/100);
  const statuses={preparation:'Préparation interrompue',open:'En attente de règlement',paid:'Réglée',void:'Annulée',uncollectible:'Irrécouvrable'};
- const labels={france:'Recherche humaine France',expert:'Investigation Expert',vehicule_depart:'Recherche de véhicule · démarrage',vehicule_solde:'Recherche de véhicule · complément',inspection_acompte:'Inspection préachat · acompte de 70 %',inspection_solde:'Inspection préachat · solde de 30 %'};
+ const labels={france:'Recherche manuelle de pièces · France',expert:'Investigation Expert',vehicule_depart:'Recherche de véhicule · démarrage',vehicule_solde:'Recherche de véhicule · complément',inspection_acompte:'Inspection préachat · acompte de 70 %',inspection_solde:'Inspection préachat · solde de 30 %'};
  const prices={france:3990,expert:6990,vehicule_depart:7900};
  const extras={
   link:[790,'Proposition de lien vérifié'],
@@ -15,6 +15,15 @@
   express24:[5000,'Option Express 24 h'],
   reservation:[500,'Réservation fournisseur'],
   livraison:[2000,'Gestion de la livraison']
+ };
+ const defaultDetails={
+  france:'Recherche manuelle de pièces en France selon les critères du dossier.\nComparaison des annonces et références pertinentes.\nTransmission des pistes retenues au client.',
+  expert:'Recherche approfondie selon les critères du dossier.\nVérification des références et des pistes disponibles.\nSynthèse des options retenues.',
+  vehicule_depart:'Démarrage de la recherche de véhicule sur les critères convenus au devis.\nLes 79 € sont déduits des honoraires éventuels à l’achat.',
+  vehicule_solde:'Accompagnement à la recherche du véhicule selon le devis.\nComplément calculé sur le prix d’achat final, après déduction des 79 € déjà réglés.',
+  inspection_acompte:'Acompte de 70 % sur l’inspection de préachat convenue.\nDéplacement, vérifications sur place et synthèse selon le devis.',
+  inspection_solde:'Solde de 30 % de la mission d’inspection et du rapport remis au client.',
+  link:'Recherche d’une annonce correspondant à la demande.\nTransmission du lien retenu au client.'
  };
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
  const firstText=(...values)=>values.find(value=>typeof value==='string'&&value.trim())?.trim()||'';
@@ -77,19 +86,31 @@
   const postal=input('postal','Code postal',20);
   const city=input('city','Ville',100);
   const country=input('country','Code pays (FR, BE, etc.)',2);country.defaultValue='FR';country.value='FR';country.pattern='[A-Za-z]{2}';
+  const serviceDate=mk('input');serviceDate.name='serviceDate';serviceDate.type='date';
+  serviceDate.max=new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const serviceDateField=field('Date réelle de la prestation',serviceDate);
+  const scope=mk('textarea');scope.name='invoiceIncludes';scope.maxLength=800;scope.rows=4;
+  scope.placeholder='Une ligne par prestation ou vérification effectuée.';
+  const scopeField=field('Ce que la prestation a inclus',scope);scopeField.style.gridColumn='1/-1';
+  const scopeHelp=mk('small','Adaptez le texte à ce qui a réellement été fait. Le détail figurera sur le PDF.');scopeField.append(scopeHelp);
   const previewButton=mk('button','Prévisualiser la facture');previewButton.type='submit';previewButton.className='btn dark';
   const preview=mk('div');preview.hidden=true;preview.style.cssText='padding:14px;border:1px solid #e8a05a;border-radius:10px;overflow-wrap:anywhere';
   const heading=mk('h4','Mécascope · Aperçu de la facture');heading.style.margin='0 0 8px';
   const text=mk('p');text.style.whiteSpace='pre-line';
   const warning=mk('p');warning.setAttribute('role','status');warning.style.color='#ffca87';warning.hidden=true;
   const detailTitle=mk('h4','Factures de ce dossier');
+  const pdfBox=mk('div');pdfBox.hidden=true;pdfBox.style.margin='12px 0';
+  const pdfState=mk('p');pdfState.setAttribute('role','status');
+  const pdfLink=mk('a','Ouvrir ou télécharger l’aperçu PDF');pdfLink.className='btn dark small';pdfLink.target='_blank';pdfLink.rel='noopener';pdfLink.hidden=true;
+  const pdfFrame=mk('iframe');pdfFrame.title='Aperçu de la facture Mécascope';pdfFrame.style.cssText='display:block;width:100%;height:min(75vh,720px);min-height:320px;margin:12px 0;border:1px solid #6f7882;border-radius:8px;background:#fff';pdfFrame.hidden=true;
+  pdfFrame.style.display='none';pdfBox.append(pdfState,pdfLink,pdfFrame);
   const quote=mk('textarea');quote.readOnly=true;quote.rows=7;quote.hidden=true;quote.style.width='100%';
   quote.setAttribute('aria-label','Récapitulatif à transmettre au client avant l’acompte');
   const agree=mk('input');agree.type='checkbox';
   const check=mk('label'),checkText=mk('span');check.append(agree,checkText);
-  const send=btn('Créer la facture Stripe et envoyer l’e-mail');send.className='btn orange';send.disabled=true;
+  const send=btn('Envoyer le lien de paiement Stripe');send.className='btn orange';send.disabled=true;
   const result=mk('p');result.setAttribute('role','status');
-  billingFields.append(previewButton);preview.append(heading,text,warning,quote,check,mk('p'),send);
+  billingFields.append(previewButton);preview.append(heading,text,warning,pdfBox,quote,check,mk('p'),send);
   disclosure.append(summary,form,preview,result);root.append(title,note,lookup,restriction,disclosure,detailTitle,results,refresh,inspectionShortcut);
   let vehicle=false,current=null,data=null,prepared=null,revision=0,sending=false,loadCycle=0;
   const call=async payload=>{
@@ -99,7 +120,27 @@
    const reply=await r.json().catch(()=>({}));if(!r.ok)throw Error(reply.message||'Facturation indisponible.');
    return reply;
   };
-  function resetPreview(){prepared=null;preview.hidden=true;agree.checked=false;send.disabled=true;}
+  let pdfUrl='',pdfPass=0;
+  function resetPreview(){
+   prepared=null;preview.hidden=true;agree.checked=false;send.disabled=true;pdfBox.hidden=true;pdfPass++;
+   if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl='';pdfFrame.removeAttribute?.('src');pdfFrame.style.display='none';pdfFrame.hidden=true;pdfLink.hidden=true;
+  }
+  function objectPdf(pdf){
+   return URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf),c=>c.charCodeAt(0))],{type:'application/pdf'}));
+  }
+  async function displayPdf(payload,label,cents){
+   const seq=++pdfPass;pdfBox.hidden=false;pdfState.textContent='Génération de l’aperçu PDF…';
+   try{
+    const reply=await call({operation:'preview_pdf',...payload,label,amount:cents});
+    if(seq!==pdfPass||!root.isConnected)return false;
+    if(typeof reply.pdf!=='string'||!reply.pdf.startsWith('JVBER'))throw Error('Document indisponible.');
+    if(pdfUrl)URL.revokeObjectURL(pdfUrl);
+    pdfUrl=objectPdf(reply.pdf);pdfFrame.src=pdfUrl;pdfFrame.hidden=false;pdfFrame.style.display='block';
+    pdfLink.href=pdfUrl;pdfLink.download=reply.filename||'Mecascope-Apercu-Facture.pdf';pdfLink.hidden=false;
+    pdfState.textContent='Brouillon : ni émis, ni envoyé.';
+    return true;
+   }catch(error){if(seq===pdfPass)pdfState.textContent='Aperçu indisponible. '+error.message+' Prévisualisez à nouveau avant l’envoi.';return false;}
+  }
   function updateVehicleStages(){
    const paid=data?.vehicleCheckoutPaid||startPaid(data?.invoices);
    const deposit=inspectionInvoice(data,'acompte'),balance=inspectionInvoice(data,'solde');
@@ -117,6 +158,9 @@
   }
   function changePlan(){
    const plan=select.value,isInspection=inspectionPlan(plan),deposit=plan==='inspection_acompte',custom=plan==='custom',registration=plan==='carte_grise';
+   const advance=deposit||plan==='vehicule_depart';
+   serviceDateField.hidden=advance;serviceDateField.style.display=advance?'none':'grid';
+   if(scope.dataset?.plan!==plan){scope.value=defaultDetails[plan]||'';if(scope.dataset)scope.dataset.plan=plan;}
    amountField.hidden=!custom&&!deposit&&!registration;labelField.hidden=!custom;
    amountField.style.display=custom||deposit||registration?'grid':'none';labelField.style.display=custom?'grid':'none';
    placeField.style.display=deposit?'grid':'none';inspectionPlace.required=deposit;
@@ -142,7 +186,7 @@
   function showRows(){
    results.replaceChildren();
    for(const inv of data.invoices||[]){
-    const row=mk('li',(`${inv.stripeNumber?inv.stripeNumber+' · ':''}${inv.label} · ${money(inv.amount)} · ${statuses[inv.status]||inv.status} · ${inv.sentAt?'E-mail demandé à Stripe':'E-mail non confirmé'}`));
+    const row=mk('li',(`${inv.stripeNumber?inv.stripeNumber+' · ':''}${inv.label} · ${money(inv.amount)} · ${statuses[inv.status]||inv.status} · ${inv.sentAt?(inv.branded?'Lien de paiement envoyé':'E-mail demandé à Stripe'):'E-mail non confirmé'}`));
     for(const [label,url] of [['Ouvrir le lien de paiement',inv.hostedUrl],['Facture PDF',inv.pdfUrl]])if(url){
      const a=mk('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(document.createTextNode(' · '),a);
     }
@@ -155,6 +199,16 @@
       review({id:current,recipient:inv.email,requestId:inv.requestId,plan:inv.inspectionStage?'inspection_'+inv.inspectionStage:inv.vehicleStage,inspectionTotal:inv.inspectionTotal,inspectionLocation:inv.inspectionLocation,...(purchase?{prix_vehicule:purchase}:{})},inv.label,inv.amount,'Coordonnées de facturation déjà validées.');
       if(send.disabled&&!agree.disabled)agree.focus();
      };row.append(document.createTextNode(' '),resume);
+    }
+    if(inv.branded&&inv.status==='paid'){
+     const dl=btn('Télécharger la facture PDF');dl.onclick=async()=>{
+      dl.disabled=true;
+      try{
+       const reply=await call({operation:'paid_pdf',id:current,invoiceId:inv.id});
+       const url=objectPdf(reply.pdf),a=mk('a');a.href=url;a.download=reply.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+      }catch(error){result.textContent=error.message;}finally{dl.disabled=false;}
+     };
+     row.append(document.createTextNode(' · '+(inv.pdfSentAt?'Facture PDF envoyée':'Envoi PDF non confirmé')+' · '),dl);
     }
     results.append(row);
    }
@@ -188,8 +242,14 @@
    const missing=resume?[]:[['Nom',name],['Adresse',line1],['Code postal',postal],['Ville',city],['Code pays',country]]
     .filter(([,field])=>!String(field.value||'').trim()||field===country&&!/^[a-z]{2}$/i.test(field.value.trim())).map(([label])=>label);
    const special=inspectionPlan(payload.plan)||['vehicule_depart','vehicule_solde'].includes(payload.plan);
+   if(!resume){
+    const advance=['inspection_acompte','vehicule_depart'].includes(payload.plan);
+    if(!String(scope.value||'').trim())missing.push('Détail de la prestation');
+    if(!advance&&!serviceDate.value)missing.push('Date réelle de la prestation');
+    payload.document={includes:scope.value||'',serviceDate:advance?'':serviceDate.value||''};
+   }
    const blocker=special?null:data?.customConflict||data?.conflict;
-   prepared=missing.length||blocker?null:payload;agree.checked=false;agree.disabled=!prepared;send.disabled=true;
+   resetPreview();prepared=resume&&!blocker?payload:null;agree.checked=false;agree.disabled=!prepared;send.disabled=true;
    text.textContent='À : '+payload.recipient+'\nPrestation : '+labelText+'\nTotal à régler : '+money(cents)+'\n'+details+'\nPaiement ponctuel par lien Stripe. Le PDF définitif est généré à l’émission.';
    warning.textContent=[missing.length?'À compléter avant envoi : '+missing.join(', ')+'.':'',blocker?.message].filter(Boolean).join(' ');
    warning.hidden=!warning.textContent;
@@ -203,6 +263,13 @@
      'Si vous souhaitez une intervention avant la fin du délai légal de rétractation, demandez-le expressément par écrit avant le démarrage.'].join('\n\n');
    }else quote.value='';
    preview.hidden=false;
+   if(!resume){
+    const generation=pdfPass+1;
+    void displayPdf(payload,labelText,cents).then(ok=>{
+     if(generation!==pdfPass||!ok||missing.length||blocker)return;
+     prepared=payload;agree.disabled=false;
+    });
+   }
   }
   refresh.onclick=load;
   inspectionShortcut.onclick=()=>{
@@ -252,12 +319,12 @@
   send.onclick=async()=>{
    if(!prepared||!agree.checked||sending)return;
    const seq=revision;const payload=prepared;sending=true;send.disabled=true;
-   result.textContent='Création et envoi en cours…';
+   result.textContent='Préparation du lien de paiement…';
    try{
     const out=await call({operation:'send',...payload,confirmed:true,...(payload.plan==='inspection_acompte'?{accord_inspection:true}:payload.plan==='inspection_solde'?{inspection_terminee:true}:payload.plan==='vehicule_depart'?{accord_vehicule:true}:payload.plan==='vehicule_solde'?{achat_vehicule:true}:{})});
     if(seq!==revision)return;
     resetPreview();
-    result.textContent=out.invoice?.sentAt?'Facture créée. Stripe a confirmé la demande d’envoi, pas encore la livraison.':out.invoice?.status==='paid'?'Facture déjà réglée.':'Facture enregistrée, envoi non confirmé.';
+    result.textContent=out.invoice?.sentAt?'Lien de paiement envoyé. La facture PDF suit après confirmation du règlement.':out.invoice?.status==='paid'?'Facture déjà réglée.':'Facture enregistrée, envoi non confirmé.';
     await load();
    }catch(error){
     if(seq!==revision)return;
@@ -269,7 +336,7 @@
    const id=uuid.test(row?.id||'')&&row.type_dossier!=='professionnel'?row.id:null;
    if(id===current)return;
    const inspection=row?.details?._meca_intake_kind==='inspection';vehicle=row?.details?._meca_intake_kind==='vehicle';current=id;data=null;revision++;sending=false;root.hidden=!id;
-   form.reset();planOptions(vehicle,inspection);
+   form.reset();if(scope.dataset)delete scope.dataset.plan;planOptions(vehicle,inspection);
    const values=billingPrefill(row);
    for(const [field,key] of [[name,'name'],[line1,'line1'],[postal,'postal'],[city,'city'],[country,'country']])field.value=values[key]||(key==='country'?'FR':'');
    updateVehicleStages();resetPreview();changePlan();if(inspection)inspectionPlace.value=[row.details.city,row.details.country].filter(Boolean).join(', ').slice(0,120);disclosure.open=!!id;billingFields.disabled=true;inspectionShortcut.disabled=true;restriction.hidden=true;restriction.textContent='';

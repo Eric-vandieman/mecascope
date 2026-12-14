@@ -35,7 +35,12 @@
       "maxDuration": 60
     },
     "api/unitaire.mjs": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "lib/logo-factures-mecascope.jpg"
+    },
+    "api/stripe-live-webhook.mjs": {
+      "maxDuration": 45,
+      "includeFiles": "lib/logo-factures-mecascope.jpg"
     }
   },
   "redirects": [

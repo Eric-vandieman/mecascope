@@ -10,8 +10,9 @@ function node(tag=''){
 const walk=(n,fn)=>fn(n)?n:n.children.map(x=>walk(x,fn)).find(Boolean);
 function run(conflict,invoices=[]){
  const calls=[], window={};
- vm.runInNewContext(script,{window,Intl,crypto:{randomUUID:()=>uuid},document:{createElement:node,createTextNode:node},fetch:async(url,init)=>{
+ vm.runInNewContext(script,{window,Intl,URL,Blob,atob,crypto:{randomUUID:()=>uuid},document:{createElement:node,createTextNode:node},fetch:async(url,init)=>{
   const body=JSON.parse(init.body);calls.push({url,body});
+  if(body.operation==='preview_pdf')return {ok:true,json:async()=>({pdf:'JVBERi0xLjQ='})};
   return {ok:true,json:async()=>({recipient:'client@example.invalid',name:'Dossier ancien',invoices,conflict})};
  }});
  return {calls,ui:window.mecaDirectInvoices()};
@@ -42,8 +43,8 @@ test('protection explained rather than hiding or allowing a second payment',asyn
  const agree=walk(ui.element,n=>n.type==='checkbox');
  assert.equal(agree.disabled,true);
  assert.match(walk(ui.element,n=>n.tag==='p'&&n.textContent.startsWith('À compléter')).textContent,/devis est déjà actif/);
- await walk(ui.element,n=>n.textContent==='Créer la facture Stripe et envoyer l’e-mail').onclick();
- assert.equal(calls.length,2);
+ await walk(ui.element,n=>n.textContent==='Envoyer le lien de paiement Stripe').onclick();
+ assert.equal(calls.filter(x=>x.body.operation==='send').length,0);
 });
 
 test('vehicle quote gates complement and sends explicit purchase confirmation (stub Stripe only)',async()=>{
@@ -59,10 +60,11 @@ test('vehicle quote gates complement and sends explicit purchase confirmation (s
  assert.equal(get(n=>n.value==='vehicule_solde').disabled,false);
  const plan=get(n=>n.tag==='select');plan.value='vehicule_solde';plan.onchange();
  get(n=>n.name==='prix_vehicule').value='9000,50';
- for(const [key,value] of Object.entries({line1:'10 rue Exemple',postal:'72000',city:'Le Mans',country:'FR'}))get(n=>n.name===key).value=value;
+ for(const [key,value] of Object.entries({line1:'10 rue Exemple',postal:'72000',city:'Le Mans',country:'FR',serviceDate:'2026-01-03'}))get(n=>n.name===key).value=value;
  get(n=>n.tag==='form').onsubmit({preventDefault(){}});
+ await new Promise(resolve=>setImmediate(resolve));
  const agree=get(n=>n.type==='checkbox');agree.checked=true;agree.onchange();
- await get(n=>n.textContent==='Créer la facture Stripe et envoyer l’e-mail').onclick();
+ await get(n=>n.textContent==='Envoyer le lien de paiement Stripe').onclick();
  const send=calls.find(x=>x.body.operation==='send').body;
  assert.equal(send.plan,'vehicule_solde');assert.equal(send.prix_vehicule,'9000,50');
  assert.equal(send.amount,19102);assert.equal(send.vehicleRate,3);assert.equal(send.achat_vehicule,true);assert.equal(send.accord_vehicule,undefined);

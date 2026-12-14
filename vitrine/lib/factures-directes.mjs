@@ -1,9 +1,10 @@
 import {vehicleQuote,agreedVehicleRate,vehicleRateNew,vehicleRateLegacy} from './ordre-mission.mjs';
 import {isPaidVehicleDeparture} from './paiement-devis-humain.mjs';
+import {issuer,documentInput,invoiceEuro,makeInvoicePDF} from './facture-document.mjs';
 const service='mecascope_facture_directe_v1';
 const table='meca_factures_directes';
 export const formats={
- france:{amount:3990,label:'Recherche humaine France'},
+ france:{amount:3990,label:'Recherche manuelle de pièces · France'},
  expert:{amount:6990,label:'Investigation Expert'}
 };
 const inspectionPlans=new Map([['inspection_acompte','acompte'],['inspection_solde','solde']]);
@@ -50,6 +51,7 @@ function invoiceMatch(inv,row,requireAmount=true){
  if(!inv?.livemode||!validInvoice.test(inv.id)||inv.customer!==row.stripe_customer_id||
   (row.stripe_invoice_id&&inv.id!==row.stripe_invoice_id)||inv.collection_method!=='send_invoice'||inv.currency!=='eur'||
   inv.metadata?.service!==service||inv.metadata?.facture_id!==row.id||inv.metadata?.dossier_id!==row.dossier_id||
+  (row.document_data&&((Array.isArray(inv.total_taxes)&&inv.total_taxes.some(t=>t.amount!==0))||(typeof inv.tax==='number'&&inv.tax!==0)))||
   (requireAmount&&inv.total!==row.montant_centimes))throw Error('Stripe invoice mismatch');
  return inv;
 }
@@ -62,8 +64,8 @@ function visible(row,inv=null){
   inspectionStage:row.inspection_etape||null,inspectionTotal:row.inspection_total_centimes??null,inspectionLocation:row.inspection_lieu||null,
   vehicleStage:row.vehicule_etape||null,vehicleRate:row.vehicule_etape?storedVehicleRate(row):null,purchasePriceCents:row.vehicule_prix_centimes??null,
   hostedUrl:inv?safeLink(inv.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']):null,
-  pdfUrl:inv?safeLink(inv.invoice_pdf,['invoice.stripe.com','pay.stripe.com','files.stripe.com']):null,
-  stripeNumber:inv?.number||null};
+  pdfUrl:inv&&!row.document_data?safeLink(inv.invoice_pdf,['invoice.stripe.com','pay.stripe.com','files.stripe.com']):null,
+  stripeNumber:inv?.number||null,branded:row.document_data?.version===1,pdfSentAt:row.pdf_envoye_le||null};
 }
 export function normalizeInvoice(b){
  const plan=Object.hasOwn(formats,b.plan)?formats[b.plan]:null;
@@ -91,7 +93,7 @@ function api({key,url,admin,fetcher=fetch}){
   return r.json();
  };
  const patch=async(row,body,more='')=>first(await database(table+'?id=eq.'+eql(row.id)+more,{method:'PATCH',body,prefer:'return=representation'}));
- return {database,stripe,patch};
+ return {database,stripe,patch,fetcher};
 }
 const rowById=(database,id)=>database(table+'?id=eq.'+eql(id)+'&limit=1').then(first);
 const listRows=(database,id)=>database(table+'?dossier_id=eq.'+eql(id)+'&order=cree_le.desc&limit=30');
@@ -100,7 +102,42 @@ async function sync(row,inv,patch){
  if(!next||row.statut===next||row.statut==='paid')return row;
  return await patch(row,{statut:next,...(next==='paid'?{regle_le:inv.status_transitions?.paid_at?new Date(inv.status_transitions.paid_at*1000).toISOString():stamp()}:{} )},'&statut=neq.paid')||row;
 }
-async function issue(initial,dossier,{stripe,patch,database}){
+const escapeHtml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const logoUrl='https://xn--mcascope-b1a.fr/logo-horizontal-metallic.webp';
+const mailShell=(title,body)=>'<div style="background:#edf0f5;padding:20px;font:16px Arial;color:#161922"><div style="background:#171a22;padding:16px"><img src="'+logoUrl+'" alt="Mécascope" width="220"></div><div style="background:white;padding:22px"><h1 style="font-size:22px">'+title+'</h1>'+body+'<p>Mécascope</p></div></div>';
+const pdfName=n=>'Mecascope-Facture-'+String(n).replace(/[^a-zA-Z0-9._-]/g,'-')+'.pdf';
+function invoiceDocument(row,inv){
+ const paid=inv.status_transitions?.paid_at,issued=inv.status_transitions?.finalized_at;
+ if(!row.document_data||status(inv)!=='paid'||!inv.number||!paid||!issued)throw Error('Document de règlement non confirmé');
+ return {document:row.document_data,ref:row.reference_dossier,label:row.libelle,amount:row.montant_centimes,number:inv.number,
+  issued:new Date(issued*1000).toISOString(),paid:new Date(paid*1000).toISOString()};
+}
+async function sendDocumentEmail(fetcher,row,type,subject,html,plain,attachment){
+ if(!process.env.RESEND_API_KEY)throw Error('Service e-mail indisponible');
+ const response=await fetcher('https://api.resend.com/emails',{
+  method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'meca-direct-v2-'+type+'-'+row.id},
+  body:JSON.stringify({from:'Mécascope <contact@xn--mcascope-b1a.fr>',reply_to:'contact@xn--mcascope-b1a.fr',to:[row.destinataire],subject,html,text:plain,...(attachment?{attachments:[attachment]}:{})}),
+  signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error('Envoi du document non confirmé');
+ const received=await response.json();
+ if(!received?.id)throw Error('Envoi du document non confirmé');
+ return received.id;
+}
+async function deliverPaidPdf(row,inv,{patch,database,fetcher}){
+ if(!row.document_data||row.pdf_envoye_le)return row;
+ const doc=invoiceDocument(row,inv);
+ if(row.pdf_envoi_tente_le&&Date.now()-Date.parse(row.pdf_envoi_tente_le)>cutoff)return row;
+ if(!row.pdf_envoi_tente_le){
+  row=await patch(row,{pdf_envoi_tente_le:stamp()},'&pdf_envoi_tente_le=is.null')||await rowById(database,row.id);
+  if(!row||row.pdf_envoye_le)return row;
+ }
+ const content=(await makeInvoicePDF(doc)).toString('base64');
+ const subject='Votre facture acquittée Mécascope · '+doc.number;
+ const msg='Nous avons reçu votre règlement de '+invoiceEuro(doc.amount)+'. Votre facture PDF '+doc.number+' est jointe à ce message.';
+ const id=await sendDocumentEmail(fetcher,row,'facture-acquittee',subject,mailShell('Facture acquittée','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p>'),'Bonjour,\n\n'+msg+'\n\nMécascope',{filename:pdfName(doc.number),content});
+ return await patch(row,{pdf_envoye_le:stamp(),pdf_resend_id:id},'&pdf_envoye_le=is.null')||await rowById(database,row.id);
+}
+async function issue(initial,dossier,{stripe,patch,database,fetcher=fetch}){
  let row=initial;
  if(row.envoye_le){
   const inv=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row);
@@ -120,6 +157,7 @@ async function issue(initial,dossier,{stripe,patch,database}){
  }
  if(!row.stripe_invoice_id){
   const invoice=invoiceMatch(await stripe('invoices',{fields:{customer:row.stripe_customer_id,collection_method:'send_invoice',
+   ...(row.document_data?{'custom_fields[0][name]':'SIRET','custom_fields[0][value]':issuer.siret,footer:[issuer.name+' · '+issuer.trade,issuer.street+', '+issuer.city,issuer.tax].join(' · ')}:{}),
    days_until_due:'14',auto_advance:'false',currency:'eur',pending_invoice_items_behavior:'exclude',
    description:row.inspection_etape?'Option inspection préachat · '+row.inspection_lieu+' · dossier '+row.reference_dossier+' · Total convenu '+new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(row.inspection_total_centimes/100)+' · 70 % avant déplacement, 30 % à la fin de la mission, avec ou sans achat.':'Prestation Mécascope · dossier '+row.reference_dossier,
    'metadata[service]':service,'metadata[facture_id]':row.id,'metadata[dossier_id]':row.dossier_id},idem:idem('invoice')}),row,false);
@@ -128,7 +166,7 @@ async function issue(initial,dossier,{stripe,patch,database}){
  let invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row,false);
  if(invoice.status==='draft'){
   const item=await stripe('invoiceitems',{fields:{customer:row.stripe_customer_id,invoice:row.stripe_invoice_id,
-   amount:String(row.montant_centimes),currency:'eur',description:row.libelle},idem:idem('item')});
+   amount:String(row.montant_centimes),currency:'eur',description:row.document_data?[row.libelle,...(row.document_data.date?['Date de prestation : '+row.document_data.date]:[]),...row.document_data.lines].join('\n'):row.libelle},idem:idem('item')});
   if(item.livemode!==true||item.invoice!==row.stripe_invoice_id||item.amount!==row.montant_centimes)throw Error('Stripe invoice item mismatch');
   invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row);
   invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id+'/finalize',{fields:{auto_advance:'false'},idem:idem('finalize')}),row);
@@ -141,7 +179,13 @@ async function issue(initial,dossier,{stripe,patch,database}){
   if(!row||row.statut!=='open')throw Error('Invoice no longer open');
  }
  if(!row.envoye_le){
-  invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id+'/send',{fields:{},idem:idem('send')}),row);
+  if(row.document_data){
+   const url=safeLink(invoice.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']);
+   const msg='Vous pouvez régler '+invoiceEuro(row.montant_centimes)+' pour la prestation « '+row.libelle+' » via le lien Stripe ci-dessous. La facture PDF vous sera envoyée après confirmation de votre règlement.';
+   await sendDocumentEmail(fetcher,row,'lien-paiement','Votre lien de paiement Mécascope',
+    mailShell('Votre lien de paiement','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p><p><a style="color:#823c00;font-weight:bold" href="'+escapeHtml(url)+'">Régler sur Stripe</a></p>'),
+    'Bonjour,\n\n'+msg+'\n\n'+url+'\n\nMécascope');
+  }else invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id+'/send',{fields:{},idem:idem('send')}),row);
   row=await patch(row,{envoye_le:stamp()},'&envoye_le=is.null')||await rowById(database,row.id);
  }
  return visible(await sync(row,invoice,patch),invoice);
@@ -156,7 +200,7 @@ export function invoiceConflict(d){
  return null;
 }
 export async function administerInvoice(body,config){
- const {database,stripe,patch}=api(config);
+ const {database,stripe,patch,fetcher}=api(config);
  const dossierId=String(body.id||'');
  if(!uuid.test(dossierId))throw stop(400,'Dossier invalide.');
  const d=first(await database('meca_demandes_unitaires?id=eq.'+eql(dossierId)+'&supprime_admin_le=is.null&select=id,reference,contact,email,details,initial_paid_at,initial_session,solde_paid_at,mode_paiement,devis_version,devis_total_personnalise_centimes,empreinte_statut,devis_envoye_le,devis_decision,cloture_admin_le&limit=1'));
@@ -165,6 +209,27 @@ export async function administerInvoice(body,config){
  const vehicle=d.details?._meca_intake_kind==='vehicle';
  const inspectionStage=inspectionPlans.get(body.plan);
  const inspection=d.details?._meca_intake_kind==='inspection';
+ if(body.operation==='preview_pdf'){
+  const plan=body.plan;
+  const entry=Object.hasOwn(formats,plan)?formats[plan]:null;
+  const label=entry?.label||clean(body.label,160);
+  const amount=entry?.amount??body.amount;
+  if(!Number.isSafeInteger(amount)||amount<50||amount>99999999||label.length<3)
+   throw stop(400,'Vérifiez le montant et la prestation à prévisualiser.');
+  const document=documentInput(body.document,{name:clean(body.name,120)||d.contact,address:{
+   line1:clean(body.line1,180),postal_code:clean(body.postal,20),city:clean(body.city,100),country:clean(body.country,2).toUpperCase()
+  }},plan==='inspection_acompte'||plan==='vehicule_depart',{preview:true});
+  const pdf=await makeInvoicePDF({document,ref:d.reference,label,amount});
+  return {pdf:pdf.toString('base64'),filename:'Mecascope-Apercu-Facture.pdf'};
+ }
+ if(body.operation==='paid_pdf'){
+  const row=uuid.test(String(body.invoiceId||''))?await rowById(database,body.invoiceId):null;
+  if(!row||row.dossier_id!==d.id||!row.document_data||row.statut!=='paid'||!row.stripe_invoice_id)
+   throw stop(404,'Facture acquittée indisponible.');
+  const inv=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id),row);
+  const doc=invoiceDocument(row,inv);
+  return {pdf:(await makeInvoicePDF(doc)).toString('base64'),filename:pdfName(doc.number)};
+ }
  if(body.operation==='list'){
   const rows=await listRows(database,d.id);
   const invoices=await Promise.all(rows.map(async row=>{
@@ -180,11 +245,12 @@ export async function administerInvoice(body,config){
  }
  if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
  if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
+ if(body.document&&!process.env.RESEND_API_KEY)throw stop(503,'Envoi de la facture PDF indisponible. Aucun lien n’a été créé.');
  if(inspectionStage){
   let row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&limit=1'));
   if(row){
    if(row.dossier_id!==d.id||row.inspection_etape!==inspectionStage)throw stop(409,'Identifiant d’envoi déjà utilisé.');
-   return {invoice:await issue(row,d,{database,stripe,patch})};
+   return {invoice:await issue(row,d,{database,stripe,patch,fetcher})};
   }
   let location=clean(body.inspectionLocation,120),total=body.inspectionTotal;
   if(inspectionStage==='acompte'){
@@ -204,6 +270,7 @@ export async function administerInvoice(body,config){
   try{
    row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
     montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,
+    ...(body.document?{document_data:documentInput(body.document,data,inspectionStage==='acompte')}:{}),
     inspection_etape:inspectionStage,inspection_total_centimes:total,inspection_lieu:location,inspection_fin_confirmee_le:inspectionStage==='solde'?stamp():null}}));
   }catch(error){
    if(error.code!==409)throw error;
@@ -211,7 +278,7 @@ export async function administerInvoice(body,config){
    if(!row)throw stop(409,'Une facture existe déjà pour cette étape. Si elle doit être remplacée, annulez-la d’abord dans Stripe.');
   }
   if(!row)throw Error('Inspection invoice register unavailable');
-  return {invoice:await issue(row,d,{database,stripe,patch})};
+  return {invoice:await issue(row,d,{database,stripe,patch,fetcher})};
  }
  const vehicleStage=vehicle&&stages.has(body.plan);
  if(inspection&&body.plan!=='custom')throw stop(400,'Pour l’inspection, utilisez les échéances dédiées. Le tarif libre est réservé à une autre prestation.');
@@ -243,7 +310,8 @@ export async function administerInvoice(body,config){
   const data=normalizeInvoice(vehicleStage?{...body,plan:'custom',amount:terms.amount,label:terms.label}:body);
   try{
    row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
-    montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,...(vehicleStage?{vehicule_etape:terms.stage,vehicule_taux_pct:terms.rate,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
+    montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,
+    ...(body.document?{document_data:documentInput(body.document,data,body.plan==='vehicule_depart')}:{}),...(vehicleStage?{vehicule_etape:terms.stage,vehicule_taux_pct:terms.rate,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
   }catch(error){
    if(error.code!==409)throw error;
    row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&dossier_id=eq.'+eql(d.id)+'&limit=1'));
@@ -251,7 +319,7 @@ export async function administerInvoice(body,config){
   }
  }
  if(!row)throw Error('Invoice register unavailable');
- return {invoice:await issue(row,d,{database,stripe,patch})};
+ return {invoice:await issue(row,d,{database,stripe,patch,fetcher})};
 }
 export async function handleDirectInvoiceWebhook(event,res,config){
  const raw=event.data?.object;
@@ -261,12 +329,13 @@ export async function handleDirectInvoiceWebhook(event,res,config){
  }
  try{
   if(!uuid.test(String(raw.metadata.facture_id||''))||!validInvoice.test(raw.id))throw Error('Stripe invoice identifier mismatch');
-  const {database,stripe,patch}=api(config);
+  const {database,stripe,patch,fetcher}=api(config);
   const row=await rowById(database,raw.metadata.facture_id);
   if(!row?.stripe_invoice_id||row.stripe_invoice_id!==raw.id)throw Error('Invoice not recorded');
   const inv=invoiceMatch(await stripe('invoices/'+raw.id),row);
   if(status(inv)!=='paid')throw Error('Payment not confirmed');
-  await sync(row,inv,patch);
+  const paid=await sync(row,inv,patch);
+  if(paid.document_data&&inv.paid_out_of_band!==true)await deliverPaidPdf(paid,inv,{database,patch,fetcher});
   res.status(200).json({received:true,directInvoice:true});
  }catch{res.status(500).json({message:'Facture à resynchroniser'});}
  return true;

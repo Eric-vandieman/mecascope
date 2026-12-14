@@ -5,7 +5,7 @@ const a='11111111-abcd-4567-8111-abcdef123456',b='22222222-abcd-4567-8111-abcdef
 const source={id:a,reference:'TEST',contact:'Client fictif',email:'exemple@example.invalid'};
 const payload={operation:'send',id:a,requestId:b,confirmed:true,recipient:source.email,plan:'france',name:'Client fictif',line1:'1 rue Fictive',postal:'72000',city:'Le Mans',country:'FR'};
 function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehicleRate=null,dossierDetails={},activeQuote=false}={}){
- let records=[],inv;const operations=[],keys=new Map(),dossier={...source,details:dossierDetails,empreinte_statut:existingPayment?'autorisee':null,...(activeQuote?{devis_envoye_le:'2026-11-30',devis_decision:'en_attente'}:{})};
+ let records=[],inv;const operations=[],mail=[],keys=new Map(),dossier={...source,details:dossierDetails,empreinte_statut:existingPayment?'autorisee':null,...(activeQuote?{devis_envoye_le:'2026-11-30',devis_decision:'en_attente'}:{})};
  if(vehicleRate!==null){
   Object.assign(dossier,{initial_paid_at:'2026-12-10',initial_session:'cs_live_QUOTE1',mode_paiement:'paiement_direct',devis_version:1,devis_total_personnalise_centimes:7900,
    details:{_meca_devis_interactif:true,_meca_intake_kind:'vehicle',...(vehicleRate===3?{_meca_devis_taux_vehicule:3}:{})}});
@@ -22,6 +22,11 @@ function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehi
    const rows=records.filter(r=>Object.entries(query).filter(([k,v])=>v.startsWith('eq.')||k==='statut'&&v==='neq.paid'||k==='envoi_tente_le'&&v==='is.null').every(([k,v])=>v==='neq.paid'?r[k]!=='paid':v==='is.null'?!r[k]:r[k]===v.slice(3)));
    if(method==='PATCH')rows.forEach(x=>Object.assign(x,body));
    return Response.json(rows);
+  }
+  if(u.host==='api.resend.com'){
+   const k=opt.headers['Idempotency-Key'];
+   if(!keys.has(k)){mail.push(JSON.parse(opt.body));keys.set(k,{id:'stub_mail_'+mail.length});}
+   return Response.json(keys.get(k));
   }
   assert.equal(u.host,'api.stripe.com'); assert.equal(opt.headers['Stripe-Version'],'2026-11-18.endive');
   if(p.endsWith('/checkout/sessions/cs_live_QUOTE1'))return Response.json({id:dossier.initial_session,livemode:true,mode:'payment',metadata:{service:'mecascope_devis_humain_v1',dossier_id:a,devis_version:'1'},client_reference_id:a,amount_total:7900,currency:'eur',status:'complete',payment_status:'paid'});
@@ -41,7 +46,7 @@ function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehi
    assert.equal(x.invoice,inv.id);inv.total=Number(x.amount)+(mismatch?25:0);
    result={invoice:inv.id,amount:Number(x.amount),livemode:true};
   }else if(p.endsWith('/finalize')){
-   inv.status='open';inv.hosted_invoice_url='https://invoice.stripe.com/i/fictif';result=inv;
+   inv.status='open';inv.number='MECA-572';inv.status_transitions={finalized_at:1797250000};inv.hosted_invoice_url='https://invoice.stripe.com/i/fictif';result=inv;
   }else if(p.endsWith('/send'))result=inv;
   else throw Error('Unexpected route '+p);
   keys.set(k,structuredClone(result));
@@ -49,7 +54,7 @@ function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehi
   return Response.json(result);
  };
  const config={key:'stub',admin:'stub',url:'https://db.example',fetcher};
- return {config,operations,records,getInvoice:()=>inv};
+ return {config,operations,records,mail,getInvoice:()=>inv};
 }
 test('real presets and integer EUR amounts; billing street required',()=>{
  assert.equal(normalizeInvoice(payload).amount,3990);
@@ -125,4 +130,38 @@ test('a separate custom line works on vehicle and inspection dossiers, but not a
   await assert.rejects(administerInvoice(custom,conflict.config),/devis déjà envoyé/);
   assert.deepEqual(conflict.operations,[]);
  }
+});
+
+test('branded PDF preview is read-only and the customer PDF is sent only after payment',async()=>{
+ const originalKey=process.env.RESEND_API_KEY;process.env.RESEND_API_KEY='mock';
+ try{
+  const h=harness();
+  const document={serviceDate:'2025-12-10',includes:'Recherche de références\nVérification des annonces'};
+  const input={...payload,amount:3990,document};
+  const preview=await administerInvoice({...input,operation:'preview_pdf'},h.config);
+  assert.match(preview.pdf,/^JVBER/);
+  assert.equal(h.records.length,0);assert.equal(h.operations.length,0);assert.equal(h.mail.length,0);
+  await assert.rejects(administerInvoice({...input,document:{...document,serviceDate:''}},h.config),/date réelle/);
+  const created=await administerInvoice(input,h.config);
+  assert.equal(created.invoice.branded,true);
+  assert.equal(created.invoice.pdfUrl,null);
+  assert.equal(h.mail.length,1);assert.equal(h.mail[0].subject,'Votre lien de paiement Mécascope');assert.equal(h.mail[0].attachments,undefined);
+  assert.equal(h.operations.some(p=>p.endsWith('/send')),false);
+  assert.equal(h.records[0].document_data.address.line1,input.line1);
+  await assert.rejects(administerInvoice({id:a,operation:'paid_pdf',invoiceId:invoiceRow},h.config),/indisponible/);
+  const inv=h.getInvoice();
+  const res={status(n){this.code=n;return this},json(b){this.body=b;return this}};
+  await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
+  assert.equal(res.code,500);assert.equal(h.mail.length,1);
+  inv.status='paid';inv.amount_paid=3990;inv.status_transitions.paid_at=1797250100;
+  await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
+  assert.equal(res.code,200);assert.equal(h.mail.length,2);
+  assert.match(h.mail[1].attachments[0].content,/^JVBER/);
+  assert.equal(h.mail[1].attachments[0].filename,'Mecascope-Facture-MECA-572.pdf');
+  assert.ok(h.records[0].pdf_envoye_le);
+  const downloaded=await administerInvoice({id:a,operation:'paid_pdf',invoiceId:invoiceRow},h.config);
+  assert.equal(downloaded.pdf,h.mail[1].attachments[0].content);
+  await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
+  assert.equal(h.mail.length,2);
+ }finally{if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;}
 });
