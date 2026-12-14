@@ -7,7 +7,7 @@ test('the financial summary keeps prices, service types and payment tabs separat
  assert.match(summary({type:'devis',formule:'expert',version:2,montant_centimes:14900}).detail,/Investigation Expert.*version 2/);
  assert.equal(summary({type:'passif',montant_centimes:790}).amount.replace(/\s/g,''),'7,90€');
  assert.equal(summary({type:'passif'}).target,'quote');
- assert.equal(summary({type:'facture',montant_centimes:3990,statut:'paid'}).target,'payments');
+ assert.equal(summary({type:'facture',montant_centimes:3990,statut:'paid'}).target,'invoice');
  assert.equal(summary({type:'facture',statut:'paid'}).status,'Réglée');
  assert.match(summary({type:'devis',montant_centimes:null}).amount,/non retrouvé/);
 });
@@ -26,6 +26,6 @@ test('only the current dossier is shown and the card belongs to Recherche', asyn
  const row=brief.element.children[2].children[0];
  assert.match(row.children[0].children[0].textContent,/Facture directe/);
  assert.equal(row.children[0].children[1].children[0].textContent,'2026-12-07T17:00:00Z');
- row.children[1].onclick();assert.equal(tab,'payments');
+ row.children[1].onclick();assert.equal(tab,'invoice');
  current='messages';watch();assert.equal(brief.element.hidden,true);
 });

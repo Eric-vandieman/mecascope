@@ -23,11 +23,11 @@ const attr=(element,key)=>element.attributes[key];
 const tab=(workspace,name)=>tree(workspace.element,n=>n.attributes.role==='tab'&&n.dataset.tab===name);
 const countVisible=workspace=>Object.values(workspace.panes).filter(p=>!p.hidden).length;
 
-test('workspace owns five accessible tabs and one visible pane, without replacing injected controls',()=>{
+test('workspace owns six accessible tabs and one visible pane, without replacing injected controls',()=>{
  const {head,create}=page(), first=create(),second=create();
  assert.equal(head.children.length,1);
  assert.equal(first.active(),'research');
- assert.deepEqual(Object.keys(first.panes),['research','messages','quote','payments','tools']);
+ assert.deepEqual(Object.keys(first.panes),['research','messages','quote','invoice','payments','tools']);
  assert.equal(countVisible(first),1);
  for(const key of Object.keys(first.panes)){
   const a=tab(first,key),b=first.panes[key];
@@ -93,7 +93,7 @@ test('the full-width yellow tab tile is above every dossier header, with legible
   const [tile,client]=w.element.children;
   assert.equal(attr(tile,'role'),'tablist');
   assert.equal(client.tagName,'header');
-  assert.deepEqual(tile.children.map(x=>x.textContent),['Recherche','Échanges','Devis','Paiements','Notes et outils']);
+  assert.deepEqual(tile.children.map(x=>x.textContent),['Recherche','Échanges','Devis','Facture','Paiements','Notes et outils']);
   for(const key of Object.keys(w.panes)){
    tab(w,key).handlers.click();
    assert.equal(w.active(),key);

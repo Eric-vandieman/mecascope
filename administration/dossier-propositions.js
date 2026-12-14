@@ -11,7 +11,7 @@
   return {
    type,detail,amount:Number.isSafeInteger(p.montant_centimes)&&p.montant_centimes>=0?euro.format(p.montant_centimes/100):'Montant non retrouvé',
    status:inv&&Object.hasOwn(directStates,p.statut)?directStates[p.statut]:passive&&p.statut==='paye'?'Paiement confirmé':'',
-   target:inv?'payments':'quote'
+   target:inv?'invoice':'quote'
   };
  }
  async function request(payload){
@@ -37,7 +37,7 @@
     metadata.append(window.mecaInteractionClock.time(p.envoye_le,'Envoyé le '));
     if(v.detail||v.status){const extra=document.createElement('span');extra.textContent=' · '+[v.detail.replace(/^ · /,''),v.status].filter(Boolean).join(' · ');metadata.append(extra);}
     left.append(label,metadata);
-    details.type='button';details.className='btn dark small';details.textContent=v.target==='payments'?'Voir dans Paiements':'Voir dans Devis';
+    details.type='button';details.className='btn dark small';details.textContent=v.target==='invoice'?'Voir dans Facture':'Voir dans Devis';
     details.onclick=()=>workspace.select(v.target,{focus:true});row.append(left,details);list.append(row);
    }
    status.textContent=data.length?'Aperçu des envois confirmés.':'Aucune proposition financière envoyée n’a été retrouvée dans ce dossier.';

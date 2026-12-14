@@ -4,6 +4,7 @@
   ['research','Recherche'],
   ['messages','Échanges'],
   ['quote','Devis'],
+  ['invoice','Facture'],
   ['payments','Paiements'],
   ['tools','Notes et outils']
  ];
@@ -40,7 +41,7 @@
 .meca-dossier-workspace__actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .meca-dossier-workspace__actions:empty{display:none}
 .meca-dossier-workspace__actions>*{max-width:100%}
-.meca-dossier-workspace__tablist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;box-sizing:border-box;width:100%;margin:0 0 14px;padding:10px;border:1px solid #c69419;border-radius:12px;background:#ffda46;color:#111;box-shadow:0 4px 14px #0003}
+.meca-dossier-workspace__tablist{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;box-sizing:border-box;width:100%;margin:0 0 14px;padding:10px;border:1px solid #c69419;border-radius:12px;background:#ffda46;color:#111;box-shadow:0 4px 14px #0003}
 .meca-dossier-workspace__tab{min-width:0;min-height:44px;margin:0;padding:7px 5px;font:inherit;font-size:.94rem;line-height:1.25;font-weight:760;white-space:normal;overflow-wrap:anywhere;border:2px solid transparent;border-radius:8px;color:#111;background:transparent;cursor:pointer}
 .meca-dossier-workspace__tab:hover{border-color:#795900;background:#ffe881;color:#111}
 .meca-dossier-workspace__tab[aria-selected="true"]{background:#fff3b7;color:#111;border-color:#312600;box-shadow:inset 0 -3px 0 #312600}
@@ -51,7 +52,6 @@
  .meca-dossier-workspace__badges{justify-content:flex-start;max-width:100%}
  .meca-dossier-workspace__tablist{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px}
  .meca-dossier-workspace__tab{grid-column:span 2;font-size:.85rem}
- .meca-dossier-workspace__tab:nth-child(n+4){grid-column:span 3}
 }
 `;
   document.head.append(css);

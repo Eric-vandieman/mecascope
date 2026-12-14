@@ -4,8 +4,8 @@ import {administerInvoice,handleDirectInvoiceWebhook,normalizeInvoice,invoiceCon
 const a='11111111-abcd-4567-8111-abcdef123456',b='22222222-abcd-4567-8111-abcdef123456',invoiceRow='33333333-abcd-4567-8111-abcdef123456';
 const source={id:a,reference:'TEST',contact:'Client fictif',email:'exemple@example.invalid'};
 const payload={operation:'send',id:a,requestId:b,confirmed:true,recipient:source.email,plan:'france',name:'Client fictif',line1:'1 rue Fictive',postal:'72000',city:'Le Mans',country:'FR'};
-function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehicleRate=null}={}){
- let records=[],inv;const operations=[],keys=new Map(),dossier={...source,empreinte_statut:existingPayment?'autorisee':null};
+function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehicleRate=null,dossierDetails={},activeQuote=false}={}){
+ let records=[],inv;const operations=[],keys=new Map(),dossier={...source,details:dossierDetails,empreinte_statut:existingPayment?'autorisee':null,...(activeQuote?{devis_envoye_le:'2026-11-30',devis_decision:'en_attente'}:{})};
  if(vehicleRate!==null){
   Object.assign(dossier,{initial_paid_at:'2026-12-10',initial_session:'cs_live_QUOTE1',mode_paiement:'paiement_direct',devis_version:1,devis_total_personnalise_centimes:7900,
    details:{_meca_devis_interactif:true,_meca_intake_kind:'vehicle',...(vehicleRate===3?{_meca_devis_taux_vehicule:3}:{})}});
@@ -110,5 +110,19 @@ test('new and previously agreed vehicle rates stay distinct all the way to the S
   assert.equal(h.getInvoice().total,amount);
   await administerInvoice(balance,h.config);
   assert.equal(h.operations.filter(x=>x.endsWith('/send')).length,1);
+ }
+});
+
+test('a separate custom line works on vehicle and inspection dossiers, but not against an active quote',async()=>{
+ for(const kind of ['vehicle','inspection']){
+  const custom={...payload,plan:'custom',amount:4112,label:'Autre prestation convenue'};
+  const h=harness({dossierDetails:{_meca_intake_kind:kind}});
+  const out=await administerInvoice(custom,h.config);
+  assert.equal(out.invoice.amount,4112);
+  assert.equal(out.invoice.vehicleStage,null);
+  assert.equal(out.invoice.inspectionStage,null);
+  const conflict=harness({dossierDetails:{_meca_intake_kind:kind},activeQuote:true});
+  await assert.rejects(administerInvoice(custom,conflict.config),/devis déjà envoyé/);
+  assert.deepEqual(conflict.operations,[]);
  }
 });

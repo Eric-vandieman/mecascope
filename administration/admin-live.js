@@ -2396,7 +2396,10 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     workspace=window.mecaCreateDossierWorkspace();
     dossierIntake=window.mecaDossierIntake?.(()=>workspace.select('messages',{focus:true}));
     paymentSummary=window.mecaDossierPayments?.();
-    const directInvoices=window.mecaDirectInvoices?.();
+    const directInvoices=window.mecaDirectInvoices?.(async id=>{
+     const response=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'dossier_contact_preferences',id,scope:'unit'})});
+     return response.ok?(await response.json()).data:null;
+    });
     const card=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node};
     const disclosure=(text)=>{
       const group=card('details','meca-dossier-disclosure');
@@ -2440,7 +2443,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      location.hash='#/admin/formulaire?type=vehicule&origine=dossier';
     };
     missionActions.append(runVehicle);
-    for(const [tab,text] of [['quote','Préparer le devis véhicule'],['messages','Écrire au client'],['payments','Suivre la facturation'],['tools','Ouvrir les notes']]){
+    for(const [tab,text] of [['quote','Préparer le devis véhicule'],['messages','Écrire au client'],['invoice','Suivre la facturation'],['tools','Ouvrir les notes']]){
      const item=card('button','btn dark small');item.type='button';item.textContent=text;item.onclick=()=>workspace.select(tab,{focus:true});missionActions.append(item);
     }
     vehicleSteps.append(vehicleTitle,steps,missionActions);workspace.panes.research.append(vehicleSteps);
@@ -2457,8 +2460,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     }
     if(directInvoices){
      const invoiceShortcut=card('button','btn orange small');invoiceShortcut.type='button';invoiceShortcut.textContent='Préparer une facture';
-     invoiceShortcut.onclick=()=>workspace.select('payments',{focus:true});
-     workspace.onChange(tab=>{invoiceShortcut.hidden=tab==='payments'||directInvoices.element.hidden});
+     invoiceShortcut.onclick=()=>workspace.select('invoice',{focus:true});
+     workspace.onChange(tab=>{invoiceShortcut.hidden=tab==='invoice'||directInvoices.element.hidden});
      shortcuts.append(invoiceShortcut);
      directInvoices.shortcut=invoiceShortcut;
     }
@@ -2478,9 +2481,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const updateQuoteOverview=row=>{
      quoteOverviewStatus.textContent=row?.revision_demandee_le?'Le client demande une révision. Son message est ci-dessous ; le devis actuel est suspendu.':
       row?.devis_decision==='refuse'?'Le client a refusé le devis. Aucun paiement lancé.':
-      row?.initial_paid_at&&isVehicleIntake(row)?'Démarrage à 79 € réglé. Le complément éventuel se prépare dans Paiements, après achat.':
+      row?.initial_paid_at&&isVehicleIntake(row)?'Démarrage à 79 € réglé. Le complément éventuel se prépare dans Facture, après achat.':
       row?.devis_email_envoye_le?'Historique des devis dont l’envoi est confirmé.':
-      isInspectionIntake(row)?'Inspection : préparez le devis et ses deux échéances dans l’onglet Paiements.':isVehicleIntake(row)?'Aucun devis véhicule envoyé. Prévisualisez puis confirmez l’envoi ci-dessus.':'Aucun devis de recherche humaine avec envoi confirmé.';
+      isInspectionIntake(row)?'Inspection : préparez le devis et ses deux échéances dans l’onglet Facture.':isVehicleIntake(row)?'Aucun devis véhicule envoyé. Prévisualisez puis confirmez l’envoi ci-dessus.':'Aucun devis de recherche humaine avec envoi confirmé.';
 
     };
     const refreshContacts=row=>{
@@ -2496,7 +2499,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      vehicleSteps.hidden=!vehicle;runSearchShortcut.hidden=isNonPartIntake(row);assessmentPanel.hidden=isNonPartIntake(row);
      if(pieceHistory)pieceHistory.style.display=isNonPartIntake(row)?'none':'';
      prepareQuote.hidden=isNonPartIntake(row);
-     originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(isInspectionIntake(row)?null:row);if(missionComposer){missionComposer.shortcut.hidden=missionComposer.element.hidden;missionComposer.shortcut.textContent=vehicle?'Devis véhicule':'Ordre de mission';}directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.payments.hidden;if(!workspace.panes.payments.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+     originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(isInspectionIntake(row)?null:row);if(missionComposer){missionComposer.shortcut.hidden=missionComposer.element.hidden;missionComposer.shortcut.textContent=vehicle?'Devis véhicule':'Ordre de mission';}directInvoices?.setDossier(row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.invoice.hidden;if(!workspace.panes.invoice.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     if(passiveDossier){
      passiveOfferStatus=card('div','meca-passive-offer-status');
@@ -2518,13 +2521,17 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(composerPanel)workspace.panes.research.append(composerPanel);
     workspace.onChange(tab=>{if(tab==='messages'||tab==='quote'){void refreshHistory();void passiveToolsDrawer?.querySelector('.meca-inline-passive-root')?.mecaReloadPassive?.();if(tab==='messages')void loadQuestionTracking();else void refreshDelivery(dossiers.find(x=>x.id===select.value));}});
     if(paymentSummary?.element)workspace.panes.payments.append(paymentSummary.element);
-    if(directInvoices)workspace.panes.payments.prepend(directInvoices.element);
+    if(directInvoices){
+     workspace.panes.invoice.append(directInvoices.element);
+     const goInvoice=card('button','btn dark small');goInvoice.type='button';goInvoice.textContent='Préparer ou retrouver une facture';goInvoice.onclick=()=>workspace.select('invoice',{focus:true});
+     workspace.panes.payments.append(goInvoice);
+    }
     workspace.panes.payments.append(bankPanel);
     notesHome=workspace.panes.tools;
     returnNotesToDossier();
     workspace.onChange(tab=>{
+      if(tab==='invoice')void directInvoices?.load();
       if(tab!=='payments')return;
-      directInvoices?.load();
       const row=dossiers.find(x=>x.id===select.value);
       refreshSelectedPaymentSummary(row);
     });
@@ -2540,6 +2547,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(deepParams.get('onglet')==='echanges')workspace?.select('messages');
     if(deepParams.get('ordre')==='1'&&missionComposer&&!missionComposer.element.hidden){workspace?.select('quote',{focus:true});missionComposer.open();}
     if(deepParams.get('onglet')==='devis')workspace?.select('quote');
+    if(deepParams.get('onglet')==='facture')workspace?.select('invoice');
     if(deepParams.get('onglet')==='paiements')workspace?.select('payments');
    }else if(deep){
     const missing=document.createElement('p');missing.className='meca-admin-live-status';

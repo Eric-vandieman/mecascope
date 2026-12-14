@@ -25,7 +25,7 @@ test('legacy closed dossier opens payment form with presets without sending anyt
  assert.equal(walk(ui.element,n=>n.tag==='fieldset').disabled,false);
  assert.ok(walk(ui.element,n=>n.textContent.includes('39,90 €')));
  assert.ok(walk(ui.element,n=>n.textContent.includes('69,90 €')));
- assert.ok(walk(ui.element,n=>n.textContent.includes('Montant libre')));
+ assert.ok(walk(ui.element,n=>n.textContent.includes('Tarif et libellé libres')));
  assert.equal(calls.length,2);
  assert.equal(calls[1].body.operation,'list');
  assert.equal(calls[1].body.id,uuid);
@@ -35,10 +35,14 @@ test('protection explained rather than hiding or allowing a second payment',asyn
  ui.setDossier({id:uuid});await ui.load();
  assert.equal(ui.element.hidden,false);
  assert.equal(walk(ui.element,n=>n.tag==='fieldset').disabled,false);
- assert.equal(walk(ui.element,n=>n.value==='france'&&n.tag==='option').disabled,true);
+ assert.equal(walk(ui.element,n=>n.value==='france'&&n.tag==='option').disabled,false);
  assert.equal(walk(ui.element,n=>n.value==='inspection_acompte'&&n.tag==='option').disabled,false);
  assert.equal(walk(ui.element,n=>n.textContent.startsWith('Un devis est déjà actif.')).hidden,false);
  await walk(ui.element,n=>n.tag==='form').onsubmit({preventDefault(){}});
+ const agree=walk(ui.element,n=>n.type==='checkbox');
+ assert.equal(agree.disabled,true);
+ assert.match(walk(ui.element,n=>n.tag==='p'&&n.textContent.startsWith('À compléter')).textContent,/devis est déjà actif/);
+ await walk(ui.element,n=>n.textContent==='Créer la facture Stripe et envoyer l’e-mail').onclick();
  assert.equal(calls.length,2);
 });
 
@@ -55,6 +59,7 @@ test('vehicle quote gates complement and sends explicit purchase confirmation (s
  assert.equal(get(n=>n.value==='vehicule_solde').disabled,false);
  const plan=get(n=>n.tag==='select');plan.value='vehicule_solde';plan.onchange();
  get(n=>n.name==='prix_vehicule').value='9000,50';
+ for(const [key,value] of Object.entries({line1:'10 rue Exemple',postal:'72000',city:'Le Mans',country:'FR'}))get(n=>n.name===key).value=value;
  get(n=>n.tag==='form').onsubmit({preventDefault(){}});
  const agree=get(n=>n.type==='checkbox');agree.checked=true;agree.onchange();
  await get(n=>n.textContent==='Créer la facture Stripe et envoyer l’e-mail').onclick();
