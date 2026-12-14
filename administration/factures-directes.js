@@ -368,7 +368,7 @@
   function showRows(){
    results.replaceChildren();
    for(const inv of data.invoices||[]){
-    const row=mk('li',(`${inv.trackingReference?'Réf. Mécascope '+inv.trackingReference+' · ':''}${inv.stripeNumber?'Facture n° '+inv.stripeNumber+' · ':''}${inv.label} · ${money(inv.amount)} · ${statuses[inv.status]||inv.status} · ${inv.sentAt?(inv.branded?'Lien de paiement envoyé':'E-mail demandé à Stripe'):'E-mail non confirmé'}`));
+    const row=mk('li',(`${inv.trackingReference?'Réf. Mécascope '+inv.trackingReference+' · ':''}${inv.stripeNumber?'Facture n° '+inv.stripeNumber+' · ':''}${inv.quoteReference?'Devis '+inv.quoteReference+' · ':''}${inv.label} · ${money(inv.amount)} · ${statuses[inv.status]||inv.status} · ${inv.sentAt?(inv.branded?'Lien de paiement envoyé':'E-mail demandé à Stripe'):'E-mail non confirmé'}`));
     for(const [label,url] of [['Ouvrir le lien de paiement',inv.hostedUrl],['Facture PDF',inv.pdfUrl]])if(url){
      const a=mk('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(document.createTextNode(' · '),a);
     }

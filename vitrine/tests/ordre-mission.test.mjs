@@ -42,6 +42,10 @@ test('preview, explicit send and archive use one exact price, with no Stripe cal
   assert.equal(u.host,'mock-db.invalid');
   if(u.pathname==='/auth/v1/user')return R({id,email_confirmed_at:'confirmed'});
   if(u.pathname.endsWith('/meca_admins'))return R([{user_id:id}]);
+  if(u.pathname.endsWith('/rpc/meca_service_numero_devis')){
+   const numbering=JSON.parse(options.body);assert.equal(numbering.p_dossier,id);
+   return R('MS-D1226'+String(numbering.p_version).padStart(3,'0'));
+  }
   if(u.pathname.endsWith('/meca_factures_directes'))return R(invoice?[{id}]:[]);
   if(u.pathname.endsWith('/rpc/meca_devis_courriel_archive_v2')){archives.push(JSON.parse(options.body));return R(null);}
   if(u.pathname.endsWith('/meca_demandes_unitaires')){
@@ -72,6 +76,7 @@ test('preview, explicit send and archive use one exact price, with no Stripe cal
  const result=await run('admin-send-mission',{...fields,...confirmation});
  assert.equal(result.code,200,JSON.stringify(result.body));
  assert.equal(sent.length,1);assert.equal(sent[0].subject,missionSubject);
+ assert.match(sent[0].html,/Devis n° MS-D1226001/);
  assert.match(sent[0].html,/mission\.html\?t=[a-f0-9]{64}/);
  assert.equal(archives[0].p_sujet,missionSubject);assert.equal(archives[0].p_montant,5490);
  assert.equal(d.devis_total_personnalise_centimes,5490);assert.equal(montantAutorisationDevis(d),5490);
@@ -101,6 +106,10 @@ test('Vehicle quote, editable draft, question, refusal and checkout with mocked 
   assert.equal(u.host,'mock-db.invalid');
   if(u.pathname==='/auth/v1/user')return R({id,email_confirmed_at:'confirmed'});
   if(u.pathname.endsWith('/meca_admins'))return R([{user_id:id}]);
+  if(u.pathname.endsWith('/rpc/meca_service_numero_devis')){
+   const numbering=JSON.parse(options.body);assert.equal(numbering.p_dossier,id);
+   return R('MS-D1226'+String(numbering.p_version).padStart(3,'0'));
+  }
   if(u.pathname.endsWith('/meca_factures_directes'))return R([]);
   if(u.pathname.endsWith('/meca_devis_historique'))return R(null);
   if(u.pathname.endsWith('/rpc/meca_devis_courriel_archive_v2')){archives.push(payload);return R(null);}
@@ -147,6 +156,7 @@ test('Vehicle quote, editable draft, question, refusal and checkout with mocked 
   const send=await go('admin-send-mission',{...payload,confirmed:true,previewToken:preview.body.previewToken},true);
   assert.equal(send.code,200,JSON.stringify(send.body));
   assert.deepEqual(mails.at(-1).attachments,[vehicleCgvAttachment]);
+  assert.match(mails.at(-1).text,/Devis n° MS-D1226/);
   assert.match(mails.at(-1).text,/Refuser le devis : https:\/\/[^\n]+#refuser/);
   const pdf=Buffer.from(mails.at(-1).attachments[0].content,'base64');
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');

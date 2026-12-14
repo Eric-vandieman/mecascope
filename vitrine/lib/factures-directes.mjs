@@ -68,7 +68,7 @@ function visible(row,inv=null){
   vehicleStage:row.vehicule_etape||null,vehicleRate:row.vehicule_etape?storedVehicleRate(row):null,purchasePriceCents:row.vehicule_prix_centimes??null,
   hostedUrl:inv?safeLink(inv.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']):null,
   pdfUrl:inv&&!row.document_data?safeLink(inv.invoice_pdf,['invoice.stripe.com','pay.stripe.com','files.stripe.com']):null,
-  stripeNumber:inv?.number||row.numero_stripe||null,trackingReference:row.reference_mensuelle||null,branded:row.document_data?.version===1,pdfSentAt:row.pdf_envoye_le||null};
+  stripeNumber:inv?.number||row.numero_stripe||null,trackingReference:row.reference_mensuelle||null,quoteReference:row.document_data?.quote_reference||null,branded:row.document_data?.version===1,pdfSentAt:row.pdf_envoye_le||null};
 }
 export function normalizeInvoice(b){
  const plan=Object.hasOwn(formats,b.plan)?formats[b.plan]:null;

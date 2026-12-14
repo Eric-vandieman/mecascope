@@ -307,7 +307,7 @@
   }
   $('confirmation-sans-plafond').hidden=!data.budgetNonRenseigne;
   $('meca-quote-presentation').hidden=!data.proposition;intro.textContent=data.proposition||'';
-  offre.textContent='Référence : '+data.reference+(data.offre?' — '+data.offre:'');
+  offre.textContent='Référence : '+data.reference+(data.quoteReference?' · Devis n° '+data.quoteReference:'')+(data.offre?' — '+data.offre:'');
   $('tarif-reservation-devis').textContent=euro(data.tarifReservation)+' €';
   const webOnly=data.offre?.includes('Web uniquement')||data.offre?.includes('Web internationale');
   for(const radio of document.querySelectorAll('input[name="reservation"]')){radio.disabled=webOnly;if(webOnly)radio.checked=radio.value==='non'}

@@ -2079,6 +2079,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const messages=Array.isArray(r.messages)?r.messages:[];
      dossierIntake?.setConversation(id,messages);
      const quotes=Array.isArray(r.devis)?r.devis:[];
+     const quoteRefs=Array.isArray(r.devis_references)?r.devis_references:[];
+     if(quoteMailHistory)for(const q of quoteRefs){
+      const summary=document.createElement('p');summary.textContent=q.reference_devis+' · version '+q.version+' · envoyé le '+clock.format(q.envoye_le);
+      quoteMailHistory.append(summary);
+     }
      if(quoteMailHistory)for(const q of quotes){
       const block=document.createElement('article');block.className='panel';block.style.cssText='margin-top:10px;padding:12px;overflow-wrap:anywhere';
       const text=document.createElement('p');text.style.whiteSpace='pre-wrap';text.textContent=q.contenu||'Texte d’origine non enregistré.';
@@ -2186,7 +2191,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      if(!toolbar){
        toolbar=document.createElement('div');toolbar.className='meca-demandes-toolbar';
        toolbar.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px;background:#1c2935;border-radius:12px;margin:12px 0';
-       const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un client, un dossier ou un numéro de facture…';search.setAttribute('aria-label','Rechercher toutes les demandes');
+       const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un client, un devis ou une facture…';search.setAttribute('aria-label','Rechercher toutes les demandes');
        search.style.cssText='flex:1;min-width:210px;padding:10px';
        const status=document.createElement('select');status.setAttribute('aria-label','Statut des demandes');
        for(const [value,label] of [['tous','Tous les statuts'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Résultat trouvé'],['solde_paye','Terminées payées'],['refuse','Refusées'],['dossiers_clotures','Dossiers clôturés']]){const o=new Option(label,value);status.append(o)}
@@ -2253,6 +2258,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,part.short,'',statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
          for(const [index,value] of values.entries()){
            const td=document.createElement('td');td.textContent=value;
+           if(index===0&&row.devis_recherche){
+             const reference=document.createElement('small');reference.style.cssText='display:block;color:#ffca88';reference.textContent='Devis : '+row.devis_recherche;td.append(reference);
+           }
            if(index===0&&row.facture_references){
              const number=document.createElement('small');number.style.cssText='display:block;color:#ffca88';
              number.textContent='Facturation : '+row.facture_references;td.append(number);
@@ -2323,7 +2331,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
                const note=document.createElement('p');note.className='muted';note.textContent='Clôture directe indisponible si une recherche Pro est déjà engagée ou si ses crédits doivent être régularisés.';panel.append(note);
              }
              panel.scrollIntoView?.({block:'start',behavior:'smooth'});
-           }else{openTreatment(row.id);if(row.facture_references)workspace?.select('invoice',{focus:true});}
+           }else{openTreatment(row.id);if(row.facture_references)workspace?.select('invoice',{focus:true});else if(row.devis_recherche)workspace?.select('quote',{focus:true});}
          };
          action.append(open);
          tr.append(action);table.append(tr);
