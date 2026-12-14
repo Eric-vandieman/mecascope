@@ -38,20 +38,26 @@ test('Action réseau admin nécessite un vrai rôle ; ne touche à aucun paiemen
   const u=new URL(url);assert.equal(u.host,'mock-db.invalid');
   if(u.pathname==='/auth/v1/user')return Response.json({id:'simulated',email_confirmed_at:'confirmed'});
   if(u.pathname.endsWith('/meca_admins'))return Response.json([{user_id:'simulated'}]);
+  if(u.pathname.endsWith('/meca_admin_convertir_prospect')){
+   rpc++;assert.equal(options.headers.Authorization,'Bearer admin-factice');
+   const d=JSON.parse(options.body);assert.equal(d.p_dossier,contact.nonce);assert.equal(d.p_criteres,null);assert.equal(d.p_contact.prospect,undefined);
+   return Response.json({ok:true,id:d.p_dossier});
+  }
   if(u.pathname.endsWith('/meca_admin_creer_fiche_demande')){
    rpc++;assert.equal(options.headers.Authorization,'Bearer admin-factice');
    const d=JSON.parse(options.body);return Response.json({ok:true,id:d.p_dossier.id});
   }
   throw Error('Appel non attendu');
  };
- async function go(authorized){
+ async function go(authorized,extras={}){
   let code=0;
   await handler({method:'POST',headers:{host:'mecascope.test',origin:'https://mecascope.test',...(authorized?{authorization:'Bearer admin-factice'}:{})},
-   body:{action:'admin-client-intake',input:vehicle}},{setHeader(){},status(s){code=s;return this;},json(){}});
+   body:{action:'admin-client-intake',input:vehicle,...extras}},{setHeader(){},status(s){code=s;return this;},json(){}});
   return code;
  }
  assert.equal(await go(false),403);assert.equal(rpc,0);
  assert.equal(await go(true),201);assert.equal(rpc,1);
+ assert.equal(await go(true,{prospectId:contact.nonce,input:{...contact,kind:'contact',prospect:true}}),200);assert.equal(rpc,2);
 });
 
 test('Prospect can save a pseudo or an empty identity without creating a fake address',()=>{

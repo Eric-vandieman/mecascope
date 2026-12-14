@@ -391,16 +391,19 @@ export default async function handler(req,res){
   }
   if(action==='admin-client-intake'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement.'});
-   let params;try{params=adminClientIntake(b.input,process.env.SUPABASE_SERVICE_ROLE_KEY);}catch(e){if(e.validation)return res.status(400).json({message:e.message});throw e;}
+   const converting=b.prospectId!==undefined;
+   if(converting&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(b.prospectId||''))return res.status(400).json({message:'Dossier prospect invalide.'});
+   let params;try{params=adminClientIntake(converting?{...b.input,prospect:false}:b.input,process.env.SUPABASE_SERVICE_ROLE_KEY);}catch(e){if(e.validation)return res.status(400).json({message:e.message});throw e;}
+   if(converting)params={p_dossier:b.prospectId,p_contact:params.p_contact,p_criteres:params.p_dossier?.details||null};
    const access=String(req.headers.authorization||'').match(/^Bearer (\S+)$/i)?.[1];
    if(!access)return res.status(403).json({message:'Session administrateur requise.'});
-   const response=await fetch(db().base+'/rest/v1/rpc/meca_admin_creer_fiche_demande',{method:'POST',
+   const response=await fetch(db().base+'/rest/v1/rpc/'+(converting?'meca_admin_convertir_prospect':'meca_admin_creer_fiche_demande'),{method:'POST',
     headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+access,'Content-Type':'application/json'},
     body:JSON.stringify(params),signal:AbortSignal.timeout(9000)});
    if(!response.ok)return res.status(response.status===400?400:503).json({message:'Le dossier n’a pas pu être enregistré. Vérifiez les critères ou réessayez.'});
    const result=await obj(response);
-   if(!result?.ok)return res.status(503).json({message:'Enregistrement non confirmé. Vous pouvez réessayer.'});
-   return res.status(201).json(result);
+   if(!result?.ok)return res.status(converting?409:503).json({message:result?.message||'Enregistrement non confirmé. Vous pouvez réessayer.'});
+   return res.status(converting?200:201).json(result);
   }
   if(action==='admin-preview-mission'){
    if(req.method!=='POST'||!(await getAdmin(req)))return res.status(403).json({message:'Administration uniquement'});

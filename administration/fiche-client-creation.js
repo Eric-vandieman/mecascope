@@ -7,9 +7,10 @@
   const el=document.createElement(tag);if(text)el.textContent=text;if(klass)el.className=klass;return el;
  };
  const formData=form=>Object.fromEntries(new FormData(form));
- function mount(container,{client=null}={}){
+ function mount(container,{client=null,conversion=null}={}){
+  const converting=uid.test(conversion?.id||''),knownKind=converting&&['part','vehicle'].includes(conversion.kind);
   const root=get('section','','mc-detail meca-client-create');
-  const title=get('h3',client?'Nouvelle demande pour '+client.name:'Nouvelle fiche client');
+  const title=get('h3',converting?(knownKind?'Compléter les coordonnées pour convertir':'Créer la demande dans ce dossier'):client?'Nouvelle demande pour '+client.name:'Nouvelle fiche client');
   const contact=get('form','','meca-form-search');
   const info=get('p','La fiche est interne. Aucun compte, e-mail ou paiement n’est créé à cette étape.','intake-small');
   const grid=get('div','','intake-fields'),step1=get('fieldset');step1.append(get('legend','1. Identité et coordonnées'),grid);
@@ -24,7 +25,7 @@
   field('firstName','Prénom *','text',first,true,60).querySelector('input').autocomplete='given-name';
   field('lastName','Nom *','text',client?.lastName||names.join(' '),true,60).querySelector('input').autocomplete='family-name';
   field('email','Adresse e-mail *','email',client?.email,true,254).querySelector('input').autocomplete='email';
-  if(client?.email)fields.email.readOnly=true;
+  if(client?.email&&!converting)fields.email.readOnly=true;
   field('phone','Téléphone *','tel',client?.phone,true,30).querySelector('input').autocomplete='tel';
   const typeLabel=get('label','Type de client *'),clientType=get('select');clientType.name='clientType';clientType.required=true;
   clientType.append(new Option('Sélectionnez un type',''),new Option('Particulier','particulier'),new Option('Professionnel','professionnel'));
@@ -60,7 +61,9 @@
   }
   const status=get('p');status.setAttribute('role','status');
   contact.onsubmit=e=>e.preventDefault();
-  contact.append(prospectLabel,info,step1,prospectFields);
+  if(!converting)contact.append(prospectLabel);
+  contact.append(info,step1);
+  if(!converting)contact.append(prospectFields);
   contact.append(only);
   const showProspect=()=>{
    const optional=prospect.checked;
@@ -70,12 +73,13 @@
     input.parentElement.firstChild.textContent=legend+(optional?'':' *');
    }
    info.textContent=optional?'Renseigne seulement ce que tu sais. Un pseudo suffit, et tu peux même laisser les coordonnées vides. Aucun message n’est envoyé.':'La fiche est interne. Aucun compte, e-mail ou paiement n’est créé à cette étape.';
-   only.hidden=!!client&&!prospect.checked;
-   only.textContent=prospect.checked?'Enregistrer le prospect sans critères':'Enregistrer la fiche seule';
+   if(converting)info.textContent=knownKind?'Les critères enregistrés restent inchangés. Complète seulement les coordonnées requises.':'Complète les coordonnées, puis choisis Pièce ou Véhicule. La demande restera dans ce dossier.';
+   only.hidden=converting?!knownKind:!!client&&!prospect.checked;
+   only.textContent=converting?'Confirmer la conversion':prospect.checked?'Enregistrer le prospect sans critères':'Enregistrer la fiche seule';
    if(currentForm)currentForm.querySelector('button[type="submit"]').textContent=prospect.checked?'Enregistrer le prospect avec ces critères':kind==='part'?'Créer le dossier de recherche de pièce':'Créer le dossier de recherche de véhicule';
   };
   prospect.addEventListener('change',showProspect);
-  contact.append(choose);
+  if(!knownKind)contact.append(choose);
   root.append(title,contact,body,status);
   container.append(root);
   let busy=false,version=0,kind='',currentForm,fieldsPromise;
@@ -90,14 +94,16 @@
    disabled.forEach(x=>{x.disabled=true});busy=true;report('Enregistrement…');
    try{
     const r=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({action:'save_client_intake',input:data}),signal:AbortSignal.timeout(22000)});
+     body:JSON.stringify({action:'save_client_intake',input:data,...(converting?{prospectId:conversion.id}:{})}),signal:AbortSignal.timeout(22000)});
     const result=await r.json().catch(()=>({}));
     if(!r.ok||result.ok!==true)throw Error(result.message||'Enregistrement non confirmé.');
-    if((form||data.prospect)&&uid.test(result.id||'')){
+    if(converting&&result.id===conversion.id){
+     report('Prospect converti.');await conversion.onConverted?.(result);
+    }else if((form||data.prospect)&&!converting&&uid.test(result.id||'')){
      report((data.prospect?'Prospect ':'Dossier ')+result.reference+' créé. Ouverture de la fiche…');
      sessionStorage.setItem('meca-dossier-selected',result.id);
      location.hash='#/admin/demandes?dossier='+encodeURIComponent(result.id);
-    }else if(!form&&result.email){
+    }else if(!converting&&!form&&result.email){
      report('Fiche enregistrée.');
      sessionStorage.setItem('meca-client-open-after-create',result.email);
      location.reload();
@@ -166,7 +172,7 @@
    }catch(e){if(version===v)report(e.message);}
   }
   piece.onclick=()=>void open('part');vehicle.onclick=()=>void open('vehicle');
-  return {element:root,focus:()=>fields.firstName.focus()};
+  return {element:root,focus:()=>{const focus=converting?[fields.firstName,fields.lastName,fields.email,fields.phone,clientType].find(field=>!field.validity.valid):null;(focus||fields.firstName).focus();}};
  }
  window.mecaClientCreation=mount;
 })();

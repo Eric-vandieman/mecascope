@@ -212,13 +212,14 @@ if(['inspection_files','inspection_file'].includes(req.body?.action)){
  }catch{return res.status(503).json({message:'Documents temporairement indisponibles.'})}
 }
 if(req.body?.action==='save_client_intake'){
- const input=req.body.input;
+ const input=req.body.input,prospectId=req.body.prospectId;
+ if(prospectId!==undefined&&!uuidPattern.test(String(prospectId||'')))return res.status(400).json({message:'Dossier prospect invalide.'});
  if(!input||typeof input!=='object'||Array.isArray(input)||JSON.stringify(input).length>13500)
   return res.status(400).json({message:'Formulaire non valide.'});
  try{
   const result=await fetch('https://xn--mcascope-b1a.fr/api/unitaire',{method:'POST',
    headers:{Authorization:'Bearer '+token,Origin:'https://xn--mcascope-b1a.fr','Content-Type':'application/json'},
-   body:JSON.stringify({action:'admin-client-intake',input}),signal:AbortSignal.timeout(19000)});
+   body:JSON.stringify({action:'admin-client-intake',input,...(prospectId?{prospectId}:{})}),signal:AbortSignal.timeout(19000)});
   return res.status(result.status).json(await result.json().catch(()=>({message:'Enregistrement indisponible.'})));
  }catch{return res.status(503).json({message:'Enregistrement non confirmé. Vous pouvez réessayer.'})}
 }

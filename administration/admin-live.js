@@ -2587,43 +2587,51 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      prospectPanel.hidden=!isProspect(row);prospectPanel.replaceChildren();
      if(prospectPanel.hidden)return;
      prospectPanel.dataset.dossier=row.id;
-     const heading=card('h3'),hint=card('p'),label=card('label'),date=card('input'),status=card('p');
+     const heading=card('h3'),hint=card('p'),status=card('p'),actions=card('div'),editor=card('div');
      heading.textContent='Suivi du prospect';
      hint.textContent='Origine : '+prospectSource(row)+' · Fiche créée le '+(clock.parse(row.cree_le)?clock.format(row.cree_le):'—');
      status.setAttribute('role','status');
-     label.textContent='Date de relance';date.type='date';date.min='2000-01-01';date.max='2100-12-31';date.value=row.details?._meca_prospect_followup_on||'';label.append(date);
-     const save=card('button','btn dark small'),convert=card('button','btn dark small'),close=card('button','btn dark small');
-     for(const b of [save,convert,close])b.type='button';
-     save.textContent='Enregistrer la date';convert.textContent='Convertir en demande';close.textContent='Clôturer le suivi';
-     const actions=card('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:9px 0';
+     actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:9px 0';
      prospectPanel.append(heading,hint);
-     const note=row.details?._meca_prospect_note;if(note){const text=card('p');text.textContent='Note interne : '+note;prospectPanel.append(text);}
-     prospectPanel.append(label,actions,status);label.hidden=!!row.cloture_admin_le;
-     if(row.cloture_admin_le){status.textContent='Suivi clôturé.';return;}
-     actions.append(save,close);
-     const hasIdentity=row.email&&row.telephone&&row.details?.firstName&&row.details?.lastName&&['particulier','professionnel'].includes(row.details?.clientType);
-     const canConvert=hasIdentity&&['part','vehicle'].includes(row.details?._meca_intake_kind);
-     if(canConvert)actions.append(convert);
-     else{
-      const go=card('button','btn dark small');go.type='button';go.textContent='Ouvrir sa fiche client pour créer une demande';
-      go.onclick=()=>{sessionStorage.setItem('meca-client-open-prospect',row.id);location.hash='#/admin/clients';};
-      actions.append(go);status.textContent='Depuis la fiche client, tu peux créer une demande avec les coordonnées et critères complets. Le suivi du prospect reste séparé.';
+     const d=row.details||{},kind=d._meca_intake_kind,known=['part','vehicle'].includes(kind);
+     if(known){
+      const recap=card('p');
+      recap.textContent='Recherche enregistrée : '+(kind==='part'?'Pièce':'Véhicule')+' · '+[d.part,[d.brand,d.model].filter(Boolean).join(' '),d.engine,d.trim,d.year||d.yearMin,d.budget?'Budget '+d.budget+' €':null].filter(Boolean).join(' · ');
+      prospectPanel.append(recap);
      }
+     if(d._meca_prospect_note){const note=card('p');note.textContent='Note interne : '+d._meca_prospect_note;prospectPanel.append(note);}
+     if(d.notes){const text=card('p');text.textContent='Précisions enregistrées : '+d.notes;prospectPanel.append(text);}
+     prospectPanel.append(actions,status,editor);
+     if(row.cloture_admin_le){status.textContent='Suivi clôturé.';return;}
+     const convert=card('button','btn orange small'),close=card('button','btn dark small');
+     for(const button of [convert,close])button.type='button';
+     convert.textContent=known?'Transformer en demande':'Créer une demande';
+     close.textContent='Clôturer le suivi';actions.append(convert,close);
+     const hasIdentity=row.email&&row.telephone&&d.firstName&&d.lastName&&['particulier','professionnel'].includes(d.clientType);
      let saving=false;
      async function saveFollowup(operation){
-      if(saving||operation==='date'&&!date.reportValidity())return;
-      if(operation==='convertir'&&!confirm('Convertir ce prospect en demande de recherche ? Aucun message ni paiement ne sera envoyé.'))return;
+      if(saving||select.value!==row.id)return;
+      if(operation==='convertir'&&!confirm('Transformer ce prospect en demande de recherche dans le même dossier ? Aucun message ni paiement ne sera envoyé.'))return;
       if(operation==='cloturer'&&!confirm('Clôturer ce suivi prospect ? La fiche reste dans l’historique.'))return;
-      saving=true;for(const b of [save,convert,close])b.disabled=true;status.textContent='Enregistrement…';
+      saving=true;convert.disabled=close.disabled=true;status.textContent='Enregistrement…';
       try{
-       const reply=await call({action:'prospect_followup',id:row.id,operation,followupDate:operation==='date'?date.value:null});
+       const reply=await call({action:'prospect_followup',id:row.id,operation});
        if(reply.ok!==true)throw Error(reply.message||'Enregistrement non confirmé.');
        await syncDemandesAfterAction(row.id);
-       if(prospectPanel.dataset.dossier===row.id&&!prospectPanel.hidden)prospectPanel.querySelector('[role=status]').textContent=reply.message;
+       if(status.isConnected)status.textContent=reply.message;
       }catch(e){if(status.isConnected)status.textContent=e.message;}
-      finally{saving=false;for(const b of [save,convert,close])b.disabled=false;}
+      finally{saving=false;convert.disabled=close.disabled=false;}
      }
-     save.onclick=()=>void saveFollowup('date');convert.onclick=()=>void saveFollowup('convertir');close.onclick=()=>void saveFollowup('cloturer');
+     convert.onclick=()=>{
+      if(known&&hasIdentity){void saveFollowup('convertir');return}
+      if(editor.childElementCount){editor.hidden=!editor.hidden;return}
+      const client={name:[d.firstName,d.lastName].filter(Boolean).join(' '),firstName:d.firstName,lastName:d.lastName,email:row.email,phone:row.telephone,clientType:d.clientType,company:d.company,siret:d.siretContact};
+      const wizard=window.mecaClientCreation?.(editor,{client,conversion:{id:row.id,kind,onConverted:async()=>{
+       if(select.value===row.id&&main.isConnected)await syncDemandesAfterAction(row.id);
+      }}});
+      if(wizard)wizard.focus();else status.textContent='Impossible d’ouvrir le formulaire. Recharge le dossier.';
+     };
+     close.onclick=()=>void saveFollowup('cloturer');
     }
     const originalSetDossier=workspace.setDossier;
     workspace.setDossier=row=>{
