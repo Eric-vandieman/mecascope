@@ -291,6 +291,7 @@
    for(const f of fields){
     const label=title('label',f.label), input=title(f.options?'select':'input');input.name=f.key;input.autocomplete='off';
     if(f.options){
+     input.setAttribute('aria-label',f.label);
      for(const [key,value] of [['','Non renseigné'],...Object.entries(f.options)]){
       const o=title('option',value);o.value=key;input.append(o);
      }
