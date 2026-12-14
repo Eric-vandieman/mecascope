@@ -104,13 +104,33 @@
   const pdfLink=mk('a','Ouvrir ou télécharger l’aperçu PDF');pdfLink.className='btn dark small';pdfLink.target='_blank';pdfLink.rel='noopener';pdfLink.hidden=true;
   const pdfFrame=mk('iframe');pdfFrame.title='Aperçu de la facture Mécascope';pdfFrame.style.cssText='display:block;width:100%;height:min(75vh,720px);min-height:320px;margin:12px 0;border:1px solid #6f7882;border-radius:8px;background:#fff';pdfFrame.hidden=true;
   pdfFrame.style.display='none';pdfBox.append(pdfState,pdfLink,pdfFrame);
+  const mailBox=mk('section');mailBox.hidden=true;mailBox.style.cssText='padding:14px 0;margin:8px 0';
+  const mailTitle=mk('h4','E-mails au client');
+  const mailInfo=mk('p','Personnalisez les objets et messages avant l’envoi. Le bouton Stripe et le montant sont ajoutés automatiquement. Le PDF accompagne uniquement l’e-mail envoyé après règlement.');
+  const mailStatus=mk('p');mailStatus.setAttribute('role','status');
+  const refreshMail=btn('Actualiser les aperçus e-mail'),resetMail=btn('Reprendre les messages types');
+  const createMailEditor=(title,key,opened)=>{
+   const group=mk('details');group.open=opened;group.style.cssText='padding:10px;margin:10px 0;border:1px solid #6f7882;border-radius:8px';
+   group.append(mk('summary',title));
+   const subject=mk('input');subject.maxLength=112;
+   const body=mk('textarea');body.maxLength=1500;body.rows=6;
+   for(const [caption,control] of [['Objet',subject],['Message',body]]){
+    const l=mk('label',caption);l.style.cssText='display:grid;gap:4px;margin:10px 0';control.setAttribute('aria-label',caption+' '+key);l.append(control);group.append(l);
+   }
+   const frame=mk('iframe');frame.title='Aperçu '+key;frame.setAttribute('sandbox','');frame.referrerPolicy='no-referrer';
+   frame.style.cssText='display:block;width:100%;height:420px;box-sizing:border-box;border:1px solid #6f7882;border-radius:8px;background:#edf0f5';group.append(frame);
+   return {group,subject,body,frame};
+  };
+  const paymentEditor=createMailEditor('1. Demande de paiement','du mail de paiement',true);
+  const receiptEditor=createMailEditor('2. Confirmation et PDF après paiement','du mail avec le PDF',false);
+  mailBox.append(mailTitle,mailInfo,paymentEditor.group,receiptEditor.group,refreshMail,resetMail,mailStatus);
   const quote=mk('textarea');quote.readOnly=true;quote.rows=7;quote.hidden=true;quote.style.width='100%';
   quote.setAttribute('aria-label','Récapitulatif à transmettre au client avant l’acompte');
   const agree=mk('input');agree.type='checkbox';
   const check=mk('label'),checkText=mk('span');check.append(agree,checkText);
   const send=btn('Envoyer le lien de paiement Stripe');send.className='btn orange';send.disabled=true;
   const result=mk('p');result.setAttribute('role','status');
-  billingFields.append(previewButton);preview.append(heading,text,warning,pdfBox,quote,check,mk('p'),send);
+  billingFields.append(previewButton);preview.append(heading,text,warning,mailBox,pdfBox,quote,check,mk('p'),send);
   disclosure.append(summary,form,preview,result);root.append(title,note,lookup,restriction,disclosure,detailTitle,results,refresh,inspectionShortcut);
   let vehicle=false,current=null,data=null,prepared=null,revision=0,sending=false,loadCycle=0;
   const call=async payload=>{
@@ -120,9 +140,44 @@
    const reply=await r.json().catch(()=>({}));if(!r.ok)throw Error(reply.message||'Facturation indisponible.');
    return reply;
   };
-  let pdfUrl='',pdfPass=0;
+  let pdfUrl='',pdfPass=0,mailPass=0,mailDraft={},mailPlan='',mailContext=null;
+  const editors={payment:paymentEditor,receipt:receiptEditor};
+  function showMail(emails){
+   for(const [key,editor] of Object.entries(editors)){
+    const value=emails?.[key];
+    if(!value||typeof value.html!=='string'||typeof value.body!=='string'||typeof value.subject!=='string')throw Error('Aperçu e-mail indisponible.');
+    editor.subject.value=value.subject;editor.body.value=value.body;editor.frame.srcdoc=value.html;
+   }
+   mailBox.hidden=false;
+   mailStatus.textContent='Aperçus uniquement : aucun e-mail n’a été envoyé.';
+  }
+  function acceptedDraft(emails){
+   return Object.fromEntries(Object.keys(editors).map(key=>[key,{subject:emails[key].subject,body:emails[key].body}]));
+  }
+  function dirtyMail(key,name){
+   mailDraft={...mailDraft,[key]:{...mailDraft[key],[name]:editors[key][name].value}};
+   ++mailPass;prepared=null;agree.checked=false;agree.disabled=true;send.disabled=true;
+   mailStatus.textContent='Texte modifié. Actualisez les aperçus avant d’envoyer.';
+  }
+  for(const [key,editor] of Object.entries(editors))for(const name of ['subject','body'])editor[name].addEventListener('input',()=>dirtyMail(key,name));
+  async function updateMail(reset=false){
+   const ctx=mailContext;if(!ctx||sending)return;
+   const ticket=++mailPass;prepared=null;agree.checked=false;agree.disabled=true;send.disabled=true;
+   mailStatus.textContent='Actualisation des aperçus…';
+   try{
+    const reply=await call({operation:'preview_pdf',...ctx.payload,label:ctx.label,amount:ctx.cents,
+     document:{...ctx.payload.document,messages:reset?{}:mailDraft},emailOnly:true});
+    if(ticket!==mailPass||ctx!==mailContext||!root.isConnected)return;
+    if(reset)mailDraft={};
+    showMail(reply.emails);
+    ctx.payload.document.messages=acceptedDraft(reply.emails);
+    if(ctx.ready){prepared=ctx.payload;agree.disabled=false;}
+   }catch(error){if(ticket===mailPass)mailStatus.textContent=error.message;}
+  }
+  refreshMail.onclick=()=>void updateMail();
+  resetMail.onclick=()=>void updateMail(true);
   function resetPreview(){
-   prepared=null;preview.hidden=true;agree.checked=false;send.disabled=true;pdfBox.hidden=true;pdfPass++;
+   prepared=null;preview.hidden=true;agree.checked=false;send.disabled=true;pdfBox.hidden=true;pdfPass++;mailPass++;mailBox.hidden=true;mailContext=null;
    if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl='';pdfFrame.removeAttribute?.('src');pdfFrame.style.display='none';pdfFrame.hidden=true;pdfLink.hidden=true;
   }
   function objectPdf(pdf){
@@ -138,6 +193,8 @@
     pdfUrl=objectPdf(reply.pdf);pdfFrame.src=pdfUrl;pdfFrame.hidden=false;pdfFrame.style.display='block';
     pdfLink.href=pdfUrl;pdfLink.download=reply.filename||'Mecascope-Apercu-Facture.pdf';pdfLink.hidden=false;
     pdfState.textContent='Brouillon : ni émis, ni envoyé.';
+    showMail(reply.emails);
+    payload.document.messages=acceptedDraft(reply.emails);
     return true;
    }catch(error){if(seq===pdfPass)pdfState.textContent='Aperçu indisponible. '+error.message+' Prévisualisez à nouveau avant l’envoi.';return false;}
   }
@@ -158,6 +215,7 @@
   }
   function changePlan(){
    const plan=select.value,isInspection=inspectionPlan(plan),deposit=plan==='inspection_acompte',custom=plan==='custom',registration=plan==='carte_grise';
+   if(mailPlan!==plan){mailDraft={};mailPlan=plan;}
    const advance=deposit||plan==='vehicule_depart';
    serviceDateField.hidden=advance;serviceDateField.style.display=advance?'none':'grid';
    if(scope.dataset?.plan!==plan){scope.value=defaultDetails[plan]||'';if(scope.dataset)scope.dataset.plan=plan;}
@@ -251,7 +309,7 @@
     const advance=['inspection_acompte','vehicule_depart'].includes(payload.plan);
     if(!String(scope.value||'').trim())missing.push('Détail de la prestation');
     if(!advance&&!serviceDate.value)missing.push('Date réelle de la prestation');
-    payload.document={includes:scope.value||'',serviceDate:advance?'':serviceDate.value||''};
+    payload.document={includes:scope.value||'',serviceDate:advance?'':serviceDate.value||'',messages:mailDraft};
    }
    const blocker=special?null:data?.customConflict||data?.conflict;
    resetPreview();prepared=resume&&!blocker?payload:null;agree.checked=false;agree.disabled=!prepared;send.disabled=true;
@@ -270,9 +328,10 @@
    preview.hidden=false;
    if(!resume){
     const generation=pdfPass+1;
+    const context={payload,label:labelText,cents,ready:false};mailContext=context;
     void displayPdf(payload,labelText,cents).then(ok=>{
-     if(generation!==pdfPass||!ok||missing.length||blocker)return;
-     prepared=payload;agree.disabled=false;
+     if(generation!==pdfPass||mailContext!==context||!ok||missing.length||blocker)return;
+     context.ready=true;prepared=payload;agree.disabled=false;
     });
    }
   }
@@ -341,7 +400,7 @@
    const id=uuid.test(row?.id||'')&&row.type_dossier!=='professionnel'?row.id:null;
    if(id===current)return;
    const inspection=row?.details?._meca_intake_kind==='inspection';vehicle=row?.details?._meca_intake_kind==='vehicle';current=id;data=null;revision++;sending=false;root.hidden=!id;
-   form.reset();billingTouched.clear();if(scope.dataset)delete scope.dataset.plan;planOptions(vehicle,inspection);
+   form.reset();billingTouched.clear();mailDraft={};mailPlan='';if(scope.dataset)delete scope.dataset.plan;planOptions(vehicle,inspection);
    const values=billingPrefill(row);
    for(const [field,key] of [[name,'name'],[line1,'line1'],[postal,'postal'],[city,'city'],[country,'country']])field.value=values[key]||(key==='country'?'FR':'');
    updateVehicleStages();resetPreview();changePlan();if(inspection)inspectionPlace.value=[row.details.city,row.details.country].filter(Boolean).join(', ').slice(0,120);disclosure.open=!!id;billingFields.disabled=true;inspectionShortcut.disabled=true;restriction.hidden=true;restriction.textContent='';

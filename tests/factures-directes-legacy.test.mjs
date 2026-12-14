@@ -12,7 +12,7 @@ function run(conflict,invoices=[]){
  const calls=[], window={};
  vm.runInNewContext(script,{window,Intl,URL,Blob,atob,crypto:{randomUUID:()=>uuid},document:{createElement:node,createTextNode:node},fetch:async(url,init)=>{
   const body=JSON.parse(init.body);calls.push({url,body});
-  if(body.operation==='preview_pdf')return {ok:true,json:async()=>({pdf:'JVBERi0xLjQ='})};
+  if(body.operation==='preview_pdf')return {ok:true,json:async()=>({pdf:'JVBERi0xLjQ=',emails:{payment:{subject:'Demande de paiement',body:'Bonjour',html:'<p>Bonjour</p>'},receipt:{subject:'Confirmation',body:'Merci',html:'<p>Merci</p>'}}})};
   return {ok:true,json:async()=>({recipient:'client@example.invalid',name:'Dossier ancien',invoices,conflict})};
  }});
  return {calls,ui:window.mecaDirectInvoices()};

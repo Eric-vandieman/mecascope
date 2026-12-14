@@ -1,6 +1,7 @@
 import {vehicleQuote,agreedVehicleRate,vehicleRateNew,vehicleRateLegacy} from './ordre-mission.mjs';
 import {isPaidVehicleDeparture} from './paiement-devis-humain.mjs';
 import {issuer,documentInput,invoiceEuro,makeInvoicePDF} from './facture-document.mjs';
+import {attachInvoiceMessages,renderInvoiceMail} from './facture-mails.mjs';
 const service='mecascope_facture_directe_v1';
 const table='meca_factures_directes';
 export const formats={
@@ -134,7 +135,9 @@ async function deliverPaidPdf(row,inv,{patch,database,fetcher}){
  const content=(await makeInvoicePDF(doc)).toString('base64');
  const subject='Votre facture acquittée Mécascope · '+doc.number;
  const msg='Nous avons reçu votre règlement de '+invoiceEuro(doc.amount)+'. Votre facture PDF '+doc.number+' est jointe à ce message.';
- const id=await sendDocumentEmail(fetcher,row,'facture-acquittee',subject,mailShell('Facture acquittée','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p>'),'Bonjour,\n\n'+msg+'\n\nMécascope',{filename:pdfName(doc.number),content});
+ const message=doc.document.messages?.receipt;
+ const mail=message?renderInvoiceMail('receipt',message,{amount:doc.amount,number:doc.number}):{subject,html:mailShell('Facture acquittée','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p>'),text:'Bonjour,\n\n'+msg+'\n\nMécascope'};
+ const id=await sendDocumentEmail(fetcher,row,'facture-acquittee',mail.subject,mail.html,mail.text,{filename:pdfName(doc.number),content});
  return await patch(row,{pdf_envoye_le:stamp(),pdf_resend_id:id},'&pdf_envoye_le=is.null')||await rowById(database,row.id);
 }
 async function issue(initial,dossier,{stripe,patch,database,fetcher=fetch}){
@@ -182,9 +185,13 @@ async function issue(initial,dossier,{stripe,patch,database,fetcher=fetch}){
   if(row.document_data){
    const url=safeLink(invoice.hosted_invoice_url,['invoice.stripe.com','pay.stripe.com']);
    const msg='Vous pouvez régler '+invoiceEuro(row.montant_centimes)+' pour la prestation « '+row.libelle+' » via le lien Stripe ci-dessous. La facture PDF vous sera envoyée après confirmation de votre règlement.';
-   await sendDocumentEmail(fetcher,row,'lien-paiement','Votre lien de paiement Mécascope',
-    mailShell('Votre lien de paiement','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p><p><a style="color:#823c00;font-weight:bold" href="'+escapeHtml(url)+'">Régler sur Stripe</a></p>'),
-    'Bonjour,\n\n'+msg+'\n\n'+url+'\n\nMécascope');
+   const message=row.document_data.messages?.payment;
+   const mail=message?renderInvoiceMail('payment',message,{amount:row.montant_centimes,url}):{
+    subject:'Votre lien de paiement Mécascope',
+    html:mailShell('Votre lien de paiement','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p><p><a style="color:#823c00;font-weight:bold" href="'+escapeHtml(url)+'">Régler sur Stripe</a></p>'),
+    text:'Bonjour,\n\n'+msg+'\n\n'+url+'\n\nMécascope'
+   };
+   await sendDocumentEmail(fetcher,row,'lien-paiement',mail.subject,mail.html,mail.text);
   }else invoice=invoiceMatch(await stripe('invoices/'+row.stripe_invoice_id+'/send',{fields:{},idem:idem('send')}),row);
   row=await patch(row,{envoye_le:stamp()},'&envoye_le=is.null')||await rowById(database,row.id);
  }
@@ -219,8 +226,13 @@ export async function administerInvoice(body,config){
   const document=documentInput(body.document,{name:clean(body.name,120)||d.contact,address:{
    line1:clean(body.line1,180),postal_code:clean(body.postal,20),city:clean(body.city,100),country:clean(body.country,2).toUpperCase()
   }},plan==='inspection_acompte'||plan==='vehicule_depart',{preview:true});
+  const part=entry&&!(vehicle||inspection)?clean(d.details?.part||d.details?.piece,120):'';
+  const prepared=attachInvoiceMessages(document,label,body.document?.messages??{},part);
+  const mails=prepared.messages;
+  const emails={payment:renderInvoiceMail('payment',mails.payment,{amount}),receipt:renderInvoiceMail('receipt',mails.receipt,{amount})};
+  if(body.emailOnly===true)return {emails};
   const pdf=await makeInvoicePDF({document,ref:d.reference,label,amount});
-  return {pdf:pdf.toString('base64'),filename:'Mecascope-Apercu-Facture.pdf'};
+  return {pdf:pdf.toString('base64'),filename:'Mecascope-Apercu-Facture.pdf',emails};
  }
  if(body.operation==='paid_pdf'){
   const row=uuid.test(String(body.invoiceId||''))?await rowById(database,body.invoiceId):null;
@@ -270,7 +282,7 @@ export async function administerInvoice(body,config){
   try{
    row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
     montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,
-    ...(body.document?{document_data:documentInput(body.document,data,inspectionStage==='acompte')}:{}),
+    ...(body.document?{document_data:attachInvoiceMessages(documentInput(body.document,data,inspectionStage==='acompte'),data.label,body.document.messages)}:{}),
     inspection_etape:inspectionStage,inspection_total_centimes:total,inspection_lieu:location,inspection_fin_confirmee_le:inspectionStage==='solde'?stamp():null}}));
   }catch(error){
    if(error.code!==409)throw error;
@@ -311,7 +323,7 @@ export async function administerInvoice(body,config){
   try{
    row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
     montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,
-    ...(body.document?{document_data:documentInput(body.document,data,body.plan==='vehicule_depart')}:{}),...(vehicleStage?{vehicule_etape:terms.stage,vehicule_taux_pct:terms.rate,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
+    ...(body.document?{document_data:attachInvoiceMessages(documentInput(body.document,data,body.plan==='vehicule_depart'),data.label,body.document.messages)}:{}),...(vehicleStage?{vehicule_etape:terms.stage,vehicule_taux_pct:terms.rate,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
   }catch(error){
    if(error.code!==409)throw error;
    row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&dossier_id=eq.'+eql(d.id)+'&limit=1'));

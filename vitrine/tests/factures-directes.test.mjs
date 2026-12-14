@@ -165,3 +165,42 @@ test('branded PDF preview is read-only and the customer PDF is sent only after p
   assert.equal(h.mail.length,2);
  }finally{if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;}
 });
+
+test('editable mails preview the amount without an active link, then send through Stripe and Resend in order',async()=>{
+ const originalKey=process.env.RESEND_API_KEY;process.env.RESEND_API_KEY='mock';
+ try{
+  const h=harness({dossierDetails:{part:'Clignotant arrière'}});
+  const document={serviceDate:'2025-12-10',includes:'Recherche de références\nVérification des annonces'};
+  const input={...payload,amount:3990,document};
+  const initial=await administerInvoice({...input,operation:'preview_pdf',emailOnly:true},h.config);
+  assert.match(initial.emails.payment.body,/Clignotant arrière/);
+  assert.match(initial.emails.payment.body,/Recherche de références/);
+  assert.match(initial.emails.payment.html,/Payer la facture · 39,90 €/);
+  assert.doesNotMatch(initial.emails.payment.html,/href=/);
+  assert.equal(initial.pdf,undefined);
+  assert.equal(h.operations.length,0);
+  assert.equal(h.mail.length,0);
+  const messages={payment:{subject:'Règlement de votre recherche',body:'Bonjour,\n\nLa recherche est terminée. <script>alert(1)</script>'},receipt:{subject:'Merci pour votre règlement',body:'Bonjour,\n\nMerci à vous.'}};
+  const edited=await administerInvoice({...input,operation:'preview_pdf',emailOnly:true,document:{...document,messages}},h.config);
+  assert.equal(edited.emails.receipt.body,messages.receipt.body);
+  assert.match(edited.emails.payment.html,/&lt;script&gt;/);
+  assert.doesNotMatch(edited.emails.payment.html,/<script>/);
+  await assert.rejects(administerInvoice({...input,operation:'preview_pdf',emailOnly:true,document:{...document,messages:{payment:{subject:'Bonjour\nCC : client'}}}},h.config),/longueur/);
+  const created=await administerInvoice({...input,document:{...document,messages}},h.config);
+  assert.equal(created.invoice.amount,3990);
+  assert.equal(h.mail.length,1);assert.equal(h.mail[0].subject,messages.payment.subject);
+  assert.match(h.mail[0].html,/href="https:\/\/invoice\.stripe\.com\/i\/fictif"/);
+  assert.match(h.mail[0].html,/Payer la facture · 39,90 €/);
+  assert.equal(h.mail[0].attachments,undefined);
+  const inv=h.getInvoice();
+  inv.status='paid';inv.amount_paid=3990;inv.status_transitions.paid_at=1797250100;
+  const res={status(n){this.code=n;return this},json(b){this.body=b;return this}};
+  await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
+  assert.equal(res.code,200);
+  assert.equal(h.mail.length,2);assert.equal(h.mail[1].subject,messages.receipt.subject);
+  assert.match(h.mail[1].text,/Merci à vous.*MECA-572.*39,90 €/s);
+  assert.match(h.mail[1].attachments[0].content,/^JVBER/);
+  await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
+  assert.equal(h.mail.length,2);
+ }finally{if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;}
+});
