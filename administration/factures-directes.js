@@ -41,6 +41,24 @@
   return parsed?Number(parsed[1])*100+Number((parsed[2]||'').padEnd(2,'0')):0;
  };
  const vehicleComplement=(price,rate=3)=>Math.max(0,Math.floor((price*rate+50)/100)-7900);
+ function serviceBlock(value){
+  const lines=String(value||'').replace(/\r\n?/g,'\n').split('\n');
+  const start=lines.findIndex(line=>/^\s*(?:Ce que la prestation a inclus|Ce que prévoit la mission)\s*:\s*$/i.test(line));
+  if(start<0)return null;
+  let end=start+1;
+  while(end<lines.length&&lines[end].trim())end++;
+  return {lines,start,end,services:lines.slice(start+1,end).map(line=>line.replace(/^\s*(?:[•*–-]\s+|\d+[.)]\s+)/,'').trim()).filter(Boolean)};
+ }
+ function formatServices(value){
+  return String(value||'').split('\n').map(line=>line.replace(/^\s*(?:[•*–-]\s+|\d+[.)]\s+)/,'').trim()).filter(Boolean);
+ }
+ function replaceServices(body,value,advance){
+  const block=serviceBlock(body);
+  const title=advance?'Ce que prévoit la mission :':'Ce que la prestation a inclus :';
+  const lines=formatServices(value).map(line=>'• '+line);
+  if(!block)return lines.length?[body.trim(),[title,...lines].join('\n')].filter(Boolean).join('\n\n'):body;
+  return [...block.lines.slice(0,block.start),...(lines.length?[block.lines[block.start],...lines]:[]),...block.lines.slice(block.end)].join('\n');
+ }
  const inspectionAmounts=total=>{const deposit=Math.floor((total*70+50)/100);return {deposit,balance:total-deposit}};
  const inspectionPlan=plan=>['inspection_acompte','inspection_solde'].includes(plan);
  const inspectionInvoice=(data,stage)=>data?.invoices?.find(i=>i.inspectionStage===stage&&i.status!=='void');
@@ -123,7 +141,7 @@
   const mailTitle=mk('h4','E-mails au client');
   const mailInfo=mk('p','Personnalisez les objets et messages avant l’envoi. Le bouton Stripe et le montant sont ajoutés automatiquement. Le PDF accompagne uniquement l’e-mail envoyé après règlement.');
   const mailStatus=mk('p');mailStatus.setAttribute('role','status');
-  const refreshMail=btn('Actualiser les aperçus e-mail'),resetMail=btn('Reprendre les messages types');
+  const refreshMail=btn('Actualiser les aperçus'),resetMail=btn('Reprendre les messages types');
   const createMailEditor=(title,key,opened)=>{
    const group=mk('details');group.open=opened;group.style.cssText='padding:10px;margin:10px 0;border:1px solid #6f7882;border-radius:8px';
    group.append(mk('summary',title));
@@ -137,6 +155,12 @@
    return {group,subject,body,frame};
   };
   const paymentEditor=createMailEditor('1. Demande de paiement','du mail de paiement',true);
+  const services=mk('textarea');services.rows=4;services.maxLength=800;
+  const servicesLabel=mk('label','Prestations réalisées (facture PDF et e-mail)');
+  servicesLabel.style.cssText='display:grid;gap:4px;margin:10px 0';
+  services.setAttribute('aria-label','Prestations réalisées (facture PDF et e-mail)');
+  servicesLabel.append(services,mk('small','Une prestation par ligne (six maximum). Tu peux aussi modifier les lignes sous « Ce que la prestation a inclus » dans le message.'));
+  paymentEditor.group.querySelector('summary').after(servicesLabel);
   const receiptEditor=createMailEditor('2. Confirmation et PDF après paiement','du mail avec le PDF',false);
   const visitForm=mk('a','Voir ce que le client verra dans le formulaire d’avis');visitForm.className='btn dark small';
   visitForm.href=previewForm.href;visitForm.target='_blank';visitForm.rel='noopener noreferrer';
@@ -166,13 +190,15 @@
    const reply=await r.json().catch(()=>({}));if(!r.ok)throw Error(reply.message||'Facturation indisponible.');
    return reply;
   };
-  let pdfUrl='',pdfPass=0,mailPass=0,mailDraft={},mailPlan='',mailContext=null;
+  let pdfUrl='',pdfPass=0,mailPass=0,mailDraft={},mailPlan='',mailContext=null,mailTimer=null;
   const editors={payment:paymentEditor,receipt:receiptEditor};
-  function showMail(emails){
+  function showMail(emails,force=false){
    for(const [key,editor] of Object.entries(editors)){
     const value=emails?.[key];
     if(!value||typeof value.html!=='string'||typeof value.body!=='string'||typeof value.subject!=='string')throw Error('Aperçu e-mail indisponible.');
-    editor.subject.value=value.subject;editor.body.value=value.body;editor.frame.srcdoc=value.html;
+    if(force||document.activeElement!==editor.subject)editor.subject.value=value.subject;
+    if(force||document.activeElement!==editor.body)editor.body.value=value.body;
+    editor.frame.srcdoc=value.html;
    }
    mailBox.hidden=false;
    mailStatus.textContent='Aperçus uniquement : aucun e-mail n’a été envoyé.';
@@ -180,47 +206,90 @@
   function acceptedDraft(emails){
    return Object.fromEntries(Object.keys(editors).map(key=>[key,{subject:emails[key].subject,body:emails[key].body}]));
   }
-  function dirtyMail(key,name){
-   mailDraft={...mailDraft,[key]:{...mailDraft[key],[name]:editors[key][name].value}};
+  function writeServiceDraft(value){
+   if(!mailContext)return;
+   const includes=formatServices(value).join('\n');
+   scope.value=includes;
+   mailContext.payload.document.includes=includes;
+  }
+  function queuePreview(){
+   clearTimeout(mailTimer);
    ++mailPass;prepared=null;agree.checked=false;agree.disabled=true;send.disabled=true;
-   mailStatus.textContent='Texte modifié. Actualisez les aperçus avant d’envoyer.';
-   if(mailContext?.ready)showConfirmation('Le texte de l’e-mail a changé. Clique sur « Actualiser les aperçus e-mail », puis coche la case.');
+   mailStatus.textContent='Mise à jour des aperçus…';
+   if(mailContext?.ready)showConfirmation('Les aperçus se mettent à jour. Tu pourras ensuite confirmer l’envoi.');
+   mailTimer=setTimeout(()=>void updateMail(),700);
+  }
+  function dirtyMail(key,name){
+   const value=editors[key][name].value;
+   mailDraft={...mailDraft,[key]:{...mailDraft[key],[name]:value}};
+   if(key==='payment'&&name==='body'){
+    const block=serviceBlock(value);
+    if(block){services.value=block.services.join('\n');writeServiceDraft(services.value);}
+   }
+   queuePreview();
   }
   for(const [key,editor] of Object.entries(editors))for(const name of ['subject','body'])editor[name].addEventListener('input',()=>dirtyMail(key,name));
+  services.addEventListener('input',()=>{
+   if(!mailContext)return;
+   writeServiceDraft(services.value);
+   const body=replaceServices(paymentEditor.body.value,services.value,['vehicule_depart','inspection_acompte'].includes(mailContext.payload.plan));
+   paymentEditor.body.value=body;
+   mailDraft={...mailDraft,payment:{...mailDraft.payment,body}};
+   queuePreview();
+  });
   async function updateMail(reset=false){
+   clearTimeout(mailTimer);mailTimer=null;
    const ctx=mailContext;if(!ctx||sending)return;
    const ticket=++mailPass;prepared=null;agree.checked=false;agree.disabled=true;send.disabled=true;
+   const includes=ctx.payload.document.includes;
+   const lines=formatServices(includes);
+   if(lines.length>6||lines.some(line=>line.length>180)||includes.length>800){
+    const error='Garde au maximum six prestations de 180 caractères chacune, et 800 caractères au total.';
+    mailStatus.textContent=error;showConfirmation(error,services);return;
+   }
+   const refreshPdf=ctx.pdfIncludes!==includes;
    mailStatus.textContent='Actualisation des aperçus…';
-   if(ctx.ready)showConfirmation('Actualisation des aperçus e-mail en cours…');
+   if(refreshPdf)pdfState.textContent='Mise à jour du PDF…';
+   if(ctx.ready)showConfirmation('Actualisation des aperçus en cours…');
    try{
     const reply=await call({operation:'preview_pdf',...ctx.payload,label:ctx.label,amount:ctx.cents,
-     document:{...ctx.payload.document,messages:reset?{}:mailDraft},emailOnly:true});
+     document:{...ctx.payload.document,messages:reset?{}:mailDraft},emailOnly:!refreshPdf});
     if(ticket!==mailPass||ctx!==mailContext||!root.isConnected)return;
+    if(refreshPdf){paintPdf(reply);ctx.pdfIncludes=includes;}
     if(reset)mailDraft={};
-    showMail(reply.emails);
+    showMail(reply.emails,reset);
     ctx.payload.document.messages=acceptedDraft(reply.emails);
-    if(ctx.ready){prepared=ctx.payload;agree.disabled=false;showConfirmation('Aperçus prêts. Vérifie le destinataire, puis coche la case pour activer l’envoi.');}
-   }catch(error){if(ticket===mailPass){mailStatus.textContent=error.message;if(ctx.ready)showConfirmation('Impossible d’actualiser les aperçus e-mail : '+error.message);}}
+    if(ctx.ready&&lines.length){prepared=ctx.payload;agree.disabled=false;showConfirmation('Aperçus prêts. Vérifie le destinataire, puis coche la case pour activer l’envoi.');}
+    else if(ctx.ready)showConfirmation('Indique au moins une prestation avant de confirmer l’envoi.',services);
+   }catch(error){if(ticket===mailPass){
+    mailStatus.textContent=error.message;
+    if(refreshPdf)pdfState.textContent='PDF non actualisé. Corrige le texte ou actualise les aperçus.';
+    if(ctx.ready)showConfirmation('Impossible d’actualiser les aperçus : '+error.message);
+   }}
   }
   refreshMail.onclick=()=>void updateMail();
   resetMail.onclick=()=>void updateMail(true);
   function resetPreview(){
+   clearTimeout(mailTimer);mailTimer=null;
    prepared=null;preview.hidden=true;agree.checked=false;agree.disabled=true;send.disabled=true;pdfBox.hidden=true;pdfPass++;mailPass++;mailBox.hidden=true;mailContext=null;
    if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl='';pdfFrame.removeAttribute?.('src');pdfFrame.style.display='none';pdfFrame.hidden=true;pdfLink.hidden=true;
   }
   function objectPdf(pdf){
    return URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf),c=>c.charCodeAt(0))],{type:'application/pdf'}));
   }
-  async function displayPdf(payload,label,cents){
-   const seq=++pdfPass;pdfBox.hidden=false;pdfState.textContent='Génération de l’aperçu PDF…';
-   try{
-    const reply=await call({operation:'preview_pdf',...payload,label,amount:cents});
-    if(seq!==pdfPass||!root.isConnected)return false;
+  function paintPdf(reply){
     if(typeof reply.pdf!=='string'||!reply.pdf.startsWith('JVBER'))throw Error('Document indisponible.');
     if(pdfUrl)URL.revokeObjectURL(pdfUrl);
     pdfUrl=objectPdf(reply.pdf);pdfFrame.src=pdfUrl;pdfFrame.hidden=false;pdfFrame.style.display='block';
     pdfLink.href=pdfUrl;pdfLink.download=reply.filename||'Mecascope-Apercu-Facture.pdf';pdfLink.hidden=false;
     pdfState.textContent='Brouillon : ni émis, ni envoyé.';
+  }
+  async function displayPdf(payload,label,cents){
+   const seq=++pdfPass;services.value=payload.document.includes;pdfBox.hidden=false;pdfState.textContent='Génération de l’aperçu PDF…';
+   try{
+    const reply=await call({operation:'preview_pdf',...payload,label,amount:cents});
+    if(seq!==pdfPass||!root.isConnected)return false;
+    paintPdf(reply);
     showMail(reply.emails);
     payload.document.messages=acceptedDraft(reply.emails);
     return true;
@@ -393,7 +462,7 @@
    preview.hidden=false;
    if(!resume){
     const generation=pdfPass+1;
-    const context={payload,label:labelText,cents,ready:false};mailContext=context;
+    const context={payload,label:labelText,cents,ready:false,pdfIncludes:payload.document.includes};mailContext=context;
     void displayPdf(payload,labelText,cents).then(ok=>{
      if(generation!==pdfPass||mailContext!==context||blocked)return;
      if(!ok){showConfirmation(pdfState.textContent);return;}
@@ -476,5 +545,5 @@
   return {element:root,setDossier,load};
  }
  if(typeof window!=='undefined')window.mecaDirectInvoices=build;
- if(typeof module!=='undefined')module.exports={parseAmount,vehicleComplement,startPaid,inspectionAmounts,billingPrefill};
+ if(typeof module!=='undefined')module.exports={parseAmount,vehicleComplement,startPaid,inspectionAmounts,billingPrefill,serviceBlock,replaceServices};
 })();
