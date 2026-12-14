@@ -60,10 +60,16 @@
   }
   const status=get('p');status.setAttribute('role','status');
   contact.onsubmit=e=>e.preventDefault();
-  contact.append(info,step1,prospectLabel,prospectFields);
+  contact.append(prospectLabel,info,step1,prospectFields);
   contact.append(only);
   const showProspect=()=>{
-   prospectFields.hidden=prospectFields.disabled=!prospect.checked;
+   const optional=prospect.checked;
+   prospectFields.hidden=prospectFields.disabled=!optional;
+   for(const [input,legend] of [[fields.firstName,optional?'Prénom ou pseudo':'Prénom'],[fields.lastName,'Nom'],[fields.email,'Adresse e-mail'],[fields.phone,'Téléphone'],[clientType,'Type de client']]){
+    input.required=!optional;
+    input.parentElement.firstChild.textContent=legend+(optional?'':' *');
+   }
+   info.textContent=optional?'Renseigne seulement ce que tu sais. Un pseudo suffit, et tu peux même laisser les coordonnées vides. Aucun message n’est envoyé.':'La fiche est interne. Aucun compte, e-mail ou paiement n’est créé à cette étape.';
    only.hidden=!!client&&!prospect.checked;
    only.textContent=prospect.checked?'Enregistrer le prospect sans critères':'Enregistrer la fiche seule';
    if(currentForm)currentForm.querySelector('button[type="submit"]').textContent=prospect.checked?'Enregistrer le prospect avec ces critères':kind==='part'?'Créer le dossier de recherche de pièce':'Créer le dossier de recherche de véhicule';

@@ -22,12 +22,15 @@ export function hasSearchablePartReference(...values){
  });
 }
 
-export function intakeRecord(b,id=randomUUID(),now=new Date(),{directAdmin=false}={}){
+export function intakeRecord(b,id=randomUUID(),now=new Date(),{directAdmin=false,prospect=false}={}){
  const {kind,zone}=b;
  if(!['part','vehicle'].includes(kind)||(!zones.has(zone)&&!(kind==='vehicle'&&zone==='radius')))throw clientError('Choisissez une zone de recherche valide.');
  const category=clean(b.category),firstName=clean(b.firstName,60),lastName=clean(b.lastName,60);
  const email=clean(b.email,254).toLowerCase(),telephone=clean(b.phone,35).replace(/[\s().-]/g,'');
- if(!firstName||!lastName||!emailPattern.test(email)||/@sessions\.mecascope\.fr$/i.test(email)||!/^\+?[0-9]{9,15}$/.test(telephone))
+ const optionalIdentity=directAdmin&&prospect;
+ if((!optionalIdentity&&(!firstName||!lastName||!email||!telephone))||
+    (email&&(!emailPattern.test(email)||/@sessions\.mecascope\.fr$/i.test(email)))||
+    (telephone&&!/^\+?[0-9]{9,15}$/.test(telephone)))
   throw clientError('Indiquez votre nom, votre prénom, un e-mail et un numéro de téléphone valides.');
  if(!categories.has(category))throw clientError('Précisez la catégorie du véhicule.');
  const details={_meca_intake_kind:kind,_meca_intake_v1:true,firstName,lastName,vehicleType:category,searchZone:zone==='international'?'monde':'france',

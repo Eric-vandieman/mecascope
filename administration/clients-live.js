@@ -125,8 +125,10 @@ window.mecaAdminClients=async function(main){
     addInfo(p,c.nom||'',c.email,c.telephone,c.cree_le);
   }
   for(const d of Array.isArray(data.dossiers)?data.dossiers:[]){
-   const id=d.garage_id?'pro:'+d.garage_id:'client:'+lower(d.email);
-   if(id==='client:'||(!d.garage_id&&!isContactable(d.email,d.contact)))continue;
+   const isProspect=d.statut==='prospect';
+   const canContact=isContactable(d.email,d.contact);
+   const id=d.garage_id?'pro:'+d.garage_id:isProspect&&!canContact?'prospect:'+d.id:'client:'+lower(d.email);
+   if(!isProspect&&(id==='client:'||(!d.garage_id&&!canContact)))continue;
    const p=item(id,d.garage_id?'professionnel':'particulier');
    addInfo(p,d.contact,d.email,d.telephone,d.cree_le);
    p.orders.push(d);p.spent+=revenue(d);
@@ -200,7 +202,7 @@ window.mecaAdminClients=async function(main){
    }
    const total=make('p');total.textContent=(p.orders.filter(d=>d.statut!=='prospect').length+p.pro.length)+' demande(s) enregistrée(s) · '+euro(p.spent)+' encaissés sur les prestations à l’unité';detail.append(total);
    // Nouvelle demande depuis une fiche existante : rattachement par email.
-   if(p.email){
+   if(p.email||p.prospect){
     const newRequest=make('button',{type:'button',className:'mc-button'});newRequest.textContent='＋ Créer une demande de pièce ou de véhicule';
     const panel=make('div');panel.hidden=true;let w;
     newRequest.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){w||=window.mecaClientCreation?.(panel,{client:{
@@ -210,7 +212,7 @@ window.mecaAdminClients=async function(main){
    }
    const createRequest=make('button',{type:'button',className:'mc-button'});
    createRequest.textContent='Saisie avancée d’une pièce (avec photos)';
-   createRequest.hidden=!p.email;
+   createRequest.hidden=!(p.email||p.prospect);
    createRequest.style.cssText='margin:14px 0';
    const requestForm=make('form',{className:'mc-detail'});requestForm.hidden=!createDirect;
    const requestTitle=make('h3');requestTitle.textContent='Nouvelle demande reçue en direct';
@@ -422,7 +424,7 @@ window.mecaAdminClients=async function(main){
    purge.style.cssText='padding:11px 13px;border-radius:8px;border:1px solid #ec8585;color:#fff;background:#822f34;cursor:pointer;font-weight:700';
    const hint=make('p');hint.className='mc-muted';hint.textContent='Fiche seule : masquer dans ce répertoire, sans modifier les commandes. Données client : retirer le suivi et les échanges non financiers ; paiements, factures et obligations comptables conservés. Les comptes de connexion ne sont pas supprimés.';
    const deleteStatus=make('p');deleteStatus.setAttribute('role','status');deleteStatus.style.cssText='margin:8px 0;color:#ffcd95';
-   deletionButtons.append(hide,purge);deletion.append(deletionHeading,deletionButtons,hint,deleteStatus);detail.append(deletion);
+   deletionButtons.append(hide,purge);deletion.append(deletionHeading,deletionButtons,hint,deleteStatus);if(p.email||p.type==='professionnel')detail.append(deletion);
    async function deleteClient(scope){
      const identity=p.type==='professionnel'?p.key.slice(4):lower(p.email);
      if(!identity){deleteStatus.textContent='Identifiant client indisponible : suppression impossible.';return}
@@ -567,6 +569,12 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
   }
   for(const ctrl of [search,from,to,order,category])ctrl.addEventListener([order,category].includes(ctrl)?'change':'input',render);
   render();
+  const prospectToOpen=sessionStorage.getItem('meca-client-open-prospect');
+  if(prospectToOpen){
+    sessionStorage.removeItem('meca-client-open-prospect');
+    const p=all.find(x=>x.orders.some(d=>d.id===prospectToOpen&&d.statut==='prospect'));
+    if(p)showDetail(p,{scroll:true,createDirect:true});
+  }
   const emailToOpen=sessionStorage.getItem('meca-client-open-after-create');
   if(emailToOpen){
     sessionStorage.removeItem('meca-client-open-after-create');

@@ -6,17 +6,19 @@ const bad=message=>Object.assign(Error(message),{validation:true});
 export function adminClientIntake(data,secret){
  if(!data||typeof data!=='object'||Array.isArray(data)||JSON.stringify(data).length>13500)
   throw bad('Formulaire non valide.');
- const {clientType}=data;
+ const prospect=data.prospect===true;
+ const clientType=typeof data.clientType==='string'?data.clientType.trim():'';
  const firstName=clean(data.firstName,60),lastName=clean(data.lastName,60),email=clean(data.email,254).toLowerCase();
  const phone=clean(data.phone,30).replace(/[\s().-]/g,'');
  const company=clientType==='professionnel'?clean(data.company,120):'';
  const siret=clientType==='professionnel'?clean(data.siret,24).replace(/\s/g,''):'';
- if(!firstName||!lastName||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||/@(?:sessions\.mecascope\.fr|invalid\.local)$/.test(email)||!/^\+?[0-9]{9,15}$/.test(phone))
+ if((!prospect&&(!firstName||!lastName||!email||!phone))||
+    (email&&(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||/@(?:sessions\.mecascope\.fr|invalid\.local)$/.test(email)))||
+    (phone&&!/^\+?[0-9]{9,15}$/.test(phone)))
   throw bad('Renseignez le prénom, le nom, l’e-mail et un téléphone valides.');
- if(!['particulier','professionnel'].includes(clientType)||siret&&!/^\d{14}$/.test(siret))
+ if((clientType||!prospect)&&!['particulier','professionnel'].includes(clientType)||siret&&!/^\d{14}$/.test(siret))
   throw bad('Vérifiez le type de client et le SIRET si vous le renseignez.');
  const contact={firstName,lastName,email,phone,clientType,company,siret};
- const prospect=data.prospect===true;
  if(prospect){
   const prospectSource=clean(data.prospectSource,20),followupDate=clean(data.followupDate,10),prospectNote=clean(data.prospectNote,500);
   if(!['leboncoin','telephone','email','autre'].includes(prospectSource))throw bad('Vérifiez l’origine du prospect.');
@@ -37,7 +39,7 @@ export function adminClientIntake(data,secret){
  }
  if(!['part','vehicle'].includes(data.kind)||!validNonce)
   throw bad('Choisissez une prestation.');
- const options={directAdmin:true};
+ const options={directAdmin:true,prospect};
  const base={...data,...contact,criteriaVersion:2};
  const provisional=intakeRecord(base,undefined,undefined,options);
  const {_meca_reply_due_at,...criteria}=provisional.details;

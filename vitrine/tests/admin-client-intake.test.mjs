@@ -53,3 +53,16 @@ test('Action réseau admin nécessite un vrai rôle ; ne touche à aucun paiemen
  assert.equal(await go(false),403);assert.equal(rpc,0);
  assert.equal(await go(true),201);assert.equal(rpc,1);
 });
+
+test('Prospect can save a pseudo or an empty identity without creating a fake address',()=>{
+ const minimal={prospect:true,prospectSource:'leboncoin',kind:'contact',nonce:contact.nonce,firstName:'PseudoLBC'};
+ const p=adminClientIntake(minimal,'test');
+ assert.equal(p.p_contact.firstName,'PseudoLBC');assert.equal(p.p_contact.email,'');assert.equal(p.p_contact.phone,'');
+ assert.equal(p.p_dossier.details._meca_intake_kind,'prospect');
+ assert.equal(adminClientIntake({...minimal,firstName:''},'test').p_contact.firstName,'');
+ assert.throws(()=>adminClientIntake({...minimal,email:'invalid'},'test'),/valides/);
+ assert.throws(()=>adminClientIntake({...minimal,prospect:false},'test'),/Renseignez/);
+ const criteria={...part,...minimal,kind:'part',email:'',phone:'',lastName:'',clientType:''};
+ assert.equal(adminClientIntake(criteria,'test').p_dossier.details.part,'Pompe à eau');
+ assert.throws(()=>intakeRecord(criteria),/Indiquez votre nom/);
+});

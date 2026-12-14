@@ -2601,12 +2601,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      prospectPanel.append(label,actions,status);label.hidden=!!row.cloture_admin_le;
      if(row.cloture_admin_le){status.textContent='Suivi clôturé.';return;}
      actions.append(save,close);
-     const canConvert=['part','vehicle'].includes(row.details?._meca_intake_kind);
+     const hasIdentity=row.email&&row.telephone&&row.details?.firstName&&row.details?.lastName&&['particulier','professionnel'].includes(row.details?.clientType);
+     const canConvert=hasIdentity&&['part','vehicle'].includes(row.details?._meca_intake_kind);
      if(canConvert)actions.append(convert);
      else{
       const go=card('button','btn dark small');go.type='button';go.textContent='Ouvrir sa fiche client pour créer une demande';
-      go.onclick=()=>{sessionStorage.setItem('meca-client-open-after-create',row.email||'');location.hash='#/admin/clients';};
-      actions.append(go);status.textContent='Aucun critère enregistré. Depuis la fiche client, crée une demande de pièce ou de véhicule ; ce suivi reste séparé.';
+      go.onclick=()=>{sessionStorage.setItem('meca-client-open-prospect',row.id);location.hash='#/admin/clients';};
+      actions.append(go);status.textContent='Depuis la fiche client, tu peux créer une demande avec les coordonnées et critères complets. Le suivi du prospect reste séparé.';
      }
      let saving=false;
      async function saveFollowup(operation){
