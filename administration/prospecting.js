@@ -22,13 +22,15 @@
  };
  window.mecaProspection=async main=>{
   const host=main.querySelector('#meca-prospection');if(!host)return;
-  let filter='new',busy=false;
+  const focused=new URLSearchParams(location.hash.split('?')[1]||'').get('prospect');
+  let filter=focused?'all':'new',busy=false;
   const toolbar=el('div');toolbar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px';
   const notice=el('p','Recherche horaire sur le web public indexé. La date du moteur est indicative : vérifier la publication originale avant de contacter. Facebook : uniquement publications publiques indexées, couverture non exhaustive.','muted');
   const status=el('p','Chargement…');status.setAttribute('role','status');
   const counts=el('div');counts.style.cssText='display:flex;gap:10px;flex-wrap:wrap;margin:15px 0';
   const list=el('div');
   const select=el('select');for(const [v,t] of [['new','Nouveaux'],['contacted','Contactés'],['ignored','Ignorés'],['converted','Convertis (manuel)'],['all','Tous']]){const o=el('option',t);o.value=v;select.append(o)}
+  select.value=filter;
   const reload=btn('Actualiser',()=>load());
   const run=btn('Lancer une recherche',async()=>{if(busy)return;busy=true;run.disabled=true;status.textContent='Recherche en cours…';try{const d=await api('prospecting_scan');await load();if(d.skipped)status.textContent=d.message;}catch(e){status.textContent=e.message;}finally{busy=false;run.disabled=false;}});
   toolbar.append(run,reload,select);host.append(notice,toolbar,status,counts,list);
@@ -45,6 +47,7 @@
     if(!rows.length)list.append(el('p','Aucune piste dans cette catégorie.','muted'));
     for(const x of rows){
      const card=el('article');card.style.cssText='border:1px solid #536173;border-radius:11px;padding:14px;margin:10px 0;overflow-wrap:anywhere';
+     if(x.id===focused){card.style.border='2px solid #ffb756';card.id='prospect-'+x.id;}
      card.append(el('h3',x.title),el('p',x.source+' · Date indexée : '+age(x.indexed_at)+' · '+(x.budget||'Budget non précisé'),'muted'),el('p',x.excerpt));
      const actions=el('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
      try{const u=new URL(x.url);if(u.protocol==='https:'){const link=el('a','Ouvrir la publication','btn');link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';actions.append(link)}}catch{}
@@ -53,6 +56,7 @@
      card.append(actions);list.append(card);
     }
     badge();
+    if(focused)document.getElementById('prospect-'+focused)?.scrollIntoView({block:'center',behavior:'smooth'});
    }catch(e){status.textContent=e.message}
   }
   await load();
