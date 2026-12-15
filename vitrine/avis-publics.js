@@ -13,17 +13,33 @@
  };
  const makeButton=(label,short=label)=>{const b=mk('button',short);b.type='button';b.setAttribute('aria-label',label);return b};
  try{
-  const response=await fetch('/api/unitaire?action=avis-publics&categorie='+encodeURIComponent(kind),{cache:'no-store',credentials:'omit'});
-  if(!response.ok)return;
-  const rows=await response.json();
-  if(!Array.isArray(rows))return;
-  const reviews=rows.filter(row=>typeof row?.comment==='string'&&row.comment.trim()&&typeof row.name==='string').slice(0,12);
+  const readPublished=async category=>{
+   const response=await fetch('/api/unitaire?action=avis-publics&categorie='+encodeURIComponent(category),{cache:'no-store',credentials:'omit'});
+   if(!response.ok)throw Error('Avis indisponibles');
+   const rows=await response.json();
+   if(!Array.isArray(rows))throw Error('Format inattendu');
+   return rows.filter(row=>row?.category===category&&typeof row.comment==='string'&&row.comment.trim()&&typeof row.name==='string');
+  };
+  let reviews=(await readPublished(kind)).slice(0,12);
+  const related=kind==='vehicle'&&reviews.length===0;
+  if(related){
+   // Avis déjà public manuellement choisi pour ce seul emplacement.
+   // Le lire à la source préserve un éventuel retrait de publication.
+   const featured=(await readPublished('part')).filter(row=>
+    row.date==='2026-12-14'&&row.serviceDate==='2026-12-11'&&row.name==='J. P.'&&
+    row.piece==='Boîte de vitesses automatique'&&row.vehicle==='Audi A6 Allroad');
+   if(featured.length===1)reviews=featured;
+  }
   if(!reviews.length)return;
   const multiple=reviews.length>1;
-  const heading=mk('h2',multiple?'Avis clients':'Dernier avis client');
+  const heading=mk('h2',related?'Un avis sur notre recherche de pièces':multiple?'Avis clients':'Dernier avis client');
   const top=mk('div',null,'meca-avis-publics__top');
   const track=mk('div',null,'meca-avis-publics__track');track.setAttribute('aria-live','off');
-  top.append(heading);root.append(top,track);
+  const headingGroup=mk('div');
+  const badge=mk('p',null,'meca-avis-publics__eyebrow');
+  const check=mk('span','✓');check.setAttribute('aria-hidden','true');
+  badge.append(check,document.createTextNode('Avis lié à une prestation'));
+  headingGroup.append(badge,heading);top.append(headingGroup);root.append(top,track);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   let active=0,auto=multiple&&!reduced.matches,hover=false,timer=null;
   let previous,next,counter,toggle;
@@ -39,26 +55,38 @@
   const cards=reviews.map((row,index)=>{
    const card=mk('article',null,'meca-avis-publics__card');
    if(multiple){card.setAttribute('role','group');card.setAttribute('aria-roledescription','avis');card.setAttribute('aria-label',(index+1)+' sur '+reviews.length);}
-   const type=kind==='vehicle'?'Recherche de véhicule':'Recherche de pièce';
+   const type=row.category==='vehicle'?'Recherche de véhicule':'Recherche de pièce';
    card.append(mk('p',[type,row.piece,row.vehicle].filter(Boolean).join(' · '),'meca-avis-publics__type'));
-   const scores=[];
-   if(Number.isInteger(row.quality)&&row.quality>=1&&row.quality<=5)scores.push('Prestation '+row.quality+'/5');
-   if(Number.isInteger(row.relation)&&row.relation>=1&&row.relation<=5)scores.push('Échanges '+row.relation+'/5');
-   if(Object.hasOwn(rec,row.recommendation))scores.push('Recommande Mécascope : '+rec[row.recommendation]);
-   if(scores.length)card.append(mk('p',scores.join(' · '),'meca-avis-publics__scores'));
+   const scores=mk('div',null,'meca-avis-publics__scores');
+   for(const [label,value] of [['Prestation',row.quality],['Échanges',row.relation]]){
+    if(!Number.isInteger(value)||value<1||value>5)continue;
+    const rating=mk('div',null,'meca-avis-publics__rating');
+    const stars=mk('span','★'.repeat(value),'meca-avis-publics__stars');stars.setAttribute('aria-hidden','true');
+    if(value<5)stars.append(mk('span','☆'.repeat(5-value),'meca-avis-publics__stars-empty'));
+    rating.append(stars,mk('span',label+' '+value+'/5'));scores.append(rating);
+   }
+   if(Object.hasOwn(rec,row.recommendation)){
+    scores.append(mk('span','Recommande Mécascope : '+rec[row.recommendation],'meca-avis-publics__rating'));
+   }
+   if(scores.childElementCount)card.append(scores);
    const chars=Array.from(row.comment);
+   const quote=mk('blockquote');
+   const mark=mk('span','“','meca-avis-publics__quote-mark');
+   mark.setAttribute('aria-hidden','true');
+   const short=chars.length>270?chars.slice(0,270).join('').trimEnd()+'…':row.comment;
+   const quoteText=mk('span',short);
+   quote.append(mark,quoteText);card.append(quote);
    if(chars.length>270){
-    const quote=mk('blockquote',chars.slice(0,270).join('').trimEnd()+'…');
     const more=makeButton('Lire le commentaire complet','Lire la suite');
     more.className='meca-avis-publics__more';
     let open=false;
     more.setAttribute('aria-expanded','false');
-    more.onclick=()=>{stop();open=!open;quote.textContent=open?row.comment:chars.slice(0,270).join('').trimEnd()+'…';
+    more.onclick=()=>{stop();open=!open;quoteText.textContent=open?row.comment:short;
      more.textContent=open?'Réduire le commentaire':'Lire la suite';
      more.setAttribute('aria-label',open?'Réduire le commentaire':'Lire le commentaire complet');
      more.setAttribute('aria-expanded',String(open));};
-    card.append(quote,more);
-   }else card.append(mk('blockquote',row.comment));
+    card.append(more);
+   }
    const date=formatDate(row.publishedDate),service=formatDate(row.serviceDate),received=formatDate(row.date);
    const times=[service&&'Prestation le '+service,received&&'Avis reçu le '+received,date&&'Publié le '+date].filter(Boolean);
    const signature=mk('p',row.name,'meca-avis-publics__name');

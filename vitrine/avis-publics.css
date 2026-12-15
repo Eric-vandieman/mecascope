@@ -1,26 +1,60 @@
 .meca-avis-publics {
-  margin: 18px 0; min-width: 0; padding: 14px 18px;
-  border: 1px solid #aac2d0; border-radius: 14px; background: #f7fbff;
-  color: #172f42; box-shadow: 0 3px 14px #06152122;
+  --avis-gold: #ffcd73;
+  --avis-ink: #fff7ea;
+  --avis-muted: #bdd9e5;
+  box-sizing: border-box;
+  position: relative;
+  min-width: 0;
+  margin: 24px 0;
+  padding: clamp(18px, 3.2vw, 36px);
+  border: 1px solid #ffbd65;
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 100% 0%, #226072 0%, transparent 62%),
+              radial-gradient(ellipse at 0% 100%, #45372b 0%, transparent 65%),
+              linear-gradient(132deg, #102637, #071722 74%);
+  color: var(--avis-ink);
+  box-shadow: 0 0 0 3px #ffd28936, 0 0 22px #ffc26665, 0 12px 30px #04172553,
+              inset 0 1px 0 #ffe5b6b0;
   overflow-wrap: anywhere;
 }
 .meca-avis-publics[hidden] {display:none!important}
-.meca-avis-publics__top {display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap}
-.meca-avis-publics__top h2 {margin:0;color:#17364b;font-size:1.15rem;line-height:1.3}
-.meca-avis-publics__controls {display:flex;align-items:center;flex-wrap:wrap;gap:5px;color:#294a60;font-weight:650;font-size:.81rem}
-.meca-avis-publics button {appearance:none;color:#183748;background:#eff6fc;border:1px solid #91b1c6;border-radius:7px;min-height:34px;min-width:34px;padding:4px 8px;font:inherit;cursor:pointer}
-.meca-avis-publics button:hover {background:#dcebf6}
-.meca-avis-publics button:focus-visible,.meca-avis-publics summary:focus-visible,.meca-avis-publics a:focus-visible {outline:2px solid #175577;outline-offset:3px}
-.meca-avis-publics__track {display:grid;grid-template-columns:minmax(0,1fr)}
-.meca-avis-publics__card {grid-area:1/1;min-width:0;visibility:hidden;pointer-events:none}
+.meca-avis-publics__top {display:flex;align-items:end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+.meca-avis-publics__eyebrow {
+  display:inline-flex;align-items:center;gap:7px;margin:0 0 8px;padding:5px 10px;
+  color:#ffe2ae;background:#422e1e;border:1px solid #b58047;border-radius:999px;
+  font-size:.72rem;font-weight:800;letter-spacing:.065em;text-transform:uppercase;
+}
+.meca-avis-publics__top h2 {margin:0;color:var(--avis-ink);font-size:clamp(1.48rem,3vw,2.1rem);line-height:1.12;letter-spacing:-.02em}
+.meca-avis-publics__controls {display:flex;align-items:center;flex-wrap:wrap;gap:7px;color:var(--avis-ink);font-weight:650;font-size:.81rem}
+.meca-avis-publics button {appearance:none;color:var(--avis-ink);background:#173647;border:1px solid #749bad;border-radius:9px;min-height:44px;min-width:44px;padding:5px 10px;font:inherit;cursor:pointer}
+.meca-avis-publics button:hover {background:#30566a}
+.meca-avis-publics button:focus-visible,.meca-avis-publics summary:focus-visible,.meca-avis-publics a:focus-visible {outline:2px solid var(--avis-gold);outline-offset:3px}
+.meca-avis-publics__track {display:grid;grid-template-columns:minmax(0,1fr);margin-top:13px}
+.meca-avis-publics__card {
+  grid-area:1/1;min-width:0;visibility:hidden;pointer-events:none;padding:clamp(13px,2.2vw,24px);
+  border:1px solid #82b8ce55;border-radius:15px;background:#071e2cca;
+}
 .meca-avis-publics__card.is-current {visibility:visible;pointer-events:auto}
-.meca-avis-publics__type,.meca-avis-publics__scores {margin:6px 0;color:#344f65;font-size:.86rem}
-.meca-avis-publics__type {font-weight:680}
-.meca-avis-publics blockquote {margin:7px 0;padding:0 10px;border-left:3px solid #dd8a32;color:#183448;white-space:pre-wrap;line-height:1.46}
-.meca-avis-publics__more {font-size:.82rem!important}
-.meca-avis-publics__name {margin:7px 0 0;font-weight:760;color:#17364b}
-.meca-avis-publics__name small {display:block;color:#4a6578;font-size:.75rem;font-weight:400}
-.meca-avis-publics__method {margin-top:7px;font-size:.79rem;color:#436277}
-.meca-avis-publics__method a {color:#185774;text-decoration:underline}
-.meca-avis-publics__method summary {cursor:pointer}
+.meca-avis-publics__type {margin:0 0 10px;color:#bce9f3;font-size:.88rem;font-weight:730}
+.meca-avis-publics__scores {display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:0 0 12px}
+.meca-avis-publics__rating {
+  display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:5px 9px;border-radius:8px;
+  background:#3a2c20;border:1px solid #ad794c;color:#ffe9c9;font-size:.78rem;font-weight:750;
+}
+.meca-avis-publics__stars {color:var(--avis-gold);font-size:1.22rem;letter-spacing:.055em;line-height:1.15;white-space:nowrap}
+.meca-avis-publics__stars-empty {color:#b4a393}
+.meca-avis-publics blockquote {
+  position:relative;margin:0;padding:2px 0 2px 29px;color:var(--avis-ink);
+  white-space:pre-wrap;font-size:clamp(1.04rem,1.8vw,1.3rem);line-height:1.48;font-weight:560;
+}
+.meca-avis-publics__quote-mark {
+  position:absolute;top:-.18em;left:0;color:var(--avis-gold);
+  font:700 2.85rem/1 Georgia,serif;
+}
+.meca-avis-publics__more {font-size:.82rem!important;margin-top:8px}
+.meca-avis-publics__name {margin:13px 0 0;padding-top:10px;border-top:1px solid #9accdf50;font-size:1.02rem;font-weight:800;color:#ffdd9c}
+.meca-avis-publics__name small {display:block;margin-top:3px;color:var(--avis-muted);font-size:.75rem;font-weight:450}
+.meca-avis-publics__method {margin-top:11px;font-size:.78rem;color:var(--avis-muted)}
+.meca-avis-publics__method a {color:#ffe0a6;text-decoration:underline}
+.meca-avis-publics__method summary {cursor:pointer;width:fit-content}
 .meca-avis-publics__method p {margin:.3em 0}
