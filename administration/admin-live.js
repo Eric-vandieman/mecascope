@@ -112,15 +112,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
   label('Nouvelles demandes',d.nouvelles_demandes||0);label('Recherches en cours',d.recherches_en_cours||0);
   // La synchronisation Stripe se charge sans bloquer l'affichage des onglets.
   if(path==='/admin'||path==='/admin/statistiques'){
-   label('Chiffre d’affaires',eur(d.ca_unitaire_centimes));
-   if(isFinite(Number(d.ca_unitaire_centimes))){
-    const metric=[...main.querySelectorAll('.metric')].find(x=>x.querySelector('.label')?.textContent.trim()==='Chiffre d’affaires');
-    if(metric&&!metric.querySelector('.meca-ca-scope')){
-     const scope=document.createElement('small');scope.className='meca-ca-scope';scope.textContent='Prestations ponctuelles confirmées ; abonnements en cours de vérification.';metric.append(scope);
-    }
-   }
-   label('Récurrence mensuelle','—');
    const isDashboard=path==='/admin';
+   if(isDashboard){
+    const caLabel=[...main.querySelectorAll('.metric .label')].find(x=>x.textContent.trim()==='Chiffre d’affaires');
+    if(caLabel)caLabel.textContent='Chiffre d’affaires total';
+    label('Chiffre d’affaires total','—');
+   }else label('Chiffre d’affaires',eur(d.ca_unitaire_centimes));
+   label('Récurrence mensuelle','—');
    const anchor=isDashboard?main.querySelector('.metrics.six'):main.querySelector('.meca-single-section')||main.querySelector('.panel');
    const tile=document.createElement(isDashboard?'div':'section');
    tile.className=isDashboard?'metric meca-stripe-ca-tile':'panel meca-stripe-ca';
@@ -140,13 +138,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        if(!main.isConnected)return;
        if(finance?.ok!==true||finance?.source!=='stripe_paid_invoices'||finance.exact!==true)throw Error('Réponse Stripe non confirmée');
        label('Chiffre d’affaires',eur((d.ca_unitaire_centimes||0)+finance.abonnements_ca_centimes));
-       const scope=main.querySelector('.meca-ca-scope');if(scope)scope.textContent='Prestations ponctuelles + abonnements encaissés.';
        label('Récurrence mensuelle',eur(finance.abonnements_ca_mois_centimes));
        amount.textContent=eur(finance.abonnements_ca_centimes);
        sub.textContent=finance.factures_payees+' facture(s) Stripe payée(s) confirmée(s), mode réel, net des avoirs enregistrés.';
      }catch(err){
        if(!main.isConnected)return;
-       const scope=main.querySelector('.meca-ca-scope');if(scope)scope.textContent='Prestations ponctuelles confirmées ; abonnements non vérifiés.';
        amount.textContent='Non vérifié';
        sub.textContent='Stripe indisponible : '+(err?.message||'vérification impossible')+'. Aucun CA estimé n’est affiché.';
      }
@@ -261,8 +257,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     tile.style.cssText='border:1px solid #65be91;background:#17392c;color:#dbf8e9;min-width:0;overflow-wrap:anywhere';
     const title=document.createElement('div');title.className='label';title.textContent='Factures encaissées · ce mois';
     const value=document.createElement('div');value.className='value';value.textContent=d.factures_reglees_mois_centimes==null?'—':eur(d.factures_reglees_mois_centimes);
-    const hint=document.createElement('small');hint.textContent=d.factures_reglees_jour_centimes==null?'Montant non vérifié':eur(d.factures_reglees_jour_centimes)+' aujourd’hui · heure de Paris';
-    tile.append(title,value,hint);block.append(tile);
+    const content=document.createElement('div');content.style.minWidth='0';content.append(title,value);tile.append(content);block.append(tile);
    }
    if(block&&!main.querySelector('#meca-proposals-awaiting-tile')){
     const tile=document.createElement('div');tile.className='metric meca-proposals-awaiting-tile';
