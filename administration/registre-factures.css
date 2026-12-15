@@ -1,0 +1,18 @@
+.meca-factures-unread {margin-inline-start:7px;padding:2px 8px;border-radius:20px;background:#ffb456;color:#231708;font-size:.8rem;font-weight:850}
+.meca-factures-unread[hidden],.meca-invoice-detail[hidden] {display:none!important}
+.meca-invoice-filters,.meca-invoice-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.meca-invoice-filters input {flex:1 1 270px;min-width:0}
+.meca-invoice-filters input,.meca-invoice-filters select {width:auto;max-width:100%;margin:0;border:1px solid #728190;border-radius:8px;background:#17212a;color:#fff4e8;padding:10px;font:inherit}
+.meca-invoice-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px}
+.meca-invoice-card,.meca-invoice-detail {padding:16px;min-width:0;overflow-wrap:anywhere;scroll-margin-top:16px}
+.meca-invoice-card h2 {margin:6px 0 10px;font-size:1.12rem}
+.meca-invoice-card p {margin:4px 0 8px}
+.meca-invoice-ref {color:#ffd39b;font-weight:780}
+.meca-facture-new {display:inline-block;margin:0 6px;border-radius:16px;padding:2px 8px;background:#ffcb83;color:#291707;font-size:.75rem}
+.meca-invoice-paid {color:#a7e9c4;font-weight:750}
+.meca-invoice-meta {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.meca-invoice-meta>div {padding:8px 10px;border:1px solid #5b6d7f;border-radius:8px}
+.meca-invoice-meta dt {font-size:.77rem;color:#c6d6e5}
+.meca-invoice-meta dd {margin:4px 0;font-weight:700}
+.meca-invoice-pdf {width:100%;min-height:420px;height:68vh;border:1px solid #5e7181;border-radius:8px;margin-top:8px;background:#fff}
+.meca-quote-target {outline:2px solid #ffbd71;outline-offset:3px;scroll-margin-top:14px}

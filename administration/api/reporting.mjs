@@ -42,6 +42,21 @@ if(req.method!=='POST')return res.status(405).end();
 try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).end()}catch{return res.status(403).end()}
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
+if(req.body?.action==='invoice_registry'){
+ const b=req.body;
+ if(!['list','count','seen'].includes(b.operation)||(b.id!=null&&!uuidPattern.test(String(b.id)))
+  ||(b.operation==='seen'&&!b.id))return res.status(400).json({message:'Demande de facturation invalide.'});
+ try{
+  const args={p_operation:b.operation,p_id:b.id||null,p_page:Math.min(100000,Math.max(1,Math.trunc(Number(b.page)||1))),
+   p_recherche:String(b.search||'').trim().slice(0,120),p_statut:['paid','open'].includes(b.status)?b.status:'tous'};
+  const r=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_registre_factures',{
+   method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify(args),signal:AbortSignal.timeout(10000)});
+  if(r.status===401||r.status===403)return res.status(r.status).json({message:'Accès à la facturation réservé à l’administration.'});
+  if(!r.ok)return res.status(503).json({message:'Registre des factures momentanément indisponible.'});
+  return res.json(await r.json());
+ }catch{return res.status(503).json({message:'Registre des factures momentanément indisponible.'});}
+}
 if(req.body?.action==='review_publication'){
  const {id,operation}=req.body;
  if(!uuidPattern.test(String(id||''))||!['preview','publish','unpublish'].includes(operation))return res.status(400).json({message:'Action d’avis non valide.'});

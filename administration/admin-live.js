@@ -350,14 +350,15 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    }
   }
   if(path==='/admin'){
+   const activeDossiers=dossiers.filter(row=>!row.facture_terminee);
    const tbody=main.querySelector('.meca-active-dossiers .tablewrap tbody');
    if(tbody){
     const title=main.querySelector('.meca-active-dossiers .paneltitle');
-    if(title){const count=dossiers.length;const textNode=Array.from(title.childNodes).find(n=>n.nodeType===3);if(textNode)textNode.textContent='Demandes / Dossiers en cours ('+count+') ';}
+    if(title){const count=activeDossiers.length;const textNode=Array.from(title.childNodes).find(n=>n.nodeType===3);if(textNode)textNode.textContent='Demandes / Dossiers en cours ('+count+') ';}
     const headings=tbody.closest('table')?.querySelector('thead tr');
     if(headings&&!headings.querySelector('.meca-kind-heading')){const h=document.createElement('th');h.scope='col';h.className='meca-kind-heading';h.textContent='Type de recherche';headings.insertBefore(h,headings.cells[3]||null)}
     tbody.replaceChildren();
-    for(const item of dossiers.slice(0,15)){
+    for(const item of activeDossiers.slice(0,15)){
      const tr=document.createElement('tr');tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(item);
      const values=[item.reference,item.contact,[item.details?.brand,item.details?.model].filter(Boolean).join(' '),'',item.statut==='deposee'&&item.questions_reponse_client_le?'Client a répondu':item.statut==='deposee'&&item.questions_envoyees_le?'Questions envoyées · attente réponse':item.statut,item.cree_le?.slice(0,10)];
      values.forEach((v,i)=>{const td=document.createElement('td');if(i===3)td.append(kindTag(item));else td.textContent=v||'—';
@@ -625,9 +626,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const params=new URLSearchParams(location.hash.split('?')[1]||'');
     const fromClients=passiveDossier||['passifs','clients'].includes(params.get('retour'));
     const directLink=validDossier(params.get('dossier'));
-    const close=document.createElement('button');close.type='button';close.className='btn dark small';close.textContent=fromClients?'← Revenir aux clients':'← Fermer le dossier et revenir aux demandes';
+    const fromInvoices=params.get('retour')==='factures';
+    const returnInvoice=validDossier(params.get('facture'))?'?facture='+encodeURIComponent(params.get('facture')):'';
+    const close=document.createElement('button');close.type='button';close.className='btn dark small';close.textContent=fromInvoices?'← Revenir à Facture':fromClients?'← Revenir aux clients':'← Fermer le dossier et revenir aux demandes';
     close.style.cssText='margin-bottom:12px';
     close.onclick=()=>{
+      if(fromInvoices){location.hash='#/admin/factures'+returnInvoice;return;}
       if(fromClients){location.hash='#/admin/clients';return;}
       if(directLink){location.hash='#/admin/demandes';return;}
       select.value='';select.dispatchEvent(new Event('change'));
@@ -2062,7 +2066,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
 
 
    history.style.cssText='display:flex;flex-direction:column;gap:14px;min-height:130px;max-height:560px;overflow:auto;padding:18px;background:#111923;border:1px solid #65798b;border-radius:13px;white-space:normal;line-height:1.55';
-   let historyRevision=0,quoteMailHistory=null,quoteReplyHistory=null,passiveCommercial=null;
+   let historyRevision=0,quoteMailHistory=null,quoteReplyHistory=null,passiveCommercial=null,preferredQuoteFocused=false;
    async function refreshHistory(){
     const id=select.value,sequence=++historyRevision;
     history.replaceChildren();quoteMailHistory?.replaceChildren();quoteReplyHistory?.replaceChildren();
@@ -2074,15 +2078,24 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      dossierIntake?.setConversation(id,messages);
      const quotes=Array.isArray(r.devis)?r.devis:[];
      const quoteRefs=Array.isArray(r.devis_references)?r.devis_references:[];
+     const wantedQuote=new URLSearchParams(location.hash.split('?')[1]||'').get('devis');
+     const wantedVersion=quoteRefs.find(q=>q.reference_devis===wantedQuote)?.version;
+     let quoteTarget=null;
      if(quoteMailHistory)for(const q of quoteRefs){
       const summary=document.createElement('p');summary.textContent=q.reference_devis+' · version '+q.version+' · envoyé le '+clock.format(q.envoye_le);
+      if(q.reference_devis===wantedQuote)quoteTarget=summary;
       quoteMailHistory.append(summary);
      }
      if(quoteMailHistory)for(const q of quotes){
       const block=document.createElement('article');block.className='panel';block.style.cssText='margin-top:10px;padding:12px;overflow-wrap:anywhere';
       const text=document.createElement('p');text.style.whiteSpace='pre-wrap';text.textContent=q.contenu||'Texte d’origine non enregistré.';
       block.append(clock.header(q.sujet+' · version '+q.version,q.courriel_accepte_le,'Envoyé le '),text,clock.mail(q));
+      if(wantedVersion!=null&&String(q.version)===String(wantedVersion))quoteTarget=block;
       quoteMailHistory.append(block);
+     }
+     if(quoteTarget){
+      quoteTarget.classList.add('meca-quote-target');quoteTarget.tabIndex=-1;
+      if(!preferredQuoteFocused){preferredQuoteFocused=true;requestAnimationFrame(()=>{if(quoteTarget.isConnected){quoteTarget.focus({preventScroll:true});quoteTarget.scrollIntoView({block:'nearest'});}});}
      }
      if(!messages.some(m=>!quoteReplyHistory||m.canal!=='devis'))history.textContent='Aucun échange hors devis pour le moment.';
      for(const m of messages){
@@ -2188,7 +2201,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un client, un devis ou une facture…';search.setAttribute('aria-label','Rechercher toutes les demandes');
        search.style.cssText='flex:1;min-width:210px;padding:10px';
        const status=document.createElement('select');status.setAttribute('aria-label','Statut des demandes');
-       for(const [value,label] of [['tous','Tous les statuts'],['prospect','Prospects à suivre'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Résultat trouvé'],['solde_paye','Terminées payées'],['refuse','Refusées'],['dossiers_clotures','Dossiers clôturés']]){const o=new Option(label,value);status.append(o)}
+       for(const [value,label] of [['tous','Tous les statuts'],['prospect','Prospects à suivre'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Résultat trouvé'],['refuse','Refusées'],['dossiers_clotures','Dossiers clôturés']]){const o=new Option(label,value);status.append(o)}
        const type=document.createElement('select');type.setAttribute('aria-label','Type de client');
        for(const [value,label] of [['tous','Particuliers et professionnels'],['particulier','Particuliers'],['professionnel','Professionnels']])type.append(new Option(label,value));
        const kind=document.createElement('select');kind.setAttribute('aria-label','Type de recherche');kind.dataset.intakeFilter='1';
@@ -2222,7 +2235,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        table.replaceChildren();
        main.querySelectorAll('.meca-demandes-counter,.meca-demandes-empty,.meca-demandes-pagination,.meca-demandes-filter-note').forEach(x=>x.remove());
        const counter=document.createElement('p');counter.className='meca-demandes-counter';
-       counter.textContent='Prospects en bleu, pièces en vert, véhicules complets en violet. Le statut indique les demandes à traiter. Les dossiers archivés sont accessibles via « Dossiers clôturés ».';
+       counter.textContent='Prospects en bleu, pièces en vert, véhicules complets en violet. Les prestations soldées sur facture sont dans « Facture ». Les dossiers archivés restent accessibles via « Dossiers clôturés ».';
        toolbar.after(counter);
        // Une colonne de contact supplémentaire apparaît seulement pour la liste de relance.
        const headerRow=main.querySelector('#list-content thead tr');
