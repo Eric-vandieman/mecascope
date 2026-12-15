@@ -6,3 +6,8 @@ body.meca-trust-page.meca-intake-surface.meca-secondary-bg::before{background:li
 .meca-piece-oem-help p{color:#e5e9f1;font-size:13px;line-height:1.55;margin:0}
 .meca-piece-oem-help .meca-piece-oem-link{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-height:44px;padding:10px 12px;border:1px solid #ffd09b;border-radius:9px;background:#edab61;color:#21170f;font-weight:800;text-decoration:none;text-align:center;font-size:13px}
 @media(max-width:720px){.meca-piece-oem-help{flex-direction:column;align-items:stretch}.meca-piece-oem-help .meca-piece-oem-link{width:100%;box-sizing:border-box}}
+/* Premier choix des formulaires publics Pièces et Véhicules. */
+.meca-trust-page .intake-form .meca-intake-categories {margin-bottom:20px}
+.meca-intake-categories .meca-trust-categories {margin:14px 0 9px}
+.meca-intake-categories .meca-trust-categories li {min-height:0;padding:8px 7px;font-size:.81rem;overflow-wrap:anywhere}
+.meca-intake-categories .meca-intake-category-hint {margin:0;color:#d9e3ed;font-size:.82rem;line-height:1.55}
