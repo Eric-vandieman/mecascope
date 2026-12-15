@@ -1739,7 +1739,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    const notesLinks=document.createElement('div');notesLinks.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:10px;overflow-wrap:anywhere';
    notesPanel.append(notesTitle,notesHelp,notesText,notesActions,notesStatus,notesLinks);
    function returnNotesToDossier(){
-    if(notesHome)notesHome.append(notesPanel);
+    if(notesHome)notesHome.prepend(notesPanel);
     else questionTracking.after(notesPanel);
    }
    returnNotesToDossier();
@@ -2424,6 +2424,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     workspace=window.mecaCreateDossierWorkspace();
     dossierIntake=window.mecaDossierIntake?.(()=>workspace.select('messages',{focus:true}));
     paymentSummary=window.mecaDossierPayments?.();
+    const dossierReview=window.mecaDossierReview?.();
     const directInvoices=window.mecaDirectInvoices?.(async id=>{
      const response=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'dossier_contact_preferences',id,scope:'unit'})});
      return response.ok?(await response.json()).data:null;
@@ -2451,7 +2452,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     vehicleSteps.hidden=true;
     const vehicleTitle=document.createElement('h3');vehicleTitle.textContent='Recherche de véhicule · suivi de la mission';
     const steps=document.createElement('ol');
-    for(const line of ['Confirmer les critères et adresser le devis au client. Conserver son accord dans le dossier.','Le client règle les 79 € sur Stripe après avoir accepté le devis. Vérifier la confirmation avant de démarrer.','Vérifier les annonces, demander les justificatifs et consigner les échanges vendeurs dans Notes et outils.','En cas d’achat, facturer seulement le complément éventuel : appliquer le taux convenu sur le devis et déduire les 79 € déjà réglés.']){
+    for(const line of ['Confirmer les critères et adresser le devis au client. Conserver son accord dans le dossier.','Le client règle les 79 € sur Stripe après avoir accepté le devis. Vérifier la confirmation avant de démarrer.','Vérifier les annonces, demander les justificatifs et consigner les échanges vendeurs dans Notes et avis client.','En cas d’achat, facturer seulement le complément éventuel : appliquer le taux convenu sur le devis et déduire les 79 € déjà réglés.']){
      const li=document.createElement('li');li.textContent=line;steps.append(li);
     }
     const missionActions=card('div','meca-vehicle-mission__actions');
@@ -2635,7 +2636,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      vehicleSteps.hidden=!vehicle||isProspect(row);runSearchShortcut.hidden=isNonPartIntake(row);assessmentPanel.hidden=isNonPartIntake(row);
      if(pieceHistory)pieceHistory.style.display=isNonPartIntake(row)?'none':'';
      prepareQuote.hidden=isNonPartIntake(row);
-     originalSetDossier(row);proposalsBrief?.setDossier(row);missionComposer?.setDossier(isInspectionIntake(row)?null:row);if(missionComposer){missionComposer.shortcut.hidden=missionComposer.element.hidden;missionComposer.shortcut.textContent=vehicle?'Devis véhicule':'Ordre de mission';}directInvoices?.setDossier(isProspect(row)?null:row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.invoice.hidden;if(!workspace.panes.invoice.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
+     originalSetDossier(row);dossierReview?.setDossier(row);if(!workspace.panes.tools.hidden)void dossierReview?.load();proposalsBrief?.setDossier(row);missionComposer?.setDossier(isInspectionIntake(row)?null:row);if(missionComposer){missionComposer.shortcut.hidden=missionComposer.element.hidden;missionComposer.shortcut.textContent=vehicle?'Devis véhicule':'Ordre de mission';}directInvoices?.setDossier(isProspect(row)?null:row);if(directInvoices?.shortcut)directInvoices.shortcut.hidden=directInvoices.element.hidden||!workspace.panes.invoice.hidden;if(!workspace.panes.invoice.hidden)directInvoices?.load();dossierIntake?.setDossier(row);if(!dossierIntake)refreshContacts(row);updateQuoteOverview(row)};
     workspace.panes.research.append(assessmentPanel);
     if(passiveDossier){
      passiveOfferStatus=card('div','meca-passive-offer-status');
@@ -2665,8 +2666,10 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     workspace.panes.payments.append(bankPanel);
     notesHome=workspace.panes.tools;
     returnNotesToDossier();
+    if(dossierReview)notesHome.append(dossierReview.element);
     workspace.onChange(tab=>{
       if(tab==='invoice')void directInvoices?.load();
+      if(tab==='tools')void dossierReview?.load();
       if(tab!=='payments')return;
       const row=dossiers.find(x=>x.id===select.value);
       refreshSelectedPaymentSummary(row);
@@ -2684,6 +2687,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(deepParams.get('ordre')==='1'&&missionComposer&&!missionComposer.element.hidden){workspace?.select('quote',{focus:true});missionComposer.open();}
     if(deepParams.get('onglet')==='devis')workspace?.select('quote');
     if(deepParams.get('onglet')==='facture')workspace?.select('invoice');
+    if(['avis','notes'].includes(deepParams.get('onglet')))workspace?.select('tools');
     if(deepParams.get('onglet')==='paiements')workspace?.select('payments');
    }else if(deep){
     const missing=document.createElement('p');missing.className='meca-admin-live-status';

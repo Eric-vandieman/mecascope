@@ -42,6 +42,18 @@ if(req.method!=='POST')return res.status(405).end();
 try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).end()}catch{return res.status(403).end()}
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
+if(req.body?.action==='review_publication'){
+ const {id,operation}=req.body;
+ if(!uuidPattern.test(String(id||''))||!['preview','publish','unpublish'].includes(operation))return res.status(400).json({message:'Action d’avis non valide.'});
+ try{
+  const result=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_admin_publication_avis',{
+   method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({p_id:id,p_operation:operation}),signal:AbortSignal.timeout(8000)});
+  if(!result.ok)return res.status([401,403].includes(result.status)?403:503).json({message:'Publication de l’avis indisponible.'});
+  return res.status(200).json(await result.json());
+ }catch{return res.status(503).json({message:'Publication de l’avis indisponible.'});}
+}
+
 if(['dossier_criteria','dossier_contact_preferences'].includes(req.body?.action)){
  const b=req.body;
  const saving=Object.hasOwn(b,'data');

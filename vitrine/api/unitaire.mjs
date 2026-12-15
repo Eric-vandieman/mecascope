@@ -197,6 +197,17 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(!['GET','POST'].includes(req.method))return res.status(405).json({message:'Méthode refusée'});
  const extra=req.method==='GET'?req.query?.action:req.body?.action;
+ if(extra==='avis-publics'){
+  const categorie=req.query?.categorie;
+  if(req.method!=='GET'||!['part','vehicle'].includes(categorie))return res.status(400).json([]);
+  try{
+   const r=await fetch(process.env.SUPABASE_URL+'/rest/v1/rpc/meca_avis_publics',{
+    method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({p_categorie:categorie}),signal:AbortSignal.timeout(5000)});
+   if(!r.ok)return res.status(503).json([]);
+   const rows=await r.json();return res.status(200).json(Array.isArray(rows)?rows:[]);
+  }catch{return res.status(503).json([]);}
+ }
  if(extra==='facture-avis'){
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='POST'||!origin(req))return res.status(403).json({message:'Accès refusé.'});

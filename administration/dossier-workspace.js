@@ -6,7 +6,7 @@
   ['quote','Devis'],
   ['invoice','Facture'],
   ['payments','Paiements'],
-  ['tools','Notes et outils']
+  ['tools','Notes et avis client']
  ];
  const statuses={
   deposee:'Nouvelle demande',a_traiter:'À traiter',devis_envoye:'Devis envoyé',devis_accepte:'Devis accepté',

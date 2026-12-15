@@ -65,7 +65,7 @@ async function dispatch(id){
  const url=passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
   data.event_type==='web_paiement'?'/recherches-autonomes.html':
   data.event_type==='message_client'&&data.source_type==='unitaire'?('/#/admin/messages'+(uuid?'?dossier='+uuid:'')):
-  '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':'')+(facture||review?'&onglet=facture':''):'');
+  '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':'')+(review?'&onglet=avis':facture?'&onglet=facture':''):'');
  const isUrgent=data.event_type==='demande_urgente';
  const eventLabels={
   devis_accepte:['✅ Mécascope — Devis accepté','Le client a accepté votre proposition ; paiement initial attendu.'],

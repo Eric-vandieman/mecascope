@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {timingSafeEqual} from 'node:crypto';
 
-test('The review push is generic and opens the associated private invoice tab',async()=>{
+test('The review push is generic and opens the associated private review tab',async()=>{
  const source=readFileSync(new URL('../administration/api/push.mjs',import.meta.url),'utf8')
   .replace(/^import .*$/gm,'').replace('export const config','const config').replace('export default async function handler','async function handler');
  const id='12345678-9abc-4def-abcd-0123456789ab',dossier='fedcba98-7654-4abc-8765-43210abcdef0';
@@ -25,7 +25,7 @@ test('The review push is generic and opens the associated private invoice tab',a
  await handler({method:'POST',headers:{'x-meca-push-secret':'test-hook'},body:{action:'dispatch',id}},res);
  assert.equal(res.code,200);assert.equal(res.data.sent,1);
  assert.match(served[0].title,/Nouvel avis client/);
- assert.equal(served[0].url,'/#/admin/demandes?dossier='+dossier+'&onglet=facture');
+ assert.equal(served[0].url,'/#/admin/demandes?dossier='+dossier+'&onglet=avis');
  assert.doesNotMatch(served[0].body,/private-ref/);
 });
 

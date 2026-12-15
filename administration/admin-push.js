@@ -5,7 +5,7 @@
  const hrefFor=n=>{
   const id=typeof n?.dossier_id==='string'?n.dossier_id:'';
   if(passiveEvents.has(n?.event_type))return '#/admin/clients-passifs'+(id?'?passif='+encodeURIComponent(id):'');
-  if(id&&n?.event_type==='avis_client'&&n.source_type==='unitaire')return '#/admin/demandes?dossier='+encodeURIComponent(id)+'&onglet=facture';
+  if(id&&n?.event_type==='avis_client'&&n.source_type==='unitaire')return '#/admin/demandes?dossier='+encodeURIComponent(id)+'&onglet=avis';
   if(id&&n?.event_type==='solde_regle'&&n.source_type==='unitaire'&&/^Facture /.test(n.reference||''))return '#/admin/demandes?dossier='+encodeURIComponent(id)+'&onglet=facture';
   if(n?.event_type==='web_paiement')return '/recherches-autonomes.html';
   if(n?.event_type==='message_client'&&n.source_type==='unitaire')return '#/admin/messages'+(id?'?dossier='+encodeURIComponent(id):'');
