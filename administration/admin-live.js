@@ -32,7 +32,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    files=next;paint();
   };
   shell.append(choose,picker,limit,list,error);
-  return {element:shell,count:()=>files.length,clear:()=>{files=[];picker.value='';error.textContent='';paint()},lock:value=>{busy=value;picker.disabled=value;choose.disabled=value;paint()},encode:()=>Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+  return {element:shell,snapshot:()=>[...files],restore:values=>{files=Array.isArray(values)?[...values]:[];error.textContent='';paint()},count:()=>files.length,clear:()=>{files=[];picker.value='';error.textContent='';paint()},lock:value=>{busy=value;picker.disabled=value;choose.disabled=value;paint()},encode:()=>Promise.all(files.map(file=>new Promise((resolve,reject)=>{
     const reader=new FileReader();reader.onload=()=>resolve({name:file.name,content:String(reader.result).split(',')[1]});reader.onerror=()=>reject(Error('Impossible de lire '+file.name));reader.readAsDataURL(file);
   })))};
  };
@@ -300,9 +300,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const response=await fetch('/api/empreinte',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'facture_directe',operation:'pending_summary'})});
        const data=await response.json();
        if(!response.ok||!Number.isSafeInteger(data.amount)||data.amount<0||!Number.isSafeInteger(data.count)||data.count<0)throw Error('Solde non vérifié');
-       value.textContent=eur(data.amount);
+       value.textContent=eur(data.amount);window.mecaAtelier?.updatePending(main,value.textContent);
        hint.textContent=data.count===0?'Aucune facture envoyée en attente de règlement':data.count===1?'1 facture envoyée encore à régler':data.count+' factures envoyées encore à régler';
-      }catch{value.textContent='—';hint.textContent='Solde non vérifié. Réessaie avec Actualiser.';}
+      }catch{value.textContent='—';window.mecaAtelier?.updatePending(main,'—');hint.textContent='Solde non vérifié. Réessaie avec Actualiser.';}
       finally{refresh.disabled=false;}
      };
      refresh.onclick=()=>void load();tile.append(title,value,hint,refresh);block.append(tile);
@@ -310,15 +310,19 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    }
   }
   const dossiers=Array.isArray(d.dossiers)?d.dossiers:[];
-  const firstOfferMemoRows=await call({action:'initial_offer_memos'}).catch(()=>[]);
+  let inboxError='',proInboxError='';
+  const [firstOfferMemoRows,conversations,proInboxResult]=await Promise.all([
+    path==='/admin/demandes'?call({action:'initial_offer_memos'}).catch(()=>[]):Promise.resolve([]),
+    call({action:'conversations'}).catch(error=>{inboxError=error.message;return []}),
+    call({action:'pro_conversations'}).catch(error=>{proInboxError=error.message;return []})
+  ]);
+  if(!main.isConnected)return;
   const firstOfferMemos=new Map((Array.isArray(firstOfferMemoRows)?firstOfferMemoRows:[]).filter(x=>x&&typeof x.dossier_id==='string').map(x=>[x.dossier_id,x]));
-  let inboxError='';
-  const conversations=await call({action:'conversations'}).catch(error=>{inboxError=error.message;return []});
   const inbox=Array.isArray(conversations)?conversations:[];
-  const proInboxResult=await call({action:'pro_conversations'}).catch(()=>[]);
   const proInbox=Array.isArray(proInboxResult)?proInboxResult:[];
   const unreadTotal=inbox.reduce((n,c)=>n+Number(c.non_lus||0),0)+proInbox.reduce((n,c)=>n+Number(c.non_lus||0),0);
   const pendingCount=inbox.filter(c=>c.dernier_auteur==='client').length+proInbox.filter(c=>c.dernier_auteur==='client').length;
+  if(path==='/admin')window.mecaAtelier?.home(main,d,inboxError||proInboxError?null:unreadTotal);
   const unreadConversationCount=inbox.filter(c=>Number(c.non_lus||0)>0).length+proInbox.filter(c=>Number(c.non_lus||0)>0).length;
   for(const nav of document.querySelectorAll('.side a[href*="/admin/messages"],.side a[data-go="/admin/messages"]')){
     const mark=nav.querySelector('.meca-inbox-unread-badge')||document.createElement('span');
@@ -361,7 +365,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     for(const item of activeDossiers.slice(0,15)){
      const tr=document.createElement('tr');tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(item);
      const values=[item.reference,item.contact,[item.details?.brand,item.details?.model].filter(Boolean).join(' '),'',item.statut==='deposee'&&item.questions_reponse_client_le?'Client a répondu':item.statut==='deposee'&&item.questions_envoyees_le?'Questions envoyées · attente réponse':item.statut,item.cree_le?.slice(0,10)];
-     values.forEach((v,i)=>{const td=document.createElement('td');if(i===3)td.append(kindTag(item));else td.textContent=v||'—';
+     values.forEach((v,i)=>{const td=document.createElement('td');td.dataset.atelierLabel=['Dossier','Client','Véhicule','Type','Statut','Reçue le'][i];if(i===3)td.append(kindTag(item));else td.textContent=v||'—';
       if(i===4&&item.factures_reglees>0){
        const paid=document.createElement('small');paid.style.cssText='display:block;background:#d9f4e3;color:#144d32;font-weight:800;border-radius:4px;padding:2px 6px;width:fit-content';
        paid.textContent='✓ Facture réglée · '+eur(item.factures_reglees_centimes);td.append(paid);
@@ -379,31 +383,87 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     if(old)old.remove();
     // La page Messages contient seulement la liste des clients et la conversation.
     const layout=document.createElement('section');
-    layout.className='meca-messages-layout';
+    layout.className='meca-messages-layout atelier-inbox';
+    layout.dataset.open='false';
     layout.style.cssText='display:grid;grid-template-columns:minmax(260px,345px) minmax(0,1fr);gap:18px;margin-top:18px;align-items:start';
-    const left=document.createElement('section');left.className='panel';
+    const left=document.createElement('section');left.className='panel atelier-thread-list';
+    left.setAttribute('aria-label','Rechercher une conversation');
     left.style.cssText='padding:15px;border:1px solid #465866;border-radius:12px;background:#16202a';
     const listTitle=document.createElement('h2');listTitle.textContent='Conversations clients';
     listTitle.style.cssText='margin:0 0 8px;font-size:20px';
     const listSummary=document.createElement('p');listSummary.style.cssText='margin:0 0 14px;color:#bfcad6;font-size:14px';
     const list=document.createElement('div');list.style.cssText='display:grid;gap:10px';
-    left.append(listTitle,listSummary,list);
-    const right=document.createElement('section');right.className='panel';
+    const inboxFilter=document.createElement('div');inboxFilter.className='atelier-inbox-filters';
+    const inboxSearch=document.createElement('input');inboxSearch.type='search';inboxSearch.placeholder='Nom, dossier ou message…';inboxSearch.setAttribute('aria-label','Rechercher une conversation');
+    const filterButtons=document.createElement('div');filterButtons.className='atelier-inbox-toggles';
+    const requestedParams=new URLSearchParams(location.hash.split('?')[1]||'');
+    let inboxMode=requestedParams.get('filtre')==='non_lus'?'unread':'all';
+    for(const [key,name] of [['all','Toutes'],['unread','Non lues'],['closed','Clôturées']]){
+      const filter=document.createElement('button');filter.type='button';filter.className='btn dark small';
+      filter.textContent=name;filter.dataset.view=key;
+      filter.onclick=()=>{inboxMode=key;renderList();};filterButtons.append(filter);
+    }
+    const showPro=document.createElement('a');showPro.className='btn dark small';
+    showPro.href='#/admin/messages?source=pro';showPro.textContent='Messagerie Pro';
+    const showClients=document.createElement('a');showClients.className='btn dark small';
+    showClients.href='#/admin/messages';showClients.textContent='Messagerie clients';
+    filterButtons.append(showPro);
+    inboxFilter.append(inboxSearch,filterButtons);
+    left.append(listTitle,listSummary,inboxFilter,list);
+    const right=document.createElement('section');right.className='panel atelier-conversation';
+    right.setAttribute('aria-label','Conversation sélectionnée');
     right.style.cssText='padding:20px;border:1px solid #536b81;border-radius:12px;background:#15212e;min-height:330px';
-    const title=document.createElement('h2');title.textContent='Conversation avec le client';title.style.cssText='margin:0 0 10px';
-    const dossier=document.createElement('div');dossier.style.cssText='white-space:pre-wrap;color:#d9e1ea;font-size:14px;line-height:1.6;margin:0 0 15px';
-    const messages=document.createElement('div');messages.style.cssText='display:flex;flex-direction:column;gap:14px;max-height:550px;min-height:150px;overflow:auto;padding:17px;background:#0d1620;border:1px solid #425466;border-radius:12px';
-    const reply=document.createElement('form');reply.style.cssText='display:none;margin-top:17px;padding:16px;background:#20364a;border:1px solid #769bbb;border-radius:10px';
+    const title=document.createElement('h2');title.textContent='Conversation client';title.tabIndex=-1;
+    const chatHead=document.createElement('div');chatHead.className='atelier-chat-header';
+    const back=document.createElement('button');back.type='button';back.className='btn dark small atelier-chat-back';back.textContent='Conversations';
+    back.onclick=()=>{layout.dataset.open='false';inboxSearch.focus({preventScroll:true});};
+    chatHead.append(title,back);
+    const context=document.createElement('aside');context.className='panel atelier-chat-context';context.setAttribute('aria-label','Résumé du dossier');
+    const contextTitle=document.createElement('h3');contextTitle.textContent='Dossier client';
+    const dossier=document.createElement('dl');dossier.className='atelier-chat-summary';
+    const mobileContext=document.createElement('details');mobileContext.className='atelier-context-toggle';mobileContext.open=innerWidth>=1170;
+    const summary=document.createElement('summary');summary.textContent='Résumé du dossier';mobileContext.append(summary,contextTitle,dossier);
+    context.append(mobileContext);
+    const messages=document.createElement('div');messages.className='atelier-chat-history';messages.setAttribute('aria-label','Historique de la conversation');messages.style.cssText='display:flex;flex-direction:column;gap:14px;max-height:550px;min-height:150px;overflow:auto;padding:17px;background:#0d1620;border:1px solid #425466;border-radius:12px';
+    const reply=document.createElement('form');reply.className='atelier-composer';reply.style.cssText='display:none;margin-top:17px;padding:16px;background:#20364a;border:1px solid #769bbb;border-radius:10px';
     const replyLabel=document.createElement('label');replyLabel.textContent='Votre réponse au client';replyLabel.style.cssText='display:block;font-weight:700;margin-bottom:8px';
-    const input=document.createElement('textarea');input.rows=4;input.maxLength=3000;input.setAttribute('aria-label','Votre réponse au client');input.placeholder='Écrivez votre message au client…';input.style.cssText='width:100%;padding:12px;box-sizing:border-box;border-radius:8px;color:#162333;background:#fff;border:1px solid #a6bed4;line-height:1.5';
-    const send=document.createElement('button');send.type='submit';send.className='btn orange';send.textContent='Envoyer ma réponse';send.style.marginTop='10px';
+    const input=document.createElement('textarea');input.id='atelier-client-reply';replyLabel.htmlFor=input.id;input.rows=3;input.maxLength=3000;input.setAttribute('aria-label','Votre réponse au client');input.placeholder='Écrivez votre message au client…';input.style.cssText='width:100%;padding:12px;box-sizing:border-box;border-radius:8px;color:#162333;background:#fff;border:1px solid #a6bed4;line-height:1.5';
+    const send=document.createElement('button');send.type='submit';send.className='btn orange';send.textContent='Prévisualiser la réponse';send.style.marginTop='10px';
     const sendStatus=document.createElement('p');sendStatus.setAttribute('role','status');
     const inboxFiles=pickMessageFiles();
-    reply.append(replyLabel,input,inboxFiles.element,send,sendStatus);
+    const composeFooter=document.createElement('div');composeFooter.className='atelier-composer-footer';
+    const draftNote=document.createElement('small');draftNote.className='muted';
+    const drafts=window.mecaAtelier?.drafts;
+    const draftKey=id=>'client:'+id;
+    const storeDraft=()=>{
+     if(!currentId)return;
+     const files=inboxFiles.snapshot();drafts?.write(draftKey(currentId),input.value,files);
+     draftNote.textContent=input.value||files.length?'Brouillon gardé dans cet onglet':'Envoi après confirmation de l’aperçu';
+    };
+    input.addEventListener('input',storeDraft);inboxFiles.element.addEventListener('change',storeDraft);inboxFiles.element.addEventListener('click',()=>queueMicrotask(storeDraft));
+    composeFooter.append(draftNote,send);
+    reply.append(replyLabel,input,inboxFiles.element,composeFooter,sendStatus);
     const dossierLink=document.createElement('a');dossierLink.className='btn dark small';dossierLink.textContent='Ouvrir le dossier';dossierLink.hidden=true;
-    right.append(title,dossier,dossierLink,messages,reply);
-    layout.append(left,right);main.append(layout);
-    const responsive=document.createElement('style');responsive.textContent='@media(max-width:800px){.meca-messages-layout{grid-template-columns:1fr!important}}';main.append(responsive);
+    context.append(dossierLink);
+    right.append(chatHead,messages,reply);
+    layout.append(left,right,context);main.append(layout);
+    const val=(name,value)=>{const entry=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=name;dd.textContent=value;entry.append(dt,dd);return entry;};
+    const showContext=(info,id)=>{
+      const row=dossiers.find(item=>item.id===id);
+      const data=info?.details||row?.details||{};
+      const subject=data._meca_intake_kind==='vehicle'?[data.brand,data.model].filter(Boolean).join(' '):
+       data.part||data.piece||[data.brand,data.model].filter(Boolean).join(' ');
+      dossier.replaceChildren();
+      for(const [label,value] of [['Client',info?.contact||row?.contact],['Référence',info?.reference||row?.reference],
+          ['Demande',subject],['E-mail',info?.email||row?.email],['Téléphone',info?.telephone||row?.telephone],
+          ['Suivi',info?.cloture_admin_le||row?.cloture_admin_le?'Dossier clôturé':row?.facture_terminee?'Facture réglée':'']]){
+       if(value)dossier.append(val(label,String(value)));
+      }
+    };
+    const replaceThreadHash=id=>{
+      const params=new URLSearchParams(location.hash.split('?')[1]||'');params.set('dossier',id);
+      history.replaceState(null,'','#/admin/messages?'+params);
+    };
     let currentId=null;
     let inboxItems=Array.isArray(inbox)?inbox:[];
     const awaiting=c=>Number(c?.non_lus||0)>0;
@@ -411,25 +471,31 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       list.replaceChildren();
       const waiting=inboxItems.filter(awaiting).length;
       listTitle.textContent='Conversations clients ('+inboxItems.length+')';
-      listSummary.textContent=waiting+' conversation(s) non lue(s) · Vert : message non lu · Gris : conversation consultée';
+      listSummary.textContent=waiting===0?'Tout est lu':waiting+' conversation'+(waiting>1?'s':'')+' non lue'+(waiting>1?'s':'');
+      for(const b of filterButtons.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===inboxMode));
       if(!inboxItems.length){const empty=document.createElement('p');empty.textContent=inboxError?'Conversations indisponibles pour le moment.':'Aucune conversation client enregistrée.';list.append(empty)}
-      for(const c of inboxItems){
+      const needle=inboxSearch.value.toLocaleLowerCase('fr-FR').trim();
+      const shown=inboxItems.filter(c=>(inboxMode==='all'||(inboxMode==='unread'&&(awaiting(c)||c.dossier_id===currentId))||(inboxMode==='closed'&&c.cloture_admin_le))&&
+       (!needle||[c.reference,c.contact,c.email,c.extrait].filter(Boolean).join(' ').toLocaleLowerCase('fr-FR').includes(needle)));
+      if(inboxItems.length&&!shown.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Aucune conversation pour ce filtre.';list.append(empty);}
+      for(const c of shown){
         const pending=awaiting(c);
         const button=document.createElement('button');button.type='button';
-        button.dataset.dossier=c.dossier_id;button.setAttribute('aria-pressed',String(currentId===c.dossier_id));
+        button.className='atelier-thread-item';button.dataset.unread=String(pending);button.dataset.dossier=c.dossier_id;button.setAttribute('aria-pressed',String(currentId===c.dossier_id));
         button.style.cssText='width:100%;text-align:left;padding:14px;border-radius:10px;white-space:normal;line-height:1.5;cursor:pointer;border:2px solid '+(pending?'#4cca87':'#617386')+';background:'+(pending?'#174431':'#26313c')+';color:#fff;box-shadow:'+(currentId===c.dossier_id?'0 0 0 2px #f5aa52':'none');
         const name=document.createElement('strong');name.style.cssText='display:block;font-size:15px';
-        name.textContent=(pending?'● NON LU · ':'✓ LU · ')+(c.reference||'Dossier')+' — '+(c.contact||'Client')+(c.cloture_admin_le?' · Dossier clôturé':'');
+        name.textContent=c.contact||'Client';
+        if(pending){const chip=document.createElement('span');chip.className='atelier-thread-unread';chip.textContent=Number(c.non_lus)||1;chip.setAttribute('aria-label',chip.textContent+' non lus');name.append(chip);}
         const snippet=document.createElement('div');snippet.style.cssText='margin:7px 0;color:#e1e9f0;font-size:14px;overflow-wrap:anywhere';
         snippet.textContent=String(c.extrait||'Message disponible').slice(0,175);
-        const meta=document.createElement('div');
-        if(c.non_lus)meta.append(c.non_lus+' nouveau(x) · ');
-        meta.append(clock.time(c.dernier_message,'Dernier message : '));
+        const meta=document.createElement('small');meta.className='atelier-thread-meta';
+        meta.append(clock.time(c.dernier_message),c.cloture_admin_le?' · Dossier clôturé':'');
         button.append(name,snippet,meta);
-        button.onclick=()=>openConversation(c.dossier_id);
+        button.onclick=()=>{replaceThreadHash(c.dossier_id);void openConversation(c.dossier_id,{focus:true});};
         list.append(button);
       }
     };
+    inboxSearch.addEventListener('input',renderList);
     const refreshInbox=async()=>{
       const data=await call({action:'conversations'});
       if(!Array.isArray(data))throw Error('Liste des conversations indisponible');
@@ -445,7 +511,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       for(const m of items){
         const client=m.auteur==='client';
         const line=document.createElement('div');line.style.cssText='display:flex;justify-content:'+(client?'flex-start':'flex-end');
-        const bubble=document.createElement('article');bubble.style.cssText='max-width:87%;padding:13px 17px;background:'+(client?'#274a35':'#284b70')+';border:1px solid '+(client?'#65c991':'#81b2f0')+';color:#fff;border-radius:'+(client?'5px 15px 15px 15px':'15px 5px 15px 15px');
+        const bubble=document.createElement('article');bubble.className='atelier-message';bubble.dataset.author=client?'client':'admin';bubble.style.cssText='max-width:87%;padding:13px 17px;background:'+(client?'#274a35':'#284b70')+';border:1px solid '+(client?'#65c991':'#81b2f0')+';color:#fff;border-radius:'+(client?'5px 15px 15px 15px':'15px 5px 15px 15px');
         const heading=clock.header(client?'👤 Message du client':'🔧 Mécascope (vous)',m.cree_le,client?'Reçu le ':'Envoyé le ');
         const body=document.createElement('div');body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6';body.textContent=m.contenu||'';
         bubble.append(heading,body);appendMessageFiles(bubble,m,currentId);if(!client)bubble.append(clock.mail(m));line.append(bubble);messages.append(line);
@@ -453,58 +519,89 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       messages.scrollTop=messages.scrollHeight;
     };
     let openSequence=0;
-    const openConversation=async id=>{
+    const openConversation=async(id,{focus=false,quiet=false}={})=>{
       if(!validDossier(id))return;
       const sequence=++openSequence;
-      if(currentId!==id){input.value='';inboxFiles.clear()}
-      currentId=id;renderList();
+      if(currentId!==id){
+       storeDraft();
+       const saved=drafts?.get(draftKey(id));
+       input.value=saved?.text||'';inboxFiles.restore(saved?.files||[]);
+      }
+      currentId=id;layout.dataset.open='true';renderList();storeDraft();
       const c=inboxItems.find(x=>x.dossier_id===id);
-      title.textContent='Conversation — '+(c?.reference||'Dossier client');
-      dossier.textContent=[c?.contact||'Client',c?.email,c?.cloture_admin_le?'Dossier clôturé':c?.statut].filter(Boolean).join(' · ');
-      dossierLink.hidden=true;reply.style.display='none';
-      messages.textContent='Chargement de la conversation…';sendStatus.textContent='';
-      if(window.innerWidth<801)right.scrollIntoView?.({block:'start',behavior:'smooth'});
+      title.textContent=c?.contact||'Conversation client';
+      showContext(c,id);
+      if(!quiet){
+       dossierLink.hidden=true;reply.style.display='none';
+       messages.textContent='Chargement de la conversation…';sendStatus.textContent='';
+       if(window.innerWidth<760)right.scrollIntoView?.({block:'start'});
+      }
+      if(focus)title.focus({preventScroll:true});
       try{
         const result=await call({action:'messages',id});
         if(sequence!==openSequence||!main.isConnected)return;
         const info=result.dossier||c;
-        title.textContent='Conversation — '+(info?.reference||'Dossier client');
-        dossier.textContent=[info?.contact||'Client',info?.email,info?.cloture_admin_le?'Dossier clôturé':info?.statut].filter(Boolean).join(' · ');
-        dossierLink.href='#/admin/demandes?dossier='+encodeURIComponent(id)+'&onglet=echanges';
+        title.textContent=info?.contact||c?.contact||'Conversation client';
+        showContext(info,id);
+        dossierLink.href='#/admin/demandes?dossier='+encodeURIComponent(id)+'&onglet=echanges&retour=messages';
         dossierLink.hidden=false;
-        reply.style.display=['echec','solde_paye','refuse'].includes(info?.statut)?'none':'block';
+        const readonly=['echec','solde_paye','refuse'].includes(info?.statut)||(info&&Object.hasOwn(info,'email')&&!String(info.email||'').trim());
+        reply.style.display=readonly?'none':'block';
         renderMessages(Array.isArray(result.messages)?result.messages:[]);
+        if(readonly){const note=document.createElement('small');note.className='atelier-chat-readonly';note.textContent='Historique consultable. L’envoi n’est pas disponible pour ce dossier.';messages.append(note);}
         // Un échec du marquage ne doit pas masquer les messages déjà chargés.
         if(Array.isArray(result.messages)&&result.messages.some(m=>m.auteur==='client')){
          try{await call({action:'mark_read',id});if(sequence===openSequence)await refreshInbox()}
          catch{if(sequence===openSequence)listSummary.textContent='Échanges chargés. Le compteur de messages non lus n’a pas pu être actualisé.'}
         }
-      }catch(error){if(sequence===openSequence&&main.isConnected)messages.textContent='Erreur de chargement : '+error.message}
+      }catch(error){if(!quiet&&sequence===openSequence&&main.isConnected)messages.textContent='Erreur de chargement : '+error.message}
     };
-    reply.addEventListener('submit',async event=>{
-      event.preventDefault();const content=input.value.trim();
-      if(!currentId||(!content&&!inboxFiles.count())||send.disabled)return;
-      const id=currentId;
-      send.disabled=true;inboxFiles.lock(true);sendStatus.textContent='Envoi de la réponse en cours…';
+    let previewDialog=null;
+    reply.addEventListener('submit',event=>{
+      event.preventDefault();const content=input.value.trim(),files=inboxFiles.snapshot(),id=currentId;
+      if(!id||(!content&&!files.length)||send.disabled||previewDialog?.open)return;
+      const preview=document.createElement('dialog');preview.className='atelier-message-preview';
+      preview.setAttribute('aria-label','Aperçu de la réponse');
+      const heading=document.createElement('h2');heading.textContent='Réponse pour '+title.textContent;
+      const copy=document.createElement('p');copy.className='atelier-preview-text';copy.textContent=content||'Pièces jointes uniquement';
+      const attachments=document.createElement('p');attachments.textContent=files.map(f=>f.name).join(' · ');
+      const actions=document.createElement('div');actions.className='atelier-preview-actions';
+      const returnAction=document.createElement('button');returnAction.type='button';returnAction.className='btn dark small';returnAction.textContent='Revenir au brouillon';returnAction.onclick=()=>preview.close();
+      const confirm=document.createElement('button');confirm.type='button';confirm.className='btn orange';confirm.textContent='Envoyer au client';
+      confirm.onclick=()=>{preview.close();if(currentId===id&&main.isConnected)void sendReply(id,content);};
+      actions.append(returnAction,confirm);preview.append(heading,copy,attachments,actions);
+      preview.addEventListener('close',()=>preview.remove(),{once:true});
+      main.append(preview);previewDialog=preview;preview.showModal();returnAction.focus();
+    });
+    async function sendReply(id,content){
+      send.disabled=true;input.readOnly=true;inboxFiles.lock(true);sendStatus.textContent='Envoi de la réponse en cours…';
       try{
         const files=await inboxFiles.encode();
         if(currentId!==id||!main.isConnected)return;
         const result=await call({action:'chat',id,message:content,...(files.length?{files}:{})});
+        drafts?.clear(draftKey(id));
         if(currentId!==id||!main.isConnected)return;
         input.value='';inboxFiles.clear();
         await openConversation(id);
         if(currentId===id)sendStatus.textContent=result.message||'Réponse enregistrée.';
       }catch(error){if(currentId===id)sendStatus.textContent='Envoi non confirmé : '+error.message+' Vérifie l’historique avant de réessayer.'}
-      finally{send.disabled=false;inboxFiles.lock(false)}
-    });
+      finally{send.disabled=false;input.readOnly=false;inboxFiles.lock(false)}
+    }
     renderList();
-    const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('dossier');
+    const requested=requestedParams.get('dossier');
     if(validDossier(requested))openConversation(requested);
-    else if(inboxItems.length){messages.textContent='Cliquez sur un dossier dans la liste verte ou grise à gauche pour afficher toute la conversation.';}
+    else if(inboxItems.length){messages.textContent='Sélectionne une conversation pour afficher l’historique et répondre.';}
     let polling=false;
     const updateInbox=async()=>{
       if(polling||!main.isConnected||document.visibilityState==='hidden')return;
-      polling=true;try{await refreshInbox()}catch{}finally{polling=false}
+      polling=true;
+      const id=currentId,previous=inboxItems.find(c=>c.dossier_id===id)?.dernier_message;
+      try{
+       await refreshInbox();
+       const newest=inboxItems.find(c=>c.dossier_id===id)?.dernier_message;
+       if(id&&currentId===id&&newest&&newest!==previous&&layout.dataset.open==='true'&&!previewDialog?.open&&!send.disabled
+          &&messages.scrollHeight-messages.scrollTop-messages.clientHeight<110)await openConversation(id,{quiet:true});
+      }catch{}finally{polling=false}
     };
     const poll=setInterval(()=>{
       if(!main.isConnected){clearInterval(poll);document.removeEventListener('visibilitychange',updateInbox);return}
@@ -512,10 +609,10 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     },30000);
     document.addEventListener('visibilitychange',updateInbox);
     // Conversations professionnelles : source distincte, même onglet administrateur.
-    const proPanel=document.createElement('section');proPanel.className='panel meca-messages-pro';proPanel.style.cssText='margin-top:20px;padding:20px;border:1px solid #637d91;border-radius:12px';
+    const proPanel=document.createElement('section');proPanel.className='panel meca-messages-pro atelier-pro-panel';proPanel.style.cssText='margin-top:20px;padding:20px;border:1px solid #637d91;border-radius:12px';
     const proHeading=document.createElement('h2');proHeading.textContent='Conversations professionnelles';
     const proNote=document.createElement('p');proNote.className='muted';proNote.textContent='Échanges avec les garages et professionnels. Ces messages ne sont pas liés à un devis particulier.';
-    const proColumns=document.createElement('div');proColumns.style.cssText='display:grid;grid-template-columns:minmax(200px,300px) minmax(0,1fr);gap:15px';
+    const proColumns=document.createElement('div');proColumns.className='atelier-pro-columns';proColumns.style.cssText='display:grid;grid-template-columns:minmax(200px,300px) minmax(0,1fr);gap:15px';
     const proList=document.createElement('div');proList.style.cssText='display:grid;gap:9px;align-content:start';
     const proBody=document.createElement('div');proBody.style.cssText='background:#202c37;border:1px solid #5e7383;padding:15px;border-radius:11px;min-width:0';
     const proMessages=document.createElement('div');proMessages.style.cssText='display:grid;gap:10px;max-height:430px;overflow:auto;padding:9px 0';
@@ -524,7 +621,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const proSend=document.createElement('button');proSend.type='submit';proSend.className='btn orange';proSend.textContent='Envoyer la réponse au professionnel';
     const proStatus=document.createElement('p');proStatus.setAttribute('role','status');proStatus.className='muted';
     proForm.append(proInput,proSend,proStatus);proForm.hidden=true;
-    proBody.append(proMessages,proForm);proColumns.append(proList,proBody);proPanel.append(proHeading,proNote,proColumns);main.append(proPanel);
+    proBody.append(proMessages,proForm);proColumns.append(proList,proBody);proPanel.append(showClients,proHeading,proNote,proColumns);proPanel.hidden=requestedParams.get('source')!=='pro';layout.hidden=!proPanel.hidden;main.append(proPanel);
     let selectedGarage=null,proConversations=[];
     const paintPro=()=>{
       proList.replaceChildren();
@@ -559,7 +656,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
         if(conversation)conversation.non_lus=0;
         const oldPro=proInbox.find(item=>item.garage_id===id);if(oldPro)oldPro.non_lus=0;
         paintPro();
-        const allUnread=inbox.reduce((n,c)=>n+Number(c.non_lus||0),0)+proInbox.reduce((n,c)=>n+Number(c.non_lus||0),0);
+        const allUnread=inboxItems.reduce((n,c)=>n+Number(c.non_lus||0),0)+proInbox.reduce((n,c)=>n+Number(c.non_lus||0),0);
         for(const badge of document.querySelectorAll('.meca-inbox-unread-badge')){badge.textContent=allUnread?String(allUnread):'';badge.style.background=allUnread?'#e9812a':'transparent'}
         proStatus.textContent='';
       }catch(e){proStatus.textContent='Impossible de lire les messages Pro : '+e.message}
@@ -574,8 +671,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       }catch(err){proStatus.textContent='Envoi non confirmé : '+err.message}
       finally{proSend.disabled=false}
     });
-    try{const received=await call({action:'pro_conversations'});proConversations=Array.isArray(received)?received:[];paintPro()}
-    catch(err){proList.textContent='Conversations Pro indisponibles : '+err.message}
+    if(proInboxError)proList.textContent='Conversations Pro indisponibles : '+proInboxError;
+    else{proConversations=proInbox;paintPro();}
     return;
   }
   if(['/admin/demandes','/admin/messages'].includes(path)){
@@ -627,13 +724,17 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const fromClients=passiveDossier||['passifs','clients'].includes(params.get('retour'));
     const directLink=validDossier(params.get('dossier'));
     const fromInvoices=params.get('retour')==='factures';
+    const fromMessages=params.get('retour')==='messages';
+    const returnFilters=new URLSearchParams();
+    for(const [url,key] of [['filtre','rfiltre'],['kind','rkind']])if(/^[a-z0-9_]{1,42}$/.test(params.get(key)||''))returnFilters.set(url,params.get(key));
     const returnInvoice=validDossier(params.get('facture'))?'?facture='+encodeURIComponent(params.get('facture')):'';
-    const close=document.createElement('button');close.type='button';close.className='btn dark small';close.textContent=fromInvoices?'← Revenir à Facture':fromClients?'← Revenir aux clients':'← Fermer le dossier et revenir aux demandes';
+    const close=document.createElement('button');close.type='button';close.className='btn dark small';close.textContent=fromMessages?'← Revenir aux messages':fromInvoices?'← Revenir à Facture':fromClients?'← Revenir aux clients':'← Fermer le dossier et revenir aux demandes';
     close.style.cssText='margin-bottom:12px';
     close.onclick=()=>{
+      if(fromMessages){location.hash='#/admin/messages?dossier='+encodeURIComponent(params.get('dossier'));return;}
       if(fromInvoices){location.hash='#/admin/factures'+returnInvoice;return;}
       if(fromClients){location.hash='#/admin/clients';return;}
-      if(directLink){location.hash='#/admin/demandes';return;}
+      if(directLink){location.hash='#/admin/demandes'+(returnFilters.size?'?'+returnFilters:'');return;}
       select.value='';select.dispatchEvent(new Event('change'));
       wrap.hidden=true;wrap.style.display='none';
       if(composerPanel){composerPanel.hidden=true;composerPanel.style.display='none'}
@@ -2209,16 +2310,24 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const clear=document.createElement('button');clear.type='button';clear.className='btn dark small';clear.textContent='Effacer les filtres';
        const notice=document.createElement('small');notice.className='meca-demandes-total';notice.style.cssText='width:100%;color:#d3dbe5';
        toolbar.append(search,status,type,kind,clear,notice);
-       host.prepend(toolbar);
+       const quick=document.createElement('div');quick.className='atelier-demandes-shortcuts';quick.setAttribute('aria-label','Filtres de travail rapides');
+       const shortcuts=[['tous','Toutes'],['deposee','Nouvelles'],['questions_posees','Réponse attendue'],['clients_a_contacter_48h','Devis à relancer'],['prospect','Prospects'],['dossiers_clotures','Clôturées']];
+       for(const [value,name] of shortcuts){
+        const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.filter=value;
+        b.onclick=()=>{status.value=value;status.dispatchEvent(new Event('change'));};quick.append(b);
+       }
+       host.prepend(quick,toolbar);
+       const updateQuick=()=>{for(const b of quick.children)b.setAttribute('aria-pressed',String(b.dataset.filter===demandesStatus));};
        const requested=new URLSearchParams(location.hash.split('?')[1]||'');
-       if(['prospect','devis_en_attente','revision_demandee','clients_a_contacter_48h','dossiers_clotures'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
+       if(['deposee','questions_posees','prospect','devis_en_attente','revision_demandee','clients_a_contacter_48h','dossiers_clotures'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
        if(['vehicle','part','inspection'].includes(requested.get('kind'))){demandesKind=requested.get('kind');kind.value=demandesKind}
+       updateQuick();
        let timer;
        search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{demandesSearch=search.value.trim();demandesPage=1;renderDemandesTable().catch(()=>{})},280)});
-       status.addEventListener('change',()=>{demandesStatus=status.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
+       status.addEventListener('change',()=>{demandesStatus=status.value;updateQuick();demandesPage=1;renderDemandesTable().catch(()=>{})});
        type.addEventListener('change',()=>{demandesType=type.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
        kind.addEventListener('change',()=>{demandesKind=kind.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
-       clear.onclick=()=>{search.value='';status.value='tous';type.value='tous';kind.value='tous';demandesSearch='';demandesStatus='tous';demandesType='tous';demandesKind='tous';demandesPage=1;renderDemandesTable().catch(()=>{})};
+       clear.onclick=()=>{search.value='';status.value='tous';type.value='tous';kind.value='tous';demandesSearch='';demandesStatus='tous';demandesType='tous';demandesKind='tous';updateQuick();demandesPage=1;renderDemandesTable().catch(()=>{})};
      }
      const request=++demandesRequest;
      const marker=toolbar.querySelector('.meca-demandes-total');
@@ -2258,18 +2367,27 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        }
        for(const row of items){
          const pro=row.type_dossier==='professionnel';
-         const tr=document.createElement('tr'),fresh=!row.cloture_admin_le&&(!!row.revision_demandee_le||(row.statut==='deposee'&&(!row.questions_envoyees_le||!!row.questions_reponse_client_le))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut)));
+         const recent=inbox.find(c=>c.dossier_id===row.id);
+         const unanswered=Boolean(row.questions_reponse_client_le)&&(!recent?.dernier_auteur||recent.dernier_auteur==='client');
+         const tr=document.createElement('tr'),fresh=!row.cloture_admin_le&&(!!row.revision_demandee_le||(row.statut==='deposee'&&(!row.questions_envoyees_le||unanswered))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut)));
          tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(row);
          if(isProspect(row))tr.dataset.prospect='true';
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
-         const statut=row.cloture_admin_le?'Clôturé':isProspect(row)?'Prospect à suivre':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&row.questions_reponse_client_le?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
+         const statut=row.cloture_admin_le?'Clôturé':isProspect(row)?'Prospect à suivre':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&unanswered?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
          const target=row.details||{};
          const vehicleFocus=[target.vehicleType,(target.searchZone==='rayon'&&target.postalCode&&target.radiusKm)?target.radiusKm+' km autour de '+target.postalCode:({france:'France',international:'International',monde:'International'}[target.searchZone]||target.searchZone),Number(target.budget)>0?eur(Number(target.budget)*100)+' max':''].filter(Boolean).join(' · ');
          const inspectionFocus=['Inspection sur place',target.city,target.country].filter(Boolean).join(' · ');
          const part=isInspectionIntake(row)?{short:inspectionFocus,full:inspectionFocus}:isVehicleIntake(row)?{short:vehicleFocus||'Critères du véhicule',full:vehicleFocus||'Critères du véhicule'}:window.mecaSummarizeRequestedPart?.(row)||{short:String(row.details?.part||row.piece||'—'),full:String(row.details?.part||row.piece||'')};
          const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,part.short,'',statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
          for(const [index,value] of values.entries()){
-           const td=document.createElement('td');td.textContent=value;
+           const td=document.createElement('td');td.dataset.atelierLabel=['Dossier','Client','Véhicule','Objet','Type','Statut','Reçue le'][index];td.textContent=value;
+           if(index===1)td.className='atelier-request-client';
+           if(index===5){
+            const code={acompte_paye:'Acompte payé',recherche:'Recherche en cours',en_cours:'Recherche en cours',devis_envoye:'Devis envoyé',reussite:'Résultat trouvé',refuse:'Refusée',annulee:'Annulée',qualifiee:'Qualifiée',deposee:'Nouvelle demande'}[statut]||statut;
+            const label=document.createElement('span');label.className='atelier-request-status';
+            label.dataset.tone=row.cloture_admin_le?'neutral':row.revision_demandee_le?'red':fresh?'amber':row.factures_reglees>0?'green':'neutral';
+            label.textContent=code;td.replaceChildren(label);
+           }
            if(index===0&&row.devis_recherche){
              const reference=document.createElement('small');reference.style.cssText='display:block;color:#ffca88';reference.textContent='Devis : '+row.devis_recherche;td.append(reference);
            }
@@ -2320,7 +2438,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          }
 
          const action=document.createElement('td'),open=document.createElement('button');
-         open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.cloture_admin_le?'Voir le dossier clôturé':row.revision_demandee_le?'Réexaminer le devis':row.statut==='deposee'&&row.questions_reponse_client_le?'Examiner la réponse client':row.statut==='deposee'&&!row.questions_envoyees_le?'Traiter la nouvelle demande':row.questions_envoyees_le&&row.statut==='deposee'?'Voir les questions / suivi':'Voir le dossier';
+         action.dataset.atelierLabel='Action';action.className='atelier-request-action';
+         open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.cloture_admin_le?'Voir le dossier clôturé':row.revision_demandee_le?'Réexaminer le devis':row.statut==='deposee'&&unanswered?'Examiner la réponse client':row.statut==='deposee'&&!row.questions_envoyees_le?'Traiter la nouvelle demande':row.questions_envoyees_le&&row.statut==='deposee'?'Voir les questions / suivi':'Voir le dossier';
          open.onclick=()=>{
            if(pro){
              let panel=main.querySelector('.meca-pro-dossier-detail');
@@ -2353,8 +2472,24 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
                const note=document.createElement('p');note.className='muted';note.textContent='Clôture directe indisponible si une recherche Pro est déjà engagée ou si ses crédits doivent être régularisés.';panel.append(note);
              }
              panel.scrollIntoView?.({block:'start',behavior:'smooth'});
-           }else{openTreatment(row.id);if(row.facture_references)workspace?.select('invoice',{focus:true});else if(row.devis_recherche)workspace?.select('quote',{focus:true});}
+           }else{
+             const tab=row.facture_references?'facture':row.devis_recherche||row.revision_demandee_le||demandesStatus==='clients_a_contacter_48h'?'devis':
+              row.statut==='deposee'&&(unanswered||row.questions_envoyees_le)?'echanges':'recherche';
+             const query=new URLSearchParams({dossier:row.id,onglet:tab});
+             if(demandesStatus!=='tous')query.set('rfiltre',demandesStatus);
+             if(demandesKind!=='tous')query.set('rkind',demandesKind);
+             location.hash='#/admin/demandes?'+query;
+           }
          };
+         const hasReply=!pro&&row.statut==='deposee'&&unanswered&&!row.cloture_admin_le;
+         if(hasReply){
+          const respond=document.createElement('a');respond.className='btn orange small';
+          respond.href='#/admin/messages?dossier='+encodeURIComponent(row.id);respond.textContent='Répondre au client';
+          respond.setAttribute('aria-label','Répondre au client · '+(row.contact||row.reference||'Dossier'));
+          open.className='btn dark small';open.textContent='Voir le dossier';
+          open.setAttribute('aria-label','Voir le dossier · '+(row.contact||row.reference||'Client'));
+          action.append(respond);
+         }
          action.append(open);
          tr.append(action);table.append(tr);
        }

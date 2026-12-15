@@ -52,6 +52,7 @@
   const search=mk('input');search.type='search';search.placeholder='Nom, n° de facture ou de devis…';search.maxLength=120;search.setAttribute('aria-label','Rechercher une facture');
   const filter=mk('select');filter.setAttribute('aria-label','État du règlement');
   for(const [v,t] of [['tous','Toutes les factures'],['paid','Réglées'],['open','En attente']])filter.add(new Option(t,v));
+  if(['open','paid'].includes(params.get('filtre')))filter.value=params.get('filtre');
   const result=mk('p','','muted');result.setAttribute('role','status');
   const list=mk('div','','meca-invoice-grid');
   const detail=mk('section','','panel meca-invoice-detail');detail.hidden=true;

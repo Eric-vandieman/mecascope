@@ -38,6 +38,7 @@ async function ouvrir(payload){
       if(anchor)anchor.after(nav);
       else document.querySelector('.side')?.append(nav);
     }
+    window.mecaAtelier?.mount();
     // Badge des demandes nouvelles : uniquement les dossiers pas encore traités.
     let lastBadgeCount=null;
     async function updateDemandesBadge(){
@@ -80,6 +81,7 @@ async function ouvrir(payload){
         const demandesList=main.querySelector('#list-content')?.closest('.panel');
         if(demandesList)demandesList.hidden=true;
       }
+      window.mecaAtelier?.decorate(main,path);
       main.classList.add('meca-admin-hydrating');
       main.setAttribute('aria-busy','true');
       const loading=document.createElement('div');

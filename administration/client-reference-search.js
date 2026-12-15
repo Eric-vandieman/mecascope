@@ -16,14 +16,28 @@
    : String(row.facture_references||'').split(/\s*,\s*/).includes(reference)));
  }
  async function lookup(kind,digits,signal){
-  async function find(reference){
+  async function fetchJson(payload){
    const response=await fetch('/api/reporting',{
     method:'POST',credentials:'same-origin',cache:'no-store',signal,
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action:'demandes_page',page:1,size:20,search:reference})
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
    });
    if(!response.ok)throw Error(response.status===401||response.status===403?'Reconnecte-toi pour rechercher un document.':'Recherche indisponible. Réessaie dans un instant.');
-   return matchingRows(await response.json(),kind,reference).map(row=>({row,reference}));
+   return response.json();
+  }
+  async function find(reference){
+   const requests=await Promise.allSettled([
+    fetchJson({action:'demandes_page',page:1,size:20,search:reference}),
+    fetchJson({action:'invoice_registry',operation:'list',page:1,search:reference,status:'tous'})
+   ]);
+   if(requests.every(x=>x.status==='rejected'))throw requests[0].reason;
+   const byDossier=new Map();
+   if(requests[0].status==='fulfilled')for(const row of matchingRows(requests[0].value,kind,reference))byDossier.set(row.id,{row,reference});
+   if(requests[1].status==='fulfilled')for(const invoice of requests[1].value?.items||[]){
+    const match=kind==='D'?invoice.devis_reference===reference:[invoice.reference_mensuelle,invoice.numero_stripe].includes(reference);
+    if(!match||!uuid.test(invoice.dossier_id||''))continue;
+    byDossier.set(invoice.dossier_id,{row:{id:invoice.dossier_id,contact:invoice.client},reference});
+   }
+   return [...byDossier.values()];
   }
   const exact=await find('MS-'+kind+digits);
   return kind==='F'&&!exact.length?find('MS-'+digits):exact;
@@ -61,7 +75,7 @@
     if(id!==generation||!form.isConnected)return;
     for(const {row,reference} of matches){
      const result=node('li'),link=node('a');
-     link.href='#/admin/demandes?dossier='+encodeURIComponent(row.id)+'&onglet='+labels[kind];
+     link.href='#/admin/demandes?dossier='+encodeURIComponent(row.id)+'&onglet='+labels[kind]+(kind==='D'?'&devis='+encodeURIComponent(reference):'')+'&retour=clients';
      link.textContent=(row.contact||'Client')+' · '+reference+(row.cloture_admin_le?' · dossier clôturé':'');
      result.append(link);results.append(result);
     }

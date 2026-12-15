@@ -576,6 +576,7 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
   }
   for(const ctrl of [search,from,to,order,category])ctrl.addEventListener([order,category].includes(ctrl)?'change':'input',render);
   render();
+ window.mecaAtelier?.applyLookup(root);
   const prospectToOpen=sessionStorage.getItem('meca-client-open-prospect');
   if(prospectToOpen){
     sessionStorage.removeItem('meca-client-open-prospect');
