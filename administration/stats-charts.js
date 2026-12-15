@@ -24,7 +24,9 @@ window.mecaAdminCharts=async function(main){
   {id:"resultats_verifies",title:"Résultats vérifiés",description:"Pièces validées au niveau du dossier"},
   {id:"resultats_acceptes",title:"Résultats acceptés par les clients",description:"Date d'acceptation"},
   {id:"paiements_initiaux",title:"Paiements initiaux historiques",description:"Paiements réellement horodatés"},
-  {id:"paiements_soldes",title:"Paiements de solde historiques",description:"Paiements réellement horodatés"}
+  {id:"paiements_soldes",title:"Paiements de solde historiques",description:"Paiements réellement horodatés"},
+  {id:"factures_reglees",title:"Factures réglées",description:"Factures directes confirmées, à la date du règlement."},
+  {id:"factures_reglees_centimes",unit:"eur",title:"Encaissements sur factures",description:"Montants bruts confirmés sur factures directes, hors abonnements."}
  ];
  const style=document.createElement("style");style.textContent=
  ".meca-stats-shortcuts{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:7;background:#122231;padding:12px;border-radius:12px;border:1px solid #34506a;margin:12px 0}.meca-stats-shortcuts a[role=tab]{border-radius:8px;padding:10px 14px;text-decoration:none;color:#d4e5f3;border:1px solid #426078;font-weight:650;cursor:pointer}.meca-stats-shortcuts a[aria-selected=true]{background:#e8a958;color:#192431;border-color:#ffc37e}.meca-stats-redesign [data-stat-tab-hidden]{display:none!important}.meca-chart-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0}.meca-chart-controls label{display:flex;flex-direction:column;gap:6px;color:#cbd9e6;font-size:13px;font-weight:650}.meca-chart-controls select{background:#152a3a;color:#fff;border:1px solid #638299;border-radius:8px;padding:10px 12px;font:inherit;min-width:145px}.meca-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.meca-chart-card{background:linear-gradient(145deg,#172e42,#122231);border:1px solid #36556c;border-radius:13px;padding:15px;min-width:0}.meca-chart-card h3{margin:0 0 4px;font-size:16px;color:#f5f8ff}.meca-chart-card p{margin:0 0 10px;font-size:12px;color:#adbecf}.meca-chart-total{font-weight:800;font-size:25px;color:#ffe1b7;margin-bottom:4px}.meca-chart-card svg{display:block;width:100%;height:auto;overflow:visible}.meca-chart-legend{display:flex;justify-content:space-between;font-size:11px;color:#a8bed2;gap:7px}.meca-chart-notice{margin:10px 0;color:#cbd9e6;font-size:13px}.meca-chart-card svg text{font:12px system-ui;fill:#9eb8cb}.meca-chart-summary{display:flex;gap:12px;flex-wrap:wrap}.meca-chart-summary>div{background:#1e384a;padding:12px 17px;border-radius:9px;border:1px solid #436477}.meca-chart-summary strong{display:block;font-size:22px;color:#ffe1b7}.meca-chart-summary span{font-size:12px;color:#d3dfe9}@media(max-width:850px){.meca-chart-grid{grid-template-columns:1fr}.meca-stats-shortcuts{position:static}}";
@@ -61,7 +63,7 @@ window.mecaAdminCharts=async function(main){
  const dayLabel=s=>{const d=new Date(s+"T12:00:00");return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"short"}).format(d)};
  const usable=r=>r.mesure===true;
  function draw(card,m,index){
-  const series=rows.map(r=>usable(r)&&r[m.id]!=null?Math.max(0,Number(r[m.id])||0):null);
+  const series=rows.map(r=>usable(r)&&r[m.id]!=null?Math.max(0,Number(r[m.id])||0)/(m.unit==="eur"?100:1):null);
   const known=series.filter(v=>v!==null);
   const total=known.reduce((a,b)=>a+b,0);
   const top=card.querySelector(".meca-chart-total");top.textContent=known.length?(m.unit==="eur"?total.toLocaleString("fr-FR",{style:"currency",currency:"EUR"}):format(total))+" sur la période":"Non mesuré sur cette période";
@@ -114,7 +116,7 @@ window.mecaAdminCharts=async function(main){
  audience:["visiteurs","pages"],
  demandes:["demandes_pieces","demandes_vehicules","demandes","demandes_pro","urgentes"],
  devis:["devis_envoyes","devis_acceptes","devis_refuses","devis_consultes","revisions","resultats_verifies","resultats_acceptes"],
- paiements:["paiements_initiaux","paiements_soldes"]
+ paiements:["paiements_initiaux","paiements_soldes","factures_reglees","factures_reglees_centimes"]
  };
  function filterCards(){const active=group.value;cards.forEach((card,i)=>{card.hidden=active!=="all"&&!(categories[active]||[]).includes(metrics[i].id);card.style.display=card.hidden?"none":""})}
  group.addEventListener("change",filterCards);

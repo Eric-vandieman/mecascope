@@ -3,7 +3,7 @@ import {vehicleQuote,agreedVehicleRate,vehicleRateNew,vehicleRateLegacy} from '.
 import {isPaidVehicleDeparture} from './paiement-devis-humain.mjs';
 import {issuer,documentInput,invoiceEuro,makeInvoicePDF} from './facture-document.mjs';
 import {attachInvoiceMessages,renderInvoiceMail} from './facture-mails.mjs';
-import {adminInvoiceReview,reviewLink,reviewSecret} from './avis-facture.mjs';
+import {adminInvoiceReview,reviewLink,reviewSecret,paidInvoiceLink} from './avis-facture.mjs';
 const service='mecascope_facture_directe_v1';
 const table='meca_factures_directes';
 export const formats={
@@ -140,9 +140,13 @@ async function deliverPaidPdf(row,inv,{patch,database,fetcher}){
  const content=(await makeInvoicePDF(doc)).toString('base64');
  const subject='Votre facture acquittée Mécascope · '+doc.number;
  const msg='Nous avons reçu votre règlement de '+invoiceEuro(doc.amount)+'. Votre facture PDF '+doc.number+' est jointe à ce message.';
- const tracking=doc.trackingReference?'Référence de suivi Mécascope : '+doc.trackingReference:'';
- const message=doc.document.messages?.receipt;
- const mail=message?renderInvoiceMail('receipt',message,{amount:doc.amount,number:doc.number,trackingReference:doc.trackingReference}):{subject,html:mailShell('Facture acquittée','<p>Bonjour,</p><p>'+escapeHtml(msg)+'</p>'+(tracking?'<p>'+escapeHtml(tracking)+'</p>':'')),text:'Bonjour,\n\n'+msg+(tracking?'\n\n'+tracking:'')+'\n\nMécascope'};
+ const message=doc.document.messages?.receipt||{subject,body:'Bonjour,\n\n'+msg};
+ const paidUrl=paidInvoiceLink(row,reviewSecret());
+ const canAsk=paidUrl&&doc.document.review_invite===true&&await database(
+  'meca_avis_facturation?dossier_id=eq.'+eql(row.dossier_id)+'&select=recu_le&limit=1'
+ ).then(result=>Array.isArray(result)&&result.length===0).catch(()=>false);
+ const mail=renderInvoiceMail('receipt',message,{amount:doc.amount,number:doc.number,
+  trackingReference:doc.trackingReference,paidUrl,reviewUrl:canAsk?paidUrl:null});
  const id=await sendDocumentEmail(fetcher,row,'facture-acquittee',mail.subject,mail.html,mail.text,{filename:pdfName(doc.number),content});
  return await patch(row,{pdf_envoye_le:stamp(),pdf_resend_id:id},'&pdf_envoye_le=is.null')||await rowById(database,row.id);
 }

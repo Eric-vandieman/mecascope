@@ -60,10 +60,11 @@ async function dispatch(id){
  const data=claimed;
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.dossier_id||'')?encodeURIComponent(data.dossier_id):'';
  const passive=['passif_correspondance','passif_paiement'].includes(data.event_type);
+ const facture=data.event_type==='solde_regle'&&data.source_type==='unitaire'&&/^Facture /.test(data.reference||'');
  const url=passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
   data.event_type==='web_paiement'?'/recherches-autonomes.html':
   data.event_type==='message_client'&&data.source_type==='unitaire'?('/#/admin/messages'+(uuid?'?dossier='+uuid:'')):
-  '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':''):'');
+  '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':'')+(facture?'&onglet=facture':''):'');
  const isUrgent=data.event_type==='demande_urgente';
  const eventLabels={
   devis_accepte:['✅ Mécascope — Devis accepté','Le client a accepté votre proposition ; paiement initial attendu.'],
@@ -86,7 +87,7 @@ async function dispatch(id){
   humaine_capture:['💳 Mécascope — Recherche humaine réglée','Le règlement d’une recherche humaine a été confirmé.'],
   humaine_annulation:['🔓 Mécascope — Empreinte libérée','L’autorisation bancaire d’une recherche humaine a été annulée.']
  };
- const notification=eventLabels[data.event_type];
+ const notification=facture?['💳 Mécascope — Facture réglée','Un paiement de facture est confirmé. Consultez le dossier.']:eventLabels[data.event_type];
  const result=data.subscribers?.length===0?{success:0,expired:[],errors:[]}:await deliver(data.subscribers,{
   id:data.id,title:isUrgent?'🚨🚨 MÉCASCOPE — DEMANDE URGENTE':(notification?.[0]||'🔧 Mécascope — Nouvelle alerte'),
   urgent:isUrgent,

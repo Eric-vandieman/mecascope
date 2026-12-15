@@ -5,6 +5,7 @@
  const hrefFor=n=>{
   const id=typeof n?.dossier_id==='string'?n.dossier_id:'';
   if(passiveEvents.has(n?.event_type))return '#/admin/clients-passifs'+(id?'?passif='+encodeURIComponent(id):'');
+  if(id&&n?.event_type==='solde_regle'&&n.source_type==='unitaire'&&/^Facture /.test(n.reference||''))return '#/admin/demandes?dossier='+encodeURIComponent(id)+'&onglet=facture';
   if(n?.event_type==='web_paiement')return '/recherches-autonomes.html';
   if(n?.event_type==='message_client'&&n.source_type==='unitaire')return '#/admin/messages'+(id?'?dossier='+encodeURIComponent(id):'');
   return '#/admin/demandes'+(id?'?dossier='+encodeURIComponent(id)+(n.source_type==='professionnel'?'&source=professionnel':''):'');
@@ -83,7 +84,7 @@
     const entry=document.createElement('button');entry.type='button';
     entry.className='meca-push-item'+(!n.lu_le?' unread':'');
     const date=new Date(n.cree_le).toLocaleString('fr-FR');
-    entry.textContent=(n.event_type==='demande_urgente'?'🚨 URGENT · ':'')+(n.lu_le?'':'● ')+[n.event_type==='nouvelle_demande_vehicule'?'🚗 Nouvelle demande véhicule':n.titre||'Notification',n.message,n.reference,date].filter(Boolean).join(' · ');
+    entry.textContent=(n.event_type==='demande_urgente'?'🚨 URGENT · ':'')+(n.lu_le?'':'● ')+[n.event_type==='nouvelle_demande_vehicule'?'🚗 Nouvelle demande véhicule':n.event_type==='solde_regle'&&/^Facture /.test(n.reference||'')?'💳 Facture réglée':n.titre||'Notification',n.message,n.reference,date].filter(Boolean).join(' · ');
     if(n.event_type==='demande_urgente'){entry.style.border='2px solid #e88c3b';entry.style.background='rgba(152,64,29,.19)';}
     entry.onclick=async()=>{
      await api({action:'center',mark:n.id}).catch(()=>{});
@@ -159,7 +160,7 @@
   ['Recherche humaine','humaine_capture','Paiement de la recherche humaine encaissé'],
   ['Recherche humaine','humaine_annulation','Empreinte bancaire annulée, expirée ou échouée'],
   ['Paiements historiques','paiement_initial','Acompte confirmé par Stripe'],
-  ['Paiements historiques','solde_regle','Paiement du solde confirmé'],
+  ['Paiements','solde_regle','Facture ou solde réglé'],
   ['Recherche','dossier_urgent','Option Express sélectionnée'],
   ['Recherche','piece_trouvee','Pièce trouvée / résultat fournisseur'],
   ['Recherche','recherche_infructueuse','Recherche clôturée sans résultat'],

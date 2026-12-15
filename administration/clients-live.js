@@ -69,7 +69,7 @@ window.mecaAdminClients=async function(main){
   const initial=Number.isInteger(d.devis_acompte_personnalise_centimes)?d.devis_acompte_personnalise_centimes:standardInitial;
   const solde=Number.isInteger(d.devis_total_personnalise_centimes)&&Number.isInteger(d.devis_acompte_personnalise_centimes)?d.devis_total_personnalise_centimes-d.devis_acompte_personnalise_centimes:standardSolde;
   const express=d.express_option==='24h'?5000:d.express_option==='48h'?2000:0;
-  return (d.initial_paid_at?initial+(d.options_paiement_avance?express:0):0)
+  return (Number(d.factures_reglees_centimes)||0)+(d.initial_paid_at?initial+(d.options_paiement_avance?express:0):0)
     +(d.solde_paid_at?solde+(!d.options_paiement_avance&&d.express_validee?express:0)+(d.reservation_validee?1000:0):0);
  }
  function addInfo(p,name,email,phone,date){
@@ -471,6 +471,13 @@ window.mecaAdminClients=async function(main){
     const info=make('p');info.textContent=[...(vehicle?['Recherche de véhicule']:[]),d.details?.brand,d.details?.model,...(vehicle?[]:[d.details?.part])].filter(Boolean).join(' · ')||'Pièce non précisée';info.style.margin='6px 0';
     const meta=make('div',{className:'mc-muted'});meta.textContent=fmtDateTime(d.cree_le)+' · '+(d.cloture_admin_le?'📁 DOSSIER CLÔTURÉ':statusText[d.statut]||d.statut||'Statut inconnu')+' · '+(d.devis_decision==='refuse'?'Devis refusé':d.offre||'Formule non définie');
     left.append(ref,info,meta);
+    if(d.factures_reglees>0){
+      const paid=make('p',{className:'mc-muted'});paid.style.cssText='color:#8ce4b4;font-weight:750;margin:7px 0';
+      const when=d.derniere_facture_reglee_le?new Date(d.derniere_facture_reglee_le).toLocaleString('fr-FR',{timeZone:'Europe/Paris'}):'';
+      paid.textContent='✓ '+(d.factures_reglees===1?'Facture réglée':'Factures réglées')+' · '+euro(d.factures_reglees_centimes)
+       +(d.derniere_facture_reglee_reference?' · '+d.derniere_facture_reglee_reference:'')+(when?' · '+when:'');
+      left.append(paid);
+    }
     if(d.cloture_admin_le){const archiveInfo=make('p',{className:'mc-muted'});archiveInfo.style.cssText='color:#ffc987;font-weight:650;margin:7px 0';archiveInfo.textContent='Clôturé le '+fmtDateTime(d.cloture_admin_le)+(d.cloture_admin_motif?' · '+d.cloture_admin_motif:'');left.append(archiveInfo)}
     if(d.devis_email_envoye_le||d.devis_email_delivre_confirme||d.devis_page_consultee_le){
       const tracking=make('div',{className:'mc-muted'});

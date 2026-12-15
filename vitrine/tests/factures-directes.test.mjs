@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {administerInvoice,handleDirectInvoiceWebhook,normalizeInvoice,invoiceConflict} from '../lib/factures-directes.mjs';
 const a='11111111-abcd-4567-8111-abcdef123456',b='22222222-abcd-4567-8111-abcdef123456',invoiceRow='33333333-abcd-4567-8111-abcdef123456';
+process.env.MECASCOPE_AVIS_SECRET='test-review-secret';
 const mailId=i=>'44444444-abcd-4567-8111-'+String(i).padStart(12,'0');
 const sentEvents={'email.delivered':'2026-12-14T14:31:21.230Z','email.opened':'2026-12-14T14:31:23.741Z'};
 const source={id:a,reference:'TEST',contact:'Client fictif',email:'exemple@example.invalid'};
 const payload={operation:'send',id:a,requestId:b,confirmed:true,recipient:source.email,plan:'france',name:'Client fictif',line1:'1 rue Fictive',postal:'72000',city:'Le Mans',country:'FR'};
-function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehicleRate=null,dossierDetails={},activeQuote=false,trackingDown=false}={}){
+function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehicleRate=null,dossierDetails={},activeQuote=false,trackingDown=false,reviewAlreadyGiven=false}={}){
  let records=[],inv;const operations=[],mail=[],keys=new Map(),dossier={...source,details:dossierDetails,empreinte_statut:existingPayment?'autorisee':null,...(activeQuote?{devis_envoye_le:'2026-11-30',devis_decision:'en_attente'}:{})};
  if(vehicleRate!==null){
   Object.assign(dossier,{initial_paid_at:'2026-12-10',initial_session:'cs_live_QUOTE1',mode_paiement:'paiement_direct',devis_version:1,devis_total_personnalise_centimes:7900,
@@ -15,6 +16,7 @@ function harness({existingPayment=false,mismatch=false,missingSendAck=false,vehi
  const fetcher=async(url,opt)=>{
   const u=new URL(url),p=u.pathname, method=opt.method;
   if(u.host==='db.example'){
+   if(p.endsWith('meca_avis_facturation'))return Response.json(reviewAlreadyGiven?[{recu_le:'2026-12-14T20:00:00Z'}]:[]);
    if(p.endsWith('meca_demandes_unitaires'))return Response.json([dossier]);
    const body=opt.body&&JSON.parse(opt.body),query=Object.fromEntries(u.searchParams);
    if(p.endsWith('/rpc/meca_service_factures_courriels')){
@@ -211,6 +213,8 @@ test('editable mails preview the amount without an active link, then send throug
   await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
   assert.equal(res.code,200);
   assert.equal(h.mail.length,2);assert.equal(h.mail[1].subject,messages.receipt.subject);
+  assert.match(h.mail[1].html,/avis-client\.html\?paiement=1#t=/);
+  assert.match(h.mail[1].html,/Laisser un avis sur Mécascope/);
   assert.match(h.mail[1].text,/Merci à vous.*MECA-572.*39,90 €/s);
   assert.match(h.mail[1].attachments[0].content,/^JVBER/);
   await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
@@ -244,3 +248,18 @@ test('invoice email tracking is dossier-only and separates payment mail from pai
   assert.equal(stillVisible.status,'open');assert.equal(stillVisible.mailTrackingUnavailable,true);
  }finally{if(originalKey===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=originalKey;}
 });
+
+ test('receipt contains a paid link but does not ask a customer who has already answered',async()=>{
+ const old=process.env.RESEND_API_KEY;process.env.RESEND_API_KEY='stub';
+ try{
+  const h=harness({reviewAlreadyGiven:true});
+  await administerInvoice({...payload,document:{serviceDate:'2025-12-14',includes:'Vérification de la référence et de la disponibilité.'}},h.config);
+  const inv=h.getInvoice();
+  inv.status='paid';inv.amount_paid=3990;inv.status_transitions.paid_at=1797250100;
+  const res={status(n){this.code=n;return this},json(b){this.body=b;return this}};
+  await handleDirectInvoiceWebhook({type:'invoice.paid',data:{object:inv}},res,h.config);
+  assert.equal(res.code,200);
+  assert.match(h.mail[1].html,/Voir le règlement sur Mécascope/);
+  assert.doesNotMatch(h.mail[1].html,/Laisser un avis sur Mécascope/);
+ }finally{if(old===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=old;}
+ });

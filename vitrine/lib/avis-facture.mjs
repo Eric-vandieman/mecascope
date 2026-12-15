@@ -13,6 +13,12 @@ export function reviewLink(row,key){
   const payload=row.id+'.'+expires;
   return origin+'/avis-client.html#t='+payload+'.'+signature(payload,key);
 }
+export function paidInvoiceLink(row,key){
+  const expires=Math.floor(Date.parse(row?.regle_le)/1000)+validity;
+  if(!key||row?.statut!=='paid'||!uuid.test(row?.id||'')||!Number.isSafeInteger(expires))return null;
+  const payload=row.id+'.'+expires;
+  return origin+'/avis-client.html?paiement=1#t='+payload+'.'+signature(payload,key);
+}
 export function reviewToken(token,key,now=Math.floor(Date.now()/1000)){
   if(typeof token!=='string'||!key||!/^[a-f0-9-]{36}\.\d{10}\.[A-Za-z0-9_-]{43}$/.test(token))return null;
   const [id,expires,signed]=token.split('.');
@@ -45,12 +51,20 @@ export function normalizeReview(body){
 export async function collectInvoiceReview(body,query,key){
  const id=reviewToken(body?.token,key);
  if(!id)throw errorLink();
- const rows=await query('meca_factures_directes?id=eq.'+id+'&select=id,dossier_id,review_invite:document_data->>review_invite,envoye_le,statut&limit=1');
+ const rows=await query('meca_factures_directes?id=eq.'+id+'&select=id,dossier_id,review_invite:document_data->>review_invite,envoye_le,statut,regle_le,montant_centimes,numero_stripe,reference_mensuelle&limit=1');
  const invoice=rows?.[0];
- if(!invoice||!invoice.envoye_le||invoice.review_invite!=='true'||!['open','paid','uncollectible'].includes(invoice.statut))throw errorLink();
+ if(!invoice||!invoice.envoye_le||!['open','paid','uncollectible'].includes(invoice.statut))throw errorLink();
+ if(body.operation==='paid-info'?(invoice.statut!=='paid'||!invoice.regle_le):invoice.review_invite!=='true')throw errorLink();
  const dossiers=await query('meca_demandes_unitaires?id=eq.'+invoice.dossier_id+'&supprime_admin_le=is.null&select=id&limit=1');
  if(!dossiers?.[0])throw errorLink();
  const path='meca_avis_facturation?dossier_id=eq.'+invoice.dossier_id+'&select=recu_le&limit=1';
+ if(body.operation==='paid-info'){
+  const reviewAllowed=invoice.review_invite==='true';
+  const summary=Number.isSafeInteger(invoice.montant_centimes)&&invoice.montant_centimes>0?{
+   amount:invoice.montant_centimes,date:invoice.regle_le,reference:invoice.reference_mensuelle||invoice.numero_stripe||null
+  }:null;
+  return {paid:true,reviewAllowed,accepted:reviewAllowed&&Boolean((await query(path))?.length),...(summary?{summary}:{})};
+ }
  if(body.operation==='info')return {accepted:Boolean((await query(path))?.length)};
  if(body.operation!=='submit')throw problem(400,'Action inconnue.');
  const data={...normalizeReview(body),dossier_id:invoice.dossier_id,facture_id:invoice.id};

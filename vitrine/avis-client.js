@@ -3,6 +3,9 @@
  const params=new URLSearchParams(location.hash.slice(1));
  const preview=new URLSearchParams(location.search).get('apercu')==='1';
  const token=params.get('t')||'';
+ const paidView=!preview&&new URLSearchParams(location.search).get('paiement')==='1';
+ const invitation=document.querySelector('#invitation');
+ if(paidView)invitation.hidden=true;
  const form=document.querySelector('#avis'),banner=document.querySelector('#etat'),message=document.querySelector('#form-message'),send=document.querySelector('#envoyer');
  const profile=document.querySelector('#public-meta'),box=form.elements.namedItem('consent');
  for(const group of document.querySelectorAll('[data-rating]')){
@@ -20,7 +23,7 @@
   const r=await fetch('/api/unitaire',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'facture-avis',token,...extra})});
   const reply=await r.json().catch(()=>({}));if(!r.ok)throw Error(reply.message||'Le formulaire est momentanément indisponible.');return reply;
  }
- const submitted=()=>{form.hidden=true;banner.textContent='Merci pour votre retour. Votre avis a bien été transmis à Mécascope.';banner.focus();};
+ const submitted=()=>{form.hidden=true;if(paidView)invitation.hidden=true;banner.textContent='Merci pour votre retour. Votre avis a bien été transmis à Mécascope.';banner.focus();};
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(preview){message.textContent='Ceci est un aperçu. Votre saisie n’a pas été envoyée.';return;}
@@ -40,8 +43,21 @@
   document.querySelector('#preview').hidden=false;banner.textContent='';form.hidden=false;send.textContent='Tester le formulaire';
  }else if(!token)banner.textContent='Pour donner votre avis, utilisez votre lien personnel reçu par e-mail.';
  else{
-  request({operation:'info'}).then(reply=>{
-   if(reply.accepted)submitted();else{banner.textContent='';form.hidden=false;}
+  request({operation:paidView?'paid-info':'info'}).then(reply=>{
+   if(paidView){
+    if(reply.paid!==true)throw Error('Paiement non confirmé.');
+    document.querySelector('#reglement').hidden=false;
+    document.title='Paiement confirmé · Mécascope';
+    const item=reply.summary;
+    if(Number.isSafeInteger(item?.amount)){
+     const prix=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(item.amount/100);
+     const paymentDate=new Date(item.date);
+     const date=Number.isNaN(paymentDate.getTime())?'':new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Paris'}).format(paymentDate);
+     document.querySelector('#reglement-reference').textContent=[item.reference,prix,date].filter(Boolean).join(' · ');
+    }
+    if(!reply.reviewAllowed){banner.textContent='';return;}
+   }
+   if(reply.accepted)submitted();else{invitation.hidden=false;banner.textContent='';form.hidden=false;}
   }).catch(error=>{banner.textContent=error.message;});
  }
 })();

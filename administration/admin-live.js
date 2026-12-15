@@ -106,10 +106,19 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
 
   for(const [id,key] of Object.entries({'meca-single-month':'paiements_uniques_mois','meca-single-previous':'paiements_uniques_precedent','meca-single-total':'paiements_uniques_total','meca-start-payments':'paiements_initiaux','meca-success-payments':'paiements_soldes','meca-pro-priority':'abonnements_priorite','meca-pro-five':'abonnements_pro5','meca-pro-ten':'abonnements_pro10'}))set(id,d[key]??0);
   set('meca-oneoff-revenue',eur(d.ca_unitaire_centimes));
+  set('meca-invoice-count',d.factures_reglees_total??'—');
+  set('meca-invoice-month',d.factures_reglees_mois_centimes==null?'—':eur(d.factures_reglees_mois_centimes));
+  set('meca-invoice-today',d.factures_reglees_jour_centimes==null?'—':eur(d.factures_reglees_jour_centimes));
   label('Nouvelles demandes',d.nouvelles_demandes||0);label('Recherches en cours',d.recherches_en_cours||0);
   // La synchronisation Stripe se charge sans bloquer l'affichage des onglets.
   if(path==='/admin'||path==='/admin/statistiques'){
-   label('Chiffre d’affaires','—');
+   label('Chiffre d’affaires',eur(d.ca_unitaire_centimes));
+   if(isFinite(Number(d.ca_unitaire_centimes))){
+    const metric=[...main.querySelectorAll('.metric')].find(x=>x.querySelector('.label')?.textContent.trim()==='Chiffre d’affaires');
+    if(metric&&!metric.querySelector('.meca-ca-scope')){
+     const scope=document.createElement('small');scope.className='meca-ca-scope';scope.textContent='Prestations ponctuelles confirmées ; abonnements en cours de vérification.';metric.append(scope);
+    }
+   }
    label('Récurrence mensuelle','—');
    const isDashboard=path==='/admin';
    const anchor=isDashboard?main.querySelector('.metrics.six'):main.querySelector('.meca-single-section')||main.querySelector('.panel');
@@ -131,11 +140,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        if(!main.isConnected)return;
        if(finance?.ok!==true||finance?.source!=='stripe_paid_invoices'||finance.exact!==true)throw Error('Réponse Stripe non confirmée');
        label('Chiffre d’affaires',eur((d.ca_unitaire_centimes||0)+finance.abonnements_ca_centimes));
+       const scope=main.querySelector('.meca-ca-scope');if(scope)scope.textContent='Prestations ponctuelles + abonnements encaissés.';
        label('Récurrence mensuelle',eur(finance.abonnements_ca_mois_centimes));
        amount.textContent=eur(finance.abonnements_ca_centimes);
        sub.textContent=finance.factures_payees+' facture(s) Stripe payée(s) confirmée(s), mode réel, net des avoirs enregistrés.';
      }catch(err){
        if(!main.isConnected)return;
+       const scope=main.querySelector('.meca-ca-scope');if(scope)scope.textContent='Prestations ponctuelles confirmées ; abonnements non vérifiés.';
        amount.textContent='Non vérifié';
        sub.textContent='Stripe indisponible : '+(err?.message||'vérification impossible')+'. Aucun CA estimé n’est affiché.';
      }
@@ -208,7 +219,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      ['Devis envoyés',p.devis_envoyes,rate(p.devis_envoyes,p.demandes)+' des demandes'],
      ['Devis acceptés',p.devis_acceptes,rate(p.devis_acceptes,p.devis_envoyes)+' des devis'],
      ['Recherches lancées',p.recherches_lancees,rate(p.recherches_lancees,p.devis_acceptes)+' des devis acceptés'],
-     ['Résultats acceptés',p.resultats_acceptes,rate(p.resultats_acceptes,p.recherches_lancees)+' des recherches']
+     ['Résultats acceptés',p.resultats_acceptes,rate(p.resultats_acceptes,p.recherches_lancees)+' des recherches'],
+     ['Dossiers avec facture réglée',p.dossiers_facture_reglee,eur(p.factures_reglees_centimes)+' encaissés sur factures']
     ];
     const funnel=el('meca-funnel');
     if(funnel){
@@ -231,11 +243,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       const tr=document.createElement('tr');
       const month=String(m.mois||'');
       const monthDate=/^\d{4}-\d{2}$/.test(month)?new Date(month+'-01T12:00:00'):null;
-      const fields=[monthDate?new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(monthDate):month,count(m.visiteurs_uniques),count(m.pages_vues),count(m.demandes),count(m.devis_envoyes),count(m.devis_acceptes),rate(m.demandes,m.visiteurs_uniques)];
+      const fields=[monthDate?new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(monthDate):month,count(m.visiteurs_uniques),count(m.pages_vues),count(m.demandes),count(m.devis_envoyes),count(m.devis_acceptes),rate(m.demandes,m.visiteurs_uniques),m.factures_reglees==null?'—':count(m.factures_reglees),m.factures_reglees_centimes==null?'—':eur(m.factures_reglees_centimes)];
       fields.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});
       months.append(tr);
      }
-     if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.textContent='Aucun mois disponible.';tr.append(td);months.append(tr)}
+     if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=9;td.textContent='Aucun mois disponible.';tr.append(td);months.append(tr)}
     }
     if(el('meca-analytics-sync'))el('meca-analytics-sync').textContent='Données réelles · actualisées à l’ouverture';
    }catch(error){
@@ -244,6 +256,14 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
   }
   if(path==='/admin'){
    const block=main.querySelector('.metrics.six');
+   if(block&&!main.querySelector('#meca-invoice-collected-tile')){
+    const tile=document.createElement('div');tile.id='meca-invoice-collected-tile';tile.className='metric';
+    tile.style.cssText='border:1px solid #65be91;background:#17392c;color:#dbf8e9;min-width:0;overflow-wrap:anywhere';
+    const title=document.createElement('div');title.className='label';title.textContent='Factures encaissées · ce mois';
+    const value=document.createElement('div');value.className='value';value.textContent=d.factures_reglees_mois_centimes==null?'—':eur(d.factures_reglees_mois_centimes);
+    const hint=document.createElement('small');hint.textContent=d.factures_reglees_jour_centimes==null?'Montant non vérifié':eur(d.factures_reglees_jour_centimes)+' aujourd’hui · heure de Paris';
+    tile.append(title,value,hint);block.append(tile);
+   }
    if(block&&!main.querySelector('#meca-proposals-awaiting-tile')){
     const tile=document.createElement('div');tile.className='metric meca-proposals-awaiting-tile';
     tile.id='meca-proposals-awaiting-tile';
@@ -345,7 +365,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     for(const item of dossiers.slice(0,15)){
      const tr=document.createElement('tr');tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(item);
      const values=[item.reference,item.contact,[item.details?.brand,item.details?.model].filter(Boolean).join(' '),'',item.statut==='deposee'&&item.questions_reponse_client_le?'Client a répondu':item.statut==='deposee'&&item.questions_envoyees_le?'Questions envoyées · attente réponse':item.statut,item.cree_le?.slice(0,10)];
-     values.forEach((v,i)=>{const td=document.createElement('td');if(i===3)td.append(kindTag(item));else td.textContent=v||'—';tr.append(td)});
+     values.forEach((v,i)=>{const td=document.createElement('td');if(i===3)td.append(kindTag(item));else td.textContent=v||'—';
+      if(i===4&&item.factures_reglees>0){
+       const paid=document.createElement('small');paid.style.cssText='display:block;background:#d9f4e3;color:#144d32;font-weight:800;border-radius:4px;padding:2px 6px;width:fit-content';
+       paid.textContent='✓ Facture réglée · '+eur(item.factures_reglees_centimes);td.append(paid);
+      }
+      tr.append(td)});
+
      const td=document.createElement('td');const btn=document.createElement('a');btn.className='btn dark small';btn.textContent='Ouvrir';btn.href='#/admin/demandes?dossier='+encodeURIComponent(item.id);td.append(btn);tr.append(td);tbody.append(tr);
     }
     main.querySelector('.meca-active-dossiers .tablewrap .empty')?.remove();}
@@ -894,7 +920,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    function isNonPartIntake(row){return kindOf(row)!=='part'}
    function showDossier(row){
      if(!row){detail.textContent='Sélectionnez un dossier.';if(dossierIntake)detail.hidden=true;return}
-     const lines=['DOSSIER '+(row.reference||row.id),'Statut : '+(row.statut==='refuse'?'Devis refusé — nouvelle proposition possible':row.statut||'—')+(row.statut==='devis_envoye'&&row.devis_decision==='accepte'?' (devis accepté, paiement initial attendu)':''),'Client : '+(row.contact||'—'),'E-mail : '+(row.email||'—'),'Créé le : '+(row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'),'Type : '+(row.garage_id||row.type_dossier==='professionnel'?'Professionnel — recherche à l’unité':'Particulier')];
+     const lines=['DOSSIER '+(row.reference||row.id),...(row.factures_reglees>0?['Facturation : '+eur(row.factures_reglees_centimes)+' réglés'+(row.derniere_facture_reglee_reference?' · '+row.derniere_facture_reglee_reference:'')]:[]),'Statut : '+(row.statut==='refuse'?'Devis refusé — nouvelle proposition possible':row.statut||'—')+(row.statut==='devis_envoye'&&row.devis_decision==='accepte'?' (devis accepté, paiement initial attendu)':''),'Client : '+(row.contact||'—'),'E-mail : '+(row.email||'—'),'Créé le : '+(row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'),'Type : '+(row.garage_id||row.type_dossier==='professionnel'?'Professionnel — recherche à l’unité':'Particulier')];
      lines.push('Priorité déclarée : '+(row.urgent?'🚨 URGENTE — examiner dès que possible (Express à proposer seulement dans le devis)':'Normale'));
      lines.push('Téléphone : '+(String(row.telephone||'').trim()||'NON COMMUNIQUÉ — à demander au client'));
      const budget=String(row.details?.budget??'').trim();
@@ -2193,7 +2219,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const result=await call({action:'demandes_page',page:demandesPage,size:20,search:demandesSearch,status:demandesStatus||'tous',type:demandesType,...(demandesKind==='tous'?{}:{kind:demandesKind})});
        if(request!==demandesRequest||!main.isConnected)return;
        const items=Array.isArray(result.items)?result.items:[];
-       for(const row of items){if(row.type_dossier!=='professionnel'&&!dossiers.some(d=>d.id===row.id))dossiers.push(row)}
+       for(const row of items){if(row.type_dossier!=='professionnel'){
+        const existing=dossiers.find(d=>d.id===row.id);
+        if(!existing)dossiers.push(row);
+        else if(row.factures_reglees!=null)for(const key of ['factures_reglees','factures_reglees_centimes','derniere_facture_reglee_le','derniere_facture_reglee_reference'])existing[key]=row[key];
+       }}
        table.replaceChildren();
        main.querySelectorAll('.meca-demandes-counter,.meca-demandes-empty,.meca-demandes-pagination,.meca-demandes-filter-note').forEach(x=>x.remove());
        const counter=document.createElement('p');counter.className='meca-demandes-counter';
@@ -2240,6 +2270,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
              number.textContent='Facturation : '+row.facture_references;td.append(number);
            }
            if(index===4)td.append(kindTag(row));
+           if(index===5&&row.factures_reglees>0){
+            const paid=document.createElement('small');paid.className='meca-invoice-paid-label';
+            paid.style.cssText='display:block;background:#d9f4e3;color:#144d32;font-weight:800;margin-top:3px;border-radius:4px;padding:2px 6px;width:fit-content';
+            paid.textContent='✓ Facture réglée · '+eur(row.factures_reglees_centimes);td.append(paid);
+           }
            if(index===5&&isProspect(row)){
             const followup=document.createElement('small');followup.style.cssText='display:block;color:#624607;font-weight:650';
             const date=prospectDate(row.details?._meca_prospect_followup_on);

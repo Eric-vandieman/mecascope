@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reviewLink,reviewToken,normalizeReview,collectInvoiceReview,adminInvoiceReview} from '../lib/avis-facture.mjs';
+import {paidInvoiceLink,reviewLink,reviewToken,normalizeReview,collectInvoiceReview,adminInvoiceReview} from '../lib/avis-facture.mjs';
 import {invoiceMessages,renderInvoiceMail} from '../lib/facture-mails.mjs';
 const id='11111111-abcd-4567-8111-abcdef123456',dossier='22222222-abcd-4567-8111-abcdef123456';
 const row={id,dossier_id:dossier,cree_le:new Date().toISOString(),document_data:{review_invite:true},envoye_le:new Date().toISOString(),statut:'open'};
@@ -59,4 +59,22 @@ test('warm email uses the linked name, actual scope, unchanged amount, and an in
  assert.match(real.html,/href="https:\/\/invoice\.stripe\.com\/i\/EXEMPLE"/);
  assert.ok(real.html.includes(url));
  assert.match(renderInvoiceMail('receipt',m.receipt,{amount:3990,number:'EXEMPLE'}).html,/facture acquittée est jointe en PDF/);
+});
+
+test('paid status is visible only with a valid token and a confirmed payment; prior reviews suppress the form',async()=>{
+ const paid={...row,statut:'paid',regle_le:new Date().toISOString()};
+ assert.equal(paidInvoiceLink(row,k),null);
+ const link=new URL(paidInvoiceLink(paid,k));
+ assert.equal(link.searchParams.get('paiement'),'1');
+ const signed=new URLSearchParams(link.hash.slice(1)).get('t');
+ let current={...row,review_invite:'true'},previous=[];
+ const query=async(path)=>path.startsWith('meca_factures_directes')?[current]:path.startsWith('meca_demandes_unitaires')?[{id:dossier}]:previous;
+ await assert.rejects(collectInvoiceReview({operation:'paid-info',token:signed},query,k),/invalide/);
+ current={...paid,review_invite:'true'};
+ assert.deepEqual(await collectInvoiceReview({operation:'paid-info',token:signed},query,k),{paid:true,reviewAllowed:true,accepted:false});
+ previous=[{recu_le:paid.regle_le}];
+ assert.deepEqual(await collectInvoiceReview({operation:'paid-info',token:signed},query,k),{paid:true,reviewAllowed:true,accepted:true});
+ current.review_invite='false';
+ assert.deepEqual(await collectInvoiceReview({operation:'paid-info',token:signed},query,k),{paid:true,reviewAllowed:false,accepted:false});
+ await assert.rejects(collectInvoiceReview({operation:'submit',token:signed},query,k),/invalide/);
 });
