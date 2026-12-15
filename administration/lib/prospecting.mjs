@@ -11,7 +11,7 @@ const rpc=async(name,args,token)=>{
 export function candidate(x,now=Date.now()){
  try{
   const u=new URL(String(x.url||x.link||''));
-  if(u.protocol!=='https:'||u.username||u.password||u.port||!u.hostname.includes('.')||/leboncoin|encheres|auction|interencheres|agorastore|reddit\.com/.test(u.hostname))return null;
+  if(u.href.length>2000||u.protocol!=='https:'||u.username||u.password||u.port||!u.hostname.includes('.')||/leboncoin|encheres|auction|interencheres|agorastore|reddit\.com/.test(u.hostname))return null;
   if(/facebook\.com$/.test(u.hostname)&&!/\/groups\/[^/]+\/(?:posts|permalink)\/[^/]+/.test(u.pathname))return null;
   if(u.pathname==='/'&&!u.searchParams.has('offre'))return null;
   const title=String(x.title||'').trim().slice(0,200),snippet=String(x.content||x.snippet||'').trim().slice(0,650);
@@ -26,7 +26,8 @@ export function candidate(x,now=Date.now()){
   if(relative)ms=now-Number(relative[1])*(/^(h|heure)/.test(relative[2])?3600000:60000);
   if(!Number.isFinite(ms)||ms>now+300000||now-ms>3*3600000)return null;
   u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_|^(fbclid|gclid|ref|tracking)$/i.test(k))u.searchParams.delete(k);u.searchParams.sort();
-  const budget=(title+' '+snippet).match(/(?:budget\s*(?:max(?:imum)?\.?)?\s*[:=]?\s*)?(\d{1,3}(?:[ .\u202f]\d{3})+|\d{4,6})\s*(?:€|euros?\b)/i)?.[0]||null;
+  const budgetMatch=(title+' '+snippet).match(/(?:budget\s*(?:max(?:imum)?\.?)?\s*[:=]?\s*)?(\d{1,3}(?:[ .\u202f]\d{3})+|\d{4,6})\s*(?:€|euros?\b)/i);
+  const budget=budgetMatch?budgetMatch[1]+' €':null;
   return {url:u.href,title,excerpt:snippet,source:u.hostname.replace(/^www\./,''),indexed_at:new Date(ms).toISOString(),date_evidence:raw.slice(0,100),budget};
  }catch{return null}
 }
