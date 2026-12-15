@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Votre avis sur Mécascope</title>
 <link rel="stylesheet" href="/avis-client.css?v=1">
-<script src="/avis-client.js?v=3" defer></script>
+<script src="/avis-client.js?v=4" defer></script>
 </head>
 <body>
 <header class="brand"><a href="/" aria-label="Accueil Mécascope"><img src="/logo-horizontal-metallic.webp" alt="Mécascope" width="264" height="75"></a></header>
@@ -46,12 +46,11 @@
 <p class="fine">Merci de ne pas indiquer d’adresse, de numéro de téléphone, d’immatriculation ou de VIN dans votre commentaire.</p>
 </section>
 <section class="consent" aria-label="Autorisation de publication">
-<label class="consent-check"><input type="checkbox" name="consent" aria-controls="public-meta"> <span>J’autorise Mécascope à publier mon commentaire sur le site mécascope.fr.</span></label>
-<p class="fine">Sans votre accord, le commentaire reste privé. En cas de publication, jamais de nom de famille complet : seulement le prénom, l’initiale du nom, la ville et la prestation concernée, si renseignés. Les autres réponses restent privées.</p>
+<label class="consent-check"><input type="checkbox" name="consent" data-publication-scope="commentaire-notes-recommandation-v2" aria-controls="public-meta"> <span>J’autorise Mécascope à publier mon commentaire, mes notes et ma réponse sur la recommandation sur mécascope.fr.</span></label>
+<p class="fine">Sans votre accord, tout votre avis reste privé. Si vous acceptez, seuls votre prénom et l’initiale de votre nom (si vous les renseignez), la prestation concernée, vos deux notes, votre réponse sur la recommandation et votre commentaire peuvent être affichés. Votre idée de service et la ville restent privées.</p>
 <div id="public-meta" class="profile" hidden>
 <label>Votre prénom <small>Facultatif</small><input type="text" name="first" autocomplete="given-name" maxlength="35"></label>
 <label>Initiale du nom <small>Facultatif</small><input type="text" name="initial" maxlength="1"></label>
-<label>Votre ville <small>Facultatif</small><input type="text" name="city" autocomplete="address-level2" maxlength="60"></label>
 </div>
 </section>
 <button id="envoyer" type="submit">Envoyer mon avis</button>

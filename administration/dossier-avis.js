@@ -60,6 +60,16 @@
     card.append(mk('h4','Aperçu de l’avis sur le site'));
     const page={piece:'Recherche de pièces',vehicule:'Recherche de véhicules',inspection:'Inspection de pré-achat',part:'Recherche de pièces',vehicle:'Recherche de véhicules'}[entry.category];
     if(page)card.append(mk('p','Page : '+page));
+    const context=[entry.piece,entry.vehicle].filter(Boolean).join(' · ');
+    if(context)card.append(mk('p',context));
+    if(Number.isInteger(entry.quality)||Number.isInteger(entry.relation)){
+     const publicScores=[Number.isInteger(entry.quality)?'Prestation : '+entry.quality+'/5':'',Number.isInteger(entry.relation)?'Échanges : '+entry.relation+'/5':''].filter(Boolean).join(' · ');
+     card.append(mk('p',publicScores));
+    }
+    const recommendation={oui:'Oui','peut-etre':'Peut-être',non:'Non'}[entry.recommendation];
+    if(recommendation)card.append(mk('p','Recommanderait Mécascope : '+recommendation));
+    if(entry.quality==null&&entry.relation==null&&entry.recommendation==null)card.append(mk('small','Les notes et la recommandation restent privées pour cet avis.'));
+
     const comment=mk('blockquote',entry.comment);comment.style.whiteSpace='pre-wrap';
     const by=mk('p',[entry.name,entry.city].filter(Boolean).join(' · '));
     card.append(comment,by);controls.append(card);

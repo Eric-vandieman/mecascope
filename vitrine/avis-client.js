@@ -35,7 +35,7 @@
   send.disabled=true;message.textContent='Envoi…';
   try{
    await request({operation:'submit',quality:Number(data.get('quality')),relationship:Number(data.get('relationship')),recommend:data.get('recommend'),
-    wish:data.get('wish'),comment:data.get('comment'),consent:box.checked,first:box.checked?data.get('first'):'',initial:box.checked?data.get('initial'):'',city:box.checked?data.get('city'):''});
+    wish:data.get('wish'),comment:data.get('comment'),consent:box.checked,...(box.checked&&box.dataset.publicationScope?{publicationScope:box.dataset.publicationScope}:{}),first:box.checked?data.get('first'):'',initial:box.checked?data.get('initial'):'',city:box.checked?data.get('city'):''});
    submitted();
   }catch(error){message.textContent=error.message;}finally{send.disabled=false;}
  });

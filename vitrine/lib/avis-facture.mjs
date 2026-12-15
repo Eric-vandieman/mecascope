@@ -46,7 +46,7 @@ export function normalizeReview(body){
  const recommandation=body.recommend;
  if(recommandation&&!['oui','peut-etre','non'].includes(recommandation))throw problem(400,'La réponse de recommandation est invalide.');
  return {qualite:score(body.quality),relation:score(body.relationship),recommander:recommandation||null,souhaite,commentaire,
-  accord_publication:accord,accord_version:consentVersion,prenom_public:prenom,initiale_publique:initiale,ville_publique:ville};
+  accord_publication:accord,accord_version:accord&&body?.publicationScope==='commentaire-notes-recommandation-v2'?'mecascope-avis-2026-12-15-v2':consentVersion,prenom_public:prenom,initiale_publique:initiale,ville_publique:ville};
 }
 export async function collectInvoiceReview(body,query,key){
  const id=reviewToken(body?.token,key);
