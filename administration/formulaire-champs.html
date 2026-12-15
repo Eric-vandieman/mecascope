@@ -32,8 +32,9 @@
 <label>Budget minimal d’achat (€)<input name="budgetMin" type="number" inputmode="numeric" min="1" max="9999999" step="1"></label>
 <label>Année minimale<input name="yearMin" type="number" inputmode="numeric" min="1886" max="2099" step="1"></label>
 <label>Kilométrage maximal (km)<input name="mileageMax" type="number" inputmode="numeric" min="0" max="2000000" step="1"></label>
-<label>Énergie<select name="fuel"><option value="">Sans préférence</option><option>Essence</option><option>Diesel</option><option>Électrique</option><option>Hybride</option></select></label>
 <label>Nombre de places<select name="seats"><option value="">Sans préférence</option><option value="3">3 places</option><option value="5">5 places</option><option value="7">7 places</option><option value="9">9 places</option></select></label>
+<label>Boîte de vitesses<select name="transmission" aria-label="Boîte de vitesses"><option value="">Sans préférence</option><option value="Manuelle">Manuelle</option><option value="Automatique">Automatique</option></select></label>
+<label>Énergie<select name="fuel"><option value="">Sans préférence</option><option>Essence</option><option>Diesel</option><option>Électrique</option><option>Hybride</option></select></label>
 <label>Véhicule aménagé<select name="converted"><option value="">Indifférent</option><option value="oui">Oui</option><option value="non">Non</option></select></label>
 </div></fieldset>
 <fieldset data-mode="vehicle" hidden disabled><legend>Vos critères obligatoires</legend><div class="intake-fields">
@@ -43,7 +44,6 @@
 <label class="intake-full">Autre critère obligatoire<input name="constraints" maxlength="300" placeholder="Ex. hauteur maximale, accès PMR"></label>
 <label class="intake-full">Option obligatoire souhaitée<input name="requiredOptions" maxlength="300" placeholder="Ex. attelage, caméra de recul"></label>
 </div><details><summary>Ajouter d’autres préférences</summary><div class="intake-fields">
-<label>Transmission<input name="transmission" maxlength="50" placeholder="Ex. automatique"></label>
 <label>Ville ou région souhaitée<input name="location" maxlength="100"></label>
 <label>Date souhaitée<input name="deadline" type="date"></label>
 <label>Type de carrosserie<input name="bodyStyle" maxlength="100" placeholder="Ex. break, fourgon aménagé"></label>

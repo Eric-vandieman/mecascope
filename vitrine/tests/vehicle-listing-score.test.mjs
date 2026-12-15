@@ -5,7 +5,7 @@ import {compareOpenAI} from '../lib/admin-form-search.mjs';
 const request={vehicleType:'automobile',brands:['Renault'],models:['Clio IV'],budget:'10000',yearMin:'2017',mileageMax:'100000',fuel:'Diesel',
  searchZone:'rayon',postalCode:'72000',radiusKm:'100',gearbox:'manuelle',registrationRequired:'oui',inspectionRequired:'oui',requiredOptions:'attelage'};
 const base={titre:'Renault Clio 4 dCi 2019 manuelle',extrait:'Prix : 8 500 € | 82 000 km | ville : Le Mans (72000) | CT favorable, carte grise en règle, attelage',source:'Tavily'};
-const ad=(id,change={})=>({...base,url:'https://www.leboncoin.fr/ad/voitures/'+id,...change});
+const ad=(id,change={})=>({...base,url:'https://www.lacentrale.fr/auto-occasion-annonce-'+id+'.html',...change});
 const communes=async url=>{
  assert.ok(url.startsWith('https://geo.api.gouv.fr/'));
  const cp=new URL(url).searchParams.get('codePostal');
@@ -21,13 +21,13 @@ test('Les preuves de l’annonce donnent un score, pas un score attribué par le
  const {pistes,ecartees}=await qualifyVehicleListings(request,source,{env:{},fetcher:communes});
  assert.equal(ecartees,6);
  assert.equal(pistes.length,2);
- assert.equal(pistes[0].site,'Leboncoin');assert.equal(pistes[0].pertinence_etoiles,5);
+ assert.equal(pistes[0].site,'La Centrale');assert.equal(pistes[0].pertinence_etoiles,5);
  assert.equal(pistes[0].prix_eur,8500);assert.equal(pistes[0].distance_km,0);
  assert.equal(pistes[1].pertinence_etoiles,3);assert.equal(pistes[1].prix_eur,null);
  assert.ok(pistes[1].points_a_verifier.includes('Budget'));
 });
 test('Une annonce OpenAI n’obtient pas 5 étoiles à partir du texte généré',async()=>{
- const link='https://www.leboncoin.fr/ad/voitures/908765';
+ const link='https://www.lacentrale.fr/auto-occasion-annonce-908765.html';
  const r=await compareOpenAI('vehicle',request,{env:{OPENAI_API_KEY:'test',TAVILY_API_KEY:'test',SUPABASE_URL:'https://base.example.org',SUPABASE_SERVICE_ROLE_KEY:'test'},
   fetcher:async(url,init)=>{
    if(url.includes('meca_openai_web_reserver'))return Response.json(true);

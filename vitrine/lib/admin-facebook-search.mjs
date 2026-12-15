@@ -12,7 +12,8 @@ export function facebookFocus(kind,c={}){
  const labels=[...(Array.isArray(makes)?makes:[]),...(Array.isArray(models)?models:[])].map(v=>text(v,65)).filter(Boolean);
  const part=kind==='part'?text(c.part,85):'';
  const ref=kind==='part'?text(c.ref,45):'';
- const query=[...new Set([...labels.slice(0,4),part,ref].filter(Boolean))].join(' ').slice(0,230);
+ const prefs=kind==='vehicle'?[c.seats?text(c.seats,2)+' places':'',text(c.gearbox,40)]:[];
+ const query=[...new Set([...labels.slice(0,4),part,ref,...prefs].filter(Boolean))].join(' ').slice(0,230);
  const manual=new URL('https://www.facebook.com/marketplace/search/');
  if(query)manual.searchParams.set('query',query);
  return {query,url:manual.href,modelHints:(Array.isArray(models)?models:[]).map(v=>standard(text(v,65))).filter(Boolean),part,ref};

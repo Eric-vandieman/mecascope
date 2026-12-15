@@ -1,3 +1,4 @@
+import {isExcludedSearchResult,isFacebookDomain} from './admin-search-sources.mjs';
 import {safeCitation} from './auto-openai-web.mjs';
 
 const fold=v=>String(v||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
@@ -13,9 +14,8 @@ function modelMatches(text,value){
 }
 const repeatable=(v,limit)=>[...new Set(v)].slice(0,limit);
 const clip=(v,n)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]+/g,' ').trim().slice(0,n):'';
-const href=value=>{const url=safeCitation(value);if(!url)return null;for(const k of [...url.searchParams.keys()])if(/^utm_|^(?:gclid|fbclid|ref|tracking)$/i.test(k))url.searchParams.delete(k);return url.href;};
+const href=value=>{const url=safeCitation(value);if(!url||isExcludedSearchResult(url)||isFacebookDomain(url))return null;for(const k of [...url.searchParams.keys()])if(/^utm_|^(?:gclid|fbclid|ref|tracking)$/i.test(k))url.searchParams.delete(k);return url.href;};
 const marketplaces=[
- [/^(?:www\.)?leboncoin\.fr$/,'Leboncoin',/^\/ad\/(?:voitures|motos|utilitaires|caravaning|materiel_agricole|quad)\/\d+\/?$/i],
  [/(?:^|\.)lacentrale\.fr$/,'La Centrale',/^\/auto-occasion-annonce-[\w-]+\.html$/i],
  [/(?:^|\.)autoscout24\.[a-z.]+$/,'AutoScout24',/^\/(?:offres|angebote|offerte|offers|aanbod)\/.+$/i],
  [/(?:^|\.)mobile\.de$/,'mobile.de',/^\/(?:[a-z]{2}\/)?(?:Auto-inserat|Fahrzeuge|auto-inserat|voiture|car)\/.+\/\d+\.html$/i],
@@ -134,7 +134,7 @@ function score(c,p,x,geo){
  // No top rating just because an ad exists. Missing requested facts remain visible.
  const stars=!unknown.length&&matched.length>=2?5:!majorUnknown&&!requiredUnknown&&matched.length>=2?4:
   matched.length>=2?3:matched.length?2:1;
- return {row:{...p,prix_eur:x.price,annee_annonce:x.year,kilometrage:x.km,energie_annonce:x.fuel,boite_annonce:x.transmission,
+ return {row:{...p,prix_eur:x.price,annee_annonce:x.year,kilometrage:x.km,energie_annonce:x.fuel,boite_annonce:x.transmission,places_annonce:x.seats,
   lieu_annonce:geo?.location||x.postal||null,distance_km:geo?.distance??null,
   pays_annonce:country?country[0].toUpperCase()+country.slice(1):null,
   pertinence_etoiles:stars,pertinence_label:stars===5?'Tous les critères évalués sont indiqués':stars===4?'Critères principaux indiqués':'Informations à confirmer',

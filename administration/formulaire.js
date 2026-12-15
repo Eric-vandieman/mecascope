@@ -1,6 +1,6 @@
 'use strict';
 window.mecaAdminFormulaire=async function(main,kind){
- const response=await fetch('/formulaire-champs.html?v=20261209-finition-moteur',{credentials:'same-origin'});
+ const response=await fetch('/formulaire-champs.html?v=20261215-places-boite',{credentials:'same-origin'});
  if(!response.ok)throw Error('Le formulaire n’a pas pu être chargé.');
  const fields=await response.text();
  if(!main.isConnected)return;
@@ -32,7 +32,7 @@ window.mecaAdminFormulaire=async function(main,kind){
  if(facebookShortcut){
   form.querySelector('.meca-form-actions')?.append(facebookShortcut);
   const updateFacebook=()=>{facebookShortcut.href=window.mecaSearchSources.manualURL([f.make.value,f.model.value,
-   ...(part?[f.partName.value,f.oem?.value,f.reference?.value]:[])]);};
+   ...(part?[f.partName.value,f.oem?.value,f.reference?.value]:[f.seats.value?f.seats.value+" places":"",f.transmission.value])]);};
   form.addEventListener('input',updateFacebook);form.addEventListener('change',updateFacebook);
   // Saisies reprises depuis un dossier après le montage des contrôles.
   queueMicrotask(updateFacebook);
@@ -59,7 +59,16 @@ window.mecaAdminFormulaire=async function(main,kind){
   const back=document.createElement('a');back.className='btn dark';back.textContent='Retour au dossier client';
   back.href='#/admin/demandes?dossier='+encodeURIComponent(fromDossier.id);
   main.querySelector('.meca-form-tabs')?.append(back);
-  for(const [name,value] of Object.entries(fromDossier.values||{}))if(f[name]&&value!=null&&value!=='')f[name].value=value;
+  for(const [name,value] of Object.entries(fromDossier.values||{}))if(f[name]&&value!=null&&value!==''){
+   if(name!=='transmission'){f[name].value=value;continue;}
+   const saved=String(value).trim().slice(0,50);
+   const auto=/\b(?:auto|automatique|automatic|bva|dsg|cvt|edc|dct|tiptronic)\b/i.test(saved);
+   const manual=/\b(?:manuel(?:le)?|manual|bvm|bm)\b/i.test(saved);
+   if(auto!==manual)f[name].value=auto?'Automatique':'Manuelle';
+   else if(saved&&saved!=='Sans préférence'){
+    f[name].add(new Option('Dossier : '+saved,saved));f[name].value=saved;
+   }
+  }
  }
  window.mecaVehicleSuggest?.(form,{endpoint:'https://xn--mcascope-b1a.fr/api/vehicle-catalog'});
  const toggleRadius=()=>{
@@ -120,7 +129,7 @@ window.mecaAdminFormulaire=async function(main,kind){
     element('p','Source : '+(hit.site||url.hostname)+(hit.source?' · via '+hit.source:''),li);
     const facts=[Number.isFinite(hit.prix_eur)?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(hit.prix_eur):'Prix non confirmé',
       hit.annee_annonce,Number.isFinite(hit.kilometrage)?new Intl.NumberFormat('fr-FR').format(hit.kilometrage)+' km':null,
-      hit.energie_annonce,hit.boite_annonce,hit.lieu_annonce||hit.pays_annonce,Number.isFinite(hit.distance_km)?'≈ '+hit.distance_km+' km':null].filter(x=>x!=null);
+      hit.energie_annonce,hit.boite_annonce,hit.places_annonce?hit.places_annonce+' places':null,hit.lieu_annonce||hit.pays_annonce,Number.isFinite(hit.distance_km)?'≈ '+hit.distance_km+' km':null].filter(x=>x!=null);
     element('p',facts.join(' · '),li);
     if(hit.criteres_confirmes?.length)element('p','Indiqué dans l’annonce : '+hit.criteres_confirmes.join(', ')+'.',li);
     if(hit.points_a_verifier?.length)element('p','À confirmer : '+hit.points_a_verifier.join(', ')+'.',li);
@@ -154,7 +163,7 @@ window.mecaAdminFormulaire=async function(main,kind){
     }
     element('p','Source : '+url.hostname+(hit.page_consultee?' · Fiche ouverte par la recherche web':' · Repérée dans le moteur, fiche non ouverte'),li);
     const price=Number.isFinite(hit.prix_eur)?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(hit.prix_eur):hit.prix_affiche||'Prix non confirmé';
-    element('p',[price,hit.lieu,hit.annee_annonce,Number.isFinite(hit.kilometrage)?new Intl.NumberFormat('fr-FR').format(hit.kilometrage)+' km':null].filter(Boolean).join(' · '),li);
+    element('p',[price,hit.lieu,hit.annee_annonce,hit.boite_annonce,hit.places_annonce?hit.places_annonce+' places':null,Number.isFinite(hit.kilometrage)?new Intl.NumberFormat('fr-FR').format(hit.kilometrage)+' km':null].filter(Boolean).join(' · '),li);
     if(hit.correspondance)element('p','Pourquoi cette annonce : '+hit.correspondance,li);
     if(hit.a_verifier)element('p','À vérifier : '+hit.a_verifier,li);
     const a=element('a','Ouvrir l’annonce',li);a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';

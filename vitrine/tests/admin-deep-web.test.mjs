@@ -7,7 +7,7 @@ const vehicle={kind:'vehicle',zone:'international',category:'automobile',registr
 const part={kind:'part',zone:'france',category:'automobile',make:'Peugeot',model:'106',partName:'moteur 1.3 Rallye',vin:'VF3ABCD1234567890',oem:'TU2J2',reference:'MFZ',details:'Contact exemple@test.fr'};
 const env={OPENAI_API_KEY:'synthetic',SUPABASE_URL:'https://db.example.org',SUPABASE_SERVICE_ROLE_KEY:'synthetic'};
 const id=n=>'https://occasion-vendeur.fr/annonce/bmw-touring-'+n;
-const row=(n,more={})=>({url:id(n),titre:'BMW 320d Touring 2013',annee:2013,etat:'documentee',prix_eur:6200,correspondance:'Touring / diesel / automatique',...more});
+const row=(n,more={})=>({url:id(n),titre:'BMW 320d Touring 2013',annee:2013,etat:'documentee',prix_eur:6200,boite:'Automatique',correspondance:'Touring / diesel / automatique',...more});
 const mock=(rows,{found=rows.map(x=>x.url),open=[]}={})=>({output:[
  {type:'web_search_call',status:'completed',action:{type:'search',sources:found.map(url=>({url}))}},
  ...open.map(url=>({type:'web_search_call',status:'completed',action:{type:'open_page',url}})),
@@ -61,4 +61,17 @@ test('Route privée traverse les appels rôle, quota, recherche OpenAI pour les 
   assert.match((await run(vehicle,'admin')).body.pistes[0].titre,/Touring/);
   assert.equal(calls.length,7);
  }finally{global.fetch=prev;for(const k of keys){if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k]}}
+});
+test('places et boîte : écarts exclus, données manquantes à vérifier',()=>{
+ const c=adminSearchCriteria({...vehicle,seats:'7',transmission:'Manuelle'});
+ assert.equal(c.seats,'7');
+ assert.equal(c.gearbox,'Manuelle');
+ const rows=[row(10,{places:5,boite:'Manuelle'}),row(11,{places:7,boite:'Automatique'}),
+  row(12,{places:7,boite:'Manuelle'}),row(13,{places:null,boite:null}),row(14,{places:7,boite:'BVM'})];
+ const result=parseDeepWeb(mock(rows,{open:rows.map(x=>x.url)}),'vehicle',c);
+ assert.deepEqual(result.pistes.map(x=>[x.url,x.etat,x.places_annonce,x.boite_annonce]),[
+  [id(12),'documentee',7,'Manuelle'],[id(14),'documentee',7,'Manuelle'],[id(13),'incertaine',null,null]]);
+ assert.equal(result.ecartees,2);
+ assert.match(result.pistes.at(-1).a_verifier,/places à confirmer/);
+ assert.match(result.pistes.at(-1).a_verifier,/Boîte manuelle à confirmer/);
 });
