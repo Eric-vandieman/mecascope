@@ -61,10 +61,11 @@ async function dispatch(id){
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.dossier_id||'')?encodeURIComponent(data.dossier_id):'';
  const passive=['passif_correspondance','passif_paiement'].includes(data.event_type);
  const facture=data.event_type==='solde_regle'&&data.source_type==='unitaire'&&/^Facture /.test(data.reference||'');
+ const review=data.event_type==='avis_client'&&data.source_type==='unitaire';
  const url=passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
   data.event_type==='web_paiement'?'/recherches-autonomes.html':
   data.event_type==='message_client'&&data.source_type==='unitaire'?('/#/admin/messages'+(uuid?'?dossier='+uuid:'')):
-  '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':'')+(facture?'&onglet=facture':''):'');
+  '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':'')+(facture||review?'&onglet=facture':''):'');
  const isUrgent=data.event_type==='demande_urgente';
  const eventLabels={
   devis_accepte:['✅ Mécascope — Devis accepté','Le client a accepté votre proposition ; paiement initial attendu.'],
@@ -79,6 +80,7 @@ async function dispatch(id){
   nouvelle_demande_pro:['🏢 Mécascope — Nouvelle demande Pro','Un professionnel a déposé une recherche.'],
   nouvelle_demande:['🔧 Mécascope — Nouvelle demande','Un particulier a déposé une recherche.'],
   nouvelle_demande_vehicule:['🚗 Mécascope — Nouvelle demande véhicule','Une nouvelle recherche de véhicule a été déposée. Ouvrez le dossier pour la consulter.'],
+  avis_client:['⭐ Mécascope — Nouvel avis client','Un avis a été reçu. Ouvrez le dossier pour le consulter.'],
   message_client:['💬 Mécascope — Message client','Un nouveau message client est arrivé.'],
   passif_correspondance:['🔎 Mécascope — Correspondance en veille','Une nouvelle annonce est à vérifier dans Clients passifs.'],
   passif_paiement:['💳 Mécascope — Lien passif réglé','Stripe a confirmé le règlement de 7,90 €.'],
