@@ -91,7 +91,7 @@
     const response = await fetch('/api/vehicle-stock', {
       method:'POST', credentials:'same-origin', cache:'no-store',
       headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,...payload}),
-      signal:AbortSignal.timeout(18000)
+      signal:AbortSignal.timeout(action==='marketplace_search'?30000:18000)
     });
     let body;
     try { body = await response.json(); } catch { body = {}; }
@@ -236,6 +236,67 @@
     filterActions.prepend(submit,clear);
     form.append(core,more,filterActions);
     filters.append(form);
+    const fbPanel = node('section','vs-panel');
+    fbPanel.append(node('h3','','Facebook Marketplace'));
+    fbPanel.append(node('p','vs-muted','Recherche par marque, modèle, budget, code postal et rayon. L’année est filtrée lorsqu’elle apparaît en début de titre. Kilométrage, moteur, boîte, places, sellerie et couleur restent à vérifier sur la fiche. Chaque page supplémentaire consomme un appel.'));
+    const fbRun=button('Rechercher via le connecteur','btn dark');
+    const fbNext=button('Page suivante · 1 appel','btn dark small');
+    fbNext.hidden=true;
+    const fbManual=button('Ouvrir Facebook directement','btn dark small');
+    const fbStatus=node('p','vs-status');
+    fbStatus.setAttribute('role','status');
+    const fbList=node('div','vs-list');
+    const fbActions=node('div','vs-actions');
+    fbActions.append(fbRun,fbManual,fbNext);
+    fbPanel.append(fbActions,fbStatus,fbList);
+    let fbCursor='',fbFilters=null,fbSeen=new Set();
+    fbManual.onclick=()=>{
+      const f=compact(form);
+      const query=[f.make,f.model,f.engine,f.trim].filter(Boolean).join(' ');
+      if(!query){announce(fbStatus,'Indique une marque ou un modèle.',true);return;}
+      const dest=new URL('https://www.facebook.com/marketplace/search/');
+      dest.searchParams.set('query',query);
+      if(f.price_min)dest.searchParams.set('minPrice',f.price_min);
+      if(f.price_max)dest.searchParams.set('maxPrice',f.price_max);
+      window.open(dest.href,'_blank','noopener,noreferrer');
+      announce(fbStatus,'Recherche ouverte sur Facebook. Vérifie la localisation, le budget et les autres critères sur Marketplace.');
+    };
+    async function runFb(moreResults=false){
+      if(fbRun.disabled)return;
+      if(!moreResults){
+        if(!form.reportValidity())return;
+        const f=compact(form);
+        if(!f.radius||!f.postal_code||!(f.make||f.model)){
+          more.open=true;
+          announce(fbStatus,'Renseigne la marque ou le modèle, le rayon et le code postal.',true);
+          return;
+        }
+        fbFilters=f;fbCursor='';fbSeen=new Set();fbList.replaceChildren();
+      }else if(!fbCursor||!fbFilters)return;
+      fbRun.disabled=true;fbNext.disabled=true;fbNext.hidden=true;
+      announce(fbStatus,'Recherche Facebook Marketplace en cours…');
+      try{
+        const data=await api('marketplace_search',{filters:fbFilters,...(fbCursor?{cursor:fbCursor}:{})});
+        if(!main.isConnected)return;
+        const rows=Array.isArray(data?.rows)?data.rows:[];
+        for(const row of rows){
+          if(!row.id||fbSeen.has(row.id))continue;
+          fbSeen.add(row.id);
+          const item=node('article','vs-panel');
+          item.append(node('strong','',val(row.title)),node('p','', [val(row.price),val(row.city),'Facebook Marketplace · disponibilité et critères non confirmés'].filter(Boolean).join(' · ')));
+          const url=https(row.listing_url);
+          if(url)item.append(link(url,'Ouvrir l’annonce','btn dark small',true));
+          fbList.append(item);
+        }
+        fbCursor=typeof data?.next_cursor==='string'?data.next_cursor:'';
+        fbNext.hidden=!fbCursor||data?.credits_remaining===0;
+        announce(fbStatus,nice(fbSeen.size)+' piste(s) à vérifier'+(Number.isSafeInteger(data?.credits_remaining)?' · '+nice(data.credits_remaining)+' crédit(s) restant(s)':'')+(fbCursor?' · D’autres pages sont disponibles.':''));
+      }catch(e){if(main.isConnected){announce(fbStatus,e.message+' Tu peux utiliser le bouton d’ouverture directe.',true);fbNext.hidden=!fbCursor;}}
+      finally{fbRun.disabled=false;fbNext.disabled=false;}
+    }
+    fbRun.onclick=()=>runFb(false);
+    fbNext.onclick=()=>runFb(true);
+    filters.append(fbPanel);
     // 2. Résultats, pagination et association à un dossier.
     const results = node('section','panel vs-panel');
     const resultHeader = node('div','vs-section-heading');
