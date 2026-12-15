@@ -25,6 +25,7 @@ async function ouvrir(payload){
     }
     document.body.innerHTML=layout.shell;
     window.mecaInstallInvoiceRegistry?.(layout);
+    window.mecaInstallProspection?.(layout);
     const vehicleStockPath=window.mecaVehicleStockRoute;
     if(vehicleStockPath&&typeof window.mecaVehicleStock==='function'){
       layout.pages[vehicleStockPath]=window.mecaVehicleStockPage;
@@ -101,7 +102,7 @@ async function ouvrir(payload){
       main.querySelectorAll('.note').forEach(element=>{
         element.textContent=element.textContent.replace(/démonstration|démo|fictif|fictifs/gi,'non connecté');
       });
-      if(path!=='/admin/messages'&&path!=='/admin/clients'&&path!=='/admin/formulaire'&&path!==vehicleStockPath&&path!=='/admin/factures'){
+      if(path!=='/admin/messages'&&path!=='/admin/clients'&&path!=='/admin/formulaire'&&path!==vehicleStockPath&&path!==window.mecaProspectionRoute&&path!=='/admin/factures'){
         const summary=document.createElement('div');
         summary.className='meca-admin-live-status';
         summary.textContent='Suivi réel des comptes professionnels : '+Number(data.entreprises||0)+' entreprises · '+Number(data.etablissements||0)+' établissements · '+Number(data.aVerifier||0)+' entreprises à vérifier. Les autres indicateurs attendent une source vérifiée.';
@@ -122,6 +123,8 @@ async function ouvrir(payload){
         tasks.push(Promise.resolve().then(()=>window.mecaInvoiceRegistry?.(main,params)).catch(e=>showError('Facture',e)));
       }else if(path==='/admin/formulaire'){
         tasks.push(Promise.resolve().then(()=>window.mecaAdminFormulaire(main,params.get('type')==='vehicule'?'vehicle':'part')).catch(e=>showError('Formulaire',e)));
+      }else if(path===window.mecaProspectionRoute){
+        tasks.push(Promise.resolve().then(()=>window.mecaProspection?.(main)).catch(e=>showError('Prospection',e)));
       }else if(path===vehicleStockPath){
         tasks.push(Promise.resolve().then(()=>window.mecaVehicleStock(main)).catch(e=>showError('Moteur de recherche',e)));
       }else if(path==='/admin/clients-passifs'){

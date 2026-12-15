@@ -1,5 +1,6 @@
 import {validateMessageFiles,uuidPattern} from '../lib/message-files.mjs';
 import {sendProposalSms} from '../lib/ovh-sms.mjs';
+import {prospecting} from '../lib/prospecting.mjs';
 
 const siteApi='https://xn--mcascope-b1a.fr/api/unitaire';
 async function sendResultSmsOnce(token,id){
@@ -39,9 +40,11 @@ const resultSmsMessage=status=>({
 export default async function handler(req,res){
 res.setHeader('Cache-Control','no-store');
 if(req.method!=='POST')return res.status(405).end();
+if(req.body?.action==='prospecting_cron')return prospecting(req,res);
 try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).end()}catch{return res.status(403).end()}
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
+if(['prospecting_list','prospecting_status','prospecting_scan'].includes(req.body?.action))return prospecting(req,res,token);
 if(req.body?.action==='invoice_registry'){
  const b=req.body;
  if(!['list','count','seen'].includes(b.operation)||(b.id!=null&&!uuidPattern.test(String(b.id)))
