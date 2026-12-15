@@ -34,13 +34,14 @@
   try{const data=await read('count');if(req===countSequence)badge(data.unread);}catch{}
  }
  window.mecaInstallInvoiceRegistry=(layout)=>{
-  layout.pages[route]='<main><div class="pagehead"><h1>Facture</h1><p class="muted">Factures émises, règlements et suivi client.</p></div><div id="meca-invoice-registry"></div></main>';
+  layout.pages[route]='<main class="main"><div class="pagehead"><h1>Facture</h1><p class="muted">Factures émises, règlements et suivi client.</p></div><div id="meca-invoice-registry"></div></main>';
   const nav=mk('a');nav.href='#'+route;nav.setAttribute('aria-label','Facture');
   const icon=mk('span','€','mark');icon.setAttribute('aria-hidden','true');
   const counter=mk('span','','meca-factures-unread');counter.hidden=true;counter.setAttribute('aria-hidden','true');
   nav.append(icon,mk('span','Facture','side-label'),counter);
-  const target=document.querySelector('.side a[href="#/admin/demandes"]');
-  if(target)target.after(nav);else document.querySelector('.side')?.append(nav);
+  const target=document.querySelector('.side a[href="#/admin/notifications"]');
+  const logout=document.querySelector('.side a[data-logout]');
+  if(target)target.after(nav);else if(logout)logout.before(nav);else document.querySelector('.side')?.append(nav);
   const interval=setInterval(()=>{if(!nav.isConnected){clearInterval(interval);return}if(document.visibilityState==='visible')void refreshBadge()},25000);
   document.addEventListener('visibilitychange',()=>{if(nav.isConnected&&document.visibilityState==='visible')void refreshBadge()});
   void refreshBadge();
@@ -138,14 +139,22 @@
   }
   function card(row){
    const cell=mk('article','','panel meca-invoice-card');
-   const title=mk('h2',row.client);
-   const upper=mk('p',label(row),'meca-invoice-ref');
-   if(row.non_lue)upper.append(mk('span','Nouveau règlement','meca-facture-new'));
-   const status=mk('p',amount(row)+' · '+state(row)+(purchaseStage(row)?' · '+purchaseStage(row):''),paid(row)?'meca-invoice-paid':'muted');
-   const dated=mk('p','', 'muted');
-   dated.append(row.regle_le?'Réglée le ':row.emission_stripe_le?'Émise le ':'Envoyée le ',markDate(row.regle_le||row.emission_stripe_le||row.envoye_le));
+   cell.dataset.paid=String(paid(row));
+   const identity=mk('div','','meca-invoice-client');
+   identity.append(mk('span','Client','meca-invoice-client-label'),mk('h2',row.client));
+   if(row.non_lue)identity.append(mk('span','Nouveau règlement','meca-facture-new'));
+   const mainFields=mk('dl','','meca-invoice-line');
+   const payment=mk('div','','meca-invoice-line-date');
+   payment.append(mk('dt','Date de règlement'),mk('dd'));
+   payment.lastChild.append(paid(row)?markDate(row.regle_le):mk('span',state(row)));
+   const total=value('Montant',amount(row));total.className='meca-invoice-line-amount';
+   const bill=value('N° de facture',row.reference_mensuelle||row.numero_stripe||'—');
+   const quote=value('N° de devis',row.devis_reference||'—');
+   mainFields.append(total,payment,bill,quote);
+   const actions=mk('div','','meca-invoice-line-action');
    const b=button('Voir la facture',()=>show(row,b));b.setAttribute('aria-label','Voir la facture '+label(row)+' de '+row.client);
-   cell.append(upper,title,status,dated,b);return cell;
+   actions.append(b);
+   cell.append(identity,mainFields,actions);return cell;
   }
   async function load(){
    const req=++request,seq=++countSequence;
