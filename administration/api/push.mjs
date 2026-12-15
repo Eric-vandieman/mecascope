@@ -62,12 +62,13 @@ async function dispatch(id){
  const passive=['passif_correspondance','passif_paiement'].includes(data.event_type);
  const facture=data.event_type==='solde_regle'&&data.source_type==='unitaire'&&/^Facture /.test(data.reference||'');
  const review=data.event_type==='avis_client'&&data.source_type==='unitaire';
- const url=passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
+ const url=data.event_type==='prospection_nouvelle'?'/#/admin/prospection':passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
   data.event_type==='web_paiement'?'/recherches-autonomes.html':
   data.event_type==='message_client'&&data.source_type==='unitaire'?('/#/admin/messages'+(uuid?'?dossier='+uuid:'')):
   '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':'')+(review?'&onglet=avis':facture?'&onglet=facture':''):'');
  const isUrgent=data.event_type==='demande_urgente';
  const eventLabels={
+  prospection_nouvelle:['🔎 Mécascope — Nouvelle piste de prospection',data.reference+' · Date indexée récente, publication à vérifier.'],
   devis_accepte:['✅ Mécascope — Devis accepté','Le client a accepté votre proposition ; paiement initial attendu.'],
   devis_refuse:['❌ Mécascope — Devis refusé','Le client a refusé votre proposition ; dossier clôturé.'],
   devis_emis:['📤 Mécascope — Devis envoyé','Votre proposition a été envoyée au client.'],
