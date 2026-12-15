@@ -84,7 +84,32 @@
   for(const a of document.querySelectorAll('.atelier-admin .side a[aria-current]'))a.removeAttribute('aria-current');
   if(link){link.setAttribute('aria-current','page');const group=link.closest('details');if(group)group.open=true;}
  }
- const pendingMoney=new WeakMap();
+ const pendingMoney=new WeakMap(),revenueByPage=new WeakMap();
+ const euro=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
+ const cents=value=>typeof value==='number'&&Number.isSafeInteger(value)?value:null;
+ function updateRevenue(main,report,subscriptions,state='known'){
+  if(!main.isConnected)return;
+  const single=[cents(report.ca_unitaire_mois_centimes),cents(report.ca_unitaire_centimes)];
+  const pro=[cents(subscriptions?.abonnements_ca_mois_centimes),cents(subscriptions?.abonnements_ca_centimes)];
+  const checked=pro.every(x=>x!==null),full=checked&&single.every(x=>x!==null);
+  const items=single.map((amount,i)=>amount===null?'—':euro.format((amount+(checked?pro[i]:0))/100));
+  const note=full?'Prestations et abonnements encaissés. Mois calculé à l’heure de Paris.':
+   single.some(x=>x!==null)?(state==='loading'?'Prestations encaissées affichées. Vérification des abonnements en cours.':
+    checked?'Abonnements vérifiés, mais les encaissements des prestations sont incomplets.':'Prestations encaissées uniquement. Abonnements non vérifiés.'):
+    'Montants momentanément indisponibles.';
+  revenueByPage.set(main,{items,note});
+  paintRevenue(main);
+ }
+ function paintRevenue(main){
+  const data=revenueByPage.get(main);
+  if(!data)return;
+  for(const [index,key] of ['month','total'].entries()){
+   const value=main.querySelector('[data-revenue="'+key+'"]');
+   if(value)value.textContent=data.items[index];
+  }
+  const note=main.querySelector('.atelier-revenue-note');
+  if(note)note.textContent=data.note;
+ }
  function priority(root,defs){
   const grid=mk('div','atelier-priority-grid');
   for(const def of defs){
@@ -110,8 +135,17 @@
   const quick=mk('div','atelier-home-shortcuts');
   quick.append(searchLink('Nouvelle recherche','#/admin/formulaire'),searchLink('Fichier clients','#/admin/clients'),searchLink('Statistiques','#/admin/statistiques'));
   panel.append(quick);head.after(panel);
+  const sales=mk('section','atelier-revenue');
+  const salesHead=mk('h2','','Chiffre d’affaires encaissé');
+  const grid=mk('div','atelier-revenue-grid');
+  for(const [key,label] of [['month','Ce mois-ci'],['total','Depuis le début']]){
+   const card=mk('div','atelier-revenue-card'),val=mk('strong','atelier-revenue-value','—');
+   val.dataset.revenue=key;card.append(mk('span','atelier-revenue-label',label),val);grid.append(card);
+  }
+  const foot=mk('p','atelier-revenue-note','Vérification des encaissements…');foot.setAttribute('role','status');
+  sales.append(salesHead,grid,foot);panel.after(sales);paintRevenue(main);
   const active=main.querySelector('.meca-active-dossiers');
-  if(active&&!active.closest('details'))panel.after(active);
+  if(active&&!active.closest('details'))sales.after(active);
   const metrics=[...main.querySelectorAll(':scope > .metrics, :scope > .meca-single-section, :scope > .meca-admin-traffic')];
   if(metrics.length&&!main.querySelector('.atelier-home-indicators')){
    const extra=mk('details','atelier-home-indicators panel');
@@ -145,5 +179,5 @@
    clear(key){cache.delete(key);}
   };
  }
- window.mecaAtelier={mount,decorate,home,updatePending,applyLookup,drafts:makeDrafts()};
+ window.mecaAtelier={mount,decorate,home,updatePending,updateRevenue,applyLookup,drafts:makeDrafts()};
 })();

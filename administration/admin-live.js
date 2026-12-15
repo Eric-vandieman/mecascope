@@ -113,6 +113,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
   // La synchronisation Stripe se charge sans bloquer l'affichage des onglets.
   if(path==='/admin'||path==='/admin/statistiques'){
    const isDashboard=path==='/admin';
+   if(isDashboard)window.mecaAtelier?.updateRevenue(main,d,null,'loading');
    if(isDashboard){
     const caLabel=[...main.querySelectorAll('.metric .label')].find(x=>x.textContent.trim()==='Chiffre d’affaires');
     if(caLabel)caLabel.textContent='Chiffre d’affaires total';
@@ -139,10 +140,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        if(finance?.ok!==true||finance?.source!=='stripe_paid_invoices'||finance.exact!==true)throw Error('Réponse Stripe non confirmée');
        label('Chiffre d’affaires',eur((d.ca_unitaire_centimes||0)+finance.abonnements_ca_centimes));
        label('Récurrence mensuelle',eur(finance.abonnements_ca_mois_centimes));
+       if(isDashboard)window.mecaAtelier?.updateRevenue(main,d,finance);
        amount.textContent=eur(finance.abonnements_ca_centimes);
        sub.textContent=finance.factures_payees+' facture(s) Stripe payée(s) confirmée(s), mode réel, net des avoirs enregistrés.';
      }catch(err){
        if(!main.isConnected)return;
+       if(isDashboard)window.mecaAtelier?.updateRevenue(main,d,null,'unavailable');
        amount.textContent='Non vérifié';
        sub.textContent='Stripe indisponible : '+(err?.message||'vérification impossible')+'. Aucun CA estimé n’est affiché.';
      }

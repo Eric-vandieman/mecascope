@@ -468,7 +468,9 @@ export default async function handler(req,res){
     if(!process.env.STRIPE_SECRET_KEY)return res.status(503).json({message:'Source Stripe indisponible'});
     try{
   let cursor=null,total=0,month=0,previous=0,count=0,pages=0,exhaustive=false;
-  const now=new Date(),monthStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1),priorStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1);
+  const parisMonth=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit'});
+  const monthKey=date=>{const parts=Object.fromEntries(parisMonth.formatToParts(date).map(p=>[p.type,p.value]));return Number(parts.year)*12+Number(parts.month)-1;};
+  const currentMonth=monthKey(new Date());
   while(pages<20){
    const params=new URLSearchParams({limit:'100',status:'paid'});
    if(cursor)params.set('starting_after',cursor);
@@ -478,12 +480,16 @@ export default async function handler(req,res){
    if(!Array.isArray(payload.data))return res.status(502).json({message:'Réponse Stripe invalide'});
    for(const invoice of payload.data){
     const subscriptionId=invoice.subscription||invoice.parent?.subscription_details?.subscription;
-    if(!subscriptionId||!invoice.paid||!invoice.livemode||invoice.status!=='paid'||invoice.currency!=='eur')continue;
+    if(!subscriptionId||!invoice.livemode||invoice.status!=='paid'||invoice.currency!=='eur')continue;
     const cents=Math.max(0,Math.round(Number(invoice.amount_paid||0)-Number(invoice.post_payment_credit_notes_amount||0)));
-    const settled=(invoice.status_transitions?.paid_at||invoice.created||0)*1000;
+    const paidAt=invoice.status_transitions?.paid_at;
+    if(cents>0&&(!Number.isSafeInteger(paidAt)||paidAt<=0))return res.status(503).json({message:'Date d’encaissement non vérifiée'});
     total+=cents;count++;
-    if(settled>=monthStart)month+=cents;
-    else if(settled>=priorStart)previous+=cents;
+    if(cents>0){
+     const paidMonth=monthKey(new Date(paidAt*1000));
+     if(paidMonth===currentMonth)month+=cents;
+     else if(paidMonth===currentMonth-1)previous+=cents;
+    }
    }
    pages++;
    if(!payload.has_more){exhaustive=true;break}

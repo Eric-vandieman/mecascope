@@ -19,6 +19,11 @@ window.mecaAdminClients=async function(main){
  .mc-name{font-size:17px;font-weight:750;color:#f8fafc;overflow-wrap:anywhere}
  .mc-muted{font-size:13px;color:#bacbd7;margin-top:5px;overflow-wrap:anywhere}
  .mc-client a{color:#b7d8ff}
+ .mc-request-subject{border-inline-start:3px solid #87d6ad;background:#132b2c;color:#e5f7ef;padding:7px 10px;margin:9px 0 0;border-radius:6px;max-width:100%;overflow-wrap:anywhere;line-height:1.35}
+ .mc-request-subject[data-kind=vehicle]{border-inline-start-color:#c5a5f2;background:#332744;color:#f1e7ff}
+ .mc-request-subject[data-kind=inspection]{border-inline-start-color:#edb879;background:#392c23;color:#ffedd9}
+ .mc-request-subject small{display:block;color:inherit;font-weight:650;font-size:.73rem;margin-bottom:3px}
+ .mc-request-subject strong{display:block;font-size:.9rem;font-weight:750}
  .mc-order a.mc-button{color:#16212b}
  .mc-button{border:0;padding:11px 16px;border-radius:9px;background:#efa143;color:#16212b;font-weight:750;cursor:pointer;white-space:nowrap}
  .mc-detail{margin-top:17px;border:1px solid #c38d4c;border-radius:13px;background:#182632;padding:20px}
@@ -541,6 +546,23 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
    }
    if(scroll)panels.get(p.key).button.scrollIntoView?.({block:'nearest'});
   }
+  function lastRequest(p){
+   const all=[...p.orders.filter(d=>d.statut!=='prospect').map(row=>({row,pro:false})),...p.pro.map(row=>({row,pro:true}))];
+   all.sort((a,b)=>String(b.row.cree_le||'').localeCompare(String(a.row.cree_le||'')));
+   if(!all.length)return null;
+   const {row,pro}=all[0],details=row.details||{};
+   const compact=value=>String(value||'').replace(/\s+/g,' ').trim();
+   const short=value=>value.length>75?value.slice(0,72).replace(/\s+\S*$/,'').trimEnd()+'…':value;
+   const vehicle=[details.brand||row.marque,details.model||row.modele].map(compact).filter(v=>v&&!/^sans préférence$/i.test(v)).join(' ');
+   const part=compact(details.part||details.piece||row.piece);
+   const requestType=details._meca_intake_kind;
+   let kind='part',label='Recherche de pièce',subject='';
+   if(requestType==='inspection'){kind='inspection';label='Inspection de pré-achat';subject=vehicle;}
+   else if(!pro&&(requestType==='vehicle'||part==='Véhicule complet')){kind='vehicle';label='Recherche de véhicule';subject=vehicle||compact(details.vehicleType);}
+   else if(part){subject=vehicle&&!part.toLocaleLowerCase('fr-FR').includes(vehicle.toLocaleLowerCase('fr-FR'))?part+' · '+vehicle:part;}
+   else subject=vehicle;
+   return {kind,label,subject:short(subject)};
+  }
   function render(){
    const q=lower(search.value),after=from.value,before=to.value;
    const matched=all.filter(p=>{
@@ -565,6 +587,14 @@ if(r.cloture_admin_le){const reopen=make('button',{type:'button',className:'mc-b
      latest.textContent=prospectSource(p.prospect.details?._meca_prospect_source)+' · '+(relance?'Relance le '+fmtDate(relance):'Pas de relance datée');
     }
     a.append(title,type,latest);
+    const request=lastRequest(p);
+    if(request){
+     const info=make('div',{className:'mc-request-subject','data-kind':request.kind});
+     const category=make('small');category.textContent=request.label;
+     info.append(category);
+     if(request.subject){const subject=make('strong');subject.textContent=request.subject;info.append(subject);}
+     a.append(info);
+    }
     const mail=make('div');mail.textContent=p.email||'E-mail non renseigné';mail.style.overflowWrap='anywhere';const tel=make('div',{className:'mc-muted'});tel.textContent=p.phone||'Téléphone non communiqué';b.append(mail,tel);
     const spent=make('strong');spent.textContent=euro(p.spent);const n=make('div',{className:'mc-muted'});n.textContent=(p.orders.filter(d=>d.statut!=='prospect').length+p.pro.length)+' demande(s)';c.append(spent,n);
     const panelId=panelIds.get(p.key),row=make('div'),panel=make('div',{id:panelId,className:'mc-client-panel'});
