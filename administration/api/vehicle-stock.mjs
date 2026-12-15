@@ -1,4 +1,4 @@
-const actions=new Set(['overview','search','source_add','favorite','dossiers','match','matches','sync']);
+const actions=new Set(['overview','search','source_add','favorite','dossiers','match','matches','sync','marketplace_search']);
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(x);
 const text=(x,max=150)=>typeof x==='string'?x.trim().slice(0,max):'';
 const sorts=new Set(['checked_desc','price_asc','price_desc','mileage_asc','mileage_desc','year_asc','year_desc','listed_desc']);
@@ -34,6 +34,18 @@ async function coordinates(postal,city, required=false){
  return {lon:points.reduce((s,c)=>s+c[0],0)/points.length,lat:points.reduce((s,c)=>s+c[1],0)/points.length};
 }
 export function normalize(action,b){
+ if(action==='marketplace_search'){
+  const f=b.filters;
+  if(!f||typeof f!=='object'||Array.isArray(f))invalid();
+  const query=[text(f.make,70),text(f.model,80)].filter(Boolean).join(' ');
+  const postal_code=text(f.postal_code,5);
+  const radius=numeric(f.radius,50,500);
+  const price_min=numeric(f.price_min,0,10000000,false);
+  const price_max=numeric(f.price_max,0,10000000,false);
+  if(!query||!/^\d{5}$/.test(postal_code)||![50,100,200,500].includes(radius)||price_min>price_max)
+   throw Error('Indiquez une marque ou un modèle, un code postal et un rayon valide.');
+  return {query,postal_code,radius,price_min,price_max};
+ }
  if(action==='search'){
   const f=b.filters;
   if(!f||typeof f!=='object'||Array.isArray(f))invalid();
@@ -92,6 +104,40 @@ export default async function handler(req,res){
  try{
   let p;
   try{p=normalize(b.action,b);}catch(e){return res.status(400).json({message:e.message});}
+  if(b.action==='marketplace_search'){
+   const auth=await rpc('authorize',{});
+   if(!auth.ok)return res.status(auth.status===401?401:auth.status===403?403:503).json({message:'Administration réservée.'});
+   const apiKey=env.SOCIALAPIS_API_KEY;
+   if(!apiKey)return res.status(503).json({message:'Clé SocialAPIs absente de cet environnement.'});
+   if(env.MECASCOPE_MARKETPLACE_ENABLED!=='true')return res.status(503).json({message:'Connecteur en attente de validation et activation.'});
+   let point;
+   try{point=await coordinates(p.postal_code,null,true);}catch(e){return res.status(422).json({message:e.message});}
+   const upstream=new URL('https://api.socialapis.io/facebook/marketplace/search');
+   const params={query:p.query,filter_location_latitude:point.lat,filter_location_longitude:point.lon,filter_radius_km:p.radius,filter_price_lower_bound:p.price_min,filter_price_upper_bound:p.price_max};
+   for(const [k,v] of Object.entries(params))if(v!==undefined)upstream.searchParams.set(k,String(v));
+   let response;
+   try{response=await fetch(upstream,{headers:{'x-api-token':apiKey,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(9000)});}
+   catch{return res.status(502).json({message:'SocialAPIs ne répond pas.'});}
+   if(!response.ok)return res.status(response.status===429?429:502).json({message:response.status===429?'Quota ou limite SocialAPIs atteint.':response.status===401||response.status===403?'Clé refusée ou accès non autorisé par SocialAPIs.':'Recherche SocialAPIs indisponible ('+response.status+').'});
+   const payload=await response.json();
+   const items=payload?.data?.items??payload?.data?.listings;
+   if(!Array.isArray(items))return res.status(502).json({message:'Format de réponse SocialAPIs non reconnu.'});
+   const seen=new Set(),rows=[];
+   for(const item of items.slice(0,100)){
+    if(!item||item.is_sold===true||item.is_pending===true||item.is_live===false)continue;
+    const listingId=String(item.id??item.listing_id??'');
+    if(!/^\d{5,30}$/.test(listingId)||seen.has(listingId))continue;
+    const title=text(item.marketplace_listing_title??item.title,200);
+    if(!title)continue;
+    const price=text(item.listing_price?.formatted_amount??item.price,80);
+    const city=text(item.location?.reverse_geocode?.city??item.location,120);
+    const country=text(item.location?.reverse_geocode?.country_code,10).toUpperCase();
+    if(country&&country!=='FR')continue;
+    seen.add(listingId);
+    rows.push({id:listingId,title,price,city,listing_url:'https://www.facebook.com/marketplace/item/'+listingId,source:'Facebook Marketplace',status:'review'});
+   }
+   return res.status(200).json({result:{rows,has_more:!!(payload?.data?.page_info?.has_next||payload?.data?.next_cursor||payload?.next_cursor),checked_at:new Date().toISOString()}});
+  }
   if((b.action==='search'&&p.radius)||(b.action==='source_add'&&p.postal_code)){
    // Revalidate the actual database admin before any request to the fixed official geocoding service.
    const auth=await rpc('authorize',{});
