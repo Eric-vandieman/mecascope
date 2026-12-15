@@ -184,7 +184,7 @@
   paymentEditor.group.querySelector('summary').after(servicesLabel);
   const receiptEditor=createMailEditor('2. Confirmation et PDF après paiement','du mail avec le PDF',false);
   const visitForm=mk('a','Voir ce que le client verra dans le formulaire d’avis');visitForm.className='btn dark small';
-  visitForm.href=previewForm.href;visitForm.target='_blank';visitForm.rel='noopener noreferrer';
+  visitForm.href='https://xn--mcascope-b1a.fr/avis-client.html?apercu=1';visitForm.target='_blank';visitForm.rel='noopener noreferrer';
   mailBox.append(mailTitle,mailInfo,paymentEditor.group,receiptEditor.group,refreshMail,resetMail,visitForm,mailStatus);
   const quote=mk('textarea');quote.readOnly=true;quote.rows=7;quote.hidden=true;quote.style.width='100%';
   quote.setAttribute('aria-label','Récapitulatif à transmettre au client avant l’acompte');
