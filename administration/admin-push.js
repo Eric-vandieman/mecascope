@@ -3,7 +3,7 @@
  const endpoint='/api/push',settingsLink='#/admin/notifications';
  const passiveEvents=new Set(['passif_correspondance','passif_paiement']);
  const hrefFor=n=>{
-  if(n?.event_type==='prospection_nouvelle')return '#/admin/prospection';
+  if(n?.event_type==='prospection_nouvelle')return '#/admin/prospection'+(n.dossier_id?'?prospect='+encodeURIComponent(n.dossier_id):'');
   const id=typeof n?.dossier_id==='string'?n.dossier_id:'';
   if(passiveEvents.has(n?.event_type))return '#/admin/clients-passifs'+(id?'?passif='+encodeURIComponent(id):'');
   if(id&&n?.event_type==='avis_client'&&n.source_type==='unitaire')return '#/admin/demandes?dossier='+encodeURIComponent(id)+'&onglet=avis';
