@@ -33,6 +33,7 @@
    const r=data.recherche_openai;
    target.append(mk('p','Secours OpenAI : '+(status[r.statut]||'Aucune annonce supplémentaire confirmée.')+(r.statut==='fiches_lues'?' '+(r.liens_admissibles||0)+' lien(s) retenu(s).':'')));
   }
+  window.mecaSearchSources?.render(data.facebook,target,{includeManual:true});
  }
  function create(id,type){
   const element=mk('section');element.className='panel meca-slim-dossier-engine';

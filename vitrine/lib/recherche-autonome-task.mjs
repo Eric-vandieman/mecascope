@@ -1,3 +1,5 @@
+import {searchAdminFacebook} from './admin-facebook-search.mjs';
+import {excludedSearchDomains,isExcludedSearchResult,isFacebookDomain} from './admin-search-sources.mjs';
 import {searchAdminDeepWeb} from './admin-deep-web.mjs';
 import {hasSearchablePartReference} from './intake-request.mjs';
 import {adminSearchCriteria,compareOpenAI,vehicleWeb} from './admin-form-search.mjs';
@@ -37,7 +39,7 @@ const findToken=header=>{
  try{return decodeURIComponent(x.slice('__Host-mecascope-particulier='.length))}catch{return ''}
 };
 const secureURL=value=>{
- try{const u=new URL(String(value||''));if(!['http:','https:'].includes(u.protocol)||!u.hostname.includes('.')||u.username||u.password||/\.pdf$/i.test(u.pathname))return null;
+ try{const u=new URL(String(value||''));if(!['http:','https:'].includes(u.protocol)||!u.hostname.includes('.')||u.username||u.password||isExcludedSearchResult(u)||isFacebookDomain(u)||/\.pdf$/i.test(u.pathname))return null;
   u.hash='';return u;
  }catch{return null}
 };
@@ -93,7 +95,7 @@ export async function searchTavily(criteria){
    headers:{Authorization:'Bearer '+process.env.TAVILY_API_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',
     ...(french?{country:'france'}:{}),
-    ...(domains?{include_domains:domains}:{}),max_results:kind==='motuvo'?8:kind==='france'?18:15,include_answer:false,
+    ...(domains?{include_domains:domains}:{exclude_domains:excludedSearchDomains}),max_results:kind==='motuvo'?8:kind==='france'?18:15,include_answer:false,
     include_raw_content:false,include_images:false}),
    signal:AbortSignal.timeout(kind==='generic'?17500:10500)});
   if(!response.ok)throw Error('Recherche Tavily '+response.status);
@@ -418,12 +420,20 @@ export default async function handler(req,res){
    const {mode,criteria}=req.body;
    if(!['mecascope','openai','web'].includes(mode))return reply(res,400,'Choisissez un moteur.');
    const c=adminSearchCriteria(criteria);
-   if(mode==='web')return res.status(200).json(await searchAdminDeepWeb(criteria.kind,c,criteria));
-   if(mode==='openai')return res.status(200).json(await compareOpenAI(criteria.kind,c,{deadline:Date.now()+42000}));
+   const facebook=searchAdminFacebook(criteria.kind,c);
+   const sendWithFacebook=async report=>{
+    const f=await facebook;
+    const merged=new Map([...f.pistes,...(report.facebook_pistes||[])].map(item=>[item.url,item]));
+    const fb={...f,pistes:[...merged.values()].slice(0,8),statut:merged.size?'ok':f.statut};
+    const {facebook_pistes,...rest}=report;
+    return res.status(200).json({...rest,facebook:fb});
+   };
+   if(mode==='web')return await sendWithFacebook(await searchAdminDeepWeb(criteria.kind,c,criteria));
+   if(mode==='openai')return await sendWithFacebook(await compareOpenAI(criteria.kind,c,{deadline:Date.now()+42000}));
    if(criteria.kind==='vehicle'){
     const standard=await vehicleWeb(c);
     // N’appeler OpenAI en secours que si aucune piste n’est suffisamment documentée.
-    if(standard.pistes.some(p=>p.pertinence_etoiles>=4))return res.status(200).json(standard);
+    if(standard.pistes.some(p=>p.pertinence_etoiles>=4))return await sendWithFacebook(standard);
     const secondary=openAIAvailable('admin')?await compareOpenAI('vehicle',c,{deadline:deadline+4000}):null;
     const merged=new Map();
     for(const p of [...standard.pistes,...(secondary?.pistes||[])]){
@@ -431,11 +441,11 @@ export default async function handler(req,res){
     }
     const pistes=[...merged.values()].sort((a,b)=>b.pertinence_etoiles-a.pertinence_etoiles||
      b.criteres_confirmes.length-a.criteres_confirmes.length);
-    return res.status(200).json({...standard,statut:pistes.length?'ok':standard.statut,pistes,
+    return await sendWithFacebook({...standard,statut:pistes.length?'ok':standard.statut,pistes,
      ecartees:(standard.ecartees||0)+(secondary?.ecartees||0),openai:secondary?.statut||'non_active'});
    }
-   const report=await computeAutoReport(c,{context:'admin',deadline});
-   return res.status(200).json({statut:'ok',pistes:report.pistes,message:report.message,
+   const report=await computeAutoReport(c,{context:'admin',deadline}).catch(()=>({pistes:[],message:'Le flux principal est momentanément indisponible.'}));
+   return await sendWithFacebook({statut:report.moteur_revision?'ok':'indisponible',pistes:report.pistes,message:report.message,
     openai:report.recherche_openai?.statut||'non_active'});
   }catch(e){return reply(res,e.validation?400:503,e.validation?e.message:'Recherche indisponible. Réessayez ou comparez avec OpenAI.')}
  }
@@ -457,7 +467,8 @@ export default async function handler(req,res){
    if(context.details._meca_intake_kind==='vehicle')return reply(res,400,'Le moteur de pièces ne s’applique pas aux dossiers de véhicules complets.');
    const criteria=dossierSearchCriteria(context,req.body?.zone);
    if(!criteria.part||((!criteria.brand||!criteria.model)&&!hasSearchablePartReference(criteria.ref)))return reply(res,400,'Indiquez la pièce et le véhicule, ou une référence précise.');
-   const report=await computeAutoReport(criteria,{context:'admin',deadline});
+   const [report,facebook]=await Promise.all([computeAutoReport(criteria,{context:'admin',deadline}),searchAdminFacebook('part',criteria)]);
+   report.facebook=facebook;
    return res.status(200).json({moteur:'mecascope-auto2',revision:report.moteur_revision,
     criteres:criteria,resultats:report});
   }catch(e){return reply(res,503,'Moteur commun indisponible : '+String(e.message||'erreur').slice(0,120))}

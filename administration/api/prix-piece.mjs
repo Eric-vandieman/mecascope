@@ -1,4 +1,5 @@
 'use strict';
+import {isExcludedSearchResult,isFacebookDomain} from '../lib/admin-search-sources.mjs';
 import {searchEbay} from '../lib/ebay-browse.mjs';
 import {searchTavily} from '../lib/tavily-search.mjs';
 import {searchSerpApi} from '../lib/serpapi-search.mjs';
@@ -9,6 +10,17 @@ export const config={maxDuration:60};
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const respond=(res,status,message)=>res.status(status).json({message});
 const parse=async r=>r.json().catch(()=>null);
+const allowedResult=x=>!isExcludedSearchResult(x?.url||x?.lien||x?.url_annonce)&&!isFacebookDomain(x?.url||x?.lien||x?.url_annonce);
+const withoutExcluded=items=>Array.isArray(items)?items.filter(allowedResult):items;
+function searchView(estimate){
+ const view={...estimate};
+ for(const key of ['sources','selection_web','tavily_resultats','serpapi_resultats','historique_annonces','offres_archive']){
+  if(key in view)view[key]=withoutExcluded(view[key]);
+ }
+ if(view.moteur_rapport?.pistes)view.moteur_rapport={...view.moteur_rapport,pistes:withoutExcluded(view.moteur_rapport.pistes)};
+ return view;
+}
+
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private,no-store');
  if(req.method!=='POST')return respond(res,405,'Méthode non autorisée');
@@ -166,13 +178,13 @@ export default async function handler(req,res){
   const saved=dossierUnitaire?await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:null}):null;
   if(req.body?.archive_only){
    const offres_archive=await archives();
-   const baseEstimate=saved?{...saved,offres_archive}:{statut:'indisponible',sources:[],offres_archive};
+   const baseEstimate=searchView(saved?{...saved,offres_archive}:{statut:'indisponible',sources:[],offres_archive});
    const d=context?.details||{};
    const pieceInfo={marque:d.brand,modele:d.model,annee:d.year,piece:d.part,reference_constructeur:d.ref,motorisation:d.engine,energie:d.fuel,vin:d.vin||d.VIN||d.vehicleVin||d.numero_chassis};
    return res.status(200).json({estimation:{...baseEstimate,identification_automatique:identifyPieceReferences(pieceInfo,baseEstimate)},enregistre:!!saved,web_lie:!!context.web_id});
   }
   if(!req.body?.refresh&&action!=='dossier-engine-original'&&saved?.moteur_version==='mecascope-auto2-commun')
-   return res.status(200).json({estimation:{...saved,offres_archive:await archives()},enregistre:true,web_lie:!!context.web_id});
+   return res.status(200).json({estimation:searchView({...saved,offres_archive:await archives()}),enregistre:true,web_lie:!!context.web_id});
   try{
    const original=action==='dossier-engine-original';
    let report,criteria,engineError='';
@@ -194,6 +206,8 @@ export default async function handler(req,res){
     }
     report=data.resultats;criteria=data.criteres;
    }
+   // Garde également le filtre pour les anciens rapports, sans réécrire leur historique.
+   report={...report,pistes:withoutExcluded(report.pistes)};
    const selection=await rpc('meca_admin_selection_documentaire',{
     p_criteres:criteria,p_rapport:report,p_legacy_paid:original&&context.paiement_historique===true
    });
@@ -212,6 +226,7 @@ export default async function handler(req,res){
     sources,nombre_annonces:sources.length,objectif_annonces:criteria.formule_voulue==='1990'?10:3,
     recherche_incomplete:admitted.size===0,selection_web:selection,zone_recherche:criteria.formule_voulue==='1990'?'monde':'france',
     recherche_origine_web:original,recherche_openai:report.recherche_openai||null,
+    facebook:report.facebook||null,
     moteur_rapport:report,prix_min_eur:report.prix_min_eur,prix_max_eur:report.prix_max_eur,
     recherche_commune:true,stock_certifie:false,
     api_fournisseurs:{tavily:'moteur public 2.0'}
@@ -219,7 +234,7 @@ export default async function handler(req,res){
    const enregistrer=dossierUnitaire&&!original;
    const persisted=enregistrer?await rpc('meca_admin_estimation_piece',{p_dossier:id,p_estimation:estimation}):null;
    const offres_archive=original?[]:await archives();
-   return res.status(200).json({estimation:{...(persisted||estimation),offres_archive},enregistre:enregistrer,web_lie:!!context.web_id});
+   return res.status(200).json({estimation:searchView({...estimation,...(persisted||{}),offres_archive}),enregistre:enregistrer,web_lie:!!context.web_id});
   }catch(e){return respond(res,503,'Recherche Mécascope 2.0 indisponible : '+String(e.message||'erreur').slice(0,170))}
   // Ancien moteur V8 conservé dans le code uniquement pour lecture et historique.
   if(saved&&!req.body?.refresh&&saved.moteur_version==='v8'&&saved.api_fournisseurs?.tavily==='ok'&&saved.fusion_version===4&&saved.api_fournisseurs?.serpapi==='ok'&&saved.date_recherche===new Date().toISOString().slice(0,10)){
@@ -249,7 +264,7 @@ export default async function handler(req,res){
   const wantedRef=String(piece.reference_constructeur||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   const round=Number(saved?.nombre_relances||0);
   const searchGroups=[
-   {zone:'France',sites:'site:opisto.fr, site:careco.pro, site:careco.fr, site:ebay.fr, site:leboncoin.fr'},
+   {zone:'France',sites:'site:opisto.fr, site:careco.pro, site:careco.fr, site:ebay.fr'},
    {zone:'Europe stocks occasion',sites:'site:ovoko.fr, site:ovoko.com, site:b-parts.com, site:autoparts24.eu'},
    {zone:'Allemagne et Europe centrale',sites:'site:ebay.de, site:kleinanzeigen.de, site:allegro.pl, site:teilehaber.de'},
    {zone:'Italie, Espagne, Portugal',sites:'site:subito.it, site:ebay.it, site:ebay.es, site:ecooparts.com'},
@@ -374,7 +389,7 @@ export default async function handler(req,res){
   for(let i=0;i<sources.length;i++)sources[i]=categorizePieceOffer(sources[i],piece);
   sources.sort((a,b)=>(b.etoiles||0)-(a.etoiles||0)||(a.prix_eur??Infinity)-(b.prix_eur??Infinity));
   const currentSources=[...sources];
-  const urlKey=x=>{try{const u=new URL(x.url);return u.hostname.replace(/^www\./,'')+u.pathname.replace(/\/$/,'').toLowerCase()}catch{return ''}};
+  const urlKey=x=>{if(!allowedResult(x))return '';try{const u=new URL(x.url);return u.hostname.replace(/^www\./,'')+u.pathname.replace(/\/$/,'').toLowerCase()}catch{return ''}};
   const history=new Map();
   for(const x of [...(previous?.historique_annonces||[]),...(previous?.sources||[])]){const k=urlKey(x);if(k&&!seen.has(k)&&['exacte','a_verifier'].includes(x.comparabilite)){history.set(k,{...x,historique:true,stock_annonce:'non confirme',stock_verifie_le:null,date_decouverte:x.date_decouverte||previous?.date_recherche||null});}}
   const oldTavily=previous?.filtrage_tavily==='strict-v1'||previous?.filtrage_tavily==='strict-v2'?(previous.tavily_resultats||[]):[];

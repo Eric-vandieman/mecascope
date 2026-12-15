@@ -18,7 +18,7 @@ window.mecaAdminFormulaire=async function(main,kind){
   <button type="submit" name="engineMode" value="web">Rechercher sur le web avec OpenAI</button>
   <button type="submit" name="engineMode" value="mecascope">Utiliser le moteur Mécascope</button>
  </div>
- <p class="intake-small">La recherche web OpenAI est le premier choix pour les pièces et les véhicules. Elle affiche une synthèse et les liens des annonces, avec les critères restant à vérifier. Le moteur Mécascope reste accessible séparément.</p>
+ <p class="intake-small">Les deux moteurs excluent Le Bon Coin. Les annonces Facebook Marketplace repérées sur le web public sont affichées à part, à vérifier.</p>
  <p data-feedback role="status" aria-live="polite"></p>
  </form>
  <div class="meca-form-results" data-results></div>`;
@@ -28,6 +28,16 @@ window.mecaAdminFormulaire=async function(main,kind){
   if(marketplace)form.before(marketplace);
  }
  const feedback=main.querySelector('[data-feedback]'), results=main.querySelector('[data-results]');
+ const facebookShortcut=window.mecaSearchSources?.createManual();
+ if(facebookShortcut){
+  form.querySelector('.meca-form-actions')?.append(facebookShortcut);
+  const updateFacebook=()=>{facebookShortcut.href=window.mecaSearchSources.manualURL([f.make.value,f.model.value,
+   ...(part?[f.partName.value,f.oem?.value,f.reference?.value]:[])]);};
+  form.addEventListener('input',updateFacebook);form.addEventListener('change',updateFacebook);
+  // Saisies reprises depuis un dossier après le montage des contrôles.
+  queueMicrotask(updateFacebook);
+ }
+
  f.kind.value=part?'part':'vehicle';
  f.make.required=f.model.required=false;
  const label=(id,value)=>{form.querySelector('#'+id).textContent=value};
@@ -156,8 +166,8 @@ window.mecaAdminFormulaire=async function(main,kind){
   const card=element('section','',results);
   card.dataset.mode=mode;card.className='panel meca-form-result';
   element('h2',mode==='web'?'OpenAI · recherche web approfondie':'Mécascope · multisource',card);
-  if(mode==='web'){renderDeep(card,data);return;}
-  if(!part){renderVehicles(card,data);return;}
+  if(mode==='web'){renderDeep(card,data);window.mecaSearchSources?.render(data.facebook,card);return;}
+  if(!part){renderVehicles(card,data);window.mecaSearchSources?.render(data.facebook,card);return;}
   const hits=Array.isArray(data.pistes)?data.pistes:[];
   element('p',hits.length?hits.length+' piste(s) à vérifier.':'Aucune piste affichée. '+(statuses[data.statut]||statuses.indisponible),card);
   if(data.openai)element('p','Secours OpenAI : '+(statuses[data.openai]||'Aucune fiche admissible retournée.'),card);
@@ -178,6 +188,7 @@ window.mecaAdminFormulaire=async function(main,kind){
     if(hit.extrait)element('p',hit.extrait,li);
    }
   }
+  window.mecaSearchSources?.render(data.facebook,card);
   card.setAttribute('aria-label',card.querySelector('h2').textContent);
  }
  form.addEventListener('input',()=>{
