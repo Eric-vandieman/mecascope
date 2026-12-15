@@ -1,3 +1,4 @@
+export const config={maxDuration:30};
 const actions=new Set(['overview','search','source_add','favorite','dossiers','match','matches','sync','marketplace_search']);
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(x);
 const text=(x,max=150)=>typeof x==='string'?x.trim().slice(0,max):'';
