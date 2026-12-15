@@ -66,7 +66,7 @@ begin
    on conflict(url) do nothing returning id into new_id;
    if new_id is not null then
     n:=n+1;
-    perform public.meca_push_enqueue('prospection:'||new_id::text,'prospection_nouvelle','web',null,left(item.title,110),'Piste d’achat indexée récemment — vérifier la publication originale.');
+    perform public.meca_push_enqueue('prospection:'||new_id::text,'prospection_nouvelle','web',new_id,left(item.title,110),'Piste d’achat indexée récemment — vérifier la publication originale.');
    end if;
   end loop;
  end if;
