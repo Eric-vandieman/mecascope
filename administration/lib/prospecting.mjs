@@ -18,10 +18,10 @@ export function candidate(x,now=Date.now()){
   const t=norm(title+' '+snippet);
   if(!/\b(?:je recherche|je cherche|j[’']?achete|souhaite acheter|recherche a acheter|recherche voiture|recherche vehicule|recherche auto|cherche voiture|cherche vehicule|cherche auto|achat recherche)\b/.test(t))return null;
   if(!/\b(?:voiture|vehicule|auto|automobile|utilitaire|camping.car|4x4|pick.up|suv|berline|break|citadine|porsche|bmw|audi|mercedes|renault|peugeot|citroen|toyota|tesla|volkswagen|ford|fiat|dacia|jeep|honda|mazda|skoda|nissan|volvo|opel|mini|seat|hyundai|kia|suzuki|land rover)\b/.test(t))return null;
-  if(/\b(?:enchere|encheres|a vendre|je vends|nous vendons|vente aux|vendu|recherche de piece|piece detachee|moteur nu|offre d'emploi)\b/.test(norm(title))||/\b(?:je vends|nous vendons|vente aux encheres|cherche un emploi)\b/.test(t))return null;
+  if(/\b(?:enchere|encheres|a vendre|je vends|nous vendons|vente aux|vendu|recherche de piece|piece detachee|moteur nu|offre d'emploi)\b/.test(norm(title))||/\b(?:je vends|nous vendons|vente aux encheres|cherche un emploi|recherche une piece|cherche une piece|piece detachee)\b/.test(t))return null;
   const raw=String(x.published_date||x.date||'');
   let ms=NaN;
-  if(/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(raw)&&/(Z|[+-]\d\d:\d\d)$/.test(raw))ms=Date.parse(raw);
+  if((/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(raw)&&/(Z|[+-]\d\d:\d\d)$/.test(raw))||/^[A-Za-z]{3},\s+\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\s+\d\d:\d\d:\d\d\s+GMT$/.test(raw))ms=Date.parse(raw);
   const relative=norm(raw).match(/^(?:il y a\s*)?(\d+)\s*(minute[s]?|heure[s]?|min|h)(?:\s*(?:ago))?$/);
   if(relative)ms=now-Number(relative[1])*(/^(h|heure)/.test(relative[2])?3600000:60000);
   if(!Number.isFinite(ms)||ms>now+300000||now-ms>3*3600000)return null;
@@ -35,7 +35,7 @@ async function scan(){
  const key=process.env.TAVILY_API_KEY;
  if(!key)throw Error('Tavily non configuré');
  const query='France annonce demande achat automobile "je recherche" OR "je cherche" OR "recherche voiture" OR "recherche véhicule" budget forum groupe public -leboncoin -enchères';
- const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',time_range:'day',country:'france',max_results:20,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(12000)});
+ const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({query,search_depth:'basic',auto_parameters:false,topic:'general',time_range:'day',include_published_date:true,filter_by_published_date:true,country:'france',max_results:20,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(12000)});
  if(!r.ok)throw Error('Tavily HTTP '+r.status);
  const data=await r.json();if(!Array.isArray(data.results))throw Error('Réponse Tavily invalide');
  return [...new Map(data.results.map(x=>candidate(x)).filter(Boolean).map(x=>[x.url,x])).values()];
