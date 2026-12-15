@@ -47,6 +47,14 @@ export async function prospecting(req,res,token=null){
  if(scheduled&&!same(req.headers['x-meca-push-secret'],secret()))return res.status(403).json({message:'Accès refusé'});
  if(!scheduled&&!token)return res.status(401).json({message:'Connexion requise'});
  try{
+  if(['touran_watch_list','touran_watch_toggle','touran_watch_status'].includes(action)){
+   const operation=action==='touran_watch_list'?'list':action==='touran_watch_toggle'?'toggle':'status';
+   const id=operation==='status'?String(b.id||''):null;
+   const state=operation==='list'?null:String(b.status||'');
+   if(operation==='status'&&(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)||!['new','seen','ignored'].includes(state)))return res.status(400).json({message:'Statut invalide'});
+   if(operation==='toggle'&&!['active','paused'].includes(state))return res.status(400).json({message:'État de veille invalide'});
+   return res.json(await rpc('meca_touran_watch_admin',{p_action:operation,p_id:id,p_status:state},token));
+  }
   if(action==='prospecting_list')return res.json(await rpc('meca_prospecting_admin',{p_action:'list',p_id:null,p_status:null},token));
   if(action==='prospecting_status'){
    if(!/^[a-f0-9-]{36}$/i.test(String(b.id||''))||!['new','contacted','ignored','converted'].includes(b.status))return res.status(400).json({message:'Statut invalide'});
