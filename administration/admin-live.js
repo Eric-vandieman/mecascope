@@ -2518,6 +2518,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      }catch(e){if(request!==demandesRequest)return;marker.textContent='Impossible de récupérer la liste : '+e.message}
    }
    await renderDemandesTable();
+   main.addEventListener('meca:coordonnees-modifiees',e=>{
+    if(main.isConnected&&e.detail?.id)void syncDemandesAfterAction(e.detail.id).catch(()=>{});
+   });
    main.addEventListener('meca:demande-traitee',()=>{if(main.isConnected)void renderDemandesTable();});
 
    async function syncDemandesAfterAction(id){

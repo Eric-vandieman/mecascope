@@ -251,7 +251,20 @@
   }
   return {element,setDossier};
  }
- function createContactPreferences(entry,call,scopeOf){
+ function contactIdentityFields(identity){
+  if(!identity)return [];
+  return [
+   {key:'civilite',label:'Civilité',options:{monsieur:'Monsieur',madame:'Madame',neutre:'Sans civilité'}},
+   {key:'firstName',label:'Prénom',limit:60,autocomplete:'given-name'},
+   {key:'lastName',label:'Nom de famille',limit:60,autocomplete:'family-name'},
+   {key:'email',label:'Adresse e-mail',limit:254,type:'email',autocomplete:'email',disabled:identity.emailLocked},
+   {key:'phone',label:'Téléphone',limit:25,type:'tel',autocomplete:'tel'},
+   {key:'clientType',label:'Type de client',options:{particulier:'Particulier',professionnel:'Professionnel'}},
+   {key:'company',label:'Entreprise / raison sociale',limit:120,autocomplete:'organization'},
+   {key:'siret',label:'SIRET',limit:20}
+  ].map(f=>({...f,identity:true,initial:display(identity[f.key])}));
+ }
+ function createContactPreferences(entry,call,scopeOf,onIdentity){
   const heading=title('div',null,'meca-dossier-criteria__heading');
   const edit=title('button','Modifier','btn dark small');edit.type='button';edit.hidden=true;
   edit.setAttribute('aria-expanded','false');edit.setAttribute('aria-label','Modifier les coordonnées et préférences');
@@ -262,7 +275,8 @@
   const actions=title('div',null,'meca-dossier-criteria__heading');
   const save=title('button','Enregistrer','btn orange small');save.type='submit';
   const cancel=title('button','Annuler','btn dark small');cancel.type='button';actions.append(save,cancel);
-  editor.append(grid,actions);
+  const notice=title('p',null,'meca-dossier-intake__tracking');
+  editor.append(notice,grid,actions);
   const status=title('p',null,'meca-dossier-intake__tracking');status.setAttribute('role','status');
   let row, id='', scope='', state, pending, sequence=0, fields=[], inputs=new Map();
   function paint(){
@@ -280,7 +294,7 @@
    const ticket=sequence;
    pending=call({},id,scope,'dossier_contact_preferences').then(reply=>{
     if(ticket!==sequence)return false;
-    state=reply;paint();status.textContent='';return true;
+    state=reply;paint();if(reply.identity)onIdentity?.(reply.identity,false);status.textContent='';return true;
    }).catch(e=>{if(ticket===sequence)status.textContent=e.message;return false;}).finally(()=>{if(ticket===sequence)pending=null;});
    return pending;
   }
@@ -289,7 +303,9 @@
    if(!editor.hidden){close();return;}
    const ticket=sequence;
    if(!state){status.textContent='Chargement des préférences…';if(!await load()||ticket!==sequence)return;}
-   fields=contactPreferenceFields(row);grid.replaceChildren();
+   fields=[...contactIdentityFields(state.identity),...contactPreferenceFields(row)];grid.replaceChildren();
+   notice.textContent=state.identity?.emailLocked?'Les documents déjà envoyés et les comptes liés ne changent pas. L’adresse e-mail est verrouillée par le suivi du dossier.':'Les corrections s’appliquent à ce dossier et aux prochains documents. Les devis et factures déjà envoyés ne sont pas modifiés.';
+
    for(const f of fields){
     const label=title('label',f.label), input=title(f.options?'select':'input');input.name=f.key;input.autocomplete=f.autocomplete||'off';
     if(f.options){
@@ -299,15 +315,19 @@
      }
     }else if(f.type==='number'){
      input.type='number';input.inputMode='decimal';input.min='0';input.max='99999999.99';input.step='0.01';
-    }else{input.maxLength=f.limit;}
-    input.value=state.data[f.key]??f.initial;
+    }else{input.type=f.type||'text';input.maxLength=f.limit;}
+    input.disabled=Boolean(f.disabled);
+    input.value=f.identity?f.initial:state.data[f.key]??f.initial;
     label.append(input);grid.append(label);inputs.set(f.key,input);
    }
    editor.hidden=false;edit.setAttribute('aria-expanded','true');inputs.values().next().value?.focus();
   };
   editor.onsubmit=async ev=>{
    ev.preventDefault();if(!state||save.disabled||!id)return;
-   const patch=changedCriteria(fields,Object.fromEntries([...inputs].map(([key,input])=>[key,input.value])));
+   const formValues=Object.fromEntries([...inputs].map(([key,input])=>[key,input.value]));
+   const patch=changedCriteria(fields.filter(f=>!f.identity),formValues);
+   const identityPatch=Object.fromEntries(fields.filter(f=>f.identity&&!f.disabled&&display(formValues[f.key])!==f.initial).map(f=>[f.key,display(formValues[f.key])]));
+   if(Object.keys(identityPatch).length)patch._identity=identityPatch;
    if(state.data.street&&!display(inputs.get('street')?.value))patch.street='';
    if(Object.keys(patch).length===Object.keys(state.data).length&&Object.entries(patch).every(([k,v])=>state.data[k]===v)){
     close();status.textContent='Aucun changement à enregistrer.';edit.focus();return;
@@ -317,7 +337,7 @@
    try{
     const reply=await call({data:patch,version:state.version},id,scope,'dossier_contact_preferences');
     if(ticket!==sequence)return;
-    state=reply;paint();close();status.textContent='Coordonnées et préférences enregistrées.';
+    state=reply;paint();close();status.textContent='Coordonnées et préférences enregistrées.';if(reply.identity)onIdentity?.(reply.identity,Boolean(patch._identity));
    }catch(e){if(ticket===sequence)status.textContent=e.message;}
    finally{if(ticket===sequence){save.disabled=false;cancel.disabled=false;edit.disabled=false;if(editor.hidden)edit.focus();}}
   };
@@ -421,7 +441,14 @@
    }catch(e){if(ticket===sequence)status.textContent=e.message;}
    finally{if(ticket===sequence){save.disabled=false;cancel.disabled=false;edit.disabled=false;if(editor.hidden)edit.focus();}}
   };
-  const contactEditor=createContactPreferences(entry,criteriaCall,source);
+  const contactEditor=createContactPreferences(entry,criteriaCall,source,(identity,changed)=>{
+   if(!liveRow)return;
+   const canonical={...liveRow,contact:identity.displayName,email:identity.email,telephone:identity.phone,
+     details:{...liveRow.details,firstName:identity.firstName,lastName:identity.lastName,clientType:identity.clientType,
+      company:identity.company,siretContact:identity.siret,civilite:identity.civilite}};
+   paintCoordinates(canonical);
+   if(changed)element.dispatchEvent(new CustomEvent('meca:coordonnees-modifiees',{bubbles:true,detail:{id:liveRow.id}}));
+  });
   contact.append(contactEditor.heading,coordinates,contactEditor.values,contactEditor.editor,contactEditor.status,tracking,openMessages);
   element.append(enquiry,contact);
   function entry(name,value,{long=false,href,tone}={}){
@@ -450,16 +477,20 @@
    const due=replyDeadline(row);
    reply.textContent=due?'Premier retour au client (24 h) : au plus tard le '+due+'.':'';
    reply.hidden=!due;
-   const facts=searchInfo(row),c=contactInfo(row);
+   const facts=searchInfo(row);
    entered.replaceChildren(...facts.map(item=>entry(item.label,item.value,{long:item.long,href:item.href,tone:primaryFields.get(item.label)})));
    empty.hidden=facts.length>0;
+   paintCoordinates(row);
+  }
+  function paintCoordinates(row){
+   const c=contactInfo(row);
    const phone=/^\+?[\d ().-]{8,24}$/.test(c.tel)&&c.tel.replace(/\D/g,'').length>=9?'tel:'+c.tel.replace(/[^+\d]/g,''):undefined;
    const email=/^[^\s@<>?&]+@[^\s@<>?&]+\.[^\s@<>?&]+$/.test(c.email)?'mailto:'+encodeURIComponent(c.email).replace(/%40/i,'@'):undefined;
    const manualDetails=asObject(row?.details),clientType=clientTypeLabel(manualDetails.clientType);
    coordinates.replaceChildren(...(clientType?[entry('Type de client',clientType)]:[]),
     ...(display(manualDetails.company)?[entry('Entreprise',display(manualDetails.company))]:[]),
     ...(display(manualDetails.siretContact)?[entry('SIRET communiqué',display(manualDetails.siretContact))]:[]),entry('Nom',c.name||'Non renseigné'),entry('Téléphone',c.tel||'Non renseigné',{href:phone}),
-    entry('E-mail',c.email||'Non renseigné',{href:email}),...(!canEdit(newId)&&c.address?[entry('Adresse enregistrée',c.address)]:[]));
+    entry('E-mail',c.email||'Non renseigné',{href:email}),...(!canEdit(row?.id)&&c.address?[entry('Adresse enregistrée',c.address)]:[]));
   }
   function setConversation(id,messages){
    if(id!==current)return;

@@ -48,7 +48,7 @@
   const send=mk('button','Envoyer l’ordre de mission');send.className='btn orange';send.type='button';send.style.marginTop='9px';
   review.append(envelope,attachmentList,frame,send);form.append(mk('p','Préparation sans envoi, sans facture et sans paiement. Le client reçoit un lien pour consulter l’ordre et prendre sa décision.'),controls,optionPanel,notesWrap,editWrap,editHelp,prepare,status,review);
   root.append(heading,form);root.hidden=true;
-  let current='',seq=0,draft=null,vehicle=false,loaded='',loading='',locked=false;
+  let current='',identityKey='',seq=0,draft=null,vehicle=false,loaded='',loading='',locked=false;
   async function loadVehicleMessage(){
    if(!vehicle||!current||loaded===current||loading===current)return;
    const id=current;loading=id;editable.disabled=true;prepare.disabled=true;
@@ -114,6 +114,10 @@
   };
   function setDossier(d){
    const id=uuid.test(d?.id||'')?d.id:'',changed=current!==id;
+   const signature=id?JSON.stringify([d.contact,d.email,d.details?.firstName,d.details?.lastName,d.details?._meca_devis_formule_appel]):'';
+   const identityChanged=!changed&&identityKey!==signature;
+   identityKey=signature;
+   if(identityChanged){reset();loaded='';loading='';locked=false;optionsLocked=false;optionList.replaceChildren();if(root.open)void loadVehicleMessage();}
    if(changed){form.reset();reset();current=id;loaded='';loading='';locked=false;optionsLocked=false;optionList.replaceChildren();optionPanel.disabled=false;root.open=false;form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=false);}
    vehicle=d?.details?._meca_intake_kind==='vehicle';
    heading.textContent=vehicle?'Préparer un devis de recherche de véhicule':'Préparer un ordre de mission Mécascope';

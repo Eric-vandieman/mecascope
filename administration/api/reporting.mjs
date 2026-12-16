@@ -99,7 +99,8 @@ if(['dossier_criteria','dossier_contact_preferences'].includes(req.body?.action)
   if(result.ok)return res.status(200).json(reply);
   if(reply.code==='40001')return res.status(409).json({message:'Compléments modifiés ailleurs. Copie tes changements, puis actualise la page.'});
   if(reply.code==='P0002')return res.status(404).json({message:'Dossier introuvable.'});
-  if(reply.code==='22023')return res.status(400).json({message:'Un champ est invalide ou trop long.'});
+  if(reply.code==='22023')return res.status(400).json({message:
+   b.action==='dossier_contact_preferences'&&typeof reply.message==='string'&&reply.message.length<180?reply.message:'Un champ est invalide ou trop long.'});
   return res.status(result.status===401||result.status===403?result.status:503).json({message:'Impossible de charger ou d’enregistrer les compléments.'});
  }catch{return res.status(503).json({message:'Service indisponible. Réessaie sans fermer le formulaire.'});}
 }
