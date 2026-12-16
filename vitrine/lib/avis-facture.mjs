@@ -6,6 +6,27 @@ const consentVersion='mecascope-avis-2026-12-14-v1';
 const problem=(status,message)=>Object.assign(Error(message),{status,publicMessage:message});
 const errorLink=()=>problem(404,'Ce lien d’avis est invalide ou a expiré.');
 const signature=(payload,key)=>createHmac('sha256',key).update('mecascope:avis-facture:v1:'+payload).digest('base64url');
+const passiveSignature=(payload,key)=>createHmac('sha256',key).update('mecascope:avis-lien-regle:v1:'+payload).digest('base64url');
+export function passiveReviewLink(id,paidAt,key){
+ const expires=Math.floor(Date.parse(paidAt)/1000)+validity;
+ if(!key||!uuid.test(id||'')||!Number.isSafeInteger(expires)||expires<=Date.now()/1000)return null;
+ const payload=id+'.'+expires;
+ return origin+'/avis-client.html?paiement=1#t=l.'+payload+'.'+passiveSignature(payload,key);
+}
+function passiveReviewToken(token,key,now=Math.floor(Date.now()/1000)){
+ if(typeof token!=='string'||!key||!/^l\.[a-f0-9-]{36}\.\d{10}\.[A-Za-z0-9_-]{43}$/.test(token))return null;
+ const [,id,expires,signed]=token.split('.');
+ if(!uuid.test(id)||Number(expires)<=now||Number(expires)>now+validity+300)return null;
+ return timingSafeEqual(Buffer.from(passiveSignature(id+'.'+expires,key)),Buffer.from(signed))?id:null;
+}
+export function finalInvoiceForReview(row){
+ if(row?.inspection_etape==='acompte'||row?.vehicule_etape==='vehicule_depart')return false;
+ if(row?.inspection_etape==='solde'||row?.vehicule_etape==='vehicule_solde')return true;
+ const label=String(row?.libelle||'').normalize('NFD').replace(/\p{M}/gu,'');
+ const advance=label.search(/\b(?:acompte|avance|demarrage)\b/i);
+ const final=label.search(/\b(?:solde|finale?|complement)\b/i);
+ return advance===-1||(final!==-1&&final<advance);
+}
 export const reviewSecret=()=>process.env.MECASCOPE_AVIS_SECRET||process.env.SUPABASE_SERVICE_ROLE_KEY;
 export function reviewLink(row,key){
   const expires=Math.floor(Date.parse(row?.cree_le)/1000)+validity;
@@ -49,25 +70,30 @@ export function normalizeReview(body){
   accord_publication:accord,accord_version:accord&&body?.publicationScope==='commentaire-notes-recommandation-v2'?'mecascope-avis-2026-12-15-v2':consentVersion,prenom_public:prenom,initiale_publique:initiale,ville_publique:ville};
 }
 export async function collectInvoiceReview(body,query,key){
- const id=reviewToken(body?.token,key);
+ const passiveId=passiveReviewToken(body?.token,key);
+ const id=passiveId||reviewToken(body?.token,key);
  if(!id)throw errorLink();
- const rows=await query('meca_factures_directes?id=eq.'+id+'&select=id,dossier_id,review_invite:document_data->>review_invite,envoye_le,statut,regle_le,montant_centimes,numero_stripe,reference_mensuelle&limit=1');
- const invoice=rows?.[0];
- if(!invoice||!invoice.envoye_le||!['open','paid','uncollectible'].includes(invoice.statut))throw errorLink();
- if(body.operation==='paid-info'?(invoice.statut!=='paid'||!invoice.regle_le):invoice.review_invite!=='true')throw errorLink();
- const dossiers=await query('meca_demandes_unitaires?id=eq.'+invoice.dossier_id+'&supprime_admin_le=is.null&select=id&limit=1');
- if(!dossiers?.[0])throw errorLink();
- const path='meca_avis_facturation?dossier_id=eq.'+invoice.dossier_id+'&select=recu_le&limit=1';
- if(body.operation==='paid-info'){
-  const reviewAllowed=invoice.review_invite==='true';
-  const summary=Number.isSafeInteger(invoice.montant_centimes)&&invoice.montant_centimes>0?{
-   amount:invoice.montant_centimes,date:invoice.regle_le,reference:invoice.reference_mensuelle||invoice.numero_stripe||null
-  }:null;
-  return {paid:true,reviewAllowed,accepted:reviewAllowed&&Boolean((await query(path))?.length),...(summary?{summary}:{})};
+ let record,reviewAllowed,paid,summary;
+ if(passiveId){
+  record=(await query('meca_clients_passifs?id=eq.'+id+'&select=id,dossier_id,origine_dossier,statut,paiement_confirme_le,stripe_session_id&limit=1'))?.[0];
+  if(record?.statut!=='paye'||!record.paiement_confirme_le||!/^cs_live_[A-Za-z0-9_]+$/.test(record.stripe_session_id||'')||record.origine_dossier!=='unitaire'||!uuid.test(record.dossier_id||''))throw errorLink();
+  paid=true;reviewAllowed=true;summary={amount:790,date:record.paiement_confirme_le,reference:null};
+ }else{
+  record=(await query('meca_factures_directes?id=eq.'+id+'&select=id,dossier_id,review_invite:document_data->>review_invite,review_after_payment_only:document_data->>review_after_payment_only,envoye_le,statut,regle_le,montant_centimes,numero_stripe,reference_mensuelle,inspection_etape,vehicule_etape,libelle&limit=1'))?.[0];
+  if(!record||!record.envoye_le||!['open','paid','uncollectible'].includes(record.statut))throw errorLink();
+  paid=record.statut==='paid'&&Boolean(record.regle_le);
+  reviewAllowed=finalInvoiceForReview(record)&&record.review_invite!=='false'&&(paid||(record.review_invite==='true'&&record.review_after_payment_only!=='true'));
+  if(Number.isSafeInteger(record.montant_centimes)&&record.montant_centimes>0)
+   summary={amount:record.montant_centimes,date:record.regle_le,reference:record.reference_mensuelle||record.numero_stripe||null};
  }
+ if(body.operation==='paid-info'?!paid:!reviewAllowed)throw errorLink();
+ const dossiers=await query('meca_demandes_unitaires?id=eq.'+record.dossier_id+'&supprime_admin_le=is.null&select=id&limit=1');
+ if(!dossiers?.[0])throw errorLink();
+ const path='meca_avis_facturation?dossier_id=eq.'+record.dossier_id+'&select=recu_le&limit=1';
+ if(body.operation==='paid-info')return {paid:true,reviewAllowed,accepted:reviewAllowed&&Boolean((await query(path))?.length),...(summary?{summary}:{})};
  if(body.operation==='info')return {accepted:Boolean((await query(path))?.length)};
  if(body.operation!=='submit')throw problem(400,'Action inconnue.');
- const data={...normalizeReview(body),dossier_id:invoice.dossier_id,facture_id:invoice.id};
+ const data={...normalizeReview(body),dossier_id:record.dossier_id,...(passiveId?{passif_id:id}:{facture_id:id})};
  // Unique per dossier, even if a customer double clicks or receives two links.
  await query('meca_avis_facturation?on_conflict=dossier_id',{method:'POST',
   headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(data)});

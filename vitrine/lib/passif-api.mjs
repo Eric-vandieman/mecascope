@@ -1,3 +1,4 @@
+import {passiveReviewInvitation} from './avis-lien-regle.mjs';
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {computeAutoReport} from './recherche-autonome-task.mjs';
 import {safePassiveProviderUrl} from './passif-payment-webhook.mjs';
@@ -230,7 +231,8 @@ export default async function handler(req,res){
    const p=token?await byToken(token):await byPaidProof(clean(req.query?.dossier||req.body?.dossier,40),clean(req.query?.preuve||req.body?.preuve,80));
    if(!p||!['offre_envoyee','paye'].includes(p.statut))return fail(res,404,'Proposition indisponible');
    const supplier=p.statut==='paye'&&p.paiement_confirme_le?safePassiveProviderUrl(p.fournisseur_url):null;
-   return res.json({ok:true,statut:p.statut,titre:p.titre_piece||'',prix_centimes:790,client:p.prenom,...(supplier?{lien:supplier.href,site:supplier.hostname,description:p.fournisseur_note||''}:{})});
+   const reviewUrl=supplier?await passiveReviewInvitation(p,db):null;
+   return res.json({ok:true,statut:p.statut,titre:p.titre_piece||'',prix_centimes:790,client:p.prenom,...(supplier?{lien:supplier.href,site:supplier.hostname,description:p.fournisseur_note||''}:{}),...(reviewUrl?{reviewUrl}:{})});
   }
   if(action==='answer-passive'){
    if(req.method!=='POST')return fail(res,405,'Méthode interdite');
@@ -352,7 +354,8 @@ export default async function handler(req,res){
    if(action==='preview-after-payment'){
     const proof=p.paiement_confirme_le&&p.stripe_session_id?passiveClaimProof(p.id,p.stripe_session_id,process.env.STRIPE_WEBHOOK_SECRET):'';
     const claimUrl=proof?'https://xn--mcascope-b1a.fr/passif-paiement.html?dossier='+p.id+'&preuve='+proof:'https://xn--mcascope-b1a.fr/passif-paiement.html';
-    return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',text:'Merci pour votre paiement de 7,90 € TTC.\n\nBonjour '+(p.civilite==='madame'?'Madame '+p.nom:p.civilite==='monsieur'?'Monsieur '+p.nom:p.prenom)+',\n\nVotre prestation Mécascope est réglée. Voici le lien de la pièce '+p.titre_piece+' :\n'+p.fournisseur_url+'\n\nPour nous contacter ou contester la prestation, utilisez le bouton ci-dessous.\n\nCordialement,\nL’équipe Mécascope',html:renderPassivePaidMail(p,{claimUrl})});
+    const reviewUrl=p.paiement_confirme_le?await passiveReviewInvitation(p,db):'/avis-client.html?apercu=1';
+    return res.json({ok:true,subject:'Merci pour votre paiement Mécascope · 7,90 €',text:'Merci pour votre paiement de 7,90 € TTC.\n\nBonjour '+(p.civilite==='madame'?'Madame '+p.nom:p.civilite==='monsieur'?'Monsieur '+p.nom:p.prenom)+',\n\nVotre prestation Mécascope est réglée. Voici le lien de la pièce '+p.titre_piece+' :\n'+p.fournisseur_url+'\n\nPour nous contacter ou contester la prestation, utilisez le bouton ci-dessous.'+(reviewUrl?'\n\nLaisser un avis sur Mécascope : formulaire facultatif.':'')+'\n\nCordialement,\nL’équipe Mécascope',html:renderPassivePaidMail(p,{claimUrl,reviewUrl})});
    }
    const sample=offerTemplate(p,'0'.repeat(64));
    return res.json({ok:true,subject:sample.subject,text:sample.body,html:renderMail(sample.subject,sample.body,sample.paymentUrl)});

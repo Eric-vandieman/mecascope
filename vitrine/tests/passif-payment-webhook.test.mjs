@@ -8,7 +8,7 @@ const event=type=>({type,data:{object:{id:sid,metadata}}});
 const complete=event('checkout.session.completed'),asyncPaid=event('checkout.session.async_payment_succeeded');
 
 function setup(t,{stripe={},fournisseur_url='https://pieces.fr/shop?id=11&stock=1'}={}){
- const row={statut:'offre_envoyee',preuve_verifiee_le:'2026-12-03',fournisseur_url,prenom:'<Eric>',email:'test@example.com'};
+ const row={id,dossier_id:'22222222-abcd-4567-8111-abcdef123456',origine_dossier:'unitaire',statut:'offre_envoyee',preuve_verifiee_le:'2026-12-03',fournisseur_url,prenom:'<Eric>',email:'test@example.com'};
  const calls=[],fault={};
  t.mock.method(globalThis,'fetch',async(u,o)=>{
   calls.push({url:u,...o});
@@ -22,9 +22,9 @@ function setup(t,{stripe={},fournisseur_url='https://pieces.fr/shop?id=11&stock=
   }
   return Response.json([row]);
  });
- const names=['RESEND_API_KEY','MECASCOPE_MAIL_FROM','STRIPE_WEBHOOK_SECRET'];
+ const names=['RESEND_API_KEY','MECASCOPE_MAIL_FROM','STRIPE_WEBHOOK_SECRET','MECASCOPE_AVIS_SECRET'];
  const original=names.map(name=>process.env[name]);
- process.env.RESEND_API_KEY='mock';process.env.MECASCOPE_MAIL_FROM='mock@example.com';process.env.STRIPE_WEBHOOK_SECRET='whsec_mock_passif';
+ process.env.MECASCOPE_AVIS_SECRET='mock-review';process.env.RESEND_API_KEY='mock';process.env.MECASCOPE_MAIL_FROM='mock@example.com';process.env.STRIPE_WEBHOOK_SECRET='whsec_mock_passif';
  t.after(()=>names.forEach((key,i)=>original[i]===undefined ? delete process.env[key] : process.env[key]=original[i]));
  return {row,calls,fault,async invoke(evt=complete){
   const res={statusCode:0,status(n){this.statusCode=n;return this;},json(data){this.body=data;}};
@@ -66,6 +66,8 @@ test('replays a paid row after incomplete Resend response, no second capture or 
  assert.equal((await state.invoke()).statusCode,200);
  const mails=state.calls.filter(x=>x.url==='https://api.resend.com/emails');
  assert.equal(mails.length,2);
+ assert.match(JSON.parse(mails[1].body).html,/avis-client\.html\?paiement=1#t=l\..*Laisser un avis sur Mécascope/);
+ assert.equal(mails[0].body,mails[1].body);
  assert.match(JSON.parse(mails[1].body).html,/passif-paiement\.html\?dossier=[a-f0-9-]+&amp;preuve=[a-f0-9]{64}/);
  assert.equal(mails[0].headers['Idempotency-Key'],mails[1].headers['Idempotency-Key']);
  assert.match(JSON.parse(mails[1].body).html,/https:\/\/pieces.fr\/shop\?id=11&amp;stock=1/);

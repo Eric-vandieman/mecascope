@@ -29,7 +29,7 @@ export function attachInvoiceMessages(document,label,input,part,greeting){
  if(Buffer.byteLength(JSON.stringify(next))>7900)throw invalid();
  return next;
 }
-export function renderInvoiceMail(type,message,{amount,number,url,trackingReference,reviewUrl,reviewPreview=false,paidUrl}){
+export function renderInvoiceMail(type,message,{amount,number,url,trackingReference,reviewUrl,reviewPreview=false,paidUrl,attached=true,pdfUrl}){
  const paid=type==='receipt',price=invoiceEuro(amount);
  const title=paid?'Facture acquittée':'Votre facture Mécascope';
  const buttonTitle='Payer la facture · '+price;
@@ -47,12 +47,13 @@ export function renderInvoiceMail(type,message,{amount,number,url,trackingRefere
  const reviewBlock=includeReview?'<div style="border-top:1px solid #dfe3e9;margin-top:24px;padding-top:18px"><h2 style="margin:0 0 8px;font-size:18px">Votre avis compte</h2><p style="line-height:1.55">'+reviewText+'</p><p>'+reviewButton+'</p></div>':'';
  const paidLabel='Voir le règlement sur Mécascope';
  const paidBlock=paid&&paidUrl?'<p><a href="'+escapeHtml(paidUrl)+'" style="'+styles+'">'+paidLabel+'</a></p>':'';
- const summary=paid?(number?'Facture n° '+number+' · '+price+' réglés.':'Montant réglé : '+price+'.')+' Votre facture acquittée est jointe en PDF.':
+ const pdfBlock=paid&&pdfUrl?'<p><a href="'+escapeHtml(pdfUrl)+'" style="'+styles+'">Télécharger la facture PDF</a></p>':'';
+ const summary=paid?(number?'Facture n° '+number+' · '+price+' réglés.':'Montant réglé : '+price+'.')+(attached?' Votre facture acquittée est jointe en PDF.':pdfUrl?' Vous pouvez télécharger votre facture acquittée.':' Votre facture est accessible depuis le courriel de Stripe.'):
   'Le règlement s’effectue sur Stripe. Après confirmation du paiement, nous vous envoyons la facture acquittée en PDF.';
  const tracking=trackingReference?'Référence de suivi Mécascope : '+trackingReference:'';
  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#edf0f5;font:16px Arial,sans-serif;color:#161922">'+
   '<div style="max-width:640px;margin:auto;padding:16px"><div style="background:#171a22;padding:16px"><img src="'+logoUrl+'" alt="Mécascope" width="220" style="max-width:100%;height:auto"></div>'+
   '<div style="background:#fff;padding:22px"><h1 style="font-size:22px;margin:0 0 18px">'+title+'</h1>'+paragraph+(paid?'':'<p style="margin:18px 0">'+cta+'</p>')+
-  '<p style="margin:16px 0;line-height:1.5;color:#404955;overflow-wrap:anywhere">'+escapeHtml(summary)+'</p>'+(tracking?'<p style="font-size:14px">'+escapeHtml(tracking)+'</p>':'')+paidBlock+reviewBlock+'<p style="margin-bottom:0;font-weight:bold">Mécascope</p></div></div></body></html>';
- return {subject:message.subject,body:message.body,html,text:[message.body,...(paid?[]:[buttonTitle,...(url?[url]:[])]),summary,...(tracking?[tracking]:[]),...(paid&&paidUrl?[paidLabel,paidUrl]:[]),...(includeReview?[reviewText,reviewLabel,...(reviewUrl?[reviewUrl]:[])]:[]),'Mécascope'].join('\n\n')};
+  '<p style="margin:16px 0;line-height:1.5;color:#404955;overflow-wrap:anywhere">'+escapeHtml(summary)+'</p>'+(tracking?'<p style="font-size:14px">'+escapeHtml(tracking)+'</p>':'')+paidBlock+pdfBlock+reviewBlock+'<p style="margin-bottom:0;font-weight:bold">Mécascope</p></div></div></body></html>';
+ return {subject:message.subject,body:message.body,html,text:[message.body,...(paid?[]:[buttonTitle,...(url?[url]:[])]),summary,...(tracking?[tracking]:[]),...(paid&&paidUrl?[paidLabel,paidUrl]:[]),...(paid&&pdfUrl?['Télécharger la facture PDF',pdfUrl]:[]),...(includeReview?[reviewText,reviewLabel,...(reviewUrl?[reviewUrl]:[])]:[]),'Mécascope'].join('\n\n')};
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {paidInvoiceLink,reviewLink,reviewToken,normalizeReview,collectInvoiceReview,adminInvoiceReview} from '../lib/avis-facture.mjs';
+import {finalInvoiceForReview,passiveReviewLink,paidInvoiceLink,reviewLink,reviewToken,normalizeReview,collectInvoiceReview,adminInvoiceReview} from '../lib/avis-facture.mjs';
 import {invoiceMessages,renderInvoiceMail} from '../lib/facture-mails.mjs';
 const id='11111111-abcd-4567-8111-abcdef123456',dossier='22222222-abcd-4567-8111-abcdef123456';
 const row={id,dossier_id:dossier,cree_le:new Date().toISOString(),document_data:{review_invite:true},envoye_le:new Date().toISOString(),statut:'open'};
@@ -77,4 +77,35 @@ test('paid status is visible only with a valid token and a confirmed payment; pr
  current.review_invite='false';
  assert.deepEqual(await collectInvoiceReview({operation:'paid-info',token:signed},query,k),{paid:true,reviewAllowed:false,accepted:false});
  await assert.rejects(collectInvoiceReview({operation:'submit',token:signed},query,k),/invalide/);
+});
+
+test('paid 7,90 € review uses the existing private dossier and rejects unpaid or unrelated links',async()=>{
+ const paidAt=new Date().toISOString();
+ const link=passiveReviewLink(id,paidAt,k);
+ const signed=new URLSearchParams(new URL(link).hash.slice(1)).get('t');
+ let status='offre_envoyee',data=null;
+ const query=async(path,opts={})=>{
+  if(path.startsWith('meca_clients_passifs'))return [{id,dossier_id:dossier,origine_dossier:'unitaire',statut:status,paiement_confirme_le:paidAt,stripe_session_id:'cs_live_mock'}];
+  if(path.startsWith('meca_demandes_unitaires'))return [{id:dossier}];
+  if(opts.method==='POST')data??=JSON.parse(opts.body);
+  return data?[{recu_le:paidAt}]:[];
+ };
+ await assert.rejects(collectInvoiceReview({operation:'paid-info',token:signed},query,k),/invalide/);
+ status='paye';
+ await assert.rejects(collectInvoiceReview({operation:'submit',token:signed.replace(id,dossier)},query,k),/invalide/);
+ assert.equal((await collectInvoiceReview({operation:'paid-info',token:signed},query,k)).summary.amount,790);
+ assert.deepEqual(await collectInvoiceReview({operation:'submit',token:signed,quality:5,relationship:4},query,k),{accepted:true});
+ assert.equal(data.passif_id,id);assert.equal(data.facture_id,undefined);assert.equal(data.dossier_id,dossier);assert.equal(data.accord_publication,false);
+ assert.equal((await collectInvoiceReview({operation:'paid-info',token:signed},query,k)).accepted,true);
+});
+
+test('deposits and advances never unlock the review, final payments do regardless of amount',()=>{
+ assert.equal(finalInvoiceForReview({inspection_etape:'acompte',libelle:'Inspection'}),false);
+ assert.equal(finalInvoiceForReview({vehicule_etape:'vehicule_depart',libelle:'Recherche véhicule'}),false);
+ assert.equal(finalInvoiceForReview({libelle:'Acompte personnalisé'}),false);
+ assert.equal(finalInvoiceForReview({libelle:'Acompte avant le solde'}),false);
+ assert.equal(finalInvoiceForReview({libelle:'Solde après acompte',montant_centimes:50}),true);
+ assert.equal(finalInvoiceForReview({inspection_etape:'solde'}),true);
+ assert.equal(finalInvoiceForReview({vehicule_etape:'vehicule_solde'}),true);
+ assert.equal(finalInvoiceForReview({libelle:'Recherche de pièce',montant_centimes:790}),true);
 });

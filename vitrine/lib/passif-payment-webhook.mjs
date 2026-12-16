@@ -1,4 +1,5 @@
 import {renderPassivePaidMail,passiveClaimProof} from './passif-paid-email.mjs';
+import {passivePaidReviewUrl} from './avis-lien-regle.mjs';
 import { isIP } from 'node:net';
 
 // URL visible only after a Stripe payment; require a normal public HTTPS hostname.
@@ -35,7 +36,7 @@ export default async function handlePassivePayment(event,res,{key,url,admin}){
   if(session.payment_status!=='paid')throw Error('Paiement non confirmé à 7,90 €');
   const headers={apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json'};
   const ref=url.replace(/\/$/,'')+'/rest/v1/meca_clients_passifs?id=eq.'+encodeURIComponent(id)+'&stripe_session_id=eq.'+encodeURIComponent(sessionId);
-  const fields='statut,paiement_confirme_le,lien_envoye_le,lien_resend_id,prenom,nom,civilite,email,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le';
+  const fields='id,dossier_id,origine_dossier,statut,paiement_confirme_le,lien_envoye_le,lien_resend_id,prenom,nom,civilite,email,titre_piece,fournisseur_url,fournisseur_note,preuve_verifiee_le';
   const query=async(path,body)=>{
    const response=await fetch(ref+path,{headers:{...headers,...(body?{Prefer:'return=representation'}:{})},
     ...(body?{method:'PATCH',body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});
@@ -59,7 +60,8 @@ export default async function handlePassivePayment(event,res,{key,url,admin}){
    const proof=passiveClaimProof(id,sessionId,process.env.STRIPE_WEBHOOK_SECRET);
    if(!proof)throw Error('Lien de réclamation sécurisé indisponible');
    const claimUrl='https://xn--mcascope-b1a.fr/passif-paiement.html?dossier='+encodeURIComponent(id)+'&preuve='+proof;
-   const html=renderPassivePaidMail(paid,{claimUrl});
+   const reviewUrl=passivePaidReviewUrl({...paid,id});
+   const html=renderPassivePaidMail(paid,{claimUrl,reviewUrl});
    const msg=await fetch('https://api.resend.com/emails',{method:'POST',
     headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'meca-passif-link-'+sessionId},
     body:JSON.stringify({from:process.env.MECASCOPE_MAIL_FROM,to:[paid.email],subject:'Mécascope — votre lien fournisseur après paiement confirmé',html}),signal:AbortSignal.timeout(10000)});
