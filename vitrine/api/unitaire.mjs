@@ -894,6 +894,20 @@ export default async function handler(req,res){
    }
    return res.status(200).json({ok:true,statut:updated.statut,message:order?'Ordre de mission accepté par Resend pour envoi. Aucun paiement déclenché.':'Proposition transmise au client.'});
   }
+  if(action==='vehicle-accepted-quote'){
+   const id=String(req.query?.dossier||'');
+   if(req.method!=='GET'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return res.status(404).json({message:'Document indisponible.'});
+   if(!/(?:^|;\s*)__Host-mecascope-(?:particulier|professional)=/.test(String(req.headers.cookie||'')))return res.status(401).json({message:'Connectez-vous au compte lié à ce dossier pour consulter votre devis.'});
+   const record=(await query('meca_demandes_unitaires?id=eq.'+encodeURIComponent(id)+'&supprime_admin_le=is.null&select=*&limit=1'))?.[0];
+   if(!vehicleQuote(record)||!(await clientAccount(req,record))||record.devis_decision!=='accepte'||!record.devis_accepte_le||!record.initial_paid_at)
+    return res.status(404).json({message:'Document indisponible.'});
+   const ref=await quoteReference(record).catch(()=>null);
+   if(!ref)return res.status(409).json({message:'Numéro du devis indisponible. Contactez Mécascope.'});
+   const {vehicleAcceptedQuotePDF}=await import('../lib/vehicle-accepted-quote.mjs');
+   const pdf=await vehicleAcceptedQuotePDF(record,ref,vehicleCgvFor(record));
+   res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','attachment; filename="Mecascope-'+ref+'-accepte.pdf"');
+   res.setHeader('X-Content-Type-Options','nosniff');return res.status(200).send(pdf);
+  }
   const token=req.method==='GET'?req.query?.t:b.token;
   let d=await dossier(token);
   if(!d&&['status','vehicle-withdrawal'].includes(action)&&/^[a-f0-9]{64}$/.test(String(token||''))){
@@ -920,7 +934,11 @@ export default async function handler(req,res){
    const rows=await query('meca_demandes_unitaires?id=eq.'+d.id+'&devis_page_consultee_le=is.null&statut=eq.devis_envoye',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({devis_page_consultee_le:new Date().toISOString(),devis_page_consultations:1})});
    return res.status(200).json({ok:true,recorded:Array.isArray(rows)&&rows.length===1});
   }
-  if(action==='status')return res.status(200).json({...minimal(d),quoteReference:d.devis_envoye_le?await quoteReference(d).catch(()=>null):null,accountReady:humainV2?true:d.initial_paid_at||d.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut)?await clientAccount(req,d):false});
+  if(action==='status'){
+   const accountReady=humainV2?true:(d.initial_paid_at||d.mode_paiement==='empreinte'&&['autorisee','capturee'].includes(d.empreinte_statut))?await clientAccount(req,d):false;
+   return res.status(200).json({...minimal(d),quoteReference:d.devis_envoye_le?await quoteReference(d).catch(()=>null):null,accountReady,
+    ...(vehicleQuote(d)&&d.devis_decision==='accepte'?{vehicleAcceptedAt:d.devis_accepte_le||null,...(accountReady&&d.initial_paid_at?{vehicleQuotePdf:'/api/unitaire?action=vehicle-accepted-quote&dossier='+d.id}:{})}:{})});
+  }
   if(action==='negotiate-quote'){
    if(vehicleQuote(d))return res.status(409).json({message:'La négociation n’est pas proposée pour ce devis véhicule. Utilisez « Poser une question ».'});
    const reason=typeof b.reason==='string'?b.reason.trim():'',changes=typeof b.changes==='string'?b.changes.trim():'';

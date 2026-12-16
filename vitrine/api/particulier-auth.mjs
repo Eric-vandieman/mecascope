@@ -268,7 +268,7 @@ export default async function handler(req,res){
             const t=createHmac('sha256',secret).update('meca-unitaire-v1:'+d.id+':'+stage+((d.devis_version||1)>1?':revision:'+d.devis_version:'')).digest('hex');
             if(createHash('sha256').update(t).digest('hex')===d.jeton_hash)missionUrl='/mission.html?t='+t;
           }
-          return {reference:d.reference,statut:d.statut,offre:d.offre,details:d.details,cree_le:d.cree_le,paiement_initial_confirme:!!d.initial_paid_at,solde_confirme:!!d.solde_paid_at,missionUrl,retractationVehicule:!!missionUrl&&d.details?._meca_intake_kind==='vehicle'&&d.details?._meca_devis_interactif===true&&d.devis_decision==='accepte'};
+          return {reference:d.reference,statut:d.statut,offre:d.offre,details:d.details,cree_le:d.cree_le,paiement_initial_confirme:!!d.initial_paid_at,solde_confirme:!!d.solde_paid_at,missionUrl,vehicleQuotePdf:d.initial_paid_at&&d.details?._meca_intake_kind==='vehicle'&&d.details?._meca_devis_interactif===true&&d.devis_decision==='accepte'?'/api/unitaire?action=vehicle-accepted-quote&dossier='+encodeURIComponent(d.id):null,retractationVehicule:!!missionUrl&&d.details?._meca_intake_kind==='vehicle'&&d.details?._meca_devis_interactif===true&&d.devis_decision==='accepte'};
         });
         return res.status(200).json({dossiers});
       }

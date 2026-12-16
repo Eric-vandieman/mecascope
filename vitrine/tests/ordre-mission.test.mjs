@@ -104,7 +104,12 @@ test('Vehicle quote, editable draft, question, refusal and checkout with mocked 
    return R({id:'cs_live_fake_quote_demo',livemode:true,mode:'payment',metadata:{service:'mecascope_devis_humain_v1',dossier_id:id,devis_version:String(d.devis_version)},client_reference_id:id,amount_total:7900,currency:'eur',status:'open',payment_status:'unpaid',url:'https://checkout.stripe.com/c/pay/cs_live_fake_quote_demo'});
   }
   assert.equal(u.host,'mock-db.invalid');
-  if(u.pathname==='/auth/v1/user')return R({id,email_confirmed_at:'confirmed'});
+  if(u.pathname==='/auth/v1/user'){
+   const access=options.headers?.Authorization;
+   if(access==='Bearer fake-owner'||access==='Bearer fake-other')
+    return R({id,email_confirmed_at:'confirmed',email:access==='Bearer fake-owner'?d.email:'other@example.com',user_metadata:{profil:'particulier'}});
+   return R({id,email_confirmed_at:'confirmed'});
+  }
   if(u.pathname.endsWith('/meca_admins'))return R([{user_id:id}]);
   if(u.pathname.endsWith('/rpc/meca_service_numero_devis')){
    const numbering=JSON.parse(options.body);assert.equal(numbering.p_dossier,id);
@@ -212,6 +217,23 @@ test('Vehicle quote, editable draft, question, refusal and checkout with mocked 
  assert.equal(payments[0].get('line_items[0][price_data][unit_amount]'),'7900');
  assert.match(payments[0].get('line_items[0][price_data][product_data][name]'),/Recherche de véhicule/);
  assert.equal(payments[0].get('payment_intent_data[capture_method]'),null);
+ async function pdf(cookie){
+  const result={headers:{}};
+  await handler({method:'GET',headers:{host:'mecascope.test',...(cookie?{cookie}:{})},query:{action:'vehicle-accepted-quote',dossier:id}},{
+   setHeader(k,v){result.headers[k]=v},status(code){result.code=code;return this;},json(body){result.body=body;},send(body){result.body=body;}
+  });
+  return result;
+ }
+ assert.equal((await pdf()).code,401);
+ assert.equal((await pdf('__Host-mecascope-particulier=fake-owner')).code,404);
+ d.initial_paid_at='2026-12-16T15:50:00Z';d.statut='acompte_paye';
+ assert.equal((await pdf('__Host-mecascope-particulier=fake-other')).code,404);
+ const file=await pdf('__Host-mecascope-particulier=fake-owner');
+ assert.equal(file.code,200,JSON.stringify(file.body));
+ assert.equal(file.headers['Content-Type'],'application/pdf');
+ assert.equal(file.body.subarray(0,5).toString(),'%PDF-');
+ assert.match(file.headers['Content-Disposition'],/MS-D1226003-accepte.pdf/);
+
 });
 
 test('Le complément à 10 000 € est de 221 € et exige le bon règlement initial',async()=>{

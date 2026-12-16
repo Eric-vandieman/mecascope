@@ -19,7 +19,8 @@
 </fieldset>
 <p id="meca-options-legacy" class="muted">Aucun acompte ni débit immédiat : Stripe autorise le total de la prestation et des options sélectionnées. Le supplément de réservation ne sera débité que si le fournisseur confirme effectivement la réservation. Le supplément Express 24 h ou 48 h n’est remboursable qu’après expiration du délai convenu si aucune offre conforme n’a été identifiée dans ce délai ; aucun remboursement Express n’est déclenché avant l’échéance. La réservation fournisseur de 24 h est possible avec ou sans Express. Sans confirmation du fournisseur, ce supplément n’est pas débité. Le prix et la livraison de la pièce sont distincts.</p>
 <label id="confirmation-sans-plafond" hidden style="display:block;padding:15px;margin:18px 0;border:1px solid #efac64;border-radius:10px;line-height:1.7"><input type="checkbox" id="accord-sans-plafond"> <strong>Budget de la pièce non renseigné — confirmation obligatoire.</strong> Je reconnais que Mécascope peut présenter une offre fournisseur compatible, disponible et à prix vérifié, sans plafond de prix fixé par moi. Une telle offre peut valider la mission de recherche et rendre le solde prévu au devis exigible, même si je décide de ne pas acheter cette pièce. Aucun achat ne sera effectué sans mon accord.</label>
-<div id="meca-options-vehicule" hidden><h3>Options facultatives après achat</h3><div id="meca-options-vehicule-choix"></div><p id="meca-options-vehicule-info" class="muted"></p></div>
+<div id="meca-options-vehicule" hidden><h3>Options facultatives après achat</h3><p><strong>Aucune option n’est présélectionnée.</strong> Cochez uniquement les prestations que vous souhaitez ajouter. Vous pouvez signer sans option.</p><div id="meca-options-vehicule-choix"></div><p id="meca-options-vehicule-info" class="muted"></p></div>
+<section id="meca-recap-prix-vehicule" hidden style="margin:18px 0;padding:16px;border:1px solid #efac64;border-radius:10px;background:#17242d"><h3 style="margin-top:0">Récapitulatif avant signature</h3><p><strong>À régler maintenant sur Stripe : <span id="meca-recap-immediat"></span></strong></p><p id="meca-recap-options" aria-live="polite"></p><p id="meca-recap-solde"></p><p><strong>Sans achat : 0 € de solde et 0 € d’options.</strong></p></section>
 <div id="resume-paiement" style="font-size:18px;font-weight:700;padding:14px;background:#12202a;border-radius:8px"></div><label style="display:block;margin-top:14px"><input type="checkbox" id="accord-conditions"> Je reconnais avoir consulté les <a id="meca-lien-cgv" href="/legal.html#cgv" target="_blank" rel="noopener noreferrer" style="color:#ffbd74">conditions générales de vente</a> <span id="meca-accord-libelle">et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.</span></label>
 <div id="meca-direct-commencement" hidden>
 <div id="meca-demarrage-vehicule" hidden>
@@ -59,7 +60,7 @@
  <p id="revision-statut" role="status"></p>
  </form>
 </section>
-</div><p id="offre"></p><div id="meca-options-acceptees" hidden></div><section id="meca-resultat" hidden style="margin:18px 0;padding:18px;border:2px solid #ed932d;border-radius:12px;background:#18222c;color:#fff"><h2 id="meca-resultat-titre">Pièce trouvée : votre confirmation est obligatoire</h2><p id="meca-resultat-resume" style="white-space:pre-wrap;line-height:1.65"></p><p><b id="meca-resultat-montant"></b></p><p id="meca-resultat-consentement">Vous restez libre d'accepter ou de refuser cette pièce. En acceptant, vous autorisez Mécascope à encaisser le montant de prestation convenu par capture de l'empreinte bancaire. En refusant, l'empreinte sera annulée sans débit.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" id="meca-resultat-accepter" style="background:#ed932d;color:#151515;font-weight:800;padding:13px;border:0;border-radius:8px">Je valide la pièce et autorise le paiement</button><button type="button" id="meca-resultat-refuser" style="background:#354757;color:#fff;padding:13px;border:1px solid #8b9baa;border-radius:8px">Je refuse la pièce — 0 €</button></div><p id="meca-resultat-statut" role="status"></p></section>
+</div><p id="offre"></p><section id="meca-options-acceptees" hidden style="margin:18px 0;padding:16px;border:1px solid #efac64;border-radius:10px;background:#17242d"></section><section id="meca-resultat" hidden style="margin:18px 0;padding:18px;border:2px solid #ed932d;border-radius:12px;background:#18222c;color:#fff"><h2 id="meca-resultat-titre">Pièce trouvée : votre confirmation est obligatoire</h2><p id="meca-resultat-resume" style="white-space:pre-wrap;line-height:1.65"></p><p><b id="meca-resultat-montant"></b></p><p id="meca-resultat-consentement">Vous restez libre d'accepter ou de refuser cette pièce. En acceptant, vous autorisez Mécascope à encaisser le montant de prestation convenu par capture de l'empreinte bancaire. En refusant, l'empreinte sera annulée sans débit.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" id="meca-resultat-accepter" style="background:#ed932d;color:#151515;font-weight:800;padding:13px;border:0;border-radius:8px">Je valide la pièce et autorise le paiement</button><button type="button" id="meca-resultat-refuser" style="background:#354757;color:#fff;padding:13px;border:1px solid #8b9baa;border-radius:8px">Je refuse la pièce — 0 €</button></div><p id="meca-resultat-statut" role="status"></p></section>
 <section id="meca-hold-decompte" hidden style="margin:18px 0;padding:16px;border:1px solid #8b9baa;border-radius:8px">
  <h2>Votre recherche et votre empreinte</h2><p id="meca-hold-criteres"></p><ul id="meca-hold-options"></ul><p id="meca-hold-validite" hidden></p>
  <b id="meca-hold-plafond"></b><p>Le prix de la pièce et le transport restent distincts. Acheter la pièce auprès du fournisseur est facultatif.</p>
@@ -182,7 +183,9 @@
   const offered=Array.isArray(data.vehicleOptions)?data.vehicleOptions:[];
   list.replaceChildren();confirmed.replaceChildren();
   panel.hidden=!data.vehicleQuote||!offered.length||data.decision!=='en_attente';
-  confirmed.hidden=!data.vehicleQuote||!data.vehicleOptionsAccepted?.length;
+  confirmed.hidden=!data.vehicleQuote||data.decision!=='accepte';
+  $('meca-recap-prix-vehicule').hidden=!data.vehicleQuote||data.decision!=='en_attente';
+  summary.hidden=data.vehicleQuote===true;
   $('meca-options-vehicule-info').textContent=data.vehicleOptionsDisclosure||'';
   for(const item of offered){
    const label=document.createElement('label'),input=document.createElement('input');
@@ -195,8 +198,20 @@
    label.append(input,document.createTextNode(item.label+' · '+euro(item.cents/100)+' TTC'));list.append(label);
   }
   if(!confirmed.hidden){
-   const caption=document.createElement('strong');caption.textContent='Options choisies, facturées seulement en cas d’achat :';confirmed.append(caption);
-   const ul=document.createElement('ul');for(const item of data.vehicleOptionsAccepted){const li=document.createElement('li');li.textContent=item.label+' · '+euro(item.cents/100)+' TTC';ul.append(li)}confirmed.append(ul);
+   const title=document.createElement('h3');title.textContent='Votre devis accepté';confirmed.append(title);
+   const options=Array.isArray(data.vehicleOptionsAccepted)?data.vehicleOptionsAccepted:[];
+   const acceptedDate=document.createElement('p');
+   const date=new Date(data.vehicleAcceptedAt||'');
+   acceptedDate.textContent=(data.quoteReference?'Devis n° '+data.quoteReference+' · ':'')+(Number.isNaN(date.getTime())?'Accord enregistré':'Accepté le '+date.toLocaleString('fr-FR',{timeZone:'Europe/Paris'}))+' · '+(data.remboursementConfirme?'Remboursement confirmé':data.paid?'79 € TTC réglés':'79 € TTC à régler');
+   confirmed.append(acceptedDate);
+   const caption=document.createElement('strong');caption.textContent=options.length?'Options choisies, dues seulement en cas d’achat :':'Aucune option choisie.';confirmed.append(caption);
+   const ul=document.createElement('ul');for(const item of options){const li=document.createElement('li');li.textContent=item.label+' · '+euro(item.cents/100)+' TTC';ul.append(li)}if(options.length)confirmed.append(ul);
+   const total=document.createElement('p');total.textContent='Total des options à l’achat : '+euro(options.reduce((n,o)=>n+o.cents,0)/100)+' TTC. Le solde des honoraires dépend du prix d’achat final.';confirmed.append(total);
+   if(/^\/api\/unitaire\?action=vehicle-accepted-quote&dossier=[a-f0-9-]{36}$/i.test(data.vehicleQuotePdf||'')){
+    const dl=document.createElement('a');dl.href=data.vehicleQuotePdf;dl.textContent='Télécharger le devis accepté (PDF)';confirmed.append(dl);
+   }else if(data.paid){
+    const hint=document.createElement('p');hint.textContent='Le PDF du devis accepté est disponible dans votre espace client, rubrique « Mes demandes ».';confirmed.append(hint);
+   }
   }
  }
  const vehicleChoiceAmount=()=>{const ids=vehicleChoices();return (current?.vehicleOptions||[]).filter(o=>ids.includes(o.id)).reduce((acc,o)=>acc+o.cents,0);};
@@ -205,8 +220,13 @@
   const x=selected();
   if(current.paiementDirect){
    accept.disabled=(!current.vehicleQuote&&$('meca-demarrage-anticipe').checked&&!$('meca-retractation-reconnue').checked)||!$('accord-conditions').checked||(current.budgetNonRenseigne&&!$('accord-sans-plafond').checked);
-   accept.textContent='Accepter le devis et payer '+euro(current.initial);
-   summary.textContent='À régler sur Stripe : '+euro(current.initial)+' TTC. '+(current.vehicleQuote?'Le complément éventuel sera facturé après l’achat.'+(vehicleChoiceAmount()?' Options choisies : '+euro(vehicleChoiceAmount()/100)+' TTC, uniquement après achat.':''):'Aucun solde ni supplément dans ce paiement.');
+   accept.textContent=(current.vehicleQuote?'Signer le devis et payer ':'Accepter le devis et payer ')+euro(current.initial);
+   if(current.vehicleQuote){
+    const extra=vehicleChoiceAmount();
+    $('meca-recap-immediat').textContent=euro(current.initial)+' TTC';
+    $('meca-recap-options').textContent='Options choisies, à régler seulement à l’achat : '+euro(extra/100)+' TTC.';
+    $('meca-recap-solde').textContent='Solde à l’achat : complément des honoraires ('+(current.vehicleRate===3?3:1)+' % du prix final, minimum 79 € dont vos 79 € déjà réglés sont déduits) + '+euro(extra/100)+' d’options. Le total définitif dépend du prix payé pour le véhicule. Aucun débit automatique.';
+   }else summary.textContent='À régler sur Stripe : '+euro(current.initial)+' TTC. Aucun solde ni supplément dans ce paiement.';
    return;
   }
   accept.disabled=!x.complete||!$('accord-conditions').checked||(current.budgetNonRenseigne&&!$('accord-sans-plafond').checked);
@@ -276,7 +296,7 @@
   const annexe = typeof data.vehicleCgvUrl==='string' && /^\/documents\/CGV-Mecascope-\d{4}-\d{2}-\d{2}(?:-v[1-9]\d*)?\.pdf$/.test(data.vehicleCgvUrl);
   cgv.href=annexe?data.vehicleCgvUrl:'/legal.html#cgv';
   cgv.textContent=annexe?'conditions générales de vente jointes au devis (PDF)':'conditions générales de vente';
-  $('meca-accord-libelle').textContent=data.vehicleQuote?'et compris le paiement de 79 € au démarrage et le calcul du complément éventuel après achat.':data.paiementDirect?'et compris le prix, les critères, le délai convenu et les conditions du remboursement.':'et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.';
+  $('meca-accord-libelle').textContent=data.vehicleQuote?'et compris le paiement de 79 € au démarrage, le calcul du complément et le prix des options que j’ai cochées, dus seulement en cas d’achat.':data.paiementDirect?'et compris le prix, les critères, le délai convenu et les conditions du remboursement.':'et compris que le devis peut donner lieu à une empreinte bancaire sans débit immédiat, les conditions de capture uniquement en cas de résultat conforme, les conditions de réalisation et les options.';
 
   const resultBox=$('meca-resultat');
   const resultOpen=data.humainV2?data.resultatNotifie&&data.resultatPropose:data.modePaiement==='empreinte'&&data.empreinteStatut==='autorisee'&&data.resultatPropose&&!data.resultatClientAccepte&&!data.resultatClientRefuse;
@@ -493,8 +513,11 @@
  try{await refresh();scheduleConsultation()}catch(e){etat.textContent=e.message}
  if(location.hash==='#retractation'&&!retrait.hidden){retrait.open=true;retrait.scrollIntoView({block:'start'});}
  if(current?.vehicleQuote&&['#accepter','#refuser'].includes(location.hash)&&!quote.hidden){
-  const action=$(location.hash.slice(1));
-  action?.scrollIntoView({block:'center'});
+  const action=location.hash==='#accepter'
+   ? ($('meca-options-vehicule').hidden?$('meca-recap-prix-vehicule'):$('meca-options-vehicule'))
+   : $('refuser');
+  if(location.hash==='#accepter')action.tabIndex=-1;
+  action?.scrollIntoView({block:'start'});
   action?.focus({preventScroll:true});
  }
  if(location.hash==='#negociation'&&!negotiation.hidden){openNegotiation.click();negotiation.scrollIntoView({block:'start'});}

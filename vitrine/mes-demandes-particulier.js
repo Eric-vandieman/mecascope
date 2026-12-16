@@ -20,6 +20,9 @@ async function load(){
    article.append(add('p','',d.paiement_initial_confirme?'Paiement initial confirmé':'Paiement initial non encore confirmé'));
    if(d.missionUrl){const link=document.createElement('a');link.className='btn orange';link.href=d.missionUrl;link.textContent='Voir le dossier et les échanges';article.append(link)}
    else article.append(add('p','meca-private-muted','Votre proposition sera accessible après validation du devis.'));
+   if(d.vehicleQuotePdf&&/^\/api\/unitaire\?action=vehicle-accepted-quote&dossier=[0-9a-f-]{36}$/i.test(d.vehicleQuotePdf)){
+    const download=add('a','btn dark','Télécharger mon devis accepté (PDF)');download.href=d.vehicleQuotePdf;article.append(download);
+   }
    if(d.retractationVehicule){const link=add('a','btn dark',d.details?._meca_vehicule_retractation_le?'Voir ma rétractation':'Me rétracter');link.href=d.missionUrl+'#retractation';article.append(link);}
    list.append(article);
   }
