@@ -2376,11 +2376,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          const recent=inbox.find(c=>c.dossier_id===row.id);
          const unanswered=Boolean(row.questions_reponse_client_le)&&(!recent?.dernier_auteur||recent.dernier_auteur==='client');
          const sentLabel=sentStatus(row);
-         const tr=document.createElement('tr'),fresh=!row.cloture_admin_le&&(!!row.revision_demandee_le||(!sentLabel&&((row.statut==='deposee'&&(!row.questions_envoyees_le||unanswered))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut)))));
+         const treated=Boolean(row.suivi_client||row.devis_email_envoye_le||row.questions_envoyees_le);
+         const sendUnconfirmed=row.statut==='devis_envoye'&&row.devis_decision==='en_attente'&&row.details?._meca_ordre_mission===true&&!row.devis_email_envoye_le;
+         const tr=document.createElement('tr'),fresh=!row.cloture_admin_le&&(!!row.revision_demandee_le||sendUnconfirmed||(!sentLabel&&((row.statut==='deposee'&&(!row.questions_envoyees_le||unanswered))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut)))));
          tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(row);
          if(isProspect(row))tr.dataset.prospect='true';
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
-         const statut=row.cloture_admin_le?'Clôturé':isProspect(row)?'Prospect à suivre':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':sentLabel|| (row.statut==='deposee'&&unanswered?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—');
+         const statut=row.cloture_admin_le?'Clôturé':isProspect(row)?'Prospect à suivre':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':sendUnconfirmed?'Devis préparé · envoi non confirmé':sentLabel|| (row.statut==='deposee'&&unanswered?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—');
          const target=row.details||{};
          const vehicleFocus=[target.vehicleType,(target.searchZone==='rayon'&&target.postalCode&&target.radiusKm)?target.radiusKm+' km autour de '+target.postalCode:({france:'France',international:'International',monde:'International'}[target.searchZone]||target.searchZone),Number(target.budget)>0?eur(Number(target.budget)*100)+' max':''].filter(Boolean).join(' · ');
          const inspectionFocus=['Inspection sur place',target.city,target.country].filter(Boolean).join(' · ');
@@ -2414,6 +2416,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
             followup.textContent=prospectSource(row)+' · '+(date?'Relance le '+date:'Relance non planifiée');td.append(followup);
            }
            if(index===5&&fresh){const emphasis=document.createElement('small');emphasis.className='meca-intake-fresh';emphasis.textContent='À traiter';td.append(emphasis);}
+           if(index===5&&treated&&!fresh&&!row.cloture_admin_le){
+             const done=document.createElement('small');done.textContent='✓ Traité';done.style.cssText='display:block;color:#a6e2bb;font-weight:750;margin-top:3px';td.append(done);
+           }
            if(index===3){
              td.className='meca-part-cell';
              const due=sentLabel?null:window.mecaIntakeReplyDeadline?.(row);

@@ -880,11 +880,15 @@ export default async function handler(req,res){
      const accepted=new Date().toISOString();
      try{await query('rpc/meca_devis_courriel_archive_v2',{method:'POST',body:JSON.stringify({p_id:resendId,p_dossier:d.id,p_version:updated.devis_version||1,p_sujet:subject,p_texte:order?order.text:(updated.proposition_texte||proposal)+'\n\nPrestation de recherche : '+offer.label+' — '+shownTotal+' €',p_date:accepted,p_offre:plan,p_montant:Math.round(shownTotal*100)})});}catch{console.error('Archivage du devis envoyé indisponible');}
      try{
-      await query('meca_demandes_unitaires?id=eq.'+d.id+'&devis_version=eq.'+String(updated.devis_version||1),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({
+      const recorded=await query('meca_demandes_unitaires?id=eq.'+d.id+'&devis_version=eq.'+String(updated.devis_version||1),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({
        devis_email_resend_id:resendId,devis_email_envoye_le:accepted,devis_email_delivre_le:null,devis_email_delivre_confirme:false,devis_email_delivre_verifie_le:null,devis_email_ouverture_detectee_le:null,
        devis_page_consultee_le:null,devis_page_consultations:0
       })});
-     }catch(error){console.error('Courriel envoyé mais métadonnées de suivi non enregistrées',String(error?.message||error))}
+      if(recorded?.length!==1||!recorded[0].devis_email_envoye_le||recorded[0].devis_email_resend_id!==resendId)throw Error('Enregistrement incomplet');
+     }catch(error){
+      console.error('Courriel accepté par Resend mais suivi non rapproché',String(error?.message||error));
+      return res.status(503).json({message:'Resend a accepté le devis, mais le statut du dossier n’a pas pu être mis à jour. Vérifiez le suivi avant de relancer.'});
+     }
     }
    
    }catch(e){return res.status(503).json({message:'Le dossier est enregistré mais le courriel a échoué. Renouvelez l’envoi depuis la console.'})}
@@ -892,7 +896,7 @@ export default async function handler(req,res){
     try{await query('meca_demandes_unitaires?id=eq.'+d.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({solde_email_envoye_le:new Date().toISOString()})})}
     catch{return res.status(503).json({message:'Courriel transmis, confirmation d’envoi non enregistrée. Vérifiez le dossier avant de recommencer.'})}
    }
-   return res.status(200).json({ok:true,statut:updated.statut,message:order?'Ordre de mission accepté par Resend pour envoi. Aucun paiement déclenché.':'Proposition transmise au client.'});
+   return res.status(200).json({ok:true,statut:updated.statut,message:isProposal?(order?.vehicle?'Devis véhicule envoyé · demande traitée. Aucun paiement déclenché.':order?'Ordre de mission envoyé · demande traitée. Aucun paiement déclenché.':'Devis envoyé · demande traitée.'):'Proposition transmise au client.'});
   }
   if(action==='vehicle-accepted-quote'){
    const id=String(req.query?.dossier||'');
