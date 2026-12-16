@@ -121,7 +121,7 @@ function renderMail(subject,content,button,replyUrl){
   return '<p style="margin:15px 0;line-height:1.75">'+lines.map(safe).join('<br>')+'</p>';
  }).join('');
  const cta=button?'<div style="text-align:center;margin:26px 0"><a href="'+safe(button)+'" style="background:#e8a24d;color:#162636;text-decoration:none;padding:16px 21px;border-radius:9px;font-weight:800;display:inline-block">Débloquer le lien · 7,90 € TTC</a><p style="font-size:12px;color:#687d8c;margin-top:12px">Paiement sécurisé par carte bancaire avec Stripe</p></div>':'';
- return '<div style="background:#edf1f4;padding:26px 8px;font-family:Arial,sans-serif"><div style="max-width:620px;margin:auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #d6e0e8">'+passiveMailHeader()+'<div style="padding:28px 30px;color:#213345;font-size:15px;line-height:1.65"><div style="display:inline-block;background:#e8f4ec;color:#246040;font-size:12px;font-weight:800;padding:6px 11px;border-radius:30px;margin-bottom:12px">NOUVELLE PISTE IDENTIFIÉE</div><h2 style="margin:0 0 15px;color:#173b57;font-size:22px">'+safe(subject)+'</h2>'+blocks+cta+(replyUrl?'<p><a href="'+safe(replyUrl)+'">Répondre à Mécascope</a></p>':'')+'<p style="color:#647b8b;font-size:12px;margin-top:25px;border-top:1px solid #e2e8ed;padding-top:16px">Le montant de 7,90 € couvre la transmission d’un lien fournisseur vérifié. Il ne comprend pas l’achat de la pièce. Le stock, la compatibilité définitive et les conditions du fournisseur restent à confirmer.</p></div>'+passiveMailFooter()+'</div></div>';
+ return '<div style="background:#edf1f4;padding:26px 8px;font-family:Arial,sans-serif"><div style="max-width:620px;margin:auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #d6e0e8">'+passiveMailHeader()+'<div style="padding:28px 30px;color:#213345;font-size:15px;line-height:1.65"><div style="display:inline-block;background:#e8f4ec;color:#246040;font-size:12px;font-weight:800;padding:6px 11px;border-radius:30px;margin-bottom:12px">NOUVELLE PISTE IDENTIFIÉE</div><h2 style="margin:0 0 15px;color:#173b57;font-size:22px">'+safe(subject)+'</h2>'+blocks+cta+(replyUrl?'<div style="text-align:center;margin:18px 0 24px"><a href="'+safe(replyUrl)+'" style="border:1px solid #456782;color:#173b57;text-decoration:none;padding:13px 18px;border-radius:9px;font-weight:800;display:inline-block">'+(button?'Poser une question à Mécascope':'Répondre à Mécascope')+'</a>'+(button?'<p style="font-size:12px;color:#526b7c;margin:8px 0 0">Vous pouvez nous écrire avant de payer, sans engagement.</p>':'')+'</div>':'')+'<p style="color:#647b8b;font-size:12px;margin-top:25px;border-top:1px solid #e2e8ed;padding-top:16px">Le montant de 7,90 € couvre la transmission d’un lien fournisseur vérifié. Il ne comprend pas l’achat de la pièce. Le stock, la compatibilité définitive et les conditions du fournisseur restent à confirmer.</p></div>'+passiveMailFooter()+'</div></div>';
 }
 async function mail(to,subject,content,button,idempotencyKey,text,replyUrl){
  if(!process.env.RESEND_API_KEY||!process.env.MECASCOPE_MAIL_FROM)throw Error('E-mail Mécascope non configuré');
@@ -167,7 +167,8 @@ const offerTemplate=(p,token)=>{
   'Le prix, le stock et la compatibilité définitive restent à confirmer auprès du vendeur avant commande.',
   'Cordialement,\nL’équipe Mécascope'
  ].filter(Boolean).join('\n\n');
- return {subject,body,paymentUrl,text:body+'\n\nDébloquer le lien · 7,90 € : '+paymentUrl};
+ const replyUrl=publicUrl+'/passif-repondre.html?t='+token;
+ return {subject,body,paymentUrl,replyUrl,text:body+'\n\nDébloquer le lien · 7,90 € TTC : '+paymentUrl+'\n\nPoser une question à Mécascope (sans paiement) : '+replyUrl};
 };
 const canOffer=p=>p.statut==='piste_a_verifier'&&!expired(p)&&p.preuve_verifiee_le&&safePassiveProviderUrl(p.fournisseur_url)&&!p.paiement_confirme_le&&!p.stripe_session_id&&isEmail(p.email);
 const offerGuard=p=>noCheckout+'&statut=eq.piste_a_verifier&preuve_verifiee_le=eq.'+encodeURIComponent(p.preuve_verifiee_le)+
@@ -327,13 +328,19 @@ export default async function handler(req,res){
    if(Boolean(passifId)===Boolean(dossierId)||passifId&&!validId(passifId)||dossierId&&!validId(dossierId))return fail(res,400,'Dossier invalide');
    const p=passifId?await row(passifId):await db('rpc/meca_passif_source',{method:'POST',body:{p_id:dossierId}});
    if(!p)return fail(res,404,'Dossier introuvable');
-   const details=normalizeOfferDetails(req.body?.details||{},null);
+   const livePreview=req.body?.preview===true;
+   const provider=livePreview?safePassiveProviderUrl(clean(req.body?.url,1900)):null;
+   if(livePreview&&!provider)return fail(res,400,'Renseignez le lien HTTPS du fournisseur dans le champ réservé.');
+   let details;
+   try{details=normalizeOfferDetails(req.body?.details||{},provider)}catch(error){return fail(res,400,error.message)}
+   if(livePreview&&isPrivateOfferText(clean(req.body?.titre,220),provider))return fail(res,400,'Retirez le lien de la désignation de la pièce.');
    const previewP={
     ...p,nom:clean(p.nom,90)||'Client',prenom:clean(p.prenom,90),
     criteres:normalCriteria(p.criteres),titre_piece:clean(req.body?.titre,220)||clean(p.titre_piece,220),
-    proposition_details:{...details,fullText:undefined}
+    proposition_details:livePreview?details:{...details,fullText:undefined}
    };
    const model=offerTemplate(previewP,'0'.repeat(64));
+   if(livePreview)return res.json({ok:true,subject:'Mécascope — '+model.subject,text:model.body,html:renderMail(model.subject,model.body,model.paymentUrl,model.replyUrl)});
    return res.json({ok:true,subject:model.subject,text:model.body});
   }
   if(action==='preview-after-payment'||action==='preview-sent-offer'){
@@ -444,7 +451,11 @@ export default async function handler(req,res){
   if(action==='message'){
    const subject=clean(req.body?.sujet,150),body=clean(req.body?.contenu,3000);
    if(subject.length<4||body.length<10)return fail(res,400,'Sujet ou message trop court');
-   const commercial=req.body?.commercial===true||req.body?.reponse_contestation===true;
+   if(req.body?.reponse_proposition===true){
+    if(!['offre_envoyee','paye'].includes(p.statut))return fail(res,409,'La proposition doit avoir été envoyée.');
+    if(p.statut!=='paye'&&isPrivateOfferText(body,safePassiveProviderUrl(p.fournisseur_url)))return fail(res,400,'Ne communiquez pas le lien fournisseur ni une adresse web avant le règlement.');
+   }
+   const commercial=req.body?.commercial===true||req.body?.reponse_contestation===true||req.body?.reponse_proposition===true;
    const replyUrl=mailReplyUrl(p.id,commercial);
    const resendId=await mail(p.email,subject,'Bonjour '+p.prenom+',\n\n'+body,undefined,undefined,body+'\n\nRépondre à Mécascope : '+replyUrl,replyUrl);
    await db('meca_clients_passifs_messages',{method:'POST',body:{passif_id:id,sujet:subject,contenu:body,type:req.body?.reponse_contestation===true?'reponse_contestation':commercial?'reponse_offre':'information',resend_id:resendId}});
@@ -457,8 +468,8 @@ export default async function handler(req,res){
    const token=randomBytes(32).toString('hex');
    const draft=await update(id,{proposition_jeton_hash:hash(token)},offerGuard(p));
    if(!draft)return fail(res,409,'Le dossier a changé. Rechargez-le avant de préparer la proposition.');
-   const {subject,body,paymentUrl,text}=offerTemplate(draft,token);
-   return res.json({ok:true,token,url:paymentUrl,subject:'Mécascope — '+subject,text,html:renderMail(subject,body,paymentUrl),to:draft.email});
+   const {subject,body,paymentUrl,replyUrl,text}=offerTemplate(draft,token);
+   return res.json({ok:true,token,url:paymentUrl,subject:'Mécascope — '+subject,text,html:renderMail(subject,body,paymentUrl,replyUrl),to:draft.email});
   }
   if(action==='send-offer'){
    if(!canOffer(p))return fail(res,409,'Une piste vérifiée et non facturée est nécessaire');
@@ -468,11 +479,11 @@ export default async function handler(req,res){
    if(supplied!==undefined&&(typeof supplied!=='string'||!/^[a-f0-9]{64}$/.test(supplied)||hash(supplied)!==p.proposition_jeton_hash))
     return fail(res,409,'Le brouillon a changé. Préparez une nouvelle proposition avant de l’envoyer.');
    const token=supplied||randomBytes(32).toString('hex');
-   const {subject,body,paymentUrl,text}=offerTemplate(p,token);
+   const {subject,body,paymentUrl,replyUrl,text}=offerTemplate(p,token);
    const offered=await update(id,{proposition_jeton_hash:hash(token),statut:'offre_envoyee',proposition_envoyee_le:null},offerGuard(p));
    if(!offered)return fail(res,409,'La proposition a déjà été ouverte ou le dossier a changé.');
    let resendId;
-   try{resendId=await mail(p.email,subject,body,paymentUrl,'meca-passif-offre-'+id+'-'+hash(token).slice(0,16),text)}
+   try{resendId=await mail(p.email,subject,body,paymentUrl,'meca-passif-offre-'+id+'-'+hash(token).slice(0,16),text,replyUrl)}
    catch(error){
     await update(id,{proposition_jeton_hash:supplied?hash(token):null,statut:'piste_a_verifier'},noCheckout+'&statut=eq.offre_envoyee&proposition_jeton_hash=eq.'+hash(token)).catch(()=>{});
     throw error;

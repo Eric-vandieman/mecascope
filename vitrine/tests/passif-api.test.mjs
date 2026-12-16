@@ -111,7 +111,7 @@ test('opening inline composer reads authorized source and history without creati
  assert.equal(second.body.passif.id,id);assert.equal(second.body.messages[0].sujet,'Historique');
 });
 test('draft hides public checkout, invalidates with updated source, and sends exact preview once explicitly confirmed',async t=>{
- let sent=null, history=0;
+ let sent=null, history=0, question=null, writes=0;
  const state={id,statut:'piste_a_verifier',preuve_verifiee_le:'2026-12-03T16:00:00Z',fournisseur_url:srcURL,
   titre_piece:'Étrier avant droit',prenom:'Simulation',email:'mock@example.fr',proposition_jeton_hash:null};
  const H=s=>createHash('sha256').update(s).digest('hex');
@@ -120,17 +120,21 @@ test('draft hides public checkout, invalidates with updated source, and sends ex
   const p=u.pathname;
   if(p.endsWith('/meca_admin_reporting'))return R({});
   if(u.hostname==='api.resend.com'){assert.equal(sent,null);sent=JSON.parse(o.body);return R({id:'msg-safe'});}
-  if(p.endsWith('/meca_clients_passifs_messages')){history++;return R({});}
+  if(p.endsWith('/meca_clients_passifs_messages')){if(o.method==='POST'){const entry=JSON.parse(o.body);if(entry.type==='question_offre')question=entry;else history++;}return R([]);}
   const hashFilter=u.searchParams.get('proposition_jeton_hash');
   if(hashFilter&&hashFilter!==(state.proposition_jeton_hash?'eq.'+state.proposition_jeton_hash:'is.null'))return R([]);
-  if(o.method==='PATCH')Object.assign(state,JSON.parse(o.body));
+  if(o.method==='PATCH'){writes++;Object.assign(state,JSON.parse(o.body));}
   return R([state]);
  });
  const prepare=async()=> (await run('prepare-offer',{id},admin)).body;
  const first=await prepare();
  assert.equal(state.statut,'piste_a_verifier');assert.match(first.token,/^[0-9a-f]{64}$/);assert.equal(state.proposition_jeton_hash,H(first.token));
  assert.equal(new URL(first.url).searchParams.get('token'),first.token);
- assert.ok(first.text.includes(first.url));assert.ok(!first.text.includes(srcURL));assert.equal(sent,null);
+ assert.ok(first.text.includes(first.url));
+ const replyToken=new URL(first.url).searchParams.get('token');
+ assert.match(first.html,/Poser une question à Mécascope/);
+ assert.equal((await run('answer-passive',{token:replyToken,message:'Ce viscocoupleur est-il neuf ?'})).code,403);
+ assert.equal(question,null);assert.ok(!first.text.includes(srcURL));assert.equal(sent,null);
  assert.equal((await run('offer-status',{}, {method:'GET',query:{token:first.token}})).code,404);
  assert.equal((await run('pay',{token:first.token,acceptLegal:true})).code,409);
  assert.equal((await run('save-offer',{id,url:srcURL,titre:'Étrier <'+srcURL+'>',verifie:true},admin)).code,400);
@@ -142,6 +146,16 @@ test('draft hides public checkout, invalidates with updated source, and sends ex
  assert.equal((await run('send-offer',{id,confirmation_client:true},admin)).code,409);
  assert.equal(state.proposition_jeton_hash,null);
  assert.equal((await run('send-offer',{id,draft_token:first.token,confirmation_client:true},admin)).code,409);
+ const beforePreview=writes;
+ const custom='Bonjour Monsieur Test,\n\nJ’ai vérifié le sens du pas. <test>';
+ const live=(await run('offer-copy',{passif_id:id,titre:'Étrier arrière droit',preview:true,url:srcURL, details:{fullText:custom}},admin)).body;
+ assert.match(live.html,/vérifié le sens du pas/);
+ assert.match(live.html,/&lt;test&gt;/);
+ assert.match(live.html,/Poser une question à Mécascope/);
+ assert.match(live.html,/7,90 € TTC/);
+ assert.ok(!live.html.includes(srcURL));
+ assert.equal(writes,beforePreview,'live preview is read-only');
+ assert.equal((await run('offer-copy',{passif_id:id,preview:true,url:srcURL,details:{fullText:'Voir '+srcURL}},admin)).code,400);
  const next=await prepare();
  assert.match(next.text,/Étrier arrière droit/);
  for(const fact of [/125,50/,/hors France/,/Livraison proposée/,/correspondance exacte/,/Modèle du véhicule/,/2003 à 2011/,/pièce d’occasion/,/Merci de votre patience/,/7,90 € TTC/])assert.match(next.text,fact);
@@ -153,6 +167,12 @@ test('draft hides public checkout, invalidates with updated source, and sends ex
  assert.equal((await run('send-offer',{id,draft_token:next.token,confirmation_client:true},admin)).code,200);
  assert.equal(sent.html,next.html);assert.equal(sent.subject,next.subject);assert.equal(sent.text,next.text);assert.deepEqual(sent.to,[next.to]);
  assert.ok(sent.html.includes('href="'+next.url+'"'));assert.ok(!sent.html.includes(srcURL));assert.equal(history,1);
+ const replyUrl='https://xn--mcascope-b1a.fr/passif-repondre.html?t='+next.token;
+ assert.ok(sent.html.includes('href="'+replyUrl+'"'));assert.ok(sent.text.includes(replyUrl));
+ assert.equal((await run('answer-passive',{token:next.token,message:'Ce viscocoupleur est-il neuf ?'})).code,200);
+ assert.equal(question.passif_id,id);assert.equal(question.type,'question_offre');
+ assert.equal((await run('message',{id,sujet:'Votre demande',contenu:'Voilà le lien '+srcURL,reponse_proposition:true},admin)).code,400);
+
  assert.equal((await run('offer-status',{}, {method:'GET',query:{token:next.token}})).body.lien,undefined);
 });
 

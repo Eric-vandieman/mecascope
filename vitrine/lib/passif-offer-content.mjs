@@ -35,7 +35,6 @@ export function normalizeOfferDetails(raw,provider) {
  const fullText=text(raw.fullText,5000);
  if(fullText){
   if(isPrivateOfferText(fullText,provider))throw Error('Le texte complet ne doit pas dévoiler le fournisseur, ni contenir de liens avant paiement.');
-  if(!/7[,.]90\s*€|7[,.]90\s*euros/i.test(fullText))throw Error('Le texte complet doit annoncer le prix de la prestation : 7,90 €.');
   result.fullText=fullText;
  }
   const message=text(raw.message,900);
