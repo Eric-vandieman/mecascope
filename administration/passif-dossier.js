@@ -367,6 +367,7 @@
     send.disabled=true;prep.disabled=true;approval.input.disabled=true;blockInputs(true);status.textContent='Envoi de la proposition…';
     try{
      const result=await call({action:'send-offer',id:passifId,draft_token:approvedToken,confirmation_client:true});
+     (panel.isConnected?panel:document).dispatchEvent(new CustomEvent('meca:demande-traitee',{bubbles:true}));
      if(!isCurrent(id,rev))return;
      sentLink=approvedLink;token='';send.hidden=true;status.textContent=result.message||'Proposition envoyée. Aucun débit effectué.';
      await load(true);if(isCurrent(id,rev))onSent?.();

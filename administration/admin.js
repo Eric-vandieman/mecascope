@@ -41,14 +41,16 @@ async function ouvrir(payload){
     }
     window.mecaAtelier?.mount();
     // Badge des demandes nouvelles : uniquement les dossiers pas encore traités.
-    let lastBadgeCount=null;
+    let lastBadgeCount=null,badgeRequest=0;
     async function updateDemandesBadge(){
+      const version=++badgeRequest;
       try{
         const r=await fetch('/api/reporting',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reporting'})});
         if(!r.ok)return;
         const data=await r.json();
+        if(version!==badgeRequest)return;
         const n=Math.max(0,Number(data.nouvelles_demandes)||0);
-        if(n===lastBadgeCount&&document.querySelector('.meca-demandes-unread'))return;
+        if(n===lastBadgeCount&&document.querySelector('.meca-demandes-unread')?.textContent===(n?String(n):''))return;
         lastBadgeCount=n;
         const link=document.querySelector('.side a[href="#/admin/demandes"]');
         if(!link)return;
@@ -60,6 +62,7 @@ async function ouvrir(payload){
         badge.setAttribute('aria-label',n+' nouvelle(s) demande(s)');
       }catch{}
     }
+    document.addEventListener('meca:demande-traitee',updateDemandesBadge);
     setInterval(()=>{if(document.visibilityState==='visible')updateDemandesBadge()},30000);
     let renderSequence=0;
     const afficher=()=>{

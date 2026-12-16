@@ -2,6 +2,9 @@
 window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
  const endpoint='/api/reporting';
  const clock=window.mecaInteractionClock;
+ const sentStatus=row=>['deposee','nouvelle','soumise','en_attente'].includes(row?.statut)?
+  ({lien_envoye:'Proposition à 7,90 € envoyée · en attente',lien_regle:'Proposition à 7,90 € réglée',facture_envoyee:'Facture envoyée',devis_envoye:'Devis envoyé · en attente'}[row.suivi_client]||''):'';
+
  const validDossier=id=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id||'');
  let sessionPromise=null; const ensureSession=()=>{if(!sessionPromise)sessionPromise=fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),cache:'no-store'}).then(async response=>{if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.message||'Session administrateur expirée ou révoquée : reconnectez-vous.')}return true});return sessionPromise};const call=async body=>{await ensureSession();const r=await fetch(endpoint,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||'Service non disponible');return d};
  const pickMessageFiles=()=>{
@@ -367,7 +370,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     tbody.replaceChildren();
     for(const item of activeDossiers.slice(0,15)){
      const tr=document.createElement('tr');tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(item);
-     const values=[item.reference,item.contact,[item.details?.brand,item.details?.model].filter(Boolean).join(' '),'',item.statut==='deposee'&&item.questions_reponse_client_le?'Client a répondu':item.statut==='deposee'&&item.questions_envoyees_le?'Questions envoyées · attente réponse':item.statut,item.cree_le?.slice(0,10)];
+     const values=[item.reference,item.contact,[item.details?.brand,item.details?.model].filter(Boolean).join(' '),'',sentStatus(item)||(item.statut==='deposee'&&item.questions_reponse_client_le?'Client a répondu':item.statut==='deposee'&&item.questions_envoyees_le?'Questions envoyées · attente réponse':item.statut),item.cree_le?.slice(0,10)];
      values.forEach((v,i)=>{const td=document.createElement('td');td.dataset.atelierLabel=['Dossier','Client','Véhicule','Type','Statut','Reçue le'][i];if(i===3)td.append(kindTag(item));else td.textContent=v||'—';
       if(i===4&&item.factures_reglees>0){
        const paid=document.createElement('small');paid.style.cssText='display:block;background:#d9f4e3;color:#144d32;font-weight:800;border-radius:4px;padding:2px 6px;width:fit-content';
@@ -2372,11 +2375,12 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          const pro=row.type_dossier==='professionnel';
          const recent=inbox.find(c=>c.dossier_id===row.id);
          const unanswered=Boolean(row.questions_reponse_client_le)&&(!recent?.dernier_auteur||recent.dernier_auteur==='client');
-         const tr=document.createElement('tr'),fresh=!row.cloture_admin_le&&(!!row.revision_demandee_le||(row.statut==='deposee'&&(!row.questions_envoyees_le||unanswered))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut)));
+         const sentLabel=sentStatus(row);
+         const tr=document.createElement('tr'),fresh=!row.cloture_admin_le&&(!!row.revision_demandee_le||(!sentLabel&&((row.statut==='deposee'&&(!row.questions_envoyees_le||unanswered))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut)))));
          tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(row);
          if(isProspect(row))tr.dataset.prospect='true';
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
-         const statut=row.cloture_admin_le?'Clôturé':isProspect(row)?'Prospect à suivre':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':row.statut==='deposee'&&unanswered?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—';
+         const statut=row.cloture_admin_le?'Clôturé':isProspect(row)?'Prospect à suivre':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':sentLabel|| (row.statut==='deposee'&&unanswered?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—');
          const target=row.details||{};
          const vehicleFocus=[target.vehicleType,(target.searchZone==='rayon'&&target.postalCode&&target.radiusKm)?target.radiusKm+' km autour de '+target.postalCode:({france:'France',international:'International',monde:'International'}[target.searchZone]||target.searchZone),Number(target.budget)>0?eur(Number(target.budget)*100)+' max':''].filter(Boolean).join(' · ');
          const inspectionFocus=['Inspection sur place',target.city,target.country].filter(Boolean).join(' · ');
@@ -2412,7 +2416,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
            if(index===5&&fresh){const emphasis=document.createElement('small');emphasis.className='meca-intake-fresh';emphasis.textContent='À traiter';td.append(emphasis);}
            if(index===3){
              td.className='meca-part-cell';
-             const due=window.mecaIntakeReplyDeadline?.(row);
+             const due=sentLabel?null:window.mecaIntakeReplyDeadline?.(row);
              if(due){
                const deadline=document.createElement('small');deadline.style.cssText='display:block;color:#ffca88';
                deadline.textContent='Premier retour (24 h) : '+due;td.append(deadline);
@@ -2442,7 +2446,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
 
          const action=document.createElement('td'),open=document.createElement('button');
          action.dataset.atelierLabel='Action';action.className='atelier-request-action';
-         open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.cloture_admin_le?'Voir le dossier clôturé':row.revision_demandee_le?'Réexaminer le devis':row.statut==='deposee'&&unanswered?'Examiner la réponse client':row.statut==='deposee'&&!row.questions_envoyees_le?'Traiter la nouvelle demande':row.questions_envoyees_le&&row.statut==='deposee'?'Voir les questions / suivi':'Voir le dossier';
+         open.type='button';open.className='btn '+(fresh?'orange':'dark')+' small';open.textContent=pro?'Voir la recherche Pro':row.cloture_admin_le?'Voir le dossier clôturé':row.revision_demandee_le?'Réexaminer le devis':sentLabel?'Voir le dossier':row.statut==='deposee'&&unanswered?'Examiner la réponse client':row.statut==='deposee'&&!row.questions_envoyees_le?'Traiter la nouvelle demande':row.questions_envoyees_le&&row.statut==='deposee'?'Voir les questions / suivi':'Voir le dossier';
          open.onclick=()=>{
            if(pro){
              let panel=main.querySelector('.meca-pro-dossier-detail');
@@ -2509,6 +2513,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      }catch(e){if(request!==demandesRequest)return;marker.textContent='Impossible de récupérer la liste : '+e.message}
    }
    await renderDemandesTable();
+   main.addEventListener('meca:demande-traitee',()=>{if(main.isConnected)void renderDemandesTable();});
 
    async function syncDemandesAfterAction(id){
      // Synchronisation silencieuse : aucune navigation, aucun rafraîchissement document.
@@ -2532,6 +2537,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const n=Number(latest.nouvelles_demandes)||0;
        badge.textContent=n?String(n):'';
        badge.hidden=n===0;
+       badge.setAttribute('aria-label',n+' nouvelle(s) demande(s)');
      }
      await renderDemandesTable();
      if(dossiers.some(row=>row.id===current)){

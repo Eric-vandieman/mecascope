@@ -522,6 +522,7 @@
    result.textContent='Préparation du lien de paiement…';
    try{
     const out=await call({operation:'send',...payload,confirmed:true,...(payload.plan==='inspection_acompte'?{accord_inspection:true}:payload.plan==='inspection_solde'?{inspection_terminee:true}:payload.plan==='vehicule_depart'?{accord_vehicule:true}:payload.plan==='vehicule_solde'?{achat_vehicule:true}:{})});
+    if(out.invoice?.sentAt)(root.isConnected?root:document).dispatchEvent(new CustomEvent('meca:demande-traitee',{bubbles:true}));
     if(seq!==revision)return;
     resetPreview();
     result.textContent=out.invoice?.sentAt?'Lien de paiement envoyé. La facture PDF suit après confirmation du règlement.':out.invoice?.status==='paid'?'Facture déjà réglée.':'Facture enregistrée, envoi non confirmé.';
