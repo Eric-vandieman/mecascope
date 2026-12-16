@@ -16,8 +16,8 @@
   cache.set(url,pending);return pending;
  }
  window.mecaIntakeVehicleOptions=function(form){
-  const f=form.elements,category=f.category;
-  if(!category||!form.querySelector('[data-camper]'))return;
+  const f=form.elements;let category=f.category;
+  if(!category||category.tagName!=='SELECT'||!form.querySelector('[data-camper]'))return;
   const vehicle=f.kind?.value==='vehicle';
   const legacy=vehicle&&category.value==='scooter';
   if(legacy){category.value='quad';f.lightVehicleType.value='scooter';}
@@ -26,7 +26,36 @@
   if(grouped)grouped.textContent=vehicle?'Quad / SSV / Scooter':'Quad / SSV';
   const openButton=form.querySelector('[data-camper-open]');
   const section=form.querySelector('[data-camper]');
+  let choices=[];
+  if(vehicle){
+   const select=category;
+   const source=[...select.options].filter(o=>o.value&&!o.disabled&&!o.hidden);
+   const radios=document.createElement('div');radios.className='meca-category-choices';
+   radios.setAttribute('role','radiogroup');radios.setAttribute('aria-label','Type de véhicule recherché');
+   radios.setAttribute('aria-required','true');
+   // Remove the native select completely from vehicle forms: it cannot open a popup.
+   const value=document.createElement('input');value.type='hidden';value.name='category';value.value=select.value;
+   category=value;
+   const wrapper=select.closest('label')||select;
+   wrapper.replaceWith(radios,value);
+   choices=source.map((option,i)=>{
+    const label=document.createElement('label'),radio=document.createElement('input'),text=document.createElement('span');
+    radio.type='radio';radio.name='vehicleCategoryPicker';radio.value=option.value;radio.required=i===0;
+    radio.checked=option.value===value.value;text.textContent=option.textContent;
+    label.append(radio,text);radios.append(label);
+    radio.addEventListener('change',()=>{
+     if(!radio.checked)return;
+     value.value=radio.value;
+     select.dispatchEvent(new Event('input'));
+     value.dispatchEvent(new Event('input',{bubbles:true}));
+     value.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    return radio;
+   });
+   if(openButton)openButton.hidden=true;
+  }
   const toggle=()=>{
+   for(const option of choices)option.checked=option.value===category.value;
    const camper=vehicle&&category.value==='camping',light=vehicle&&category.value==='quad';
    section.hidden=section.disabled=!camper;
    openButton?.setAttribute('aria-expanded',String(camper));
