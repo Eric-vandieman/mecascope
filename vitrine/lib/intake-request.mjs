@@ -1,6 +1,7 @@
 import {createHmac,randomUUID} from 'node:crypto';
+import {camperCriteria} from './camping-criteria.mjs';
 
-const categories=new Set(['automobile','moto','scooter','quad','agricole','collection','utilitaire','autre']);
+const categories=new Set(['automobile','moto','scooter','quad','agricole','collection','utilitaire','autre','camping']);
 const zones=new Set(['france','international']);
 const intakeLimit=new Map();
 const clean=(value,max=120)=>typeof value==='string'?value.trim().replace(/[\x00-\x1f\x7f]+/g,' ').slice(0,max):'';
@@ -32,7 +33,7 @@ export function intakeRecord(b,id=randomUUID(),now=new Date(),{directAdmin=false
     (email&&(!emailPattern.test(email)||/@sessions\.mecascope\.fr$/i.test(email)))||
     (telephone&&!/^\+?[0-9]{9,15}$/.test(telephone)))
   throw clientError('Indiquez votre nom, votre prénom, un e-mail et un numéro de téléphone valides.');
- if(!categories.has(category))throw clientError('Précisez la catégorie du véhicule.');
+ if(!categories.has(category)||(kind==='part'&&category==='camping'))throw clientError('Précisez la catégorie du véhicule.');
  const details={_meca_intake_kind:kind,_meca_intake_v1:true,firstName,lastName,vehicleType:category,searchZone:zone==='international'?'monde':'france',
   notes:clean(b.details,2600),brand:clean(b.make),model:clean(b.model),year:clean(String(b.year??''),4)};
  if(kind==='part'){
@@ -56,6 +57,8 @@ export function intakeRecord(b,id=randomUUID(),now=new Date(),{directAdmin=false
    if(!/^\d{5}$/.test(postalCode)||!radiusChoices.has(radiusKm))throw clientError('Indiquez un code postal français à cinq chiffres et choisissez 50, 100, 200 ou 500 km.');
    Object.assign(details,{searchZone:'rayon',postalCode,radiusKm});
   }
+  if(category==='camping')Object.assign(details,camperCriteria(b,clientError));
+  if(category==='quad'&&['quad','ssv','scooter'].includes(b.lightVehicleType))details.lightVehicleType=b.lightVehicleType;
   const brands=shortlist(b.make,180),models=shortlist(b.model,220);
   Object.assign(details,{brand:brands.join(', '),model:models.join(', '),brands,models});
   const selections=['inspectionRequired','registrationRequired','serviceHistoryRequired','converted'];
@@ -64,7 +67,7 @@ export function intakeRecord(b,id=randomUUID(),now=new Date(),{directAdmin=false
    if(value&&!yesNo.has(value))throw clientError('Vérifiez les critères obligatoires du véhicule.');
    if(value)details[name]=value;
   }
-  const seats=String(b.seats??''),fuel=clean(b.fuel,100);
+  const seats=category==='camping'?'':String(b.seats??''),fuel=clean(b.fuel,100);
   if(b.criteriaVersion===2&&((fuel&&!fuels.has(fuel))||(seats&&!seatChoices.has(seats))))
    throw clientError('Vérifiez l’énergie et le nombre de places.');
   if(b.criteriaVersion===2&&selections.slice(0,3).some(k=>!yesNo.has(details[k])))
@@ -76,7 +79,7 @@ export function intakeRecord(b,id=randomUUID(),now=new Date(),{directAdmin=false
   Object.assign(details,{part:'Véhicule complet',year:plausibleYear(yearMin)?String(yearMin):'',yearMin:yearMin?String(yearMin):'',budget:String(budgetMax),
    budgetMin:budgetMin?String(budgetMin):'',mileageMax:mileage,
    fuel,engine:clean(b.vehicleEngine,120),trim:clean(b.vehicleTrim,120),gearbox:clean(b.transmission,100),constraints:clean(b.constraints,300),requiredOptions:clean(b.requiredOptions,300)});
-  for(const name of ['location','deadline','bodyStyle','seats','condition','tradeoffs','repatriation'])details[name]=clean(b[name],180);
+  for(const name of ['location','deadline','bodyStyle','seats','condition','tradeoffs','repatriation'])details[name]=name==='seats'&&category==='camping'?'':clean(b[name],180);
   for(const name of ['brand','model'])if(/^sans pr[ée]f[ée]rence$/i.test(details[name]))details[name]='';
  }
  return {id,reference:'MEC-'+(kind==='part'?'PIE-':'VEH-')+id.replaceAll('-','').slice(0,12).toUpperCase(),

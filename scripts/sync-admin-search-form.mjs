@@ -3,7 +3,7 @@ const path=new URL('../administration/formulaire-champs.html',import.meta.url);
 const source=readFileSync(new URL('../vitrine/demande-recherche.html',import.meta.url),'utf8');
 const form=source.match(/<form[^>]*id="intake-form"[^>]*>([\s\S]*?)<fieldset><legend>Pour vous répondre<\/legend>/)?.[1];
 if(!form)throw Error('Champs publics introuvables');
-const seats=form.match(/<label>Nombre de places<select name="seats">[^]*?<\/select><\/label>/)?.[0];
+const seats=form.match(/<label data-not-camper>Nombre de places<select name="seats">[^]*?<\/select><\/label>/)?.[0];
 if(!seats||!form.includes('<label>Énergie<select name="fuel">'))throw Error('Critères véhicule introuvables');
 const gearbox='<label>Boîte de vitesses<select name="transmission" aria-label="Boîte de vitesses"><option value="">Sans préférence</option><option value="Manuelle">Manuelle</option><option value="Automatique">Automatique</option></select></label>';
 const output='<!-- Champs générés depuis vitrine/demande-recherche.html : node scripts/sync-admin-search-form.mjs -->\n'+form

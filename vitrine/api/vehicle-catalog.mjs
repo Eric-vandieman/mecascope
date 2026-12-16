@@ -49,6 +49,9 @@ for(const kind of ['van','truck'])for(const [brand,models] of Object.entries(glo
  for(const name of models)utilitaires.get(key).models.set(normalize(name),name);
 }
 catalog.utilitaire=utilitaires;
+// Suggestions de marques uniquement : la saisie libre reste disponible pour chaque modèle.
+const camperBrands=['Adria','Autostar','Bavaria','Benimar','Burstner','Carado','Carthago','Challenger','Chausson','Concorde','Dethleffs','Eura Mobil','Fleurette','Frankia','Hobby','Hymer','Itineo','Knaus','Laika','Le Voyageur','MC Louis','Niesmann + Bischoff','Pilote','Rapido','Roller Team','Sunlight','Weinsberg','Westfalia'];
+catalog.camping=new Map(camperBrands.map(name=>[normalize(name),{name,models:new Map()}]));
 const toutesMarques=new Map();
 for(const brands of Object.values(catalog))for(const [key,entry] of brands){
  if(!toutesMarques.has(key))toutesMarques.set(key,{name:entry.name,models:new Map()});
@@ -150,7 +153,7 @@ export default async function handler(req,res){
  if(action==='makes'){
   const local=[...catalog[type].values()].map(x=>({id:'local:'+x.name,name:x.name}));
   if(!NHTSA_TYPES[type]){
-   return res.status(200).json({items:dedupe(local),source:'VehiclesDB 2026.11.15 + Mécascope',complete:false,manualEntryAllowed:true});
+   return res.status(200).json({items:dedupe(local),source:type==='camping'?'Sélection de marques Mécascope':'VehiclesDB 2026.11.15 + Mécascope',complete:false,manualEntryAllowed:true});
   }
   let remote=[];
   try{remote=await remoteVpic('makes',type,'')}catch{}

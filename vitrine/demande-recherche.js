@@ -155,8 +155,9 @@
       data.model ||= 'Sans préférence';
       data.year = hasInt('yearMin') ? text('yearMin') : 'Sans préférence';
       data.budgetMax = Number(text('budgetMax'));
+      Object.assign(data,window.mecaIntakeExtraValues?.(new FormData(form)));
       for (const name of options) {
-        if (text(name)) data[name] = ['budgetMin','mileageMax','yearMin'].includes(name) ? Number(text(name)) : text(name);
+        if (!fields[name]?.disabled && text(name)) data[name] = ['budgetMin','mileageMax','yearMin'].includes(name) ? Number(text(name)) : text(name);
       }
     }
     submit.disabled = true;
@@ -179,6 +180,7 @@
   });
   prefills();
   showMode();
+  window.mecaIntakeVehicleOptions?.(form);
   window.mecaVehicleSuggest?.(form);
   form.hidden = false;
 })();

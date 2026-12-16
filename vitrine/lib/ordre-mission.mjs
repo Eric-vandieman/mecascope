@@ -1,4 +1,5 @@
 import {readVehicleOptions,vehicleOptionsOffered,vehicleOptionsDisclosure,vehicleOptionLines} from './vehicle-quote-options.mjs';
+import {camperLabels,camperScalarFields,camperListFields} from './camping-criteria.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {vehicleCgvVersion,vehicleCgvHash} from './annexe-cgv-vehicule.mjs';
 export const missionSubject='Ordre de mission Mécascope';
@@ -34,6 +35,8 @@ function vehicleMessageDefault(d){
     line('Marques souhaitées',c.brand),line('Modèles souhaités',c.model),line('Finition',c.trim),
     line('Zone de recherche',zone),line('Secteur souhaité',c.location),
     line('Budget d’achat',budget.length===2?budget[0]+' à '+budget[1]:budget.length===1?budget[0]+' maximum':''),
+    line('Précision Quad / SSV / Scooter',c.lightVehicleType),
+    ...(c.vehicleType==='camping'?[...camperScalarFields,...camperListFields].map(k=>line(camperLabels[k],Array.isArray(c[k])?c[k].join(', '):c[k],650)):[]),
     line('Carburant',c.fuel),line('Motorisation',c.engine),line('Boîte de vitesses',c.gearbox),
     line('Année minimale',c.yearMin),line('Kilométrage maximal',c.mileageMax!==''&&c.mileageMax!=null?Number(c.mileageMax).toLocaleString('fr-FR')+' km':''),
     line('Carrosserie',c.bodyStyle),line('Places',c.seats),line('État recherché',c.condition),

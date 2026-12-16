@@ -15,12 +15,48 @@
   if(cache.size>=100)cache.delete(cache.keys().next().value);
   cache.set(url,pending);return pending;
  }
+ window.mecaIntakeVehicleOptions=function(form){
+  const f=form.elements,category=f.category;
+  if(!category||!form.querySelector('[data-camper]'))return;
+  const vehicle=f.kind?.value==='vehicle';
+  const legacy=vehicle&&category.value==='scooter';
+  if(legacy){category.value='quad';f.lightVehicleType.value='scooter';}
+  for(const opt of category.querySelectorAll('[data-part-only]'))opt.hidden=opt.disabled=vehicle;
+  const grouped=category.querySelector('option[value="quad"]');
+  if(grouped)grouped.textContent=vehicle?'Quad / SSV / Scooter':'Quad / SSV';
+  const toggle=()=>{
+   const camper=vehicle&&category.value==='camping',light=vehicle&&category.value==='quad';
+   const section=form.querySelector('[data-camper]');section.hidden=section.disabled=!camper;
+   for(const node of form.querySelectorAll('[data-not-camper]')){
+    node.hidden=camper;for(const field of node.querySelectorAll('input,select'))field.disabled=camper;
+   }
+   const other=form.querySelector('[data-light-vehicle]');other.hidden=!light;f.lightVehicleType.disabled=!light;
+   if(vehicle){
+    f.make.placeholder=camper?'Ex. Rapido, Hymer, Chausson':'Ex. Renault, Peugeot, Toyota';
+    f.model.placeholder=camper?'Ex. 696F, B-Class, Titanium':'Ex. Clio, 208, Yaris';
+   }
+  };
+  category.addEventListener('change',toggle);toggle();
+ };
+ window.mecaIntakeExtraValues=function(data){
+  return Object.fromEntries([...new Set([...data.keys()].filter(k=>k.startsWith('camper')||k==='lightVehicleType'))].flatMap(k=>{
+   const values=data.getAll(k).map(v=>String(v).trim()).filter(Boolean);
+   return values.length?[[k,['camperLayouts','camperFeatures'].includes(k)?values:values[0]]]:[];
+  }));
+ };
+ window.mecaIntakeRestoreValue=function(form,key,value){
+  if(!Array.isArray(value))return false;
+  for(const input of form.querySelectorAll('input[type="checkbox"]'))
+   if(input.name===key)input.checked=value.includes(input.value);
+  return true;
+ };
  window.mecaVehicleSuggest=function(form,{endpoint='/api/vehicle-catalog'}={}){
   const {category,make,model,kind}=form.elements;
   if(!category||!make||!model||make.dataset.suggestApplied)return;
   make.dataset.suggestApplied='true';
   const multiple=kind?.value==='vehicle';
-  const get=(action,extra={})=>request(endpoint+'?'+new URLSearchParams({action,type:category.value||'autre',...extra}));
+  const fLight=()=>form.elements.lightVehicleType?.value;
+  const get=(action,extra={})=>request(endpoint+'?'+new URLSearchParams({action,type:category.value==='quad'&&fLight()==='scooter'?'scooter':category.value||'autre',...extra}));
   const makes=()=>get('makes');
   async function models(q){
    const names=make.value.split(multiple?/[,;]/:/\x00/).map(x=>x.trim()).filter(Boolean).slice(0,12);
@@ -98,5 +134,6 @@
   };
   attach(make,true);attach(model,false);
   category.addEventListener('change',()=>controls.forEach(close));
+  form.elements.lightVehicleType?.addEventListener('change',()=>controls.forEach(close));
  };
 })();

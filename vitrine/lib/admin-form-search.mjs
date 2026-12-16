@@ -1,6 +1,7 @@
 import {excludedSearchDomains,isExcludedSearchResult,isFacebookDomain} from './admin-search-sources.mjs';
 import {qualifyVehicleListings} from './vehicle-listing-score.mjs';
 import {dossierSearchCriteria} from './admin-search-criteria.mjs';
+import {camperScalarFields,camperListFields} from './camping-criteria.mjs';
 import {intakeRecord,hasSearchablePartReference} from './intake-request.mjs';
 import {claimOpenAIWeb, safeCitation} from './auto-openai-web.mjs';
 
@@ -9,8 +10,8 @@ const clean=(value,max=180)=>typeof value==='string'?value.trim().replace(/[\x00
 const technical=(value,max)=>clean(value,max)
  .replace(/(?:https?:\/\/|www\.)\S+|\b[^\s]+@[^\s]+\b|(?:\+\d{2,3}|0)[\s.-]*\d(?:[\s.-]*\d){8,10}\b|\b[A-HJ-NPR-Z0-9]{17}\b/gi,' ')
  .replace(/\s+/g,' ').trim();
-const vehicleFields=['vehicleType','searchZone','postalCode','radiusKm','brands','models','engine','trim','budget','budgetMin','yearMin','mileageMax','fuel','gearbox','seats','converted','inspectionRequired','registrationRequired','serviceHistoryRequired','constraints','requiredOptions','location','deadline','bodyStyle','condition','tradeoffs','repatriation','notes'];
-const categoryLabels={automobile:'voiture',moto:'moto',scooter:'scooter',quad:'quad SSV',agricole:'tracteur agricole',collection:'véhicule de collection',utilitaire:'utilitaire',autre:'véhicule'};
+const vehicleFields=[...camperScalarFields,...camperListFields,'lightVehicleType','vehicleType','searchZone','postalCode','radiusKm','brands','models','engine','trim','budget','budgetMin','yearMin','mileageMax','fuel','gearbox','seats','converted','inspectionRequired','registrationRequired','serviceHistoryRequired','constraints','requiredOptions','location','deadline','bodyStyle','condition','tradeoffs','repatriation','notes'];
+const categoryLabels={automobile:'voiture',moto:'moto',scooter:'scooter',camping:'camping-car',quad:'quad SSV scooter',agricole:'tracteur agricole',collection:'véhicule de collection',utilitaire:'utilitaire',autre:'véhicule'};
 
 export function adminSearchCriteria(body){
  if(!body||typeof body!=='object'||Array.isArray(body)||JSON.stringify(body).length>9500)throw validation('Critères de recherche non valides.');
@@ -37,9 +38,9 @@ export function adminSearchCriteria(body){
 
 function buildVehicleQuery(c,what){
  const where=c.searchZone==='rayon'?c.postalCode+' rayon '+c.radiusKm+' km France':c.searchZone==='france'?'France '+(c.location||''):'Europe et international';
- return ['annonce vente',categoryLabels[c.vehicleType],where,what,c.trim,c.engine,c.bodyStyle,c.fuel,c.gearbox,
+ return ['annonce vente',c.lightVehicleType||categoryLabels[c.vehicleType],where,what,c.camperType,c.camperBase,c.trim,c.engine,c.bodyStyle,c.fuel,c.gearbox,
   c.yearMin&&'depuis '+c.yearMin,c.mileageMax&&c.mileageMax+' km max',c.budget&&'budget '+c.budget+' euros max',
-  c.seats&&c.seats+' places',c.converted==='oui'?'aménagé':'',c.requiredOptions,c.constraints,c.condition]
+  c.seats&&c.seats+' places',c.camperTravelSeats&&c.camperTravelSeats+' places carte grise',c.camperBeds&&c.camperBeds+' couchages',...(c.camperLayouts||[]),...(c.camperFeatures||[]).slice(0,5),c.converted==='oui'?'aménagé':'',c.requiredOptions,c.constraints,c.condition]
   .filter(Boolean).join(' ').slice(0,390);
 }
 const listing=(url,title,content,source)=>{
@@ -56,7 +57,7 @@ export async function vehicleWeb(c,{env=process.env,fetcher=fetch,deadline=Date.
   // Les choix multiples sont des alternatives, pas des critères à réunir dans le même véhicule.
   const choices=models.length?models.map(m=>[brands.length===1?brands[0]:'',m].filter(Boolean).join(' ')):brands;
   const queries=[...new Set((choices.length?choices:['']).slice(0,5).map(x=>buildVehicleQuery(c,x)))].slice(0,4);
-  if(queries.length<4)queries.push(['annonce vente',categoryLabels[c.vehicleType],choices[0],c.trim,c.engine,c.bodyStyle,c.fuel,geography,String(c.budget)+' euros maximum'].filter(Boolean).join(' ').slice(0,390));
+  if(queries.length<4)queries.push(['annonce vente',c.lightVehicleType||categoryLabels[c.vehicleType],choices[0],c.camperType,c.camperBase,c.trim,c.engine,c.bodyStyle,c.fuel,geography,String(c.budget)+' euros maximum'].filter(Boolean).join(' ').slice(0,390));
   const responses=await Promise.allSettled(queries.map(async query=>{
    const r=await fetcher('https://api.tavily.com/search',{method:'POST',redirect:'error',
     headers:{Authorization:'Bearer '+env.TAVILY_API_KEY,'Content-Type':'application/json'},
