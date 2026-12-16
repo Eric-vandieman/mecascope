@@ -56,7 +56,7 @@
  };
  const clientTypeLabel=value=>display(value)==='professionnel'?'Professionnel':display(value)==='particulier'?'Particulier':'';
  const vehicleSpecs=[
-  ['Type de véhicule',['vehicleType'],value=>display(value)==='camping'?'Camping-car':plainWords(value)],['Type dans Quad / SSV / Scooter',['lightVehicleType'],plainWords],['Marque',['brand']],['Modèle',['model']],['Année cible',['year']],
+  ['Type de véhicule',['vehicleType'],plainWords],['Marque',['brand']],['Modèle',['model']],['Année cible',['year']],
   ['Budget maximal d’achat',['budget','budgetMax'],budget],['Budget minimal',['budgetMin'],budget],
   ['Zone de recherche',['searchZone'],plainWords],['Lieu souhaité',['location']],
   ['Kilométrage maximal',['mileageMax'],value=>withUnit(value,'km')],['Année minimale',['yearMin']],
@@ -65,16 +65,6 @@
   ['Contrôle technique',['inspectionRequired'],requirement],['Carte grise',['registrationRequired'],requirement],
   ['Historique d’entretien',['serviceHistoryRequired'],requirement],['Véhicule aménagé',['converted'],plainWords],
   ['Échéance souhaitée',['deadline']],['Rapatriement',['repatriation'],plainWords],['VIN / numéro de châssis',['vin']],
-  ["Type de camping-car", ["camperType"]],
-  ["Porteur ou châssis", ["camperBase"]],
-  ["Places avec ceinture (minimum)", ["camperTravelSeats"]],
-  ["Couchages (minimum)", ["camperBeds"]],
-  ["Longueur maximale (m)", ["camperLengthMax"]],
-  ["Hauteur maximale (m)", ["camperHeightMax"]],
-  ["PTAC", ["camperWeight"]],
-  ["Charge utile minimale (kg)", ["camperPayloadMin"]],
-  ['Types de lits',['camperLayouts'],v=>stringList(v).join(', '),true],
-  ['Équipements camping-car',['camperFeatures'],v=>stringList(v).join(', '),true],
   ['Options indispensables',['requiredOptions'],display,true],['Critères impératifs',['constraints'],display,true],['Compromis acceptés',['tradeoffs'],display,true]
  ];
  const inspectionDate=value=>{
@@ -132,11 +122,6 @@
     const listKey=label==='Marque'?'brands':'models';
     const items=sources.map(source=>stringList(source[listKey])).find(list=>list.length);
     if(items){fields.push({label:items.length>1?label+'s':label,value:items.join(' / '),long});continue;}
-   }
-   if(vehicle&&['Types de lits','Équipements camping-car'].includes(label)){
-    const items=sources.map(source=>stringList(source[keys[0]])).find(list=>list.length);
-    if(items)fields.push({label,value:items.join(', '),long});
-    continue;
    }
    const raw=get(keys);
    if(vehicle&&label==='Zone de recherche'&&display(raw).toLowerCase()==='rayon'){

@@ -1,12 +1,12 @@
 'use strict';
 (()=>{
- const base='/formulaire-champs.html?v=20261216-camping-stable';
+ const base='/formulaire-champs.html?v=20261209-finition-moteur';
  const catalog='https://xn--mcascope-b1a.fr/api/vehicle-catalog';
  const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
  const get=(tag,text,klass)=>{
   const el=document.createElement(tag);if(text)el.textContent=text;if(klass)el.className=klass;return el;
  };
- const formData=form=>{const data=new FormData(form);return {...Object.fromEntries(data),...window.mecaIntakeExtraValues?.(data)};};
+ const formData=form=>Object.fromEntries(new FormData(form));
  function mount(container,{client=null,conversion=null}={}){
   const converting=uid.test(conversion?.id||''),knownKind=converting&&['part','vehicle'].includes(conversion.kind);
   const root=get('section','','mc-detail meca-client-create');
@@ -157,14 +157,13 @@
     }
     for(const o of f.category.querySelectorAll('[data-vehicle-only]'))o.hidden=o.disabled=part;
     f.zone.querySelector('[value=radius]').hidden=f.zone.querySelector('[value=radius]').disabled=part;
-    for(const [key,value] of Object.entries(drafts[kind]||{}))if(f[key]&&!window.mecaIntakeRestoreValue?.(form,key,value))f[key].value=value;
+    for(const [key,value] of Object.entries(drafts[kind]||{}))if(f[key])f[key].value=value;
     const toggleRadius=()=>{
      const visible=!part&&f.zone.value==='radius';
      ids.get('intake-radius').hidden=!visible;
      for(const k of ['postalCode','radiusKm']){f[k].disabled=!visible;f[k].required=visible;}
     };
     f.zone.addEventListener('change',toggleRadius);toggleRadius();
-    window.mecaIntakeVehicleOptions?.(form);
     window.mecaVehicleSuggest?.(form,{endpoint:catalog});
     const submit=next();submit.type='submit';submit.textContent=prospect.checked?'Enregistrer le prospect avec ces critères':part?'Créer le dossier de recherche de pièce':'Créer le dossier de recherche de véhicule';
     form.append(submit);form.onsubmit=e=>{e.preventDefault();void save(form);};

@@ -117,37 +117,6 @@ function score(c,p,x,geo){
  for(const [key,name] of [['requiredOptions','Option obligatoire'],['constraints','Autre critère obligatoire'],['bodyStyle','Carrosserie'],['condition','État souhaité'],['location','Ville ou région souhaitée']]){
   if(c[key])check(true,c[key].split(/[,;]+/).every(t=>mentioned(x.flat,t.trim()))?true:null,name);
  }
-
- if(c.vehicleType==='camping'){
-  // Seats and beds are deliberately distinct; a bare "4 places" proves neither.
-  const beds=numbers(x.flat,/\b(1[0-2]|[1-9])\s*(?:couchages?|places?\s+couchages?)\b/gi);
-  const roadSeats=numbers(x.flat,/\b([1-9])\s*places?\s*(?:assises?\s*)?(?:carte\s+grise|route|ceintur[ée]es?|avec\s+ceintures?)\b/gi);
-  const dimension=(label)=>{
-   const matches=repeatable([...x.normalized.matchAll(new RegExp('\\b'+label+'\\s*[:=]?\\s*(\\d{1,2}(?:[.,]\\d{1,2})?)\\s*m\\b','g'))].map(m=>Number(m[1].replace(',','.'))),2);
-   return matches.length===1?matches[0]:null;
-  };
-  const max=(label,criteria,name)=>{
-   const value=dimension(label);
-   check(criteria,value===null?null:value<=Number(criteria),name);
-  };
-  check(c.camperBeds,beds.length===1?beds[0]>=Number(c.camperBeds):null,'Couchages');
-  check(c.camperTravelSeats,roadSeats.length===1?roadSeats[0]>=Number(c.camperTravelSeats):null,'Places avec ceinture');
-  max('longueur',c.camperLengthMax,'Longueur');
-  max('hauteur',c.camperHeightMax,'Hauteur');
-  for(const [key,name] of [['camperType','Type de camping-car'],['camperBase','Porteur']])
-   if(c[key])check(true,mentioned(x.flat,c[key])?true:null,name);
-  for(const label of [...(c.camperLayouts||[]),...(c.camperFeatures||[])])
-   check(true,mentioned(x.flat,label)?true:null,label);
-  const payload=numbers(x.normalized,/\bcharge utile\s*[:=]?\s*(\d{2,4})\s*kg\b/g);
-  check(c.camperPayloadMin,payload.length===1?payload[0]>=Number(c.camperPayloadMin):null,'Charge utile');
-  const weight=x.normalized.match(/\bptac\s*[:=]?\s*(\d{1,4}(?:[.,]\d{1,3})?)\s*(t|kg)\b/);
-  const kg=weight?Number(weight[1].replace(',','.'))*(weight[2]==='t'?1000:1):null;
-  check(c.camperWeight,kg===null?null:c.camperWeight==='3,5 t maximum'?kg<=3500:kg>3500,'PTAC');
- }
- if(c.lightVehicleType){
-  const pattern={scooter:/\bscooter\b/,ssv:/\bssv\b/,quad:/\bquad\b/}[c.lightVehicleType];
-  check(true,pattern?.test(x.normalized)?true:null,'Type Quad / SSV / Scooter');
- }
  const country=countryIn(x)||(geo?.location?'france':'');
  if(c.searchZone==='rayon')check(true,country&&country!=='france'?false:geo?.range??null,'Rayon');
  else if(c.searchZone==='france')check(true,country?country==='france':null,'France');
@@ -155,11 +124,11 @@ function score(c,p,x,geo){
  if(models.length&&!matched.includes('Modèle')||brands.length&&!models.length&&!matched.includes('Marque'))return {rejected:'identification'};
  const path=new URL(p.url).pathname;
  const category=path.match(/^\/ad\/(voitures|motos|utilitaires|caravaning|materiel_agricole|quad)\//i)?.[1];
- const knownCategories={voitures:['automobile','collection'],motos:['moto','scooter','collection','quad'],utilitaires:['utilitaire','collection','camping'],
-  caravaning:['automobile','utilitaire','collection','camping'],materiel_agricole:['agricole'],quad:['quad']};
+ const knownCategories={voitures:['automobile','collection'],motos:['moto','scooter','collection','quad'],utilitaires:['utilitaire','collection'],
+  caravaning:['automobile','utilitaire','collection'],materiel_agricole:['agricole'],quad:['quad']};
  if(category&&c.vehicleType!=='autre'&&!knownCategories[category]?.includes(c.vehicleType))return {rejected:'categorie'};
  if(!category&&!x.price&&!x.year&&x.km==null&&!matched.includes('Modèle'))return {rejected:'annonce_non_documentee'};
- const primary=['Marque','Modèle','Budget','Année','Kilométrage','Énergie','Finition','Motorisation','Places','Transmission','Rayon','France','Couchages','Places avec ceinture','Type de camping-car','Porteur','Longueur','Hauteur','Charge utile','PTAC','Type Quad / SSV / Scooter',...(c.camperLayouts||[])];
+ const primary=['Marque','Modèle','Budget','Année','Kilométrage','Énergie','Finition','Motorisation','Places','Transmission','Rayon','France'];
  const majorUnknown=unknown.some(x=>primary.includes(x));
  const requiredUnknown=unknown.some(x=>['Autre critère obligatoire','Option obligatoire','Carte grise','Contrôle technique favorable','Historique d’entretien','Aménagement'].includes(x));
  // No top rating just because an ad exists. Missing requested facts remain visible.

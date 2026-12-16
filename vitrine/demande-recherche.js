@@ -155,9 +155,8 @@
       data.model ||= 'Sans préférence';
       data.year = hasInt('yearMin') ? text('yearMin') : 'Sans préférence';
       data.budgetMax = Number(text('budgetMax'));
-      Object.assign(data,window.mecaIntakeExtraValues?.(new FormData(form)));
       for (const name of options) {
-        if (!fields[name]?.disabled && text(name)) data[name] = ['budgetMin','mileageMax','yearMin'].includes(name) ? Number(text(name)) : text(name);
+        if (text(name)) data[name] = ['budgetMin','mileageMax','yearMin'].includes(name) ? Number(text(name)) : text(name);
       }
     }
     submit.disabled = true;
@@ -180,8 +179,6 @@
   });
   prefills();
   showMode();
-  if(!isPart&&query.get('categorie')==='camping-car'&&[...fields.category.options].some(o=>o.value==='camping'))fields.category.value='camping';
-  window.mecaIntakeVehicleOptions?.(form);
   window.mecaVehicleSuggest?.(form);
   form.hidden = false;
 })();

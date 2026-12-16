@@ -1,6 +1,6 @@
 'use strict';
 window.mecaAdminFormulaire=async function(main,kind){
- const response=await fetch('/formulaire-champs.html?v=20261216-camping-stable',{credentials:'same-origin'});
+ const response=await fetch('/formulaire-champs.html?v=20261215-places-boite',{credentials:'same-origin'});
  if(!response.ok)throw Error('Le formulaire n’a pas pu être chargé.');
  const fields=await response.text();
  if(!main.isConnected)return;
@@ -60,7 +60,6 @@ window.mecaAdminFormulaire=async function(main,kind){
   back.href='#/admin/demandes?dossier='+encodeURIComponent(fromDossier.id);
   main.querySelector('.meca-form-tabs')?.append(back);
   for(const [name,value] of Object.entries(fromDossier.values||{}))if(f[name]&&value!=null&&value!==''){
-   if(window.mecaIntakeRestoreValue?.(form,name,value))continue;
    if(name!=='transmission'){f[name].value=value;continue;}
    const saved=String(value).trim().slice(0,50);
    const auto=/\b(?:auto|automatique|automatic|bva|dsg|cvt|edc|dct|tiptronic)\b/i.test(saved);
@@ -71,7 +70,6 @@ window.mecaAdminFormulaire=async function(main,kind){
    }
   }
  }
- window.mecaIntakeVehicleOptions?.(form);
  window.mecaVehicleSuggest?.(form,{endpoint:'https://xn--mcascope-b1a.fr/api/vehicle-catalog'});
  const toggleRadius=()=>{
   const visible=!part&&f.zone.value==='radius';
@@ -209,8 +207,7 @@ window.mecaAdminFormulaire=async function(main,kind){
   e.preventDefault();
   if(form.dataset.busy==='true')return;
   const mode=e.submitter?.value==='mecascope'?'mecascope':'web';
-  const data=new FormData(form);
-  const criteria={...Object.fromEntries(data),...window.mecaIntakeExtraValues?.(data)};
+  const criteria=Object.fromEntries(new FormData(form));
   if(!part&&f.budgetMin.value&&Number(f.budgetMin.value)>Number(f.budgetMax.value)){
    feedback.textContent='Le budget minimal ne peut pas dépasser le budget maximal.';f.budgetMin.focus();return;
   }

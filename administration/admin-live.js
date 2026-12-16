@@ -2630,8 +2630,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
       budgetMax:d.budget,budgetMin:d.budgetMin,yearMin:d.yearMin,mileageMax:d.mileageMax,fuel:d.fuel,seats:d.seats,converted:d.converted,
       inspectionRequired:d.inspectionRequired,registrationRequired:d.registrationRequired,serviceHistoryRequired:d.serviceHistoryRequired,
       constraints:d.constraints,requiredOptions:d.requiredOptions,transmission:d.gearbox,location:d.location,deadline:d.deadline,bodyStyle:d.bodyStyle,
-      condition:d.condition,repatriation:d.repatriation,tradeoffs:d.tradeoffs,
-      ...Object.fromEntries(Object.entries(d).filter(([key])=>key.startsWith('camper')||key==='lightVehicleType'))
+      condition:d.condition,repatriation:d.repatriation,tradeoffs:d.tradeoffs
      }};
      location.hash='#/admin/formulaire?type=vehicule&origine=dossier';
     };
