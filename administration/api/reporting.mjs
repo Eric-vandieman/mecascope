@@ -45,6 +45,17 @@ try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403
 const token=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='))?.slice(13);
 if(!token)return res.status(401).json({message:'Connexion requise'});
 if(['prospecting_list','prospecting_status','prospecting_scan'].includes(req.body?.action))return prospecting(req,res,token);
+if(['touran_watch_list','touran_watch_status','touran_watch_toggle'].includes(req.body?.action)){
+ const b=req.body;
+ const action={touran_watch_list:'list',touran_watch_status:'status',touran_watch_toggle:'toggle'}[b.action];
+ if(action==='status'&&(!uuidPattern.test(String(b.id||''))||!['new','seen','ignored'].includes(b.status)))return res.status(400).json({message:'Annonce ou statut invalide.'});
+ if(action==='toggle'&&!['active','paused'].includes(b.status))return res.status(400).json({message:'État de veille invalide.'});
+ try{
+  const result=await fetch(String(process.env.SUPABASE_URL||'').replace(/\/$/,'')+'/rest/v1/rpc/meca_touran_watch_admin',{method:'POST',headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_id:action==='status'?b.id:null,p_status:action==='list'?null:b.status}),signal:AbortSignal.timeout(10000)});
+  if(!result.ok)return res.status([401,403].includes(result.status)?result.status:503).json({message:'Veille Touran indisponible ou accès refusé.'});
+  return res.json(await result.json());
+ }catch{return res.status(503).json({message:'Veille Touran temporairement indisponible.'});}
+}
 if(req.body?.action==='invoice_registry'){
  const b=req.body;
  if(!['list','count','seen'].includes(b.operation)||(b.id!=null&&!uuidPattern.test(String(b.id)))
