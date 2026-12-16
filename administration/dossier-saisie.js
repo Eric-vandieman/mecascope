@@ -304,7 +304,7 @@
    const ticket=sequence;
    if(!state){status.textContent='Chargement des préférences…';if(!await load()||ticket!==sequence)return;}
    fields=[...contactIdentityFields(state.identity),...contactPreferenceFields(row)];grid.replaceChildren();
-   notice.textContent=state.identity?.emailLocked?'Les documents déjà envoyés et les comptes liés ne changent pas. L’adresse e-mail est verrouillée par le suivi du dossier.':'Les corrections s’appliquent à ce dossier et aux prochains documents. Les devis et factures déjà envoyés ne sont pas modifiés.';
+   notice.textContent=state.identity?.emailLocked?'Les documents déjà envoyés et les comptes liés ne changent pas. L’adresse e-mail est verrouillée par le suivi du dossier.':state.identity?.emailResetsQuote?'Tu peux corriger l’adresse. En enregistrant une nouvelle adresse, l’ancien lien du devis sera désactivé. Il faudra ensuite envoyer un nouveau devis.':'Les corrections s’appliquent à ce dossier et aux prochains documents. Les devis et factures déjà envoyés ne sont pas modifiés.';
 
    for(const f of fields){
     const label=title('label',f.label), input=title(f.options?'select':'input');input.name=f.key;input.autocomplete=f.autocomplete||'off';
@@ -337,7 +337,7 @@
    try{
     const reply=await call({data:patch,version:state.version},id,scope,'dossier_contact_preferences');
     if(ticket!==sequence)return;
-    state=reply;paint();close();status.textContent='Coordonnées et préférences enregistrées.';if(reply.identity)onIdentity?.(reply.identity,Boolean(patch._identity));
+    state=reply;paint();close();status.textContent=reply.identity?.quoteReset?'Adresse corrigée. Ancien lien désactivé. Ouvre Devis pour prévisualiser et renvoyer.':'Coordonnées et préférences enregistrées.';if(reply.identity)onIdentity?.(reply.identity,Boolean(patch._identity));
    }catch(e){if(ticket===sequence)status.textContent=e.message;}
    finally{if(ticket===sequence){save.disabled=false;cancel.disabled=false;edit.disabled=false;if(editor.hidden)edit.focus();}}
   };
