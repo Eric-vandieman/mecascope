@@ -1,3 +1,4 @@
+import {acceptedVehicleOptions,optionMoney,vehicleOptionLines,vehicleOptionsTotal} from './vehicle-quote-options.mjs';
 import {telephoneDecision} from './devis-telephone.mjs';
 import {vehicleQuote,agreedVehicleRate,vehicleRateNew,vehicleRateLegacy} from './ordre-mission.mjs';
 import {isPaidVehicleDeparture} from './paiement-devis-humain.mjs';
@@ -18,7 +19,7 @@ export function inspectionAmounts(total){
 }
 const stages=new Set(['vehicule_depart','vehicule_solde']);
 const storedVehicleRate=row=>row?.vehicule_taux_pct===vehicleRateNew?vehicleRateNew:vehicleRateLegacy;
-export function vehicleInvoiceTerms(b,rate=vehicleRateNew){
+export function vehicleInvoiceTerms(b,rate=vehicleRateNew,options=[]){
  if(b.plan==='vehicule_depart'){
   if(b.accord_vehicule!==true)throw stop(400,'Confirmez que le client a accepté le devis de recherche de véhicule.');
   return {stage:b.plan,amount:7900,rate,label:'Recherche de véhicule · démarrage (déduit des honoraires éventuels à l’achat)',price:null};
@@ -29,9 +30,14 @@ export function vehicleInvoiceTerms(b,rate=vehicleRateNew){
  const [euros,cents='']=value.split('.');
  const price=Number(euros)*100+Number(cents.padEnd(2,'0'));
  if(price>1000000000)throw stop(400,'Prix d’achat hors limite de facturation.');
- const amount=Math.max(0,Math.floor((price*rate+50)/100)-7900);
+ const base=Math.max(0,Math.floor((price*rate+50)/100)-7900);
+ const amount=base+vehicleOptionsTotal(options);
  if(amount<50)throw stop(400,amount===0?'Aucun complément à facturer pour cet achat.':'Complément inférieur à 0,50 € : aucun complément ne sera facturé.');
- return {stage:b.plan,amount,rate,label:'Recherche de véhicule · complément à l’achat ('+rate+' % moins les 79 € réglés)',price};
+ return {stage:b.plan,amount,rate,label:'Recherche de véhicule · complément à l’achat ('+rate+' % moins les 79 € réglés)'+(options.length?' et options convenues':''),price,...(options.length?{lines:['Complément des honoraires de recherche : '+optionMoney(base),...vehicleOptionLines(options)]}:{})};
+}
+function withVehicleInvoiceLines(doc,terms){
+ if(!terms?.lines?.length)return doc;
+ return {...doc,lines:[...terms.lines,...doc.lines.filter(line=>!terms.lines.includes(line))].slice(0,6)};
 }
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const validInvoice=/^in_[A-Za-z0-9]+$/;
@@ -258,14 +264,17 @@ export async function administerInvoice(body,config){
  if(d.statut==='prospect'&&body.operation==='send')throw stop(409,'Convertissez le prospect en demande avant de facturer.');
  const recipient=String(d.email||'').trim().toLowerCase();
  const vehicle=d.details?._meca_intake_kind==='vehicle';
+ const optionsAccepted=vehicle&&vehicleQuote(d)?acceptedVehicleOptions(d):[];
  const inspectionStage=inspectionPlans.get(body.plan);
  const inspection=d.details?._meca_intake_kind==='inspection';
  if(body.operation==='avis')return adminInvoiceReview(database,d);
  if(body.operation==='preview_pdf'){
   const plan=body.plan;
   const entry=Object.hasOwn(formats,plan)?formats[plan]:null;
-  const label=entry?.label||clean(body.label,160);
-  const amount=entry?.amount??body.amount;
+  const terms=vehicle&&plan==='vehicule_solde'?vehicleInvoiceTerms({...body,achat_vehicule:true},vehicleQuote(d)?agreedVehicleRate(d):(body.vehicleRate===1?1:3),optionsAccepted):null;
+  const label=terms?.label||entry?.label||clean(body.label,160);
+  const amount=terms?.amount??entry?.amount??body.amount;
+  if(terms&&amount!==body.amount)throw stop(409,'Le montant du complément a changé. Rechargez le dossier.');
   if(!Number.isSafeInteger(amount)||amount<50||amount>99999999||label.length<3)
    throw stop(400,'Vérifiez le montant et la prestation à prévisualiser.');
   const document=documentInput(body.document,{name:clean(body.name,120)||d.contact,address:{
@@ -278,11 +287,11 @@ export async function administerInvoice(body,config){
   const civilite=['monsieur','m','m.'].includes(title)?'Monsieur':['madame','mme','mme.'].includes(title)?'Madame':'';
   const displayName=clean(d.contact,100);
   const greeting=clean(specific,100)||(civilite&&last?civilite+' '+last:displayName.includes('@')?'':displayName);
-  const prepared=attachInvoiceMessages(document,label,body.document?.messages??{},part,greeting);
+  const prepared=attachInvoiceMessages(withVehicleInvoiceLines(document,terms),label,body.document?.messages??{},part,greeting);
   const mails=prepared.messages;
   const emails={payment:renderInvoiceMail('payment',mails.payment,{amount}),receipt:renderInvoiceMail('receipt',mails.receipt,{amount,reviewPreview:!document.advance})};
   if(body.emailOnly===true)return {emails};
-  const pdf=await makeInvoicePDF({document,ref:d.reference,label,amount});
+  const pdf=await makeInvoicePDF({document:prepared,ref:d.reference,label,amount});
   return {pdf:pdf.toString('base64'),filename:'Mecascope-Apercu-Facture.pdf',emails};
  }
  if(body.operation==='paid_pdf'){
@@ -315,7 +324,7 @@ export async function administerInvoice(body,config){
   const departure=rows.find(row=>row.vehicule_etape==='vehicule_depart'&&!['void','uncollectible'].includes(row.statut));
   const vehicleRate=vehicleQuote(d)?agreedVehicleRate(d):departure?storedVehicleRate(departure):vehicleRateNew;
   const phone=telephoneDecision(d);
-  return {telephoneAmount:phone?.decision==='accepte'?phone.montant_centimes:null,telephoneOffer:phone?.decision==='accepte'?d.offre:null,recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,review:feedback.review,vehicleRate:vehicle?vehicleRate:null,vehicleQuote:vehicleQuote(d),startAt:vehicleQuote(d)?d.details?._meca_devis_debut_prevu_le||null:null,vehicleCheckoutPaid:vehicleQuote(d)&&Boolean(d.initial_paid_at)&&!d.details?._meca_devis_rembourse_verrou&&!d.details?._meca_devis_rembourse_le,conflict:vehicle?null:invoiceConflict(d),customConflict:invoiceConflict(d)};
+  return {telephoneAmount:phone?.decision==='accepte'?phone.montant_centimes:null,telephoneOffer:phone?.decision==='accepte'?d.offre:null,recipient:emailFormat.test(recipient)?recipient:'',name:d.contact||'',invoices,review:feedback.review,vehicleRate:vehicle?vehicleRate:null,vehicleQuote:vehicleQuote(d),vehicleOptionsAccepted:optionsAccepted,startAt:vehicleQuote(d)?d.details?._meca_devis_debut_prevu_le||null:null,vehicleCheckoutPaid:vehicleQuote(d)&&Boolean(d.initial_paid_at)&&!d.details?._meca_devis_rembourse_verrou&&!d.details?._meca_devis_rembourse_le,conflict:vehicle?null:invoiceConflict(d),customConflict:invoiceConflict(d)};
  }
  if(body.operation!=='send'||body.confirmed!==true||!uuid.test(String(body.requestId||'')))throw stop(400,'Confirmez l’envoi après avoir vérifié l’aperçu.');
  if(!emailFormat.test(recipient)||recipient.length>254||body.recipient!==recipient)throw stop(409,'Vérifiez l’adresse e-mail du dossier, puis générez un nouvel aperçu.');
@@ -366,7 +375,7 @@ export async function administerInvoice(body,config){
  const departure=vehicleBalance&&!row&&!vehicleQuote(d)?first(await database(table+'?dossier_id=eq.'+eql(d.id)+'&vehicule_etape=eq.vehicule_depart&statut=not.in.(void,uncollectible)&limit=1')):null;
  if(vehicleBalance&&!row&&!vehicleQuote(d)&&!departure?.stripe_invoice_id)throw stop(409,'Le paiement de démarrage de 79 € doit être confirmé avant le complément.');
  const rate=row?storedVehicleRate(row):vehicleQuote(d)?agreedVehicleRate(d):departure?storedVehicleRate(departure):vehicleRateNew;
- const terms=vehicleStage?vehicleInvoiceTerms(body,rate):null;
+ const terms=vehicleStage?vehicleInvoiceTerms(body,rate,optionsAccepted):null;
  if(vehicleStage&&!row&&(body.vehicleRate!==rate||(vehicleBalance&&body.amount!==terms.amount)))
   throw stop(409,'Les conditions de la mission ont changé ou l’aperçu n’est plus valide. Régénérez l’aperçu avant de facturer.');
  if(row&&(row.dossier_id!==d.id||row.inspection_etape||(!vehicleStage&&row.vehicule_etape)||(vehicleStage&&(row.vehicule_etape!==terms.stage||row.montant_centimes!==terms.amount||Number(row.vehicule_prix_centimes??0)!==(terms.price??0)))))throw stop(409,'Identifiant d’envoi déjà utilisé.');
@@ -390,7 +399,7 @@ export async function administerInvoice(body,config){
   try{
    row=first(await database(table,{method:'POST',prefer:'return=representation',body:{dossier_id:d.id,demande_id:body.requestId,
     montant_centimes:data.amount,libelle:data.label,destinataire:recipient,nom_facturation:data.name,adresse:data.address,reference_dossier:d.reference,
-    ...(body.document?{document_data:{...attachInvoiceMessages(documentInput(body.document,data,!finalInvoiceForReview({vehicule_etape:terms?.stage,libelle:data.label})),data.label,body.document.messages),review_invite:finalInvoiceForReview({vehicule_etape:terms?.stage,libelle:data.label}),review_after_payment_only:true}}:{}),...(vehicleStage?{vehicule_etape:terms.stage,vehicule_taux_pct:terms.rate,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
+    ...(body.document?{document_data:{...attachInvoiceMessages(withVehicleInvoiceLines(documentInput(body.document,data,!finalInvoiceForReview({vehicule_etape:terms?.stage,libelle:data.label})),terms),data.label,body.document.messages),review_invite:finalInvoiceForReview({vehicule_etape:terms?.stage,libelle:data.label}),review_after_payment_only:true}}:{}),...(vehicleStage?{vehicule_etape:terms.stage,vehicule_taux_pct:terms.rate,vehicule_prix_centimes:terms.price,vehicule_accord_confirme_le:stamp()}:{})}}));
   }catch(error){
    if(error.code!==409)throw error;
    row=first(await database(table+'?demande_id=eq.'+eql(body.requestId)+'&dossier_id=eq.'+eql(d.id)+'&limit=1'));

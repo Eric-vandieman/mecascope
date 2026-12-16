@@ -353,6 +353,7 @@
    purchasePriceField.style.display=complement?'grid':'none';vehicleHelp.hidden=!['vehicule_depart','vehicule_solde'].includes(plan);
    const rate=data?.vehicleRate===1?1:3;
    vehicleHelp.textContent=complement?'Uniquement après achat : '+rate+' % du prix d’achat final, avec un minimum total de 79 €. Les 79 € déjà réglés sont déduits.':'Uniquement après acceptation du devis par le client : 79 € au démarrage, déduits des honoraires totaux ('+rate+' % du prix final, minimum 79 €).';
+   if(complement&&data?.vehicleOptionsAccepted?.length)vehicleHelp.textContent+=' Options acceptées : '+data.vehicleOptionsAccepted.map(o=>o.label+' · '+money(o.cents)).join(' ; ')+'.';
    if(vehicle&&!complement&&!startPaid(data?.invoices))vehicleHelp.textContent+=' Le complément sera disponible après le règlement du démarrage.';
    checkText.textContent=custom?' Je confirme qu’il s’agit d’une prestation distincte de tout règlement déjà demandé, et que le client a accepté ce montant et le destinataire.':isInspection?(deposit?' Je confirme que le client a accepté le devis, le lieu et l’échéancier et les conditions du devis, et que je peux envoyer la facture.':' Je confirme que la mission est terminée, que le rapport a été remis et que je peux envoyer le solde.'):
     ['vehicule_depart','vehicule_solde'].includes(plan)?(complement?' Je confirme que le véhicule a été acheté à ce prix, que le montant a été accepté et que l’envoi est autorisé.':' Je confirme que le client a accepté le devis, que le destinataire est correct et que l’envoi est autorisé.'):' Le client a accepté la prestation et ce montant. Je confirme le destinataire et l’envoi de la facture.';
@@ -504,7 +505,8 @@
    const complement=plan==='vehicule_solde',price=complement?parseAmount(purchasePrice.value):0;
    if(complement&&!price){result.textContent='Renseignez le prix d’achat final du véhicule.';return;}
    const rate=data.vehicleRate===1?1:3;
-   const cents=complement?vehicleComplement(price,rate):prices[plan]||extra?.[0]||parseAmount(amount.value);
+   const optionLines=complement&&Array.isArray(data.vehicleOptionsAccepted)?data.vehicleOptionsAccepted:[];
+   const cents=complement?vehicleComplement(price,rate)+optionLines.reduce((sum,o)=>sum+o.cents,0):prices[plan]||extra?.[0]||parseAmount(amount.value);
    if(complement&&!data.vehicleCheckoutPaid&&!startPaid(data.invoices)){result.textContent='Confirmez d’abord le règlement de la facture de démarrage.';return;}
    if(complement&&!cents){result.textContent='Aucun complément à facturer : '+rate+' % ne dépasse pas les 79 € déjà prévus.';return;}
    if(complement&&cents<50){result.textContent='Complément inférieur à 0,50 € : aucune facture à envoyer.';return;}
@@ -513,7 +515,7 @@
    if(cents<50||cents>99999999||desc.length<3){result.textContent='Montant ou libellé invalide.';return;}
    review({id:current,recipient:data.recipient,requestId:crypto.randomUUID(),plan:extra||registration?'custom':plan,amount:cents,label:desc,...(vehicleStage?{vehicleRate:rate}:{}),...(complement?{prix_vehicule:purchasePrice.value.trim()}:{}),
     name:name.value,line1:line1.value,postal:postal.value,city:city.value,country:country.value},
-    desc,cents,[...(complement?['Prix d’achat : '+money(price),'Taux convenu : '+rate+' % · 79 € déduits']:[]),name.value,line1.value,postal.value+' '+city.value,country.value.toUpperCase()].join('\n'));
+    desc,cents,[...(complement?['Prix d’achat : '+money(price),'Taux convenu : '+rate+' % · 79 € déduits',...optionLines.map(o=>o.label+' : '+money(o.cents))]:[]),name.value,line1.value,postal.value+' '+city.value,country.value.toUpperCase()].join('\n'));
    result.textContent='';agree.focus();
   };
   send.onclick=async()=>{

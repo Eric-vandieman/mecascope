@@ -1,3 +1,4 @@
+import {readVehicleOptions,vehicleOptionsOffered,vehicleOptionsDisclosure,vehicleOptionLines} from './vehicle-quote-options.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {vehicleCgvVersion,vehicleCgvHash} from './annexe-cgv-vehicule.mjs';
 export const missionSubject='Ordre de mission Mécascope';
@@ -67,6 +68,7 @@ export function missionDraft(d,input){
   const fresh=d.statut!=='devis_envoye'||missionRevision(d);
   const cgvVersion=rate===vehicleRateNew&&(fresh||d.details?._meca_devis_cgv_version===vehicleCgvVersion)?vehicleCgvVersion:null;
   const wasStaged=!fresh&&typeof d.proposition_texte==='string';
+  const vehicleOptions=wasStaged?readVehicleOptions(d):vehicleOptionsOffered(input.vehicleOptions??c._meca_brouillon_options_vehicule??[]);
   const sep=wasStaged?d.proposition_texte.indexOf(vehicleTermsSeparator):-1;
   let suggested=sep>=0?d.proposition_texte.slice(0,sep):vehicleMessageDefault(d);
   if(input.notes&&!wasStaged)suggested+='\n\nPrécisions convenues : '+clean(input.notes,900);
@@ -76,11 +78,12 @@ export function missionDraft(d,input){
    throw Error('Rédigez le message du devis véhicule (20 à 4 500 caractères).');
   const terms=[quoteVehicleTerms(rate),
    cgvVersion?'Le complément éventuel est payable à l’achat confirmé, sans attendre la livraison. Avec votre accord, nous pouvons demander au vendeur de confirmer la date et le prix final ; vous pouvez également nous transmettre le justificatif d’achat utile. Une disponibilité, une visite ou un essai ne déclenchent pas le complément.':'',
+   vehicleOptions.length?['Options à choisir lors de l’acceptation',...vehicleOptionLines(vehicleOptions).map(v=>'• '+v),vehicleOptionsDisclosure].join('\n'):'',
    vehicleDecisionText].filter(Boolean).join('\n\n');
   // Preserve the exact recorded offer when an older message is already staged.
   const text=wasStaged&&sep<0?d.proposition_texte:vehicleMessage+vehicleTermsSeparator+terms;
   if(text.length>6300)throw Error('Le devis est trop long. Raccourcissez le message.');
-  return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,vehicleRate:rate,
+  return {amount:7900,plan:'approfondie',label:'Recherche de véhicule',total:'79,00 €',text,vehicle:true,vehicleRate:rate,vehicleOptions,
    vehicleMessage:wasStaged&&sep<0?'':vehicleMessage,vehicleMessageLocked:wasStaged&&sep<0,cgvVersion,cgvHash:cgvVersion?vehicleCgvHash:null,subject:vehicleSubject};
  }
  if(!Object.hasOwn(plans,input?.offre))throw Error('Choisissez une formule de recherche humaine.');

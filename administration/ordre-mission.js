@@ -19,6 +19,20 @@
   const vehicleTerms=mk('p','79 € TTC au démarrage. Pour un nouveau devis, après achat : 3 % du prix final avec un minimum de 79 €, moins les 79 € réglés. Aucun complément sans achat.');
   vehicleTerms.hidden=true;
   controls.append(planWrap,customWrap,amountWrap,vehicleTerms);
+  const optionPanel=mk('fieldset'),optionList=mk('div');
+  optionPanel.hidden=true;optionPanel.style.cssText='padding:12px;margin:12px 0;border:1px solid #916849;border-radius:8px';
+  optionPanel.append(mk('legend','Options à proposer au client (TTC)'),mk('p','Coche celles qui s’appliquent au dossier. Le client choisira ses options sur le devis, sans supplément au démarrage.'),optionList);
+  let optionsLocked=false;
+  function showOptions(catalog,offered){
+   optionList.replaceChildren();
+   optionsLocked=false;
+   for(const item of catalog){
+    const line=mk('label'), box=mk('input');box.type='checkbox';box.name='meca-vehicle-addon';box.value=item.id;
+    box.checked=offered.some(o=>o.id===item.id);
+    line.style.cssText='display:flex;align-items:flex-start;gap:8px;padding:5px 0;';box.style.cssText='width:auto;flex-shrink:0';
+    line.append(box,mk('span',item.label+' · '+(item.cents/100).toLocaleString('fr-FR',{minimumFractionDigits:2})+' € TTC'));optionList.append(line);
+   }
+  }
   const notes=mk('textarea');notes.rows=3;notes.maxLength=900;notes.placeholder='Uniquement les précisions convenues avec le client (facultatif)';
   const editable=mk('textarea');editable.rows=19;editable.maxLength=4500;editable.spellcheck=true;
   editable.style.cssText='width:100%;box-sizing:border-box;resize:vertical;min-height:250px;line-height:1.55';
@@ -32,7 +46,7 @@
   const review=mk('div');review.hidden=true;
   const envelope=mk('p'),attachmentList=mk('p'),frame=mk('iframe');frame.title='Aperçu de l’ordre de mission Mécascope';frame.setAttribute('sandbox','');frame.style.cssText='display:block;width:100%;height:520px;border:0;border-radius:9px;background:#fff';
   const send=mk('button','Envoyer l’ordre de mission');send.className='btn orange';send.type='button';send.style.marginTop='9px';
-  review.append(envelope,attachmentList,frame,send);form.append(mk('p','Préparation sans envoi, sans facture et sans paiement. Le client reçoit un lien pour consulter l’ordre et prendre sa décision.'),controls,notesWrap,editWrap,editHelp,prepare,status,review);
+  review.append(envelope,attachmentList,frame,send);form.append(mk('p','Préparation sans envoi, sans facture et sans paiement. Le client reçoit un lien pour consulter l’ordre et prendre sa décision.'),controls,optionPanel,notesWrap,editWrap,editHelp,prepare,status,review);
   root.append(heading,form);root.hidden=true;
   let current='',seq=0,draft=null,vehicle=false,loaded='',loading='',locked=false;
   async function loadVehicleMessage(){
@@ -43,6 +57,9 @@
     const out=await call({action:'preview_mission',id,offre:'approfondie',custom:false});
     if(current!==id||!vehicle)return;
     if(typeof out.vehicleMessage!=='string')throw Error('Le texte du devis est indisponible.');
+    showOptions(out.vehicleOptionsCatalog||[],out.vehicleOptions||[]);
+    optionsLocked=out.vehicleOptionsLocked===true;
+    optionPanel.disabled=optionsLocked;
     editable.value=out.vehicleMessage;loaded=id;locked=out.vehicleMessageLocked===true;
     editHelp.textContent=locked?'Un envoi a déjà été préparé. L’aperçu conserve exactement le texte enregistré.':
       'Le tarif et les modalités de règlement sont ajoutés en bas du devis. Modifiez le texte si nécessaire, puis prévisualisez l’e-mail complet.';
@@ -61,7 +78,7 @@
    if(vehicle&&loaded!==current){await loadVehicleMessage();if(loaded!==current)return;}
    reset();
    const custom=!vehicle&&check.checked;
-   const payload={id:current,offre:vehicle?'approfondie':select.value,custom,totalCentimes:custom?price(amount.value):null,notes:vehicle?'':notes.value,...(vehicle&&!locked?{vehicleMessage:editable.value}:{})};
+   const payload={id:current,offre:vehicle?'approfondie':select.value,custom,totalCentimes:custom?price(amount.value):null,notes:vehicle?'':notes.value,...(vehicle&&!locked?{vehicleMessage:editable.value}:{}),...(vehicle&&!optionsLocked?{vehicleOptions:[...optionList.querySelectorAll('input:checked')].map(x=>x.value)}:{})};
    if(payload.custom&&(payload.totalCentimes===null||payload.totalCentimes<50||payload.totalCentimes>200000)){status.textContent='Indiquez un montant entre 0,50 et 2 000 €.';return;}
    const rev=seq;
    prepare.disabled=true;status.textContent='Préparation de l’aperçu…';
@@ -97,11 +114,11 @@
   };
   function setDossier(d){
    const id=uuid.test(d?.id||'')?d.id:'',changed=current!==id;
-   if(changed){form.reset();reset();current=id;loaded='';loading='';locked=false;root.open=false;form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=false);}
+   if(changed){form.reset();reset();current=id;loaded='';loading='';locked=false;optionsLocked=false;optionList.replaceChildren();optionPanel.disabled=false;root.open=false;form.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=false);}
    vehicle=d?.details?._meca_intake_kind==='vehicle';
    heading.textContent=vehicle?'Préparer un devis de recherche de véhicule':'Préparer un ordre de mission Mécascope';
    send.textContent=vehicle?'Envoyer le devis véhicule':'Envoyer l’ordre de mission';
-   planWrap.style.display=customWrap.style.display=vehicle?'none':'grid';vehicleTerms.hidden=!vehicle;
+   planWrap.style.display=customWrap.style.display=vehicle?'none':'grid';vehicleTerms.hidden=!vehicle;optionPanel.hidden=!vehicle;
    notesWrap.hidden=vehicle;notesWrap.style.display=vehicle?'none':'grid';
   editWrap.hidden=!vehicle;editWrap.style.display=vehicle?'grid':'none';editHelp.hidden=!vehicle;
   if(vehicle){check.checked=false;amount.required=false;amountWrap.style.display='none';amountWrap.hidden=true;}
