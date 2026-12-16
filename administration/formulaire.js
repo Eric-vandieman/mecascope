@@ -1,6 +1,6 @@
 'use strict';
 window.mecaAdminFormulaire=async function(main,kind){
- const response=await fetch('/formulaire-champs.html?v=20261216-camping',{credentials:'same-origin'});
+ const response=await fetch('/formulaire-champs.html?v=20261216-camping-stable',{credentials:'same-origin'});
  if(!response.ok)throw Error('Le formulaire n’a pas pu être chargé.');
  const fields=await response.text();
  if(!main.isConnected)return;

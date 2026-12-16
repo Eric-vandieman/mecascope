@@ -180,6 +180,7 @@
   });
   prefills();
   showMode();
+  if(!isPart&&query.get('categorie')==='camping-car'&&[...fields.category.options].some(o=>o.value==='camping'))fields.category.value='camping';
   window.mecaIntakeVehicleOptions?.(form);
   window.mecaVehicleSuggest?.(form);
   form.hidden = false;

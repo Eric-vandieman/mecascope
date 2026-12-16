@@ -21,12 +21,15 @@
   const vehicle=f.kind?.value==='vehicle';
   const legacy=vehicle&&category.value==='scooter';
   if(legacy){category.value='quad';f.lightVehicleType.value='scooter';}
-  for(const opt of category.querySelectorAll('[data-part-only]'))opt.hidden=opt.disabled=vehicle;
+  if(vehicle)for(const opt of category.querySelectorAll('[data-part-only]'))opt.remove();
   const grouped=category.querySelector('option[value="quad"]');
   if(grouped)grouped.textContent=vehicle?'Quad / SSV / Scooter':'Quad / SSV';
+  const openButton=form.querySelector('[data-camper-open]');
+  const section=form.querySelector('[data-camper]');
   const toggle=()=>{
    const camper=vehicle&&category.value==='camping',light=vehicle&&category.value==='quad';
-   const section=form.querySelector('[data-camper]');section.hidden=section.disabled=!camper;
+   section.hidden=section.disabled=!camper;
+   openButton?.setAttribute('aria-expanded',String(camper));
    for(const node of form.querySelectorAll('[data-not-camper]')){
     node.hidden=camper;for(const field of node.querySelectorAll('input,select'))field.disabled=camper;
    }
@@ -36,6 +39,19 @@
     f.model.placeholder=camper?'Ex. 696F, B-Class, Titanium':'Ex. Clio, 208, Yaris';
    }
   };
+  if(openButton&&vehicle){
+   section.id||='meca-camper-criteria-'+(++serial);
+   openButton.setAttribute('aria-controls',section.id);
+   openButton.addEventListener('click',()=>{
+    if(category.value!=='camping'){
+     category.value='camping';
+     category.dispatchEvent(new Event('input',{bubbles:true}));
+     category.dispatchEvent(new Event('change',{bubbles:true}));
+    }else toggle();
+    section.querySelector('select')?.focus({preventScroll:true});
+    section.scrollIntoView({block:'start'});
+   });
+  }
   category.addEventListener('change',toggle);toggle();
  };
  window.mecaIntakeExtraValues=function(data){

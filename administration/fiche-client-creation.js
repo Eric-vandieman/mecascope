@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
- const base='/formulaire-champs.html?v=20261216-camping';
+ const base='/formulaire-champs.html?v=20261216-camping-stable';
  const catalog='https://xn--mcascope-b1a.fr/api/vehicle-catalog';
  const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
  const get=(tag,text,klass)=>{
