@@ -59,6 +59,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
   container.append(area);
  };
  const isProspect=row=>row?.statut==='prospect';
+ const isProspectFilter=value=>value==='prospect'||value==='prospect_relances';
  const prospectSource=row=>({leboncoin:'Le Bon Coin',telephone:'Téléphone',email:'E-mail',autre:'Autre'})[row?.details?._meca_prospect_source]||'Contact direct';
  const kindOf=row=>['vehicle','inspection','prospect'].includes(row?.details?._meca_intake_kind)?row.details._meca_intake_kind:'part';
  const kindLabel=row=>isProspect(row)?'Prospect':({vehicle:'Véhicule complet',inspection:'Inspection sur place',part:'Pièce',prospect:'Contact'})[kindOf(row)];
@@ -2308,7 +2309,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un client, un devis ou une facture…';search.setAttribute('aria-label','Rechercher toutes les demandes');
        search.style.cssText='flex:1;min-width:210px;padding:10px';
        const status=document.createElement('select');status.setAttribute('aria-label','Statut des demandes');
-       for(const [value,label] of [['tous','Tous les statuts'],['prospect','Prospects à suivre'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Résultat trouvé'],['refuse','Refusées'],['dossiers_clotures','Dossiers clôturés']]){const o=new Option(label,value);status.append(o)}
+       for(const [value,label] of [['tous','Tous les statuts'],['prospect','Prospects à suivre'],['prospect_relances','Prospects avec relance planifiée'],['deposee','Nouvelles demandes'],['questions_posees','Questions envoyées · réponse attendue'],['devis_en_attente','Devis en attente'],['clients_a_contacter_48h','☎ Clients à contacter · devis non ouvert après 48 h'],['revision_demandee','Révision client demandée'],['acompte_paye','Acompte payé'],['reussite','Résultat trouvé'],['refuse','Refusées'],['dossiers_clotures','Dossiers clôturés']]){const o=new Option(label,value);status.append(o)}
        const type=document.createElement('select');type.setAttribute('aria-label','Type de client');
        for(const [value,label] of [['tous','Particuliers et professionnels'],['particulier','Particuliers'],['professionnel','Professionnels']])type.append(new Option(label,value));
        const kind=document.createElement('select');kind.setAttribute('aria-label','Type de recherche');kind.dataset.intakeFilter='1';
@@ -2323,15 +2324,15 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
         b.onclick=()=>{status.value=value;status.dispatchEvent(new Event('change'));};quick.append(b);
        }
        host.prepend(quick,toolbar);
-       const updateQuick=()=>{for(const b of quick.children)b.setAttribute('aria-pressed',String(b.dataset.filter===demandesStatus));};
+       const updateQuick=()=>{for(const b of quick.children)b.setAttribute('aria-pressed',String(b.dataset.filter===demandesStatus||(b.dataset.filter==='prospect'&&isProspectFilter(demandesStatus))));};
        const requested=new URLSearchParams(location.hash.split('?')[1]||'');
-       if(['deposee','questions_posees','prospect','devis_en_attente','revision_demandee','clients_a_contacter_48h','dossiers_clotures'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
+       if(['deposee','questions_posees','prospect','prospect_relances','devis_en_attente','revision_demandee','clients_a_contacter_48h','dossiers_clotures'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
        if(['vehicle','part','inspection'].includes(requested.get('kind'))){demandesKind=requested.get('kind');kind.value=demandesKind}
-       if(demandesStatus==='prospect'){demandesKind='tous';kind.value='tous';}
+       if(isProspectFilter(demandesStatus)){demandesKind='tous';kind.value='tous';}
        updateQuick();
        let timer;
        search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{demandesSearch=search.value.trim();demandesPage=1;renderDemandesTable().catch(()=>{})},280)});
-       status.addEventListener('change',()=>{demandesStatus=status.value;if(demandesStatus==='prospect'){demandesKind='tous';kind.value='tous';}updateQuick();demandesPage=1;renderDemandesTable().catch(()=>{})});
+       status.addEventListener('change',()=>{demandesStatus=status.value;if(isProspectFilter(demandesStatus)){demandesKind='tous';kind.value='tous';}updateQuick();demandesPage=1;renderDemandesTable().catch(()=>{})});
        type.addEventListener('change',()=>{demandesType=type.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
        kind.addEventListener('change',()=>{demandesKind=kind.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
        clear.onclick=()=>{search.value='';status.value='tous';type.value='tous';kind.value='tous';demandesSearch='';demandesStatus='tous';demandesType='tous';demandesKind='tous';updateQuick();demandesPage=1;renderDemandesTable().catch(()=>{})};
@@ -2340,10 +2341,10 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const marker=toolbar.querySelector('.meca-demandes-total');
      marker.textContent='Chargement des demandes…';
      try{
-       const result=await call({action:'demandes_page',page:demandesPage,size:20,search:demandesSearch,status:demandesStatus||'tous',type:demandesType,...(demandesStatus==='prospect'||demandesKind==='tous'?{}:{kind:demandesKind})});
+       const result=await call({action:'demandes_page',page:demandesPage,size:20,search:demandesSearch,status:demandesStatus||'tous',type:demandesType,...(isProspectFilter(demandesStatus)||demandesKind==='tous'?{}:{kind:demandesKind})});
        if(request!==demandesRequest||!main.isConnected)return;
        const items=Array.isArray(result.items)?result.items:[];
-       const followup=window.mecaProspectFollowup,prospectsView=demandesStatus==='prospect'&&!!followup;
+       const followup=window.mecaProspectFollowup,prospectsView=isProspectFilter(demandesStatus)&&!!followup;
        toolbar.querySelector('[data-intake-filter]').hidden=prospectsView;
        for(const row of items){if(row.type_dossier!=='professionnel'){
         const existing=dossiers.find(d=>d.id===row.id);
@@ -2354,7 +2355,18 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        main.querySelectorAll('.meca-demandes-counter,.meca-demandes-empty,.meca-demandes-pagination,.meca-demandes-filter-note').forEach(x=>x.remove());
        const counter=document.createElement('p');counter.className='meca-demandes-counter';
        counter.textContent='Prospects en bleu, pièces en vert, véhicules complets en violet. Les prestations soldées sur facture sont dans « Facture ». Les dossiers archivés restent accessibles via « Dossiers clôturés ».';
-       if(prospectsView)counter.textContent='Modifie la situation et les dates en fin de ligne. La relance est un repère interne : aucun message n’est envoyé automatiquement.';
+       if(prospectsView){
+         counter.classList.add('meca-prospect-tools');
+         const info=document.createElement('span');info.textContent='Du plus fort au plus faible intérêt. À note égale, la date de relance la plus ancienne passe en premier.';
+         const relances=document.createElement('button');relances.type='button';relances.className='btn dark small';
+         const only=demandesStatus==='prospect_relances';
+         relances.textContent=only?'Voir tous les prospects':'Relances planifiées';
+         relances.onclick=()=>{
+           const status=toolbar.querySelector('select[aria-label="Statut des demandes"]');
+           status.value=only?'prospect':'prospect_relances';status.dispatchEvent(new Event('change'));
+         };
+         counter.replaceChildren(info,relances);
+       }
        toolbar.after(counter);
        // Une colonne de contact supplémentaire apparaît seulement pour la liste de relance.
        const headerRow=main.querySelector('#list-content thead tr');
@@ -2388,7 +2400,10 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          const sendUnconfirmed=row.statut==='devis_envoye'&&row.devis_decision==='en_attente'&&row.details?._meca_ordre_mission===true&&!row.devis_email_envoye_le;
          const tr=document.createElement('tr'),fresh=!row.cloture_admin_le&&(!!row.revision_demandee_le||sendUnconfirmed||(!sentLabel&&((row.statut==='deposee'&&(!row.questions_envoyees_le||unanswered))||(pro&&['nouvelle','deposee','soumise','en_attente'].includes(row.statut)))));
          tr.className='meca-demandes-row';tr.dataset.intakeKind=kindOf(row);
-         if(isProspect(row))tr.dataset.prospect='true';
+         if(isProspect(row)){
+           tr.dataset.prospect='true';
+           if(prospectsView){tr.dataset.prospectView='true';tr.dataset.prospectKind=row.details?._meca_intake_kind||'prospect';}
+         }
          const vehicle=[row.details?.brand,row.details?.model,row.details?.year].filter(Boolean).join(' ')||'—';
          const statut=row.cloture_admin_le?'Clôturé':isProspect(row)?'Prospect à suivre':row.revision_demandee_le?'⚠ RÉVISION DEMANDÉE':sendUnconfirmed?'Devis préparé · envoi non confirmé':sentLabel|| (row.statut==='deposee'&&unanswered?'✓ Client a répondu · réponse à traiter':row.statut==='deposee'&&row.questions_envoyees_le?'✉ Questions envoyées · attente réponse':demandesStatus==='clients_a_contacter_48h'?'☎ Devis non ouvert · appel à effectuer':row.statut==='devis_envoye'&&row.devis_decision==='en_attente'?'Devis envoyé · en attente':row.statut||'—');
          const target=row.details||{};
@@ -2413,7 +2428,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
              const number=document.createElement('small');number.style.cssText='display:block;color:#ffca88';
              number.textContent='Facturation : '+row.facture_references;td.append(number);
            }
-           if(index===4)td.append(kindTag(row));
+           if(index===4){
+            const tag=kindTag(row);td.append(tag);
+            if(prospectsView&&['part','vehicle'].includes(target._meca_intake_kind)){
+              const label=document.createElement('small');label.className='meca-prospect-kind';
+              label.textContent=target._meca_intake_kind==='vehicle'?'Véhicule':'Pièce';td.append(label);
+            }
+           }
            if(index===5&&row.factures_reglees>0){
             const paid=document.createElement('small');paid.className='meca-invoice-paid-label';
             paid.style.cssText='display:block;background:#d9f4e3;color:#144d32;font-weight:800;margin-top:3px;border-radius:4px;padding:2px 6px;width:fit-content';
@@ -2531,9 +2552,9 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          }
          table.append(tr);
        }
-       if(!items.length){const empty=document.createElement('p');empty.className='empty meca-demandes-empty';empty.textContent='Aucune demande ne correspond aux filtres.';host.querySelector('.tablewrap')?.append(empty)}
+       if(!items.length){const empty=document.createElement('p');empty.className='empty meca-demandes-empty';empty.textContent=demandesStatus==='prospect_relances'?'Aucune relance planifiée ne correspond aux filtres.':'Aucune demande ne correspond aux filtres.';host.querySelector('.tablewrap')?.append(empty)}
        const pages=Math.max(1,Number(result.total_pages)||1),total=Math.max(0,Number(result.total)||0);
-       marker.textContent=total+' demande(s) correspondante(s) · Page '+demandesPage+' sur '+pages+' · 20 par page';
+       marker.textContent=total+(prospectsView?' prospect(s)':' demande(s) correspondante(s)')+' · Page '+demandesPage+' sur '+pages+' · 20 par page';
        const pagination=document.createElement('div');pagination.className='meca-demandes-pagination';pagination.style.cssText='display:flex;gap:12px;justify-content:center;align-items:center;padding:16px';
        const previous=document.createElement('button');previous.type='button';previous.className='btn dark small';previous.textContent='← Précédent';previous.disabled=demandesPage<=1;
        const next=document.createElement('button');next.type='button';next.className='btn dark small';next.textContent='Suivant →';next.disabled=demandesPage>=pages;

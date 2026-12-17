@@ -1,5 +1,6 @@
 (() => {
  'use strict';
+ const waitingStages=new Set(['vente','reflexion','rappel','sans_reponse','criteres','budget','piste','pause']);
  const keys={state:'_meca_prospect_stage',observed:'_meca_prospect_observed_on',next:'_meca_prospect_followup_on',revision:'_meca_prospect_revision',interest:'_meca_prospect_interest'};
  const stages=new Map([
   ['','Suivi à préciser'],['vente','Attend de vendre son véhicule'],
@@ -50,13 +51,22 @@
  }
  function updateSummary(element,details={}){
   const stage=stages.get(details[keys.state]),observed=details[keys.observed],next=details[keys.next];
-  const due=isDate(next)&&next<=today();
+  const current=today(),planned=isDate(next),due=planned&&next<=current;
   element.dataset.due=String(due);
   const desc=document.createElement('span');
-  desc.textContent=[stage||'Suivi à préciser',isDate(observed)?'Info du '+dateText(observed):'',isDate(next)?(due?'À relancer':'Relance')+' · '+dateText(next):''].filter(Boolean).join(' · ');
+  desc.textContent=[stage||'Suivi à préciser',isDate(observed)?'Info du '+dateText(observed):''].filter(Boolean).join(' · ');
+  const reminder=document.createElement('span');reminder.className='meca-prospect-reminder';
+  if(planned){
+   reminder.dataset.tone=next<current?'late':next===current?'today':'planned';
+   const label=next<current?'Relance en retard':next===current?'À relancer aujourd’hui':'Relance prévue';
+   reminder.textContent=label+' · '+dateText(next);
+  }else if(waitingStages.has(details[keys.state])){
+   reminder.dataset.tone='missing';reminder.textContent='Relance à planifier';
+  }
   const rating=document.createElement('span');rating.className='meca-prospect-rating';
   interestLine(rating,details);
   element.replaceChildren(desc,rating);
+  if(reminder.textContent)element.append(reminder);
  }
  function editor(row,call,onSaved){
   const group=document.createElement('div');group.className='meca-prospect-editor';

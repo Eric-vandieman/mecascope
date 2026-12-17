@@ -172,3 +172,17 @@
 .meca-prospect-stars{color:#965700;font-size:16px;letter-spacing:1px;line-height:1}
 .meca-prospect-rating-help{grid-column:1/-1;color:#244665;line-height:1.35}
 #list-content .meca-demandes-row[data-prospect=true]>td>.meca-prospect-summary[data-due=true]>.meca-prospect-rating{color:#244665}
+
+#list-content .meca-demandes-row[data-prospect-view=true][data-prospect-kind=part]>td{background:#e2f5e8;color:#173c2c}
+#list-content .meca-demandes-row[data-prospect-view=true][data-prospect-kind=part]:is(:hover,:focus-within)>td{background:#d4efdc;color:#173c2c}
+#list-content .meca-demandes-row[data-prospect-view=true][data-prospect-kind=part]>td:first-child{box-shadow:inset 4px 0 #298359}
+#list-content .meca-demandes-row[data-prospect-view=true][data-prospect-kind=vehicle]>td{background:#efe5ff;color:#352450}
+#list-content .meca-demandes-row[data-prospect-view=true][data-prospect-kind=vehicle]:is(:hover,:focus-within)>td{background:#e7d8fc;color:#352450}
+#list-content .meca-demandes-row[data-prospect-view=true][data-prospect-kind=vehicle]>td:first-child{box-shadow:inset 4px 0 #7750b0}
+#list-content .meca-demandes-row[data-prospect=true] .meca-prospect-kind{display:block;color:inherit;font-weight:750;margin-top:3px}
+#list-content .meca-demandes-row[data-prospect=true]>td>.meca-prospect-summary[data-due=true]{color:#244665!important}
+.meca-prospect-reminder{display:block;width:fit-content;margin-top:4px;padding:3px 6px;border-radius:6px;color:#234669;background:#edf5fe;border:1px solid #8da6bf;font-weight:750}
+.meca-prospect-reminder[data-tone=late]{color:#841a24;background:#ffe5e8;border-color:#c66c75}
+.meca-prospect-reminder[data-tone=today]{color:#693a00;background:#fff0d3;border-color:#b98238}
+.meca-prospect-reminder[data-tone=missing]{color:#5d450e;background:#fff5da;border-color:#b7a16d}
+.meca-prospect-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
