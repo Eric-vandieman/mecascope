@@ -167,3 +167,8 @@
 @media(max-width:759px){
  .atelier-admin #list-content .meca-demandes-row .meca-prospect-edit-cell{grid-column:1/-1}
 }
+.meca-prospect-rating{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;padding-top:4px;color:#234669}
+.meca-prospect-followup .meca-prospect-rating{color:inherit}
+.meca-prospect-stars{color:#965700;font-size:16px;letter-spacing:1px;line-height:1}
+.meca-prospect-rating-help{grid-column:1/-1;color:#244665;line-height:1.35}
+#list-content .meca-demandes-row[data-prospect=true]>td>.meca-prospect-summary[data-due=true]>.meca-prospect-rating{color:#244665}
