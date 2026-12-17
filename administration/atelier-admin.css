@@ -187,7 +187,16 @@
 .meca-prospect-reminder[data-tone=missing]{color:#5d450e;background:#fff5da;border-color:#b7a16d}
 .meca-prospect-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 
-#list-content .meca-prospect-work-badge{display:block;width:fit-content;max-width:100%;margin:0 0 7px;padding:5px 8px;border-radius:6px;color:#fff;background:#8b2532;font-size:13px;font-weight:850;line-height:1.26;white-space:normal;overflow-wrap:anywhere}
+#list-content .meca-prospect-work-badge{display:block;width:fit-content;max-width:100%;margin:0;padding:5px 8px;border-radius:6px;color:#fff;background:#8b2532;font-size:13px;font-weight:850;line-height:1.26;white-space:normal;overflow-wrap:anywhere}
 #list-content .meca-prospect-work-badge[data-work-status=search]{background:#176547}
 #list-content .meca-prospect-work-badge[data-work-status=callback]{background:#815008}
 #list-content .meca-prospect-work-badge[hidden]{display:none}
+
+#list-content .meca-prospect-topline>td{padding:6px 11px;background:#dceeff;box-shadow:inset 4px 0 #327bb0}
+#list-content .meca-prospect-topline[data-prospect-kind=part]>td{background:#e2f5e8;box-shadow:inset 4px 0 #298359}
+#list-content .meca-prospect-topline[data-prospect-kind=vehicle]>td{background:#efe5ff;box-shadow:inset 4px 0 #7750b0}
+#list-content .meca-prospect-topline[hidden]{display:none!important}
+@media(max-width:759px){
+ .atelier-admin #list-content .meca-prospect-topline:not([hidden]){display:block;margin:0;padding:8px 8px 0}
+ .atelier-admin #list-content .meca-prospect-topline>td{display:block;padding:5px;border:0;border-radius:6px 6px 0 0}
+}
