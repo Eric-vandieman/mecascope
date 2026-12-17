@@ -2327,10 +2327,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        const requested=new URLSearchParams(location.hash.split('?')[1]||'');
        if(['deposee','questions_posees','prospect','devis_en_attente','revision_demandee','clients_a_contacter_48h','dossiers_clotures'].includes(requested.get('filtre'))){demandesStatus=requested.get('filtre');status.value=demandesStatus}
        if(['vehicle','part','inspection'].includes(requested.get('kind'))){demandesKind=requested.get('kind');kind.value=demandesKind}
+       if(demandesStatus==='prospect'){demandesKind='tous';kind.value='tous';}
        updateQuick();
        let timer;
        search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{demandesSearch=search.value.trim();demandesPage=1;renderDemandesTable().catch(()=>{})},280)});
-       status.addEventListener('change',()=>{demandesStatus=status.value;updateQuick();demandesPage=1;renderDemandesTable().catch(()=>{})});
+       status.addEventListener('change',()=>{demandesStatus=status.value;if(demandesStatus==='prospect'){demandesKind='tous';kind.value='tous';}updateQuick();demandesPage=1;renderDemandesTable().catch(()=>{})});
        type.addEventListener('change',()=>{demandesType=type.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
        kind.addEventListener('change',()=>{demandesKind=kind.value;demandesPage=1;renderDemandesTable().catch(()=>{})});
        clear.onclick=()=>{search.value='';status.value='tous';type.value='tous';kind.value='tous';demandesSearch='';demandesStatus='tous';demandesType='tous';demandesKind='tous';updateQuick();demandesPage=1;renderDemandesTable().catch(()=>{})};
@@ -2339,9 +2340,11 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      const marker=toolbar.querySelector('.meca-demandes-total');
      marker.textContent='Chargement des demandes…';
      try{
-       const result=await call({action:'demandes_page',page:demandesPage,size:20,search:demandesSearch,status:demandesStatus||'tous',type:demandesType,...(demandesKind==='tous'?{}:{kind:demandesKind})});
+       const result=await call({action:'demandes_page',page:demandesPage,size:20,search:demandesSearch,status:demandesStatus||'tous',type:demandesType,...(demandesStatus==='prospect'||demandesKind==='tous'?{}:{kind:demandesKind})});
        if(request!==demandesRequest||!main.isConnected)return;
        const items=Array.isArray(result.items)?result.items:[];
+       const followup=window.mecaProspectFollowup,prospectsView=demandesStatus==='prospect'&&!!followup;
+       toolbar.querySelector('[data-intake-filter]').hidden=prospectsView;
        for(const row of items){if(row.type_dossier!=='professionnel'){
         const existing=dossiers.find(d=>d.id===row.id);
         if(!existing)dossiers.push(row);
@@ -2351,6 +2354,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
        main.querySelectorAll('.meca-demandes-counter,.meca-demandes-empty,.meca-demandes-pagination,.meca-demandes-filter-note').forEach(x=>x.remove());
        const counter=document.createElement('p');counter.className='meca-demandes-counter';
        counter.textContent='Prospects en bleu, pièces en vert, véhicules complets en violet. Les prestations soldées sur facture sont dans « Facture ». Les dossiers archivés restent accessibles via « Dossiers clôturés ».';
+       if(prospectsView)counter.textContent='Modifie la situation et les dates en fin de ligne. La relance est un repère interne : aucun message n’est envoyé automatiquement.';
        toolbar.after(counter);
        // Une colonne de contact supplémentaire apparaît seulement pour la liste de relance.
        const headerRow=main.querySelector('#list-content thead tr');
@@ -2366,6 +2370,10 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
            const before=[...headerRow.cells].find(cell=>cell.textContent.trim()==='Statut');headerRow.insertBefore(heading,before||null);
          }
          headerRow.querySelector('.meca-phone-48h-heading')?.remove();
+         headerRow.querySelector('.meca-prospect-edit-heading')?.remove();
+         if(prospectsView){
+           const h=document.createElement('th');h.scope='col';h.className='meca-prospect-edit-heading';h.textContent='Suivi du prospect';headerRow.append(h);
+         }
          if(demandesStatus==='clients_a_contacter_48h'){
            const h=document.createElement('th');h.className='meca-phone-48h-heading';h.textContent='Téléphone / date d’envoi';
            const last=headerRow.lastElementChild;if(last)headerRow.insertBefore(h,last);else headerRow.append(h);
@@ -2388,6 +2396,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          const inspectionFocus=['Inspection sur place',target.city,target.country].filter(Boolean).join(' · ');
          const part=isInspectionIntake(row)?{short:inspectionFocus,full:inspectionFocus}:isVehicleIntake(row)?{short:vehicleFocus||'Critères du véhicule',full:vehicleFocus||'Critères du véhicule'}:window.mecaSummarizeRequestedPart?.(row)||{short:String(row.details?.part||row.piece||'—'),full:String(row.details?.part||row.piece||'')};
          const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,part.short,'',statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
+         let followupSummary;
          for(const [index,value] of values.entries()){
            const td=document.createElement('td');td.dataset.atelierLabel=['Dossier','Client','Véhicule','Objet','Type','Statut','Reçue le'][index];td.textContent=value;
            if(index===1)td.className='atelier-request-client';
@@ -2411,9 +2420,13 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
             paid.textContent='✓ Facture réglée · '+eur(row.factures_reglees_centimes);td.append(paid);
            }
            if(index===5&&isProspect(row)){
-            const followup=document.createElement('small');followup.style.cssText='display:block;color:#624607;font-weight:650';
-            const date=prospectDate(row.details?._meca_prospect_followup_on);
-            followup.textContent=prospectSource(row)+' · '+(date?'Relance le '+date:'Relance non planifiée');td.append(followup);
+            const source=document.createElement('small');source.style.display='block';source.textContent=prospectSource(row);td.append(source);
+            followupSummary=document.createElement('small');followupSummary.className='meca-prospect-summary';
+            if(followup)followup.updateSummary(followupSummary,row.details);else{
+             const date=prospectDate(row.details?._meca_prospect_followup_on);
+             followupSummary.textContent=date?'Relance le '+date:'Relance non planifiée';
+            }
+            td.append(followupSummary);
            }
            if(index===5&&fresh){const emphasis=document.createElement('small');emphasis.className='meca-intake-fresh';emphasis.textContent='À traiter';td.append(emphasis);}
            if(index===5&&treated&&!fresh&&!row.cloture_admin_le){
@@ -2503,7 +2516,20 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
           action.append(respond);
          }
          action.append(open);
-         tr.append(action);table.append(tr);
+         tr.append(action);
+         if(prospectsView){
+           const cell=document.createElement('td');cell.className='meca-prospect-edit-cell';cell.dataset.atelierLabel='Suivi du prospect';
+           if(isProspect(row)&&!row.cloture_admin_le)cell.append(followup.editor(row,call,updated=>{
+             if(followupSummary)followup.updateSummary(followupSummary,updated.details);
+             const cached=dossiers.find(d=>d.id===updated.id);
+             if(cached&&cached!==updated)for(const key of Object.values(followup.keys)){
+               (cached.details??={})[key]=updated.details[key];
+             }
+           }));
+           else cell.textContent='—';
+           tr.append(cell);
+         }
+         table.append(tr);
        }
        if(!items.length){const empty=document.createElement('p');empty.className='empty meca-demandes-empty';empty.textContent='Aucune demande ne correspond aux filtres.';host.querySelector('.tablewrap')?.append(empty)}
        const pages=Math.max(1,Number(result.total_pages)||1),total=Math.max(0,Number(result.total)||0);
@@ -2752,6 +2778,8 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
      status.setAttribute('role','status');
      actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:9px 0';
      prospectPanel.append(heading,hint);
+     const followupSummary=card('p');
+     if(window.mecaProspectFollowup){window.mecaProspectFollowup.updateSummary(followupSummary,row.details);prospectPanel.append(followupSummary);}
      const d=row.details||{},kind=d._meca_intake_kind,known=['part','vehicle'].includes(kind);
      if(known){
       const recap=card('p');
