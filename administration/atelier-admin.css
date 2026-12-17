@@ -186,3 +186,8 @@
 .meca-prospect-reminder[data-tone=today]{color:#693a00;background:#fff0d3;border-color:#b98238}
 .meca-prospect-reminder[data-tone=missing]{color:#5d450e;background:#fff5da;border-color:#b7a16d}
 .meca-prospect-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+
+#list-content .meca-prospect-work-badge{display:block;width:fit-content;max-width:100%;margin:0 0 7px;padding:5px 8px;border-radius:6px;color:#fff;background:#8b2532;font-size:13px;font-weight:850;line-height:1.26;white-space:normal;overflow-wrap:anywhere}
+#list-content .meca-prospect-work-badge[data-work-status=search]{background:#176547}
+#list-content .meca-prospect-work-badge[data-work-status=callback]{background:#815008}
+#list-content .meca-prospect-work-badge[hidden]{display:none}

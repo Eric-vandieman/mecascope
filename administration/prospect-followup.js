@@ -1,6 +1,19 @@
 (() => {
  'use strict';
- const waitingStages=new Set(['vente','reflexion','rappel','sans_reponse','criteres','budget','piste','pause']);
+ const clientWaitStages=new Set(['vente','reflexion','sans_reponse','criteres','budget','piste','pause']);
+ const waitingStages=new Set([...clientWaitStages,'rappel']);
+ function workStatus(stage){
+  if(clientWaitStages.has(stage))return {key:'client',label:'En attente retour client'};
+  if(stage==='recherche')return {key:'search',label:'Recherche à poursuivre'};
+  if(stage==='rappel')return {key:'callback',label:'À rappeler'};
+  return null;
+ }
+ function updateWorkBadge(element,details={}){
+  const status=workStatus(details?.[keys.state]);
+  element.hidden=!status;
+  element.dataset.workStatus=status?.key||'';
+  element.textContent=status?.label||'';
+ }
  const keys={state:'_meca_prospect_stage',observed:'_meca_prospect_observed_on',next:'_meca_prospect_followup_on',revision:'_meca_prospect_revision',interest:'_meca_prospect_interest'};
  const stages=new Map([
   ['','Suivi à préciser'],['vente','Attend de vendre son véhicule'],
@@ -122,5 +135,5 @@
   });
   return group;
  }
- window.mecaProspectFollowup={editor,updateSummary,suggestInterest,keys};
+ window.mecaProspectFollowup={editor,updateSummary,suggestInterest,updateWorkBadge,workStatus,keys};
 })();

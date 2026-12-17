@@ -21,3 +21,23 @@ const cases=[
  ['prospect sans critères', {_meca_intake_kind:'prospect'},null],
 ];
 for(const [title,details,score] of cases)test(title,()=>assert.equal(suggestInterest(details).score,score));
+
+const {workStatus,updateWorkBadge}=window.mecaProspectFollowup;
+test('waiting for the customer is distinct from research and callbacks',()=>{
+ for(const stage of ['vente','reflexion','sans_reponse','criteres','budget','piste','pause'])
+  assert.equal(workStatus(stage)?.label,'En attente retour client',stage);
+ assert.equal(workStatus('recherche')?.label,'Recherche à poursuivre');
+ assert.equal(workStatus('rappel')?.label,'À rappeler');
+ for(const stage of ['',undefined,'pret','autre'])assert.equal(workStatus(stage),null);
+});
+test('saved stage updates the existing badge or hides it',()=>{
+ const badge={dataset:{}};
+ updateWorkBadge(badge,{_meca_prospect_stage:'reflexion'});
+ assert.equal(badge.dataset.workStatus,'client');
+ assert.equal(badge.hidden,false);
+ updateWorkBadge(badge,{_meca_prospect_stage:'recherche'});
+ assert.equal(badge.dataset.workStatus,'search');
+ assert.equal(badge.textContent,'Recherche à poursuivre');
+ updateWorkBadge(badge,{_meca_prospect_stage:'pret'});
+ assert.equal(badge.hidden,true);
+});
