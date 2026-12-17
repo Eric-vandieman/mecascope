@@ -2411,23 +2411,19 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
          const inspectionFocus=['Inspection sur place',target.city,target.country].filter(Boolean).join(' · ');
          const part=isInspectionIntake(row)?{short:inspectionFocus,full:inspectionFocus}:isVehicleIntake(row)?{short:vehicleFocus||'Critères du véhicule',full:vehicleFocus||'Critères du véhicule'}:window.mecaSummarizeRequestedPart?.(row)||{short:String(row.details?.part||row.piece||'—'),full:String(row.details?.part||row.piece||'')};
          const values=[(pro?'PRO · ':row.type_dossier==='professionnel_unitaire'?'PRO à l’unité · ':'PART · ')+(row.reference||row.id),row.contact||'—',vehicle,part.short,'',statut,row.cree_le?new Date(row.cree_le).toLocaleString('fr-FR'):'—'];
-         let followupSummary;
-         let workRow,workCell,workBadge;
+         let followupSummary,workBadge;
          const updateWorkPlacement=details=>{
            if(!workBadge)return;
            followup.updateWorkBadge(workBadge,details);
-           workRow.hidden=workBadge.hidden;
+           tr.dataset.hasWorkBadge=String(!workBadge.hidden);
          };
-         if(prospectsView&&isProspect(row)&&!row.cloture_admin_le&&followup.updateWorkBadge){
-           workRow=document.createElement('tr');workRow.className='meca-prospect-topline';
-           workRow.dataset.prospectKind=tr.dataset.prospectKind;
-           workCell=document.createElement('td');workRow.append(workCell);
-           workBadge=document.createElement('span');workBadge.className='meca-prospect-work-badge';
-           workBadge.setAttribute('aria-live','polite');workCell.append(workBadge);
-           updateWorkPlacement(row.details);
-         }
          for(const [index,value] of values.entries()){
            const td=document.createElement('td');td.dataset.atelierLabel=['Dossier','Client','Véhicule','Objet','Type','Statut','Reçue le'][index];td.textContent=value;
+           if(index===0&&prospectsView&&isProspect(row)&&!row.cloture_admin_le&&followup.updateWorkBadge){
+             workBadge=document.createElement('span');workBadge.className='meca-prospect-work-badge';
+             workBadge.setAttribute('aria-live','polite');td.prepend(workBadge);
+             updateWorkPlacement(row.details);
+           }
            if(index===1)td.className='atelier-request-client';
            if(index===5){
             const code={acompte_paye:'Acompte payé',recherche:'Recherche en cours',en_cours:'Recherche en cours',devis_envoye:'Devis envoyé',reussite:'Résultat trouvé',refuse:'Refusée',annulee:'Annulée',qualifiee:'Qualifiée',deposee:'Nouvelle demande'}[statut]||statut;
@@ -2565,7 +2561,6 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
            else cell.textContent='—';
            tr.append(cell);
          }
-         if(workRow){workCell.colSpan=tr.cells.length;table.append(workRow);}
          table.append(tr);
        }
        if(!items.length){const empty=document.createElement('p');empty.className='empty meca-demandes-empty';empty.textContent=demandesStatus==='prospect_relances'?'Aucune relance planifiée ne correspond aux filtres.':'Aucune demande ne correspond aux filtres.';host.querySelector('.tablewrap')?.append(empty)}
