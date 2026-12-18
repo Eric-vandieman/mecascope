@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';import {makeHandler,maskContact,identifyFile,paymentRate} from '../vitrine/api/prestige.mjs';
+const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',f='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+for(const v of ['06 12 34 56 78','contact@example.com','https://example.fr','contact arobase exemple point fr','@contact','WhatsApp: contact'])assert.ok(maskContact(v).includes('masquée'),v);
+assert.equal(maskContact('Porsche 911 2020, 40000 km'),'Porsche 911 2020, 40000 km');assert.equal(identifyFile(Buffer.from('%PDF-1.7')),'application/pdf');assert.equal(identifyFile(Buffer.from('<html>')),null);assert.equal(paymentRate('network'),4);assert.equal(paymentRate('external'),5);
+const mockRes=()=>({code:200,headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(v){this.body=v;return this},send(v){this.body=v;return this}});
+const req=(action,cookie='__Host-mecascope-particulier=test')=>({method:'GET',headers:{cookie},query:{action,id:f}});
+process.env.SUPABASE_URL='https://invalid.example';process.env.SUPABASE_SERVICE_ROLE_KEY='fake';process.env.SUPABASE_PUBLISHABLE_KEY='fake';
+delete process.env.PRESTIGE_ENABLED;let res=mockRes();await makeHandler()(req('home'),res);assert.equal(res.code,503);
+process.env.PRESTIGE_ENABLED='true';res=mockRes();await makeHandler()(req('home',''),res);assert.equal(res.code,401);
+let state='pending', calls=[];globalThis.fetch=async (url,opts={})=>{calls.push(url);let u=new URL(url);if(u.pathname==='/auth/v1/user')return Response.json({id:a,email:'test@example.invalid',email_confirmed_at:'now'});if(u.pathname.endsWith('/rpc/synthese_administration'))return Response.json({error:'denied'},{status:403});if(u.pathname.endsWith('_members'))return Response.json([{user_id:a,status:state}]);if(u.pathname.endsWith('_files'))return Response.json([{id:f,owner_id:b,kind:'registration',object_path:'secret'}]);throw Error('Unexpected request '+url)};
+res=mockRes();await makeHandler()(req('market'),res);assert.equal(res.code,403);state='approved';res=mockRes();await makeHandler()(req('file'),res);assert.equal(res.code,404);assert.ok(!calls.some(x=>x.includes('/storage/')));res=mockRes();await makeHandler(true)(req('home','__Host-admin=token'),res);assert.equal(res.code,403);
+console.log('PASS: filtres, formats, honoraires, désactivation, session absente, accès en attente, document tiers, refus admin');
