@@ -24,6 +24,8 @@ async function ouvrir(payload){
       document.head.append(transitionStyle);
     }
     document.body.innerHTML=layout.shell;
+    {const side=document.querySelector('.side');if(side){const link=document.createElement('a');link.href='/prestige.html';link.textContent='Mécascope Prestige';link.style.cssText='display:block;color:#e9c57e;padding:12px 14px;font-weight:700';side.append(link);const refreshPrestige=async()=>{try{const r=await fetch('/api/prestige?action=counts',{cache:'no-store'});if(!r.ok)return;const d=await r.json();link.textContent='Mécascope Prestige'+(d.pending?' · '+d.pending+' à traiter':'');}catch{}};refreshPrestige();setInterval(()=>{if(document.visibilityState==='visible')refreshPrestige()},30000);}}
+
     // Badge des demandes nouvelles : uniquement les dossiers pas encore traités.
     let lastBadgeCount=null;
     async function updateDemandesBadge(){
@@ -114,3 +116,4 @@ async function ouvrir(payload){
 form.onsubmit=e=>{e.preventDefault();ouvrir({action:'login',...Object.fromEntries(new FormData(form))});};
 document.querySelector('#sortir').onclick=async()=>{if((await appeler({action:'logout'})).ok) location.reload();};
 ouvrir({action:'session'});
+
