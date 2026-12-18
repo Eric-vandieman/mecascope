@@ -56,3 +56,9 @@ on conflict(id) do nothing;
 -- Even if another app adds a broad permissive storage policy, this bucket is server-only.
 create policy prestige_server_only on storage.objects as restrictive for all to anon,authenticated
 using (bucket_id <> 'meca-prestige-private') with check (bucket_id <> 'meca-prestige-private');
+
+-- Seed only the already verified administrator; no new privileged login.
+insert into public.meca_prestige_members(user_id,status,full_name,email,pseudo,city,interests,charter_version,reviewed_at)
+select u.id,'approved','Administration Mécascope',u.email,'Mécascope','Le Mans','Administration du Cercle','2026-12-prestige-v1',now()
+from mecascope_interne.administrateurs a join auth.users u on u.id=a.utilisateur where u.email_confirmed_at is not null and u.email is not null
+on conflict(user_id) do nothing;

@@ -1,3 +1,6 @@
+import {makeHandler as makePrestigeHandler} from '../lib/prestige.mjs';
+import prestigeAdminAuth from '../lib/prestige-admin-auth.mjs';
+const prestigeManage=makePrestigeHandler(true),prestigeMember=makePrestigeHandler(false);
 import {vehicleAccessHandler,refreshVehicleLogin,vehicleRefreshCookie} from '../lib/vehicle-account.mjs';
 import {measureAuto} from '../lib/auto-measurement.mjs';
 import openAIProbe from '../lib/openai-web-probe.mjs';
@@ -177,6 +180,9 @@ async function guestAutoInit(req,res){
 }
 
 export default async function handler(req,res){
+  if(req.query?.prestige==='admin-auth')return prestigeAdminAuth(req,res);
+  if(req.query?.prestige==='manage')return prestigeManage(req,res);
+  if(['member','member-admin'].includes(req.query?.prestige))return prestigeMember(req,res);
   if(['piece-alert','piece-alert-cron'].includes(req.query?.action))return pieceAlertsHandler(req,res);
   if(req.query?.action==='passif')return passiveHandler(req,res);
   if(req.query?.action==='openai-probe')return openAIProbe(req,res);
