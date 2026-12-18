@@ -1,4 +1,4 @@
-import {services,tiers,activeTier,quoteFor,normalizeDetails} from './concierge-catalog.mjs';
+import {services,tiers,activeTier,quoteFor,normalizeDetails,partnerQuote} from './concierge-catalog.mjs';
 import {demoProfiles,demoGarage,demoFeed,demoAnim,dailyDemo,maybeAnswer} from './prestige-demo.mjs';
 import {activity,ballot,garageList,moderation,prepareNext} from './prestige-social.mjs';
 import {randomUUID} from 'node:crypto';
@@ -26,7 +26,29 @@ export function makeHandler(admin=false){return async function handler(req,res){
  if(admin){
   if(a==='file'&&req.method==='GET'){let [f]=uuid(req.query.id)?await db('files',byId(req.query.id)):[];if(!f)throw E(404,'Document introuvable.');return streamFile(res,s,f)}
   if(a==='counts'&&req.method==='GET'){let rows=await Promise.all(['members','cars','searches','posts','interests','concierge'].map(t=>db(t,'?status=eq.pending&select='+(t==='members'?'user_id':'id')+'&limit=1000')));return res.status(200).json({pending:rows.reduce((n,r)=>n+r.length,0)})}
-  if(req.method==='GET'){let [members,cars,files,searches,posts,interests]=await Promise.all(['members','cars','files','searches','posts','interests'].map(t=>db(t,'?order=created_at.desc&limit=200')));return res.status(200).json({members,cars,files:files.map(fileSafe).map((f,i)=>({...f,owner_id:files[i].owner_id})),searches,posts,interests,concierge:await db('concierge','?order=created_at.desc&limit=200'),demoProfiles:await demoProfiles(db,false)})}
+  if(req.method==='GET'){let [members,cars,files,searches,posts,interests,concierge,partners,work]=await Promise.all(['members','cars','files','searches','posts','interests','concierge','partners','work'].map(t=>db(t,'?order='+(t==='work'?'updated_at':'created_at')+'.desc&limit=1000')));return res.status(200).json({members,cars,files:files.map(fileSafe).map((f,i)=>({...f,owner_id:files[i].owner_id})),searches,posts,interests,concierge,partners,work,demoProfiles:await demoProfiles(db,false)})}
+  if(a==='partner-save'){
+   let name=text(b.name,150),d=b.details||{},status=b.status;if(!name||!['listed','verified','excellent','inactive'].includes(status))throw E(400,'Nom ou statut invalide.');
+   let servicesList=Array.isArray(d.services)?[...new Set(d.services.filter(v=>services.some(s=>s.id===v)))]:[];if(!servicesList.length)throw E(400,'Sélectionnez une spécialité.');
+   let rating=Number(d.rating||0);if(!Number.isInteger(rating)||rating<0||rating>5)throw E(400,'Note invalide.');
+   let details={...clean(d,['city','country','postal','phone','email','website','registration','specialties','notes','rates','verification_notes']),notes:text(d.notes,3000),rates:text(d.rates,1500),verification_notes:text(d.verification_notes,1500),services:servicesList,departments:Array.isArray(d.departments)?[...new Set(d.departments.filter(v=>typeof v==='string'&&/^[0-9]{2}$|^2[AB]$/.test(v)))].slice(0,100):[],mobile:d.mobile===true,rating,insurance_until:text(d.insurance_until,10),identity_checked:d.identity_checked===true,insurance_checked:d.insurance_checked===true,references_checked:d.references_checked===true};
+   if(!details.city||!details.country)throw E(400,'Ville et pays requis.');
+   if(details.insurance_until&&(!/^\d{4}-\d{2}-\d{2}$/.test(details.insurance_until)||!Number.isFinite(Date.parse(details.insurance_until))))throw E(400,'Date de validité invalide.');
+   if(['verified','excellent'].includes(status)&&(!details.identity_checked||!details.insurance_checked||!details.references_checked||!details.insurance_until||Date.parse(details.insurance_until+'T23:59:59Z')<=Date.now()))throw E(400,'Contrôlez entreprise, assurance en cours et références avant de valider.');
+   if(status==='excellent'&&rating<4)throw E(400,'Une note de 4 ou 5 est requise pour Excellence.');
+   let patch={name,status,details,updated_at:new Date().toISOString()};if(b.id){if(!uuid(b.id)||!(await db('partners',byId(b.id))).length)throw E(404,'Prestataire introuvable.');await db('partners',byId(b.id),'PATCH',patch)}else await db('partners','','POST',patch);
+   return res.status(200).json({ok:true});
+  }
+  if(a==='work-save'){
+   if(!uuid(b.id))throw E(400,'Demande invalide.');let [r]=await db('concierge',byId(b.id));if(!r)throw E(404,'Demande introuvable.');
+   if(!['new','sourcing','partner_wait','quote_ready','client_wait','scheduled','in_progress','done'].includes(b.stage))throw E(400,'Étape invalide.');
+   let partner_id=b.partner_id||null;if(partner_id&&(!uuid(partner_id)||!(await db('partners',byId(partner_id))).some(p=>p.status!=='inactive')))throw E(400,'Prestataire indisponible.');
+   let followup=b.followup||null;if(followup&&(typeof followup!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(followup)||!Number.isFinite(Date.parse(followup))))throw E(400,'Date de relance invalide.');
+   let quote={};if(b.providerCents!==null&&b.providerCents!==undefined){try{let [m]=await db('members','?user_id=eq.'+r.owner_id);let tier=Object.hasOwn(tiers,r.pricing?.tier)?r.pricing.tier:activeTier(m);quote={...partnerQuote(b.providerCents,b.markup,tier),tier,created_at:new Date().toISOString()}}catch{throw E(400,'Montants du devis invalides.')}}
+   let patch={partner_id,stage:b.stage,followup,note:text(b.note,3000),quote,updated_at:new Date().toISOString()};
+   if((await db('work',byId(b.id))).length)await db('work',byId(b.id),'PATCH',patch);else await db('work','','POST',{id:b.id,...patch});
+   return res.status(200).json({ok:true});
+  }
   if(!uuid(b.id))throw E(400,'Référence invalide.');
   if(a==='privilege-review'){let [target]=await db('members','?user_id=eq.'+b.id);if(!target||target.status!=='approved')throw E(400,'Membre validé requis.');let tier=b.tier;if(!Object.hasOwn(tiers,tier))throw E(400,'Statut invalide.');let until=null;if(tier!=='classic'){if(b.verified!==true||typeof b.until!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(b.until)||!Number.isFinite(Date.parse(b.until))||Date.parse(b.until+'T23:59:59Z')<=Date.now())throw E(400,'Paiement vérifié et date de fin future requis.');until=b.until+'T23:59:59Z';}await db('members','?user_id=eq.'+b.id,'PATCH',{privilege_tier:tier,privilege_until:until})}
   else if(a==='passport-review'){let [car]=await db('cars',byId(b.id));if(!car)throw E(404,'Véhicule introuvable.');let stars=Number(b.stars);if(!Number.isInteger(stars)||stars<0||stars>5||stars>0&&b.verified!==true)throw E(400,'Validation documentaire requise.');await db('cars',byId(b.id),'PATCH',{passport:stars?{stars,date:new Date().toISOString().slice(0,10)}:{}})}else if(a==='valuation-review'){let [car]=await db('cars',byId(b.id));let value=Number(b.value),source=text(b.source,500);if(!car||!Number.isFinite(value)||value<=0||!source)throw E(400,'Valeur et source requises.');let entries=Array.isArray(car.valuation?.entries)?car.valuation.entries:[];await db('cars',byId(b.id),'PATCH',{valuation:{entries:[...entries.slice(-23),{value,source,date:new Date().toISOString().slice(0,10)}]}})}else if(a==='concierge-review'){if(!['contacted','closed'].includes(b.status))throw E(400,'Statut invalide.');await db('concierge',byId(b.id),'PATCH',{status:b.status})}else if(a==='demo-toggle'){if(typeof b.active!=='boolean')throw E(400,'Décision invalide.');await db('demo_profiles',byId(b.id),'PATCH',{active:b.active})}
