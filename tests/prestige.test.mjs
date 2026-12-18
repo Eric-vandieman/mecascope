@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {makeHandler,maskContact,identifyFile,paymentRate} from '../vitrine/api/prestige.mjs';
+import assert from 'node:assert/strict';import {makeHandler,maskContact,identifyFile,paymentRate} from '../prestige-backend/prestige.mjs';
 const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',f='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 for(const v of ['06 12 34 56 78','contact@example.com','https://example.fr','contact arobase exemple point fr','@contact','WhatsApp: contact'])assert.ok(maskContact(v).includes('masquée'),v);
 assert.equal(maskContact('Porsche 911 2020, 40000 km'),'Porsche 911 2020, 40000 km');assert.equal(identifyFile(Buffer.from('%PDF-1.7')),'application/pdf');assert.equal(identifyFile(Buffer.from('<html>')),null);assert.equal(paymentRate('network'),4);assert.equal(paymentRate('external'),5);
