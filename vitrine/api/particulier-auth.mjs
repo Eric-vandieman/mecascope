@@ -1,4 +1,4 @@
-import {makeHandler as makePrestigeHandler} from '../lib/prestige.mjs';
+import {makeHandler as makePrestigeHandler,prestigeCron} from '../lib/prestige.mjs';
 import prestigeAdminAuth from '../lib/prestige-admin-auth.mjs';
 const prestigeManage=makePrestigeHandler(true),prestigeMember=makePrestigeHandler(false);
 import {vehicleAccessHandler,refreshVehicleLogin,vehicleRefreshCookie} from '../lib/vehicle-account.mjs';
@@ -180,6 +180,7 @@ async function guestAutoInit(req,res){
 }
 
 export default async function handler(req,res){
+  if(req.query?.prestige==='cron')return prestigeCron(req,res);
   if(req.query?.prestige==='admin-auth')return prestigeAdminAuth(req,res);
   if(req.query?.prestige==='manage')return prestigeManage(req,res);
   if(['member','member-admin'].includes(req.query?.prestige))return prestigeMember(req,res);
@@ -380,3 +381,4 @@ export default async function handler(req,res){
     return res.status(200).json({authenticated:true,message:'Connexion réussie.'});
   }catch{return res.status(503).json({message:'Le service est momentanément indisponible. Réessayez.'})}
 }
+

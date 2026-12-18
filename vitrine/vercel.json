@@ -27,10 +27,16 @@
     {
       "path": "/api/particulier-auth?action=passif&operation=cron&lot=4",
       "schedule": "20 14 * * *"
+    },
+    {
+      "path": "/api/particulier-auth?prestige=cron",
+      "schedule": "0 13 * * 6"
     }
   ],
   "functions": {
-    "api/demande-piece.mjs": { "maxDuration": 60 },
+    "api/demande-piece.mjs": {
+      "maxDuration": 60
+    },
     "api/particulier-auth.mjs": {
       "maxDuration": 60
     },
