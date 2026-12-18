@@ -3,6 +3,7 @@
  const endpoint='/api/push',settingsLink='#/admin/notifications';
  const passiveEvents=new Set(['passif_correspondance','passif_paiement']);
  const hrefFor=n=>{
+  if(n?.event_type==='nouvelle_demande'&&/^Prestige · /.test(n.reference||''))return '/prestige.html';
   if(n?.event_type==='prospection_nouvelle'&&/^Touran ·/.test(n.reference||''))return '#/admin/prospection'+(n.dossier_id?'?touran='+encodeURIComponent(n.dossier_id):'');
   if(n?.event_type==='prospection_nouvelle')return '#/admin/prospection'+(n.dossier_id?'?prospect='+encodeURIComponent(n.dossier_id):'');
   const id=typeof n?.dossier_id==='string'?n.dossier_id:'';

@@ -63,7 +63,8 @@ async function dispatch(id){
  const facture=data.event_type==='solde_regle'&&data.source_type==='unitaire'&&/^Facture /.test(data.reference||'');
  const review=data.event_type==='avis_client'&&data.source_type==='unitaire';
  const touran=data.event_type==='prospection_nouvelle'&&/^Touran ·/.test(data.reference||'');
- const url=touran?('/#/admin/prospection'+(uuid?'?touran='+uuid:'')):data.event_type==='prospection_nouvelle'?('/#/admin/prospection'+(uuid?'?prospect='+uuid:'')):passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
+ const prestige=data.event_type==='nouvelle_demande'&&/^Prestige · /.test(data.reference||'');
+ const url=prestige?'/prestige.html':touran?('/#/admin/prospection'+(uuid?'?touran='+uuid:'')):data.event_type==='prospection_nouvelle'?('/#/admin/prospection'+(uuid?'?prospect='+uuid:'')):passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
   data.event_type==='web_paiement'?'/recherches-autonomes.html':
   data.event_type==='message_client'&&data.source_type==='unitaire'?('/#/admin/messages'+(uuid?'?dossier='+uuid:'')):
   '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':'')+(review?'&onglet=avis':facture?'&onglet=facture':''):'');
@@ -91,7 +92,7 @@ async function dispatch(id){
   humaine_capture:['💳 Mécascope — Recherche humaine réglée','Le règlement d’une recherche humaine a été confirmé.'],
   humaine_annulation:['🔓 Mécascope — Empreinte libérée','L’autorisation bancaire d’une recherche humaine a été annulée.']
  };
- const notification=touran?['🚗 Mécascope — Touran détecté',data.reference+' · Annonce à vérifier auprès du vendeur.']:facture?['💳 Mécascope — Facture réglée','Un paiement de facture est confirmé. Consultez le dossier.']:eventLabels[data.event_type];
+ const notification=prestige?['Mécascope Prestige — Conciergerie',data.reference+' · Nouvelle demande à consulter.']:touran?['🚗 Mécascope — Touran détecté',data.reference+' · Annonce à vérifier auprès du vendeur.']:facture?['💳 Mécascope — Facture réglée','Un paiement de facture est confirmé. Consultez le dossier.']:eventLabels[data.event_type];
  const result=data.subscribers?.length===0?{success:0,expired:[],errors:[]}:await deliver(data.subscribers,{
   id:data.id,title:isUrgent?'🚨🚨 MÉCASCOPE — DEMANDE URGENTE':(notification?.[0]||'🔧 Mécascope — Nouvelle alerte'),
   urgent:isUrgent,
