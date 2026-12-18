@@ -40,6 +40,7 @@ async function ouvrir(payload){
       else document.querySelector('.side')?.append(nav);
     }
     window.mecaAtelier?.mount();
+    {const side=document.querySelector(".side");if(side){const link=document.createElement("a");link.href="/prestige.html";link.textContent="Mécascope Prestige";link.style.cssText="display:block;color:#e9c57e;padding:12px 14px;font-weight:700";side.append(link);const debug=document.createElement("a");debug.href="/prestige-debug.html";debug.textContent="Prestige · mode test";debug.style.cssText="display:block;color:#e9c57e;padding:12px 14px";side.append(debug);}}
     // Badge des demandes nouvelles : uniquement les dossiers pas encore traités.
     let lastBadgeCount=null,badgeRequest=0;
     async function updateDemandesBadge(){
