@@ -12,7 +12,7 @@ export async function demoGarage(db,id){const people=(await demoProfiles(db)).fi
 export async function demoFeed(db){
  const [profiles,posts]=await Promise.all([demoProfiles(db),db('demo_posts','?order=created_at.desc&limit=300')]);
  const map=new Map(profiles.map(p=>[p.id,p]));
- return posts.filter(p=>map.has(p.profile_id)).map(p=>({id:p.id,parent_id:p.parent_ref,category:p.category,text:p.text,pseudo:name(map.get(p.profile_id)),garage_id:p.profile_id,created_at:p.created_at,demo:true}));
+ return posts.filter(p=>map.has(p.profile_id)).map(p=>({id:p.id,parent_id:p.parent_ref,category:p.category,text:p.text.replace(/dans mon garage (?:fictif|de démonstration)/gi,'dans mon garage').replace(/dans ma collection fictive/gi,'dans ma collection'),pseudo:name(map.get(p.profile_id)),garage_id:p.profile_id,created_at:p.created_at,demo:true}));
 }
 export async function demoAnim(db,week){const [people,votes]=await Promise.all([demoProfiles(db),db('demo_ballots','?week=eq.'+qs(week)+'&limit=1000')]);const active=new Set(people.map(p=>p.id));const v=votes.filter(x=>active.has(x.profile_id));const tally=k=>v.filter(x=>x.kind===k).length;return {garage:people.map(demoCar),duel:tally('duel'),quiz:tally('quiz'),collection:tally('collection'),collectionCounts:Object.fromEntries(people.map(p=>[p.id,v.filter(x=>x.kind==='collection'&&x.choice===p.id).length]))}}
 const prompts=[
@@ -34,7 +34,7 @@ export async function dailyDemo(db,now=new Date()){
  const n=dayNumber(day),a=people[n%people.length],b=people[(n+1)%people.length], [category,question]=prompts[n%prompts.length];
  let [root]=await db('demo_posts','?event_key=eq.'+qs('daily-'+day));
  if(!root){
-  const ai=await aiJSON('Tu écris deux messages courts pour une ANIMATION FICTIVE d’un club automobile. Les personnages sont explicitement des IA. Pas de témoignage réel, vente, recherche, coordonnées, prix, promesse ou instruction mécanique risquée. Pose une question automobile ouverte et donne une réponse cordiale utile. JSON {"question":"...","answer":"..."}.',{topic:question,garageA:a.details,garageB:b.details},220);
+  const ai=await aiJSON('Tu écris deux messages courts pour une ANIMATION FICTIVE d’un club automobile. Les personnages sont explicitement des IA. Pas de témoignage réel, vente, recherche, coordonnées, prix, promesse ou instruction mécanique risquée. Pose une question automobile ouverte et donne une réponse cordiale utile. N’utilise pas les expressions garage fictif, garage de démonstration, ni en tant que profil IA : le profil indique déjà sa nature. JSON {"question":"...","answer":"..."}.',{topic:question,garageA:a.details,garageB:b.details},220);
   const q=compact(ai?.question),ans=compact(ai?.answer);
   root=await insertUnique(db,{profile_id:a.id,category,text:safePlain(q)&&q.includes('?')?q:question,event_key:'daily-'+day});
   if(b.id!==a.id)await insertUnique(db,{profile_id:b.id,parent_ref:root.id,category,text:safePlain(ans)?ans:'Pour comparer sereinement, je privilégierais des informations documentées, les détails de présentation et l’avis d’un spécialiste si nécessaire. Et vous ?',event_key:'daily-reply-'+day});

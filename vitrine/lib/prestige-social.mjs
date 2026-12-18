@@ -48,14 +48,14 @@ export async function ensureRound(db,week){
  const used=new Set(recent.map(r=>r.content?.pairIndex));let allowed=CARS.map((_,i)=>i).filter(i=>!used.has(i));if(!allowed.length)allowed=CARS.map((_,i)=>i);
  // AI selects only among compatible reference pairs, never fabricates model specifications.
  const ai=await aiJSON('Éditeur automobile français. Choisis une opposition cohérente parmi les paires proposées (indice autorisé), puis rédige une courte introduction de duel sans données chiffrées supplémentaires. Choisis également le côté 0 ou 1 du détail mystère. JSON {"pairIndex":0,"quizSide":1,"intro":"..."}.', {available:allowed.map(i=>({index:i,theme:THEMES[i],cars:CARS[i].map(({name,engine,years})=>({name,engine,years}))})),week},200);
- const i=allowed.includes(ai?.pairIndex)?ai.pairIndex:allowed[n%allowed.length],pair=CARS[i],seed=quizSeed((ai?.quizSide===1?3:ai?.quizSide===0?0:n),pair);
+ const i=allowed.includes(ai?.pairIndex)?ai.pairIndex:allowed[n%allowed.length],pair=CARS[i],seed=quizSeed((ai?.quizSide===1?3:ai?.quizSide===0?0:n),CARS[(i+1+n%2)%CARS.length]);
  const content={pairIndex:i,pair:pair.map(({name,engine,power,years,drive,asset})=>({name,engine,power,years,drive,asset})),intro:short(ai?.intro,500)||THEMES[i],quiz:seed,ai:!!ai};
  await db('rounds','?'+qWeek(week),'PATCH',{content});return content;
 }
 export async function garageList(db,memberId){
  const [cars,files,members]=await Promise.all([db('cars','?status=eq.published&order=created_at.desc&limit=1000'+(memberId?'&owner_id=eq.'+memberId:'')),db('files','?kind=eq.photo&approved_photo=eq.true&select=id,car_id&limit=1000'),db('members','?status=eq.approved&select=user_id,pseudo&limit=1000'+(memberId?'&user_id=eq.'+memberId:''))]);
  const allowed=new Map(members.map(m=>[m.user_id,m.pseudo]));
- return {members:members.map(m=>({id:m.user_id,pseudo:m.pseudo})),cars:cars.filter(c=>allowed.has(c.owner_id)).map(c=>({id:c.id,member:c.owner_id,pseudo:allowed.get(c.owner_id),intent:c.intent,details:Object.fromEntries(['brand','model','version','year','description'].map(k=>[k,c.public_details?.[k]||''])),photos:files.filter(f=>f.car_id===c.id).map(f=>f.id)}))};
+ return {members:members.map(m=>({id:m.user_id,pseudo:m.pseudo})),cars:cars.filter(c=>allowed.has(c.owner_id)).map(c=>({id:c.id,member:c.owner_id,pseudo:allowed.get(c.owner_id),intent:c.intent,passport:c.passport||{},details:Object.fromEntries(['brand','model','version','year','description','mileage','engine','power','gearbox','exterior','interior','options'].map(k=>[k,c.public_details?.[k]||''])),photos:files.filter(f=>f.car_id===c.id).map(f=>f.id)}))};
 }
 export async function activity(db,uid,now=new Date()){
  const c=cycle(now),data=await ensureRound(db,c.week);if(!data)return {...c,preparing:true};
@@ -65,7 +65,7 @@ export async function activity(db,uid,now=new Date()){
  const counts=(kind,choices)=>Object.fromEntries(choices.map(k=>[k,votes.filter(v=>v.kind===kind&&v.choice===k).length]));
  const previousWeek=dateKey(new Date(Date.parse(c.week)-7*DAY)), [previous]=await db('rounds','?'+qWeek(previousWeek));
  let archive=null;if(previous?.content?.pair){const oldVotes=await db('ballots','?'+qWeek(previousWeek)+'&select=kind,choice&limit=10000');const tally=(kind,key)=>oldVotes.filter(v=>v.kind===kind&&v.choice===key).length;const oldCandidates=candidates.map(x=>({name:x.details.brand+' '+x.details.model,votes:tally('collection',x.id)})).filter(x=>x.votes>0).sort((a,b)=>b.votes-a.votes);archive={week:previousWeek,duel:previous.content.pair.map((x,i)=>({name:x.name,votes:tally('duel',String(i))})),collection:oldCandidates.slice(0,3)}}
- const q=data.quiz;return {...c,pair:data.pair,intro:data.intro,ai:data.ai,candidates,own,archive,duelCounts:c.phase==='results'?counts('duel',['0','1']):null,collectionCounts:c.phase==='results'?counts('collection',candidates.map(x=>x.id)):null,quiz:{asset:q.asset,question:q.question,choices:q.choices,...(own.quiz!==undefined||c.phase==='results'?{correct:q.correct,explanation:q.explanation}:{})}};
+ const q=data.quiz;return {...c,pair:data.pair,intro:data.intro,ai:data.ai,candidates,own,archive,duelCounts:counts('duel',['0','1']),collectionCounts:c.phase==='results'?counts('collection',candidates.map(x=>x.id)):null,quiz:{asset:q.asset,question:q.question,choices:q.choices,...(own.quiz!==undefined||c.phase==='results'?{correct:q.correct,explanation:q.explanation}:{})}};
 }
 export async function ballot(db,uid,b,now=new Date()){
  const c=cycle(now);if(c.phase!=='voting'||b.week!==c.week)throw Object.assign(Error('Ce vote est clos.'),{status:409});
