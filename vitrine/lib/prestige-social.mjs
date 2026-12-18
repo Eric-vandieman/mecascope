@@ -16,7 +16,7 @@ const CARS=[
 const THEMES=['Deux sportives modernes à moteur atmosphérique, deux philosophies de conduite.','Deux roadsters européens emblématiques de l’âge d’or de la collection.','Deux icônes sportives des années 1990 : atmosphérique italienne contre biturbo allemande.'];
 const qWeek=w=>'week=eq.'+encodeURIComponent(w);
 const short=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
-async function aiJSON(system,input,limit=250){
+export async function aiJSON(system,input,limit=250){
  if(!process.env.OPENAI_API_KEY)return null;
  try{const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(input)}],response_format:{type:'json_object'},max_tokens:limit,temperature:0.3}),signal:AbortSignal.timeout(9000)});if(!r.ok)return null;return JSON.parse((await r.json()).choices[0].message.content)}catch{return null}
 }
