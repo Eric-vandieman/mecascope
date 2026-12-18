@@ -59,19 +59,20 @@ export async function garageList(db,memberId){
 }
 export async function activity(db,uid,now=new Date()){
  const c=cycle(now),data=await ensureRound(db,c.week);if(!data)return {...c,preparing:true};
- const garage=await garageList(db),candidates=garage.cars.filter(x=>x.photos.length&&x.intent!=='sale');
+ const garage=await garageList(db),candidates=garage.cars.filter(x=>x.photos.length&&x.intent!=='sale');const photoCandidates=candidates.flatMap(c=>c.photos.slice(0,3).map(id=>({id,member:c.member,name:c.details.brand+' '+c.details.model}))); 
  const votes=await db('ballots','?'+qWeek(c.week)+'&select=kind,owner_id,choice&limit=10000');
  const own=Object.fromEntries(votes.filter(v=>v.owner_id===uid).map(v=>[v.kind,v.choice]));
  const counts=(kind,choices)=>Object.fromEntries(choices.map(k=>[k,votes.filter(v=>v.kind===kind&&v.choice===k).length]));
  const previousWeek=dateKey(new Date(Date.parse(c.week)-7*DAY)), [previous]=await db('rounds','?'+qWeek(previousWeek));
  let archive=null;if(previous?.content?.pair){const oldVotes=await db('ballots','?'+qWeek(previousWeek)+'&select=kind,choice&limit=10000');const tally=(kind,key)=>oldVotes.filter(v=>v.kind===kind&&v.choice===key).length;const oldCandidates=candidates.map(x=>({name:x.details.brand+' '+x.details.model,votes:tally('collection',x.id)})).filter(x=>x.votes>0).sort((a,b)=>b.votes-a.votes);archive={week:previousWeek,duel:previous.content.pair.map((x,i)=>({name:x.name,votes:tally('duel',String(i))})),collection:oldCandidates.slice(0,3)}}
- const q=data.quiz;return {...c,pair:data.pair,intro:data.intro,ai:data.ai,candidates,own,archive,duelCounts:counts('duel',['0','1']),collectionCounts:c.phase==='results'?counts('collection',candidates.map(x=>x.id)):null,quiz:{asset:q.asset,question:q.question,choices:q.choices,...(own.quiz!==undefined||c.phase==='results'?{correct:q.correct,explanation:q.explanation}:{})}};
+ const q=data.quiz;return {...c,pair:data.pair,intro:data.intro,ai:data.ai,candidates,photoCandidates,photoCounts:counts('photo',photoCandidates.map(x=>x.id)),own,archive,duelCounts:counts('duel',['0','1']),collectionCounts:c.phase==='results'?counts('collection',candidates.map(x=>x.id)):null,quiz:{asset:q.asset,question:q.question,choices:q.choices,...(own.quiz!==undefined||c.phase==='results'?{correct:q.correct,explanation:q.explanation}:{})}};
 }
 export async function ballot(db,uid,b,now=new Date()){
  const c=cycle(now);if(c.phase!=='voting'||b.week!==c.week)throw Object.assign(Error('Ce vote est clos.'),{status:409});
  const data=await ensureRound(db,c.week);if(!data)throw Object.assign(Error('Animation en préparation.'),{status:503});
  let choice=String(b.choice),kind=b.kind;
- if(kind==='duel'&&!['0','1'].includes(choice)||kind==='quiz'&&!data.quiz.choices.some((_,i)=>String(i)===choice)||!['duel','collection','quiz'].includes(kind))throw Object.assign(Error('Choix invalide.'),{status:400});
+ if(kind==='duel'&&!['0','1'].includes(choice)||kind==='quiz'&&!data.quiz.choices.some((_,i)=>String(i)===choice)||!['duel','collection','quiz','photo'].includes(kind))throw Object.assign(Error('Choix invalide.'),{status:400});
+ if(kind==='photo'){const {cars}=await garageList(db);if(!cars.some(x=>x.intent!=='sale'&&x.member!==uid&&x.photos.slice(0,3).includes(choice)))throw Object.assign(Error('Photo indisponible ou vote pour votre propre véhicule.'),{status:400})}
  if(kind==='collection'){const {cars}=await garageList(db);if(!cars.some(x=>x.id===choice&&x.photos.length&&x.intent!=='sale'&&x.member!==uid))throw Object.assign(Error('Véhicule indisponible ou vote pour votre propre véhicule.'),{status:400})}
  if((await db('ballots','?'+qWeek(c.week)+'&kind=eq.'+kind+'&owner_id=eq.'+uid+'&limit=1')).length)throw Object.assign(Error('Votre choix est déjà enregistré.'),{status:409});
  await db('ballots','','POST',{week:c.week,kind,owner_id:uid,choice});return {ok:true};
