@@ -55,3 +55,20 @@ test('ranking exposes pseudonyms only, and claim binds current authenticated mem
  assert.deepEqual(await claimGameAward(db,'alpha','2026-11-01'),{ok:true});
  await assert.rejects(claimGameAward(db,'alpha','wrong'),{status:400});
 });
+test('calendar periods use Paris midnight and correct calendar month length including leap years',async()=>{
+ const {monthlyRanking}=await import('../vitrine/lib/prestige-daily.mjs');
+ const db=async(t)=>t==='members'?[]:[];
+ for(const [stamp,month,end,previous] of [
+ ['2026-12-31T22:59:59Z','2026-12-01','2026-12-31','2026-11-01'],
+ ['2026-12-31T23:00:00Z','2027-01-01','2027-01-31','2026-12-01'],
+ ['2027-02-28T22:59:59Z','2027-02-01','2027-02-28','2027-01-01'],
+ ['2028-02-29T22:59:59Z','2028-02-01','2028-02-29','2028-01-01'],
+ ['2027-06-30T21:59:59Z','2027-06-01','2027-06-30','2027-05-01'],
+ ['2027-06-30T22:00:00Z','2027-07-01','2027-07-31','2027-06-01']
+ ]){const r=await monthlyRanking(db,'member',new Date(stamp));assert.equal(r.month,month);assert.equal(r.end,end);assert.equal(r.previousMonth,previous);assert.equal(r.previousChampion,null)}
+});
+test('only the immediately preceding calendar champion is featured, not a stale title',async()=>{
+ const {monthlyRanking}=await import('../vitrine/lib/prestige-daily.mjs');
+ const db=async(t)=>t==='rpc/meca_prestige_game_close'?[{month:'2026-10-01',owner_id:'alpha',points:100,claimed:false}]:t==='members'?[{user_id:'alpha',pseudo:'Turbo',full_name:'Private Person',status:'approved'}]:[];
+ const data=await monthlyRanking(db,'alpha',date(0));assert.equal(data.previousChampion,null);assert.equal(data.awards[0].mine,true);
+});

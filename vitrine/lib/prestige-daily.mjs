@@ -87,6 +87,8 @@ export async function dailyPlay(db,uid,b,now=new Date()){
 // The monthly rank is aggregated in Postgres; no private fields leave the server.
 export async function monthlyRanking(db,uid,now=new Date()){
  const day=parisDay(now),month=day.slice(0,7)+'-01';
+ const previousMonth=new Date(Date.parse(month)-DAY).toISOString().slice(0,7)+'-01';
+ const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10);
  const [ranking,awards]=await Promise.all([
   db('rpc/meca_prestige_game_ranking','','POST',{p_month:month}),
   db('rpc/meca_prestige_game_close','','POST',{})
@@ -96,8 +98,8 @@ export async function monthlyRanking(db,uid,now=new Date()){
  for(let i=0;i<ids.length;i+=75)members.push(...await db('members','?user_id=in.('+ids.slice(i,i+75).join(',')+')&select='+memberColumns));
  const people=new Map(members.map(x=>[x.user_id,publicMember(x)]));
  const entries=ranking.filter(x=>people.has(x.owner_id)).map(x=>({...people.get(x.owner_id),rank:Number(x.rank),points:Number(x.points),days:Number(x.days),mine:x.owner_id===uid}));
- const past=awards.filter(x=>people.has(x.owner_id)).map(x=>({month:x.month,pseudo:people.get(x.owner_id).pseudo,points:x.points,mine:x.owner_id===uid,claimed:!!x.claimed}));
- return {month,leaders:entries.slice(0,30),me:entries.find(x=>x.mine)||null,awards:past.filter((x,i)=>i===0||x.mine)};
+ const past=awards.filter(x=>people.has(x.owner_id)).map(x=>({month:x.month,...people.get(x.owner_id),points:x.points,mine:x.owner_id===uid,claimed:!!x.claimed}));
+ return {month,end,previousMonth,previousChampion:past.find(x=>x.month===previousMonth)||null,leaders:entries.slice(0,30),me:entries.find(x=>x.mine)||null,awards:past.filter((x,i)=>i===0||x.mine)};
 }
 export async function claimGameAward(db,uid,month){
  if(typeof month!=='string'||!/^\d{4}-\d{2}-01$/.test(month))throw err(400,'Mois invalide.');
