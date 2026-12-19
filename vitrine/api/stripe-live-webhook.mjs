@@ -1,3 +1,4 @@
+import {handlePrestigeBilling} from '../lib/prestige-billing.mjs';
 import {webhookDevisDirect} from '../lib/paiement-devis-humain.mjs';
 import {handleDirectInvoiceWebhook} from '../lib/factures-directes.mjs';
 import handleUnitaire from '../lib/unitaire-webhook-handler.mjs';
@@ -62,6 +63,7 @@ export default async function handler(req,res){
   event=JSON.parse(bytes.toString('utf8'));
  }catch{return res.status(400).json({message:'Evénement Stripe invalide'})}
  if(event.livemode!==true)return res.status(400).json({message:'Environnement incorrect'});
+ if(await handlePrestigeBilling(event,res,{key,url,admin}))return;
  if(await handleDirectInvoiceWebhook(event,res,{key,url,admin}))return;
  if(await handleExpressPayment(event,res,{key,url,admin}))return;
  if(await handleHumanPayment(event,res,{key,url,admin}))return;
