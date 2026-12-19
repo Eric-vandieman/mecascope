@@ -320,7 +320,7 @@ export default async function handler(req,res){
       const user=await authenticated.json();
       if(user.user_metadata?.profil!=='particulier'||!user.email_confirmed_at)
         return res.status(403).json({message:'Cette confirmation ne concerne pas un compte particulier.'});
-      res.setHeader('Set-Cookie',cookie(data.access_token,Math.max(1,Math.min(Number(data.expires_in)||3600,3600))));
+      res.setHeader('Set-Cookie',[cookie(data.access_token,Math.max(1,Math.min(Number(data.expires_in)||3600,3600))),vehicleRefreshCookie(data.refresh_token||'',data.refresh_token?2592000:0)]);
       return res.status(200).json({authenticated:true,message:'Adresse confirmée. Votre tableau de bord s’ouvre.'});
     }
     if(action==='resume-confirmed'){
@@ -367,7 +367,7 @@ export default async function handler(req,res){
         return res.status(400).json({message:'Inscription impossible pour le moment. Vérifiez votre adresse ou réessayez.'});
       }
       const result=await response.json();
-      if(result.access_token){res.setHeader('Set-Cookie',[cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)),vehicleRefreshCookie('',0)]);return res.status(200).json({authenticated:true,message:'Votre compte particulier a été créé.'})}
+      if(result.access_token){res.setHeader('Set-Cookie',[cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)),vehicleRefreshCookie(result.refresh_token||'',result.refresh_token?2592000:0)]);return res.status(200).json({authenticated:true,message:'Votre compte particulier a été créé.'})}
       return res.status(200).json({authenticated:false,message:'Si un e-mail de confirmation peut être envoyé à cette adresse, vous le recevrez pour activer votre compte. Si rien n’arrive, utilisez « Renvoyer la confirmation » ci-dessous.',canResend:true});
     }
     const response=await fetch(base+'token?grant_type=password',{method:'POST',headers,body:JSON.stringify({email,password}),signal:AbortSignal.timeout(12000)});
@@ -378,7 +378,7 @@ export default async function handler(req,res){
     if(!ur.ok)return res.status(401).json({message:'Session non vérifiée.'});
     const user=await ur.json();
     if(user.user_metadata?.profil!=='particulier')return res.status(403).json({message:'Ce compte est professionnel. Utilisez l’Espace Pro.'});
-    res.setHeader('Set-Cookie',[cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)),vehicleRefreshCookie('',0)]);
+    res.setHeader('Set-Cookie',[cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)),vehicleRefreshCookie(result.refresh_token||'',result.refresh_token?2592000:0)]);
     return res.status(200).json({authenticated:true,message:'Connexion réussie.'});
   }catch{return res.status(503).json({message:'Le service est momentanément indisponible. Réessayez.'})}
 }

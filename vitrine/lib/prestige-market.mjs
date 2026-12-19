@@ -1,8 +1,9 @@
+import {dreamVehicle} from './prestige-dream.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {seedReport} from './prestige-market-seed.mjs';
 const DAY=86400000, TTL=14*DAY;
 const trim=(v,n=160)=>typeof v==='string'?v.trim().slice(0,n):'';
-export function vehicleSpec(d={}){return Object.fromEntries(['brand','model','version','year'].map(k=>[k,trim(d[k],k==='year'?4:100).replace(/https?:\S+|\S+@\S+|\b\d{7,}\b/g,'')]))}
+export function vehicleSpec(d={}){return Object.fromEntries(['brand','model','version','year'].map(k=>[k,trim(d[k],k==='year'?22:100).replace(/https?:\S+|\S+@\S+|\b\d{7,}\b/g,'')]))}
 export function marketKey(d){return createHash('sha256').update(JSON.stringify(Object.values(vehicleSpec(d)).map(v=>v.normalize('NFKC').toLowerCase().replace(/\s+/g,' ')))).digest('hex')}
 const urlKey=u=>{try{let x=new URL(u);if(x.protocol!=='https:'||x.username||x.password)return '';return x.origin+x.pathname.replace(/\/$/,'')}catch{return ''}};
 const safeDate=d=>typeof d==='string'&&/^\d{4}-\d{2}(-\d{2})?$/.test(d)&&Number.isFinite(Date.parse(d))&&Date.parse(d)<=Date.now()+DAY;
@@ -33,7 +34,7 @@ async function search(d){
 }
 const query=k=>'?key=eq.'+k;
 export async function enqueueMarket(db,details){
- const spec=vehicleSpec(details);if(!spec.brand||!spec.model||!/^\d{4}$/.test(spec.year))return null;
+ const spec=vehicleSpec(details);if(!spec.brand||!spec.model)return null;
  const key=marketKey(spec);let [row]=await db('market_reports',query(key));
  if(!row){try{[row]=await db('market_reports','','POST',{key,vehicle:spec})}catch{[row]=await db('market_reports',query(key))}}
  return row;
@@ -55,8 +56,8 @@ export async function getMarketReport(db,details,{asset,refresh=false}={}){
  catch(e){console.warn('Prestige market research:',String(e.message).slice(0,120));await db('market_reports',query(row.key)+'&job=eq.'+job,'PATCH',{status:'failed'});return {report:ready,status:ready?'ready':'retry'}}
 }
 export async function refreshMarketQueue(db){
- const [cars,people,members,rows]=await Promise.all([db('cars','?select=details,owner_id&status=neq.rejected&order=created_at.desc&limit=1000'),db('demo_profiles','?active=eq.true&select=details,asset'),db('members','?status=eq.approved&select=user_id'),db('market_reports','?select=key,attempted_at,status,updated_at&limit=1000')]);
- const approved=new Set(members.map(m=>m.user_id));const specs=[...cars.filter(c=>approved.has(c.owner_id)),...people];
+ const [cars,people,members,rows,dreams]=await Promise.all([db('cars','?select=details,owner_id&status=neq.rejected&order=created_at.desc&limit=1000'),db('demo_profiles','?active=eq.true&select=details,asset'),db('members','?status=eq.approved&select=user_id'),db('market_reports','?select=key,attempted_at,status,updated_at&limit=1000'),db('searches','?select=details,owner_id&status=neq.withdrawn&limit=1000')]);
+ const approved=new Set(members.map(m=>m.user_id));const specs=[...cars.filter(c=>approved.has(c.owner_id)),...people,...dreams.filter(c=>approved.has(c.owner_id)).map(c=>({details:dreamVehicle(c.details)}))];
  const byKey=new Map(rows.map(r=>[r.key,r]));
  const candidates=[...new Map(specs.map(c=>[marketKey(c.details),c])).entries()].filter(([key,c])=>{const r=byKey.get(key);return !r||old(r.attempted_at,r.status==='ready'?TTL:DAY)}).sort(([a],[b])=>Date.parse(byKey.get(a)?.attempted_at||'1970-01-01')-Date.parse(byKey.get(b)?.attempted_at||'1970-01-01')).slice(0,3);
  const result=await Promise.all(candidates.map(([,c])=>getMarketReport(db,c.details,{asset:c.asset,refresh:true})));return {processed:result.length};

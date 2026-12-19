@@ -1,5 +1,5 @@
 import {services,tiers,activeTier,partnerQuote,euros} from './concierge-catalog.mjs?v=6';
-import {stages,partnerStatus,queue,rankPartners,workFor,matchVehicles,parisDate,requestLocation,norm} from './pilot-model.mjs?v=2';
+import {stages,partnerStatus,queue,rankPartners,workFor,matchVehicles,parisDate,requestLocation,norm} from './pilot-model.mjs?v=3';
 export function createPilot({el,btn,body,detail,change,getData,navigate,feedback}){
  const field=(form,label,type='text',value='',opts={})=>{let l=el('label',label),i=el(type==='textarea'?'textarea':type==='select'?'select':'input');if(type==='select'){for(const [v,t] of opts.choices||[]){const o=el('option',t);o.value=v;i.append(o)}}else if(type!=='textarea')i.type=type;if(type==='checkbox')i.checked=!!value;else i.value=value??'';i.required=!!opts.required;if(opts.min!==undefined)i.min=opts.min;if(opts.max!==undefined)i.max=opts.max;if(opts.step)i.step=opts.step;l.append(i);form.append(l);return i};
  const card=(title,sub)=>{let a=el('article',undefined,'pilot-card');a.append(el('h2',title));if(sub)a.append(el('p',sub,'muted'));return a};
