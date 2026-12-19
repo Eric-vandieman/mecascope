@@ -57,8 +57,8 @@ export function quoteFor(id,d={},tier='classic'){
  if(id==='acquisition'||id==='sale'){
  const outside=gold?4:5,network=gold?3:4;
  commission={outside,network,scope:d.scope||'unknown'};
- lines.push('Commission à la réalisation : '+outside+' % hors réseau · '+network+' % entre membres validés.');
- const n=Number(d.amount);if(n>0&&n<=1e9&&['outside','network'].includes(d.scope)){commission.estimated=Math.round(n*100*commission[d.scope]/100);lines.push('Estimation de la commission : '+euros(commission.estimated)+' (sous réserve du prix final et du statut des parties).');}
+ lines.push('Commission à la réalisation, par partie : '+outside+' % hors réseau · '+network+' % entre membres validés.');
+ const n=Number(d.amount);if(n>0&&n<=1e9&&['outside','network'].includes(d.scope)){commission.estimated=Math.round(n*100*commission[d.scope]/100);lines.push('Estimation de votre commission : '+euros(commission.estimated)+' (sous réserve du prix final et du statut des parties).');}
  }
  if(id==='inspection'){const refs={local:'349 €',frday:'550 à 950 €',frnight:'850 à 1 250 €',europe:'1 200 à 1 800 €'};lines.push(d.zone&&refs[d.zone]?'Tarif indicatif : '+refs[d.zone]:'Tarif de référence : à partir de 349 € autour du Mans, autres déplacements sur devis.');if(d.mission==='recovery')lines.push('Inspection incluse dans la mission de récupération ; transport, itinéraire et frais de déplacement confirmés sur devis.');else if(!d.mission)lines.push('Récupération du véhicule avec inspection préalable : devis selon le trajet.');if(paid)lines.push('−20 % sur les honoraires Mécascope éligibles, hors frais externes.');}
  if(services.some(s=>s.id===id&&s.group==='home'))lines.push('Sur devis personnalisé'+(paid?' · −20 % sur les honoraires Mécascope éligibles.':'.'),'Un devis Mécascope pour l’organisation et la prestation externe, selon disponibilité locale.');

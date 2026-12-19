@@ -1,5 +1,9 @@
 'use strict';
 const API='/api/particulier-auth';
+const retour=new URLSearchParams(location.search);
+if(retour.get('retour')==='prestige'){const project=retour.get('projet');sessionStorage.setItem('meca-retour-prestige',['achat','vente','privilege'].includes(project)?project:'home');}
+const prestigeReturn=sessionStorage.getItem('meca-retour-prestige');
+if(prestigeReturn){for(const a of document.querySelectorAll('a[href="/connexion.html"],a[href="/inscription.html"]')){a.href+= '?retour=prestige'+(prestigeReturn==='home'?'':'&projet='+encodeURIComponent(prestigeReturn));}}
 const form=document.getElementById('meca-auth-form');
 const status=document.querySelector('.meca-auth-status');
 const setStatus=(message,ok=false)=>{if(status){status.textContent=message;status.dataset.ok=ok?'true':'false'}};
@@ -18,7 +22,7 @@ if(form)form.addEventListener('submit',async event=>{
   try{
     const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:mode,email:data.email,password:data.password,prenom:data.prenom,nom:data.nom,telephone:data.telephone,legalAccepted:mode==='signup'&&data.legal==='on',legalVersion:'2026-11-24',marketingOptIn:data.marketing==='on',pushOptIn:data.pushOptIn==='on'})});
     const v=await r.json();setStatus(v.message||'Impossible de terminer la demande.',r.ok);
-    if(r.ok&&v.authenticated){location.assign('/mon-espace.html')}
+    if(r.ok&&v.authenticated){sessionStorage.removeItem('meca-retour-prestige');location.assign(prestigeReturn?'/prestige/espace.html'+(prestigeReturn==='home'?'':'?projet='+encodeURIComponent(prestigeReturn)):'/mon-espace.html')}
     else if(r.ok&&mode==='signup'){sessionStorage.setItem('meca-particulier-email-pending',data.email.trim());location.assign('/confirmation.html?espace=particulier&attente=1');return}
   }catch{setStatus('Connexion momentanément indisponible. Réessayez.')}
   finally{submit.disabled=false}
@@ -69,3 +73,4 @@ if(privateBox){
     location.assign('/connexion.html')
   });
 }
+
