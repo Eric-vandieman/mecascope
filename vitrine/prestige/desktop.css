@@ -207,3 +207,33 @@ dialog.prestige-showroom[open]{display:grid!important;grid-template-columns:clam
 .prestige-desktop .club .own-garage-row>.actions{flex:0 1 62%;min-width:0}
 @media(max-width:850px){.prestige-desktop .club .garage-list-row{align-items:flex-start;flex-direction:column;gap:14px;padding:17px}.prestige-desktop .club .garage-list-row>.actions{justify-content:flex-start;flex:0 1 auto;width:100%}}
 @media(max-width:480px){.prestige-desktop .club .garage-list-row>.actions>.button{flex:1 1 100%;text-align:center;max-width:100%}}
+
+/* Commercial availability: independent from vehicle dossier approval. */
+.sale-intent-badge{display:inline-flex;align-items:center;gap:7px;max-width:100%;margin:7px 0 0;padding:7px 11px;border:1px solid #77777165;border-radius:6px;background:#282a29;color:#d9dad6;font-size:12px;line-height:1.35;font-weight:650;white-space:normal}
+.sale-intent-badge::before{content:'';flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:#a6aaa5}
+.sale-intent-badge.considering{color:#f1d49a;border-color:#a8874b8c;background:#3d301d}.sale-intent-badge.considering::before{background:#e2af55}
+.sale-intent-badge.sale{color:#bce6c9;border-color:#5f977bab;background:#203d2d}.sale-intent-badge.sale::before{background:#80c99b}
+.own-garage-row .status-pill{display:table;margin-bottom:3px}
+.showroom-right{grid-column:3;grid-row:2;min-height:0;min-width:0;display:flex;flex-direction:column;gap:12px}
+.showroom-right>.showroom-gallery{grid-column:auto;grid-row:auto;align-self:stretch;min-height:0;flex:0 1 auto;overflow:auto}
+.showroom-right>.showroom-sale{grid-column:auto;grid-row:auto;align-self:stretch;margin-top:auto;flex:0 0 auto;max-height:none;overflow:visible;padding:14px 12px}
+.showroom-sale .sale-intent-badge{display:flex;width:100%;margin:7px 0 8px;padding:7px 9px;font-size:11px}
+.showroom-sale-help{font-size:11px;line-height:1.35;color:#ccc7bc;margin:6px 0 10px}
+.showroom-sale-price{display:block;color:#f1dbab;margin:5px 0;font-size:17px}
+.showroom-sale>.showroom-control{width:100%;font-size:12px;padding:9px 7px;min-height:38px}
+.showroom-sale>.showroom-control:disabled{opacity:.55;background:#242725!important;color:#aaa9a1!important;border-color:#71746b!important}
+.prestige-showroom.photo-only .showroom-right{visibility:hidden}
+dialog.prestige-sale-dialog{width:min(570px,calc(100vw - 24px));max-height:calc(100dvh - 28px);overflow:auto;background:linear-gradient(145deg,#22251f,#151715);color:#e9e3d6;border:1px solid #8e744c;border-radius:16px;padding:24px;box-shadow:0 35px 100px #000b}
+dialog.prestige-sale-dialog::backdrop{background:#050706b9;backdrop-filter:blur(4px)}
+.sale-dialog-head h2{color:#f4e3bf;font-size:clamp(23px,4vw,32px);line-height:1.15;margin:7px 0}
+.sale-dialog-head p{margin:8px 0;color:#d1c9b8}
+.sale-options{display:grid;gap:10px;margin:17px 0}
+.sale-option{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid #6c6350;background:#191c18;border-radius:9px;cursor:pointer}
+.sale-option:has(input:checked){border-color:#d6b77d;background:#31291c}.sale-option input[type=radio]{width:auto;margin:4px 0 0;accent-color:#d7b677}
+.sale-option strong{display:block;font-size:14px;color:#eddfc5}.sale-option p{font-size:12px;margin:4px 0 0;line-height:1.4;color:#c5c1b6}
+.sale-dialog-notice,.sale-dialog-success{padding:12px 14px;background:#30291d;border-left:3px solid #d5b779;color:#e6d6b8;font-size:13px;line-height:1.55;margin:14px 0}
+.sale-dialog-success{background:#203d2d;border-color:#80c99b;color:#d1ead9}
+.sale-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:16px}
+.sale-dialog-actions .button{margin:0}.prestige-sale-dialog .fields{display:grid;grid-template-columns:1fr;gap:13px;margin:18px 0}.prestige-sale-dialog .fields label{display:grid;gap:7px;color:#dfd7c6;font-size:13px}.prestige-sale-dialog input:not([type=radio]),.prestige-sale-dialog textarea{display:block;width:100%;background:#111410;color:#e7e2d9;border:1px solid #716140;border-radius:6px;padding:12px}.prestige-sale-dialog textarea{min-height:115px;resize:vertical}.prestige-sale-dialog .formnote{color:#eccb91;font-size:13px}
+@media(max-width:850px){.showroom-right{grid-column:2;grid-row:3;gap:7px;overflow:auto;scrollbar-width:thin}.showroom-right>.showroom-gallery{min-height:65px}.showroom-right>.showroom-sale{padding:9px 8px}.showroom-sale .sale-intent-badge{font-size:10px;padding:6px 7px}.showroom-sale-help{font-size:10px;margin:5px 0}.showroom-sale>.showroom-control{min-height:32px;font-size:10px;padding:5px 6px}}
+@media(max-width:450px){.sale-dialog-actions>.button{flex:1 1 100%;text-align:center}.prestige-sale-dialog{padding:15px!important}}
