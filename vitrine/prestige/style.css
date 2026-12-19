@@ -24,3 +24,6 @@
    use their own gap, so do not accumulate extra margins in those layouts. */
 :where(:not(.actions,.hero-actions,.member-controls,.salon-shortcuts,.salon-toolbar,.salon-controls,.concierge-hero-actions,.catalogue-back,.showroom-top,.showroom-navigation,.showroom-lightbox-nav,.club-nav,.salon-categories,.seleda-actions,.service-card-body)) > .button:not([hidden]):has(+ .button:not([hidden])){margin-inline-end:12px;margin-block-end:9px}
 :where(.actions,.hero-actions,.member-controls,.salon-shortcuts,.salon-toolbar,.concierge-hero-actions) > .button{max-width:100%}
+
+/* Approved membership card previews on the public landing page. */
+.privilege-public-art{display:block;margin:0 0 18px;overflow:hidden;border-radius:12px;background:#111;line-height:0}.privilege-public-art img{display:block;width:100%;height:auto;object-fit:contain;transition:filter .2s}.privilege-public-art:hover img{filter:brightness(1.09)}
