@@ -647,3 +647,8 @@ html,body{margin:0;padding:0;max-width:none;width:100%;display:block}.shell,.adm
  .admin-mode .meca-stats-redesign .meca-stats-shortcuts a{flex:1;justify-content:center;min-width:130px}
  .admin-mode .meca-stats-redesign .meca-module-header{gap:10px}
 }
+
+/* Espace de travail : accès Prestige au même niveau que le titre administrateur. */
+.meca-prestige-switch{display:inline-flex!important;align-items:center;justify-content:center;flex:none;white-space:nowrap;min-height:36px;padding:8px 14px!important;border:1px solid #b59860;border-radius:8px;background:linear-gradient(130deg,#372d1c,#17191c);color:#f0d496!important;font-size:12px;font-weight:750;text-decoration:none!important;box-shadow:0 0 15px #d4ad5420;transition:box-shadow .2s,background .2s}
+.meca-prestige-switch:hover,.meca-prestige-switch:focus-visible{background:#41351e;box-shadow:0 0 18px #d4ad5450;outline-color:#e4c78d}
+@media(max-width:600px){.admin-top{flex-wrap:wrap!important}.meca-prestige-switch{font-size:11px;padding:6px 9px!important;min-height:32px}.admin-top .brand{max-width:145px!important}.admin-top .brand img{max-width:140px!important}}

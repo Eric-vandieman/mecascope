@@ -1,3 +1,4 @@
+import {prestigeProxy} from '../lib/prestige-proxy.mjs';
 // Session durable Mécascope : jeton court + renouvellement côté serveur.
 const accessName='__Host-admin', refreshName='__Host-admin-refresh';
 const longAge=365*24*60*60;
@@ -18,6 +19,7 @@ function clearCookies(res){
  ]);
 }
 export default async function handler(req,res){
+ if(req.query?.prestige==='manage')return prestigeProxy(req,res);
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='POST')return res.status(405).json({message:'Méthode non autorisée'});
  if(req.headers.origin!=='https://'+req.headers.host)return res.status(403).json({message:'Origine non autorisée'});

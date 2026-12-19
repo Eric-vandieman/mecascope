@@ -12,7 +12,7 @@ async function ouvrir(payload){
     const layout=await layoutResponse.json();
     window.mecaEnhanceAdminLayout?.(layout);
     const css=document.createElement('link');
-    css.rel='stylesheet'; css.href='/console.css?v=20261130-analytics-v12';
+    css.rel='stylesheet'; css.href='/console.css?v=20261219-prestige-switch-v1';
     document.querySelector('style').remove();
     document.head.append(css);
     // Un écran de chargement neutre remplace les anciennes maquettes pendant
@@ -40,7 +40,7 @@ async function ouvrir(payload){
       else document.querySelector('.side')?.append(nav);
     }
     window.mecaAtelier?.mount();
-    {const side=document.querySelector(".side");if(side){const link=document.createElement("a");link.href="/prestige.html";link.textContent="Mécascope Prestige";link.style.cssText="display:block;color:#e9c57e;padding:12px 14px;font-weight:700";side.append(link);const debug=document.createElement("a");debug.href="/prestige-debug.html";debug.textContent="Prestige · mode test";debug.style.cssText="display:block;color:#e9c57e;padding:12px 14px";side.append(debug);}}
+    {const heading=document.querySelector(".admin-top-heading");const link=document.createElement("a");link.href="/prestige.html";link.className="meca-prestige-switch";link.textContent="Mécascope Prestige";link.setAttribute("aria-label","Basculer vers le tableau de bord Mécascope Prestige");heading?.after(link);const side=document.querySelector(".side");if(side){const debug=document.createElement("a");debug.href="/prestige-debug.html";debug.textContent="Prestige · mode test";debug.style.cssText="display:block;color:#e9c57e;padding:12px 14px";side.append(debug);}}
     // Badge des demandes nouvelles : uniquement les dossiers pas encore traités.
     let lastBadgeCount=null,badgeRequest=0;
     async function updateDemandesBadge(){

@@ -1,3 +1,4 @@
+import {pilotSummary} from './prestige-pilot-summary.mjs';
 import {radarView,radarToggle,radarRequest,radarSweep,inbox,readInbox,sendInbox,operatorInbox,operatorRadar,editorialView,editorialSave,careSweep,gazetteSweep} from './prestige-engagement.mjs';
 import {billingView,checkoutRequest,setupCard,stripeReady,paymentSummary,savedCards} from './prestige-billing.mjs';
 import {dreamMatch,dreamRate} from './prestige-matching.mjs';
@@ -50,6 +51,7 @@ const fileSafe=f=>({id:f.id,kind:f.kind,car_id:f.car_id,mime:f.mime,approved_pho
 async function streamFile(res,s,f){let r=await s.request('/storage/v1/object/authenticated/'+BUCKET+'/'+f.object_path.split('/').map(encodeURIComponent).join('/'));if(!r.ok)throw E(404,'Fichier indisponible.');let b=Buffer.from(await r.arrayBuffer());res.setHeader('Content-Type',f.mime);res.setHeader('Content-Disposition',['photo','video'].includes(f.kind)?'inline':'attachment; filename="document-prestige.'+(f.mime==='application/pdf'?'pdf':f.mime==='image/png'?'png':f.mime==='image/webp'?'webp':'jpg')+'"');res.setHeader('X-Content-Type-Options','nosniff');return res.status(200).send(b)}
 export function makeHandler(admin=false){return async function handler(req,res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');try{if(!['GET','POST'].includes(req.method))throw E(405,'Méthode non autorisée.');if(req.method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw E(403,'Origine non autorisée.');await restoreOwnerRequest(req,res,admin||req.query?.prestige==='member-admin'?'__Host-admin':'__Host-mecascope-particulier');let s=setup(),u=await auth(req,s,admin||req.query?.prestige==='member-admin'),db=s.db,uid=u.id,a=req.method==='GET'?req.query?.action||'home':req.body?.action,b=req.body||{};
  if(admin){
+  if(a==='pilot-summary'&&req.method==='GET')return res.status(200).json(await pilotSummary(db));
   if(a==='engagement-count'&&req.method==='GET'){const rows=await db('inbox','?direction=eq.to_admin&read_at=is.null&select=id&limit=1000');return res.status(200).json({unread:rows.length});}
   if(a==='engagement-inbox'&&req.method==='GET')return res.status(200).json(await operatorInbox(db));
   if(a==='engagement-editorial'&&req.method==='GET')return res.status(200).json(await db('editorial','?order=created_at.desc&limit=100'));

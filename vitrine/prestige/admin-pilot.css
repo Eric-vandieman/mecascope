@@ -4,3 +4,16 @@
 .admin-header>div:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .admin-header>div:last-child>button{margin:0}
 main :where(article,.pilot-card,.work-panel,form,div):not(.pilot-metrics,.pilot-filter,.queue-row,.pilot-form) > button:not([hidden]):has(+ button:not([hidden])){margin-inline-end:9px;margin-block-end:8px}
+
+.admin-workspace-switch{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid #5d513e;border-radius:9px;background:#171916;flex-wrap:wrap}
+.admin-workspace-switch a,.admin-workspace-switch span{font-size:12px;padding:8px 12px;border-radius:5px;text-decoration:none;white-space:nowrap}
+.admin-workspace-switch a{color:#e2e4df}.admin-workspace-switch a:hover{background:#35382f}.admin-workspace-switch span{color:#1b1810;background:#e4c78d;font-weight:750}
+.admin-header-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pilot-sectors{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:18px 0}
+.pilot-sector{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:15px;min-width:0}
+.pilot-sector h3{margin:0 0 11px;font-size:15px}.pilot-sector-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.sector-tile{text-align:left;background:#272b25;color:var(--text);border:1px solid #363b32;margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:77px;padding:9px}
+.sector-tile strong{font-size:23px;color:var(--gold);line-height:1.15}.sector-tile span{font-size:12px;color:#c7c9bd}
+.champion-banner{background:linear-gradient(120deg,#45351a,#23251d);border:1px solid #9a7d44;border-radius:12px;padding:20px;margin:10px 0 18px}.champion-banner h2{color:#f2d89a}
+.ranking-table{border-collapse:collapse;width:100%;margin:12px 0;text-align:left}.ranking-table td,.ranking-table th{border-bottom:1px solid var(--line);padding:10px 7px}.ranking-table th{color:var(--gold)}
+@media(max-width:850px){.admin-header{align-items:flex-start;flex-wrap:wrap}.admin-header-actions{justify-content:flex-start}.pilot-sectors{grid-template-columns:1fr}}
