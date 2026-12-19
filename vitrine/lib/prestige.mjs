@@ -1,4 +1,4 @@
-import {publicMember,memberColumns,validAlias,validAvatar,isPresident} from './prestige-member.mjs';
+import {publicMember,memberColumns,validAlias,sanitizeAvatar,isPresident} from './prestige-member.mjs';
 import {restoreOwnerRequest} from './owner-session.mjs';
 import {dreamVehicle,dreamStatus,dreamImage,generateDream,refreshDreams} from './prestige-dream.mjs';
 import {enqueueMarket,getMarketReport,refreshMarketQueue} from './prestige-market.mjs';
@@ -108,7 +108,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
   const remove=key=>uuid(key)?s.request('/storage/v1/object/'+BUCKET,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[uid+'/avatar/'+key+'.jpg']})}).catch(()=>{}):null;
   if(a==='avatar-remove'){if(!(await db('members',match,'PATCH',{avatar_key:null})).length)throw E(409,'Photo modifiée. Actualisez la page.');await remove(prior);return res.status(200).json({ok:true});}
   if(b.consent!==true||typeof b.image!=='string'||b.image.length>690000||!(/^[A-Za-z0-9+/]+={0,2}$/).test(b.image))throw E(400,'Sélectionnez une photo et confirmez sa visibilité dans le Cercle.');
-  const bytes=Buffer.from(b.image,'base64');if(!validAvatar(bytes))throw E(400,'Photo JPEG invalide ou trop volumineuse.');
+  const bytes=sanitizeAvatar(Buffer.from(b.image,'base64'));if(!bytes)throw E(400,'Impossible de préparer cette image. Choisissez une photo lisible ou réessayez après avoir actualisé la page.');
   const key=randomUUID(),path=uid+'/avatar/'+key+'.jpg';const uploaded=await s.request('/storage/v1/object/'+BUCKET+'/'+path,{method:'POST',headers:{'Content-Type':'image/jpeg','x-upsert':'false'},body:bytes});if(!uploaded.ok)throw E(503,'Enregistrement de la photo indisponible.');
   try{if(!(await db('members',match,'PATCH',{avatar_key:key})).length)throw E(409,'Photo modifiée. Actualisez la page.');}catch(e){await remove(key);throw e;}await remove(prior);return res.status(200).json({ok:true});
  }
