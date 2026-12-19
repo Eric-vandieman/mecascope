@@ -10,7 +10,7 @@ const carFields=[['brand','Marque',{required:true}],['model','Modèle',{required
 const searchFields=[['priority','Votre projet',{choices:[['active','Recherche active'],['future','Projet à moyen terme'],['dream','Véhicule de rêve']]}],['brand','Marque',{required:true}],['model','Modèle',{required:true}],['version','Version / génération'],['yearFrom','Année minimum',{type:'number'}],['yearTo','Année maximum',{type:'number'}],['mileage','Kilométrage maximum',{type:'number'}],['budget','Budget maximum (€)',{type:'number'}],['engine','Motorisation'],['gearbox','Boîte'],['exterior','Couleur extérieure'],['interior','Sellerie / intérieur'],['criteria','Critères impératifs et négociables',{long:true}],['history','Historique attendu',{long:true}],['zone','Zone de recherche'],['timing','Échéance du projet']];
 function fileLink(f){let a=el('a',kindNames[f.kind]||f.kind,'link');a.href=api+'&action=file&id='+encodeURIComponent(f.id);a.target='_blank';a.rel='noopener';return a}
 async function encodeFile(file){let blob=file;if(file.type.startsWith('image/')){try{let bitmap=await createImageBitmap(file);let scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));let cv=document.createElement('canvas');cv.width=Math.round(bitmap.width*scale);cv.height=Math.round(bitmap.height*scale);cv.getContext('2d').drawImage(bitmap,0,0,cv.width,cv.height);bitmap.close();blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.84));}catch{throw Error('Image non prise en charge. Choisissez JPG, PNG ou PDF.')}}if(!blob||blob.size>2621440)throw Error('Fichier trop volumineux (2,5 Mio maximum).');return new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob)})}
-function upload(kind,car){let box=el('div',undefined,'tile');box.append(el('h3',kindNames[kind]));let input=el('input');input.type='file';input.accept=kind==='photo'?'image/*':'image/*,application/pdf';input.multiple=kind==='photo';let camera=el('input');camera.type='file';camera.accept='image/*';camera.setAttribute('capture','environment');camera.setAttribute('aria-label','Prendre une photo avec le téléphone');let msg=el('small','Photo sur téléphone ou fichier JPG, PNG, WebP, PDF (2,5 Mio par fichier).');let b=btn('Déposer',async()=>{b.disabled=true;try{let selected=[...input.files,...camera.files];if(!selected.length)throw Error('Sélectionnez un fichier.');for(let f of selected){await call('upload',{kind,car_id:car||null,data:await encodeFile(f)})}await load()}catch(e){msg.textContent=e.message}finally{b.disabled=false}},true);box.append(el('label','Choisir des fichiers'),input,el('label','Prendre une photo'),camera,b,msg);return box}
+function upload(kind,car){let box=el('div',undefined,'tile');box.append(el('h3',kindNames[kind]));let input=el('input');input.type='file';input.accept=kind==='photo'?'image/*':'image/*,application/pdf';input.multiple=kind==='photo';let camera=el('input');camera.type='file';camera.accept='image/*';camera.setAttribute('capture','environment');camera.setAttribute('aria-label','Prendre une photo avec le téléphone');let msg=el('small',kind==='photo'?'Déposez des vues extérieures nettes, idéalement trois-quarts avant. Vos photos restent originales. Le showroom sera créé par IA à partir de ces images (évitez les plaques, personnes et documents visibles).':'Photo sur téléphone ou fichier JPG, PNG, WebP, PDF (2,5 Mio par fichier).');let b=btn(kind==='photo'?'Déposer et créer le showroom IA':'Déposer',async()=>{b.disabled=true;try{let selected=[...input.files,...camera.files];if(!selected.length)throw Error('Sélectionnez un fichier.');for(let f of selected){await call('upload',{kind,car_id:car||null,data:await encodeFile(f)})}if(kind==='photo'&&car)startShowroomGen(car);await load()}catch(e){msg.textContent=e.message}finally{b.disabled=false}},true);box.append(el('label','Choisir des fichiers'),input,el('label','Prendre une photo'),camera,b,msg);return box}
 function showAuth(){root.replaceChildren();let projet=new URLSearchParams(location.search).get('projet'),retour='?retour=prestige'+(['achat','vente','privilege'].includes(projet)?'&projet='+projet:'');let p=panel('Demandez votre accès');p.append(note('Un compte Mécascope confirmé est nécessaire. L’inscription au Cercle et votre candidature seront ensuite soumises à validation manuelle.'),link('Se connecter à Mécascope','/connexion.html'+retour),link('Créer un compte','/inscription.html'+retour),link('Accès administrateur','/prestige/admin-connexion.html'));root.append(p)}
 const addressFields=[['street','Adresse et numéro',{required:true}],['postal','Code postal',{required:true}],['city','Ville',{required:true}],['country','Pays',{required:true}]];
 function addressForm(buyer=false){let p=form('Votre adresse privée',addressFields,async address=>{await call('profile-save',{address,buyer});if(buyer)tab='marche';await load();},state.profile?.address||{country:'France'});p.prepend(note('Votre adresse est réservée à Éric pour l’organisation des prestations et n’apparaît jamais dans le Cercle.'));return p}
@@ -82,38 +82,82 @@ function showroomViews(c){
  if(c.demo&&dualDemoAssets.has(c.asset)&&urls.length)return [{src:urls[0],half:0,title:'Vue avant trois-quarts'},{src:urls[0],half:1,title:'Vue arrière trois-quarts'}];
  return urls.map((src,i)=>({src,title:c.demo?'Illustration du véhicule':'Photo réelle '+(i+1)}));
 }
+const showroomJobs=new Map();
+function startShowroomGen(id){
+ if(showroomJobs.has(id))return showroomJobs.get(id);
+ const job=call('showroom-generate',{id,consent:true}).then(result=>({result})).catch(error=>({error:error.message})).finally(()=>showroomJobs.delete(id));
+ showroomJobs.set(id,job);return job;
+}
+async function showroomInfo(id){
+ const res=await fetch(api+'&action=showroom-info&id='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'});
+ const data=await res.json();if(!res.ok)throw Error(data.message||'Showroom indisponible');return data;
+}
 function vehicleShowcase(initial,collection=[initial],context={}){
  const dialog=el('dialog',undefined,'prestige-showroom');
- let current=initial,group=collection.filter(c=>c&&c.id),directory=context.directory||null,activeView=0,photoMode=false,renderId=0,touchStart=null;
+ let current=initial,group=collection.filter(c=>c&&c.id),directory=context.directory||null,activeView=0,photoMode=false,renderId=0,touchStart=null,pollTimer,photoToken=0;
  if(!group.some(c=>c.id===initial.id))group=[initial,...group];
  const close=()=>dialog.close();
  function control(txt,fn,cls=''){let b=el('button',txt,'showroom-control '+cls);b.type='button';b.addEventListener('click',fn);return b}
  const top=el('div',undefined,'showroom-top'),brand=el('div',undefined,'showroom-brand'),owner=el('span'),closeButton=control('× Fermer',close);
  brand.append(el('strong','MÉCASCOPE'),el('span','PRESTIGE'));
  top.append(brand,owner,closeButton);
- const scene=el('div',undefined,'showroom-scene'),ambient=el('img',undefined,'showroom-ambient'),hero=el('img',undefined,'showroom-hero'),empty=el('div',undefined,'showroom-empty'),shade=el('div',undefined,'showroom-shade');
- ambient.alt='';ambient.setAttribute('aria-hidden','true');hero.draggable=false;empty.append(el('p','Aucune photographie disponible'));
- scene.append(ambient,hero,empty,shade);
+ const scene=el('div',undefined,'showroom-scene'),hero=el('img',undefined,'showroom-hero'),empty=el('div',undefined,'showroom-empty'),shade=el('div',undefined,'showroom-shade');
+ hero.draggable=false;hero.hidden=true;empty.hidden=true;
+ scene.append(hero,empty,shade);
  const spec=el('aside',undefined,'showroom-panel showroom-technical'),gallery=el('aside',undefined,'showroom-panel showroom-gallery'),caption=el('div',undefined,'showroom-caption'),nav=el('div',undefined,'showroom-navigation');
- dialog.append(scene,top,spec,gallery,caption,nav);
- const setMode=on=>{photoMode=on;dialog.classList.toggle('photo-only',on);modeButton.textContent=on?'Revenir au showroom':'Voir la photo entière';modeButton.setAttribute('aria-pressed',String(on))};
- const modeButton=control('Voir la photo entière',()=>setMode(!photoMode),'showroom-photo-mode');
- top.insertBefore(modeButton,closeButton);
+ const lightbox=el('section',undefined,'showroom-lightbox');lightbox.hidden=true;lightbox.setAttribute('role','region');lightbox.setAttribute('aria-label','Portfolio du véhicule');
+ const photoImage=el('img',undefined,'showroom-lightbox-photo'),photoTitle=el('p',undefined,'showroom-lightbox-title');
+ const dismissPhoto=()=>{photoToken++;lightbox.hidden=true;gallery.querySelectorAll('.showroom-thumbnail')[activeView]?.focus()};
+ const photoClose=control('× Retour au showroom',dismissPhoto);
+ const photoPrev=control('‹ Photo précédente',()=>showPhoto(activeView-1)),photoNext=control('Photo suivante ›',()=>showPhoto(activeView+1));
+ const photoNav=el('div',undefined,'showroom-lightbox-nav');photoNav.append(photoPrev,photoTitle,photoNext);
+ lightbox.append(photoClose,photoImage,photoNav);
+ dialog.append(scene,top,spec,gallery,caption,nav,lightbox);
+ const setMode=on=>{photoMode=on;dialog.classList.toggle('photo-only',on);modeButton.textContent=on?'Afficher les informations':'Vue immersive';modeButton.setAttribute('aria-pressed',String(on))};
+ const modeButton=control('Vue immersive',()=>setMode(!photoMode),'showroom-photo-mode');top.insertBefore(modeButton,closeButton);
  function showPhoto(i){
-  const views=showroomViews(current),view=views[i];activeView=i;const token=++renderId;
-  hero.hidden=ambient.hidden=!view;empty.hidden=!!view;modeButton.disabled=!view;
-  if(!view){hero.removeAttribute('src');ambient.removeAttribute('src');return}
-  hero.alt=carTitle(current)+' — '+view.title;
-  function apply(src){if(token!==renderId)return;hero.src=ambient.src=src;}
+  const views=showroomViews(current);if(!views.length)return;
+  activeView=(i+views.length)%views.length;const view=views[activeView],token=++photoToken;
+  lightbox.hidden=false;photoTitle.textContent=view.title+' · '+(activeView+1)+' / '+views.length;photoImage.alt=carTitle(current)+' — '+view.title;photoImage.removeAttribute('src');photoPrev.disabled=photoNext.disabled=views.length<2;
+  const apply=src=>{if(token===photoToken)photoImage.src=src};
   if(view.half!==undefined){
-   // Demo images originally contained both angles. Crop the requested half at display time.
    const im=new Image();im.onload=()=>{try{const cv=document.createElement('canvas'),w=Math.floor(im.naturalWidth/2);cv.width=w;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,view.half*w,0,w,im.naturalHeight,0,0,w,im.naturalHeight);apply(cv.toDataURL('image/webp',.94))}catch{apply(view.src)}};im.onerror=()=>apply(view.src);im.src=view.src;
   }else apply(view.src);
-  for(const [idx,b] of [...gallery.querySelectorAll('.showroom-thumbnail')].entries()){b.classList.toggle('selected',idx===i);b.setAttribute('aria-pressed',String(idx===i))}
-  const count=gallery.querySelector('.showroom-photo-count');if(count)count.textContent=(i+1)+' / '+views.length;
+  for(const [idx,b] of [...gallery.querySelectorAll('.showroom-thumbnail')].entries()){b.classList.toggle('selected',idx===activeView);b.setAttribute('aria-pressed',String(idx===activeView))}
+  photoClose.focus();
+ }
+ function displayScene(c,url,token){
+  if(token!==renderId)return;hero.alt='Reconstitution IA de '+carTitle(c)+' dans un garage inspiré de '+(c.details.brand||'sa marque');hero.src=url;hero.hidden=false;empty.hidden=true;modeButton.disabled=false;
+  hero.onerror=()=>{if(token===renderId){hero.hidden=true;empty.hidden=false;empty.replaceChildren(el('strong','Showroom indisponible'),el('p','Les photos du véhicule restent consultables dans le portfolio.'));modeButton.disabled=true}};
+ }
+ function sceneStatus(c,title,description,button){
+  hero.hidden=true;hero.removeAttribute('src');modeButton.disabled=true;empty.hidden=false;empty.replaceChildren(el('span',c.details.brand||'MÉCASCOPE','showroom-kicker'),el('strong',title),el('p',description));if(button)empty.append(button);
+ }
+ async function refreshScene(c,token){
+  if(token!==renderId)return;
+  if(c.demo&&/^[a-z0-9-]+$/.test(c.asset||'')){displayScene(c,'assets/showroom-'+c.asset+'.webp',token);return}
+  const own=c.own||state.cars?.some(x=>x.id===c.id);
+  try{
+   const info=await showroomInfo(c.id);if(token!==renderId)return;
+   if(info.available){displayScene(c,api+'&action=showroom-image&id='+encodeURIComponent(c.id)+'&v='+Date.now(),token);return}
+   if(info.status==='generating'||showroomJobs.has(c.id)){
+    sceneStatus(c,'Création de votre showroom','L’IA compose le garage à partir des photos du véhicule. Vous pouvez déjà consulter le portfolio.');
+    pollTimer=setTimeout(()=>refreshScene(c,token),5000);return;
+   }
+   if(own&&info.canGenerate){
+    const create=control('Créer mon showroom IA',async()=>{create.disabled=true;sceneStatus(c,'Création de votre showroom','Les photos servent de référence pour reproduire le véhicule dans un garage de sa marque.');const result=await startShowroomGen(c.id);if(token!==renderId)return;if(result.error){sceneStatus(c,'Création temporairement indisponible',result.error,control('Réessayer',()=>refreshScene(c,token)));return}refreshScene(c,token)},'showroom-next');
+    sceneStatus(c,info.status==='failed'?'Showroom à recréer':'Votre garage personnalisé','Autorisez l’IA à utiliser les photos du véhicule pour créer une reconstitution. Les photos originales restent séparées.',create);return;
+   }
+   sceneStatus(c,'Showroom en attente','Le visuel personnalisé sera disponible dès sa création. Consultez les photos originales dans le portfolio.');
+  }catch{if(token===renderId)sceneStatus(c,'Showroom temporairement indisponible','Consultez les photos du véhicule dans le portfolio.')}
+ }
+ function renderScene(c){
+  clearTimeout(pollTimer);const token=++renderId;
+  sceneStatus(c,'Chargement du showroom','Préparation de la présentation du véhicule.');
+  refreshScene(c,token);
  }
  function switchCar(c){
-  if(!c)return;current=c;activeView=0;setMode(false);draw();hero.classList.remove('showroom-enter');void hero.offsetWidth;hero.classList.add('showroom-enter');
+  if(!c)return;lightbox.hidden=true;photoToken++;current=c;activeView=0;setMode(false);draw();hero.classList.remove('showroom-enter');void hero.offsetWidth;hero.classList.add('showroom-enter');
  }
  async function nextGarage(delta){
   if(!context.browseGarages)return;
@@ -145,24 +189,25 @@ function vehicleShowcase(initial,collection=[initial],context={}){
   if(c.passport?.stars){const stars=Math.min(5,Math.max(1,Number(c.passport.stars)||1));spec.append(el('div','★'.repeat(stars)+'☆'.repeat(5-stars)+' · Passeport vérifié','showroom-passport'))}
   else if(!c.demo)spec.append(el('div','Passeport non vérifié','showroom-passport pending'));
   spec.append(control('Tendance du marché',()=>{dialog.close();observatoryDetail(c)},'showroom-market'));
-  gallery.replaceChildren(el('span',c.demo?'ILLUSTRATIONS IA':'PHOTOS RÉELLES','showroom-kicker'),el('p',c.demo?'Vues du véhicule · profil IA':'Photographies déposées par le propriétaire','showroom-gallery-help'));
+  gallery.replaceChildren(el('span',c.demo?'PORTFOLIO IA':'PHOTOS RÉELLES','showroom-kicker'),el('p',c.demo?'Vues illustrées du véhicule · profil IA':'Portfolio original du propriétaire. Cliquez pour agrandir.','showroom-gallery-help'));
   const list=el('div',undefined,'showroom-thumbnails');
   for(const [i,view] of views.entries()){
    const b=control(' ',()=>showPhoto(i),'showroom-thumbnail');b.textContent='';b.setAttribute('aria-label','Afficher '+view.title);const photo=el('img');photo.src=view.src;photo.alt=view.title;photo.loading='lazy';const box=el('span',undefined,'showroom-thumb-image');if(view.half!==undefined)box.classList.add(view.half?'crop-rear':'crop-front');box.append(photo);b.append(box,el('span',view.title,'showroom-thumb-caption'));list.append(b)
   }
-  gallery.append(list,el('span',views.length?'1 / '+views.length:'Aucune photo déposée','showroom-photo-count'));
-  caption.replaceChildren(el('span',c.demo?'ILLUSTRATION IA':d.year?String(d.year):'COLLECTION PRIVÉE','showroom-kicker'),el('h1',carTitle(c)));
+  gallery.append(list,el('span',views.length?views.length+' vue'+(views.length>1?'s':''):'Aucune photo déposée','showroom-photo-count'));
+  caption.replaceChildren(el('span','SHOWROOM IA · RECONSTITUTION ILLUSTRATIVE','showroom-kicker'),el('h1',carTitle(c)));
   const prev=control('‹ '+(at>0||!context.browseGarages?'Véhicule précédent':'Garage précédent'),()=>step(-1));
   const next=control((at<group.length-1||!context.browseGarages?'Véhicule suivant':'Garage suivant')+' ›',()=>step(1),'showroom-next');
   const available=group.length>1||context.browseGarages;prev.disabled=next.disabled=!available;
   let position=el('span',group.length>1?'Véhicule '+(at+1)+' / '+group.length:'1 véhicule dans ce garage','showroom-position');
-  nav.replaceChildren(prev,position,next);showPhoto(0);
+  nav.replaceChildren(prev,position,next);renderScene(c);
  }
  scene.addEventListener('pointerdown',e=>{touchStart={x:e.clientX,y:e.clientY,id:e.pointerId}});
  scene.addEventListener('pointerup',e=>{if(!touchStart||touchStart.id!==e.pointerId)return;let dx=e.clientX-touchStart.x,dy=e.clientY-touchStart.y;touchStart=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5)step(dx<0?1:-1)});
  scene.addEventListener('pointercancel',()=>touchStart=null);
- dialog.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}});
- dialog.addEventListener('close',()=>{renderId++;dialog.remove()});
+ dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&!lightbox.hidden){e.preventDefault();dismissPhoto();return}if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const delta=e.key==='ArrowRight'?1:-1;if(lightbox.hidden)step(delta);else showPhoto(activeView+delta)}});
+ dialog.addEventListener('cancel',e=>{if(!lightbox.hidden){e.preventDefault();dismissPhoto()}});
+ dialog.addEventListener('close',()=>{renderId++;photoToken++;clearTimeout(pollTimer);dialog.remove()});
  document.body.append(dialog);draw();dialog.showModal();
 }
 function priceCard(service,d={}){const q=quoteFor(service.id,d,activeTier(state.member));let p=el('div',undefined,'concierge-price');p.append(el('span',q.tierLabel,'eyebrow'));for(const line of q.lines)p.append(el('p',line));return p}

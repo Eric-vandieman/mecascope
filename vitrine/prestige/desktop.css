@@ -123,8 +123,7 @@ dialog.prestige-showroom[open]{display:grid!important;grid-template-columns:clam
 .prestige-showroom::backdrop{background:#08090a}
 .prestige-showroom *{box-sizing:border-box}
 .showroom-scene{position:absolute;inset:0;z-index:-1;overflow:hidden;touch-action:pan-y;background:#08090a;user-select:none;display:grid;place-items:center}
-.showroom-ambient,.showroom-hero{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0!important;object-position:center;max-width:none!important;max-height:none!important}
-.showroom-ambient{object-fit:cover;filter:blur(32px) brightness(.46);transform:scale(1.09)}
+.showroom-hero{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0!important;object-position:center;max-width:none!important;max-height:none!important}
 .showroom-hero{object-fit:contain;animation:showroom-reveal .55s ease-out both}
 .showroom-scene [hidden]{display:none!important}
 .showroom-empty{color:#dacaaf;font-size:1.15rem}
@@ -165,7 +164,6 @@ dialog.prestige-showroom[open]{display:grid!important;grid-template-columns:clam
 .showroom-position{font-size:11px;color:#e2d7bf;text-align:center}
 .prestige-showroom.photo-only .showroom-panel,.prestige-showroom.photo-only .showroom-caption{visibility:hidden}
 .prestige-showroom.photo-only .showroom-shade{background:linear-gradient(180deg,#050606ba,transparent 15%,transparent 87%,#050606ba)}
-.prestige-showroom.photo-only .showroom-ambient{opacity:.3}
 .showroom-enter{animation:showroom-reveal .45s ease-out both}
 @keyframes showroom-reveal{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:none}}
 @media(max-width:850px){
@@ -182,3 +180,19 @@ dialog.prestige-showroom[open]{display:grid!important;grid-template-columns:clam
 }
 @media(max-height:500px) and (max-width:850px){dialog.prestige-showroom[open]{overflow:auto!important;grid-template-rows:56px 210px 200px 60px}.showroom-scene{height:210px}.prestige-showroom.photo-only .showroom-scene{height:calc(100dvh - 120px)}}
 @media(prefers-reduced-motion:reduce){.showroom-hero,.showroom-enter{animation:none}}
+
+/* The main photograph is a single AI-composed branded garage, never a blurred copy of an original. */
+.prestige-showroom .showroom-hero{object-fit:cover;object-position:center;background:#090a0a;animation:showroom-reveal .5s ease-out both}
+.prestige-showroom .showroom-shade{background:linear-gradient(180deg,#070809a6,transparent 16%,transparent 73%,#070809d9),linear-gradient(90deg,#090a0b8c,transparent 24%,transparent 78%,#090a0b82)}
+.prestige-showroom .showroom-empty{position:absolute;inset:20% 27%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:20px;z-index:1;pointer-events:auto}
+.showroom-empty>strong{font-family:Georgia,serif;font-size:clamp(23px,3vw,42px);font-weight:400;color:#f1ddba}
+.showroom-empty>p{max-width:380px;color:#c5c1b8;font-size:14px;line-height:1.55;margin:0}
+.prestige-showroom .showroom-scene:has(.showroom-empty:not([hidden])){background:radial-gradient(ellipse at 50% 42%,#28251f,#090a0a 70%)}
+.prestige-showroom .showroom-lightbox[hidden]{display:none!important}
+.showroom-lightbox{position:absolute;inset:0;z-index:10;display:grid;grid-template-rows:62px minmax(0,1fr) 66px;background:#08090af5;padding:12px 24px;gap:12px}
+.showroom-lightbox>.showroom-control{justify-self:end;align-self:center}
+.showroom-lightbox-photo{width:100%;height:100%;min-height:0;max-height:none!important;max-width:none!important;object-fit:contain;display:block;border-radius:0!important}
+.showroom-lightbox-nav{display:flex;justify-content:center;align-items:center;gap:16px;border-top:1px solid #bca16b44}
+.showroom-lightbox-title{font-size:13px;text-align:center;color:#e4cfa8;margin:0}
+.prestige-showroom.photo-only .showroom-shade{background:linear-gradient(180deg,#05060690,transparent 13%,transparent 87%,#05060690)}
+@media(max-width:850px){.prestige-showroom .showroom-hero{object-fit:contain;object-position:center}.prestige-showroom .showroom-empty{inset:0 6%;padding:12px}.showroom-empty>p{font-size:11px}.showroom-lightbox{padding:8px;grid-template-rows:52px minmax(0,1fr) 56px}.showroom-lightbox-nav{gap:7px}.showroom-lightbox-title{font-size:10px}}

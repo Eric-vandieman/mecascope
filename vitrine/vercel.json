@@ -42,7 +42,7 @@
       "maxDuration": 60
     },
     "api/particulier-auth.mjs": {
-      "maxDuration": 60
+      "maxDuration": 180
     },
     "api/unitaire.mjs": {
       "maxDuration": 60,
