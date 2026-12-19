@@ -33,3 +33,25 @@ test('answers are private until saved; duplicate and stale votes rejected',async
  await assert.rejects(dailyPlay(db,uid,{day,kind:'duel',choice:2},date(0)),{status:400});
  assert.deepEqual((await dailyGames(db,uid,date(1))).yesterday.counts,[0,1]);
 });
+test('ten daily games, nine scored, additional games rotate and answers earn server-side points',async()=>{
+ const rows=[],db=async(t,q='',method='GET',b)=>{if(method==='POST'){rows.push(b);return [b]}return []};
+ const first=dailyContent(key(0)),next=dailyContent(key(1));assert.equal(Object.keys(first.games).length,9);
+ for(const kind of ['engines','brands','circuit','lexique','design'])assert.notEqual(first.games[kind].question+first.games[kind].choices.join('|'),next.games[kind].question+next.games[kind].choices.join('|'));
+ await dailyPlay(db,'member',{day:key(0),kind:'engines',choice:first.games.engines.correct,points:999},date(0));
+ await dailyPlay(db,'member',{day:key(0),kind:'brands',choice:(first.games.brands.correct+1)%3,points:999},date(0));
+ await dailyPlay(db,'member',{day:key(0),kind:'duel',choice:0,points:999},date(0));
+ assert.deepEqual(rows.map(x=>x.points),[10,0,0]);
+});
+test('ranking exposes pseudonyms only, and claim binds current authenticated member',async()=>{
+ const {monthlyRanking,claimGameAward}=await import('../vitrine/lib/prestige-daily.mjs');
+ const db=async(t,q,method,b)=>{
+  if(t==='rpc/meca_prestige_game_ranking')return [{owner_id:'alpha',points:90,days:2,rank:1}];
+  if(t==='rpc/meca_prestige_game_close')return [{month:'2026-11-01',owner_id:'alpha',points:100,claimed:false}];
+  if(t==='members')return [{user_id:'alpha',pseudo:'Turbo',full_name:'Private Person',email:'private@example.com',status:'approved'}];
+  if(t==='rpc/meca_prestige_game_claim'){assert.equal(b.p_owner,'alpha');return [{request_id:'request'}]}
+  throw Error(t);
+ };
+ const d=await monthlyRanking(db,'alpha',date(0));assert.equal(d.me.points,90);assert.equal(d.leaders[0].pseudo,'Turbo');assert.equal(d.awards[0].mine,true);assert.ok(!JSON.stringify(d).includes('Private Person'));assert.ok(!JSON.stringify(d).includes('private@example.com'));
+ assert.deepEqual(await claimGameAward(db,'alpha','2026-11-01'),{ok:true});
+ await assert.rejects(claimGameAward(db,'alpha','wrong'),{status:400});
+});

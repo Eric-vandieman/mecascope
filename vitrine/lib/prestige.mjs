@@ -7,7 +7,7 @@ import {enqueueMarket,getMarketReport,refreshMarketQueue} from './prestige-marke
 import {services,tiers,activeTier,quoteFor,normalizeDetails,partnerQuote} from './concierge-catalog.mjs';
 import {demoProfiles,demoGarage,demoFeed,demoAnim,dailyDemo,maybeAnswer} from './prestige-demo.mjs';
 import {activity,ballot,garageList,moderation,prepareNext,aiJSON} from './prestige-social.mjs';
-import {dailyGames,dailyPlay} from './prestige-daily.mjs';
+import {dailyGames,dailyPlay,monthlyRanking,claimGameAward} from './prestige-daily.mjs';
 import {randomUUID} from 'node:crypto';
 import {generateShowroom,statusShowroom,visibleShowroom,streamShowroom} from './prestige-showroom.mjs';
 const TABLE='meca_prestige_', BUCKET='meca-prestige-private', MAX=2621440;
@@ -23,7 +23,7 @@ const pubSearch=o=>Object.fromEntries(SEARCH.map(k=>[k,maskContact(o[k]||'')]));
 const E=(status,message)=>Object.assign(new Error(message),{status});
 export function paymentRate(mode){return mode==='network'?4:5}
 export function identifyFile(buffer){if(buffer[0]===255&&buffer[1]===216&&buffer[2]===255)return'image/jpeg';if(buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return'image/png';if(buffer.subarray(0,4).toString()==='RIFF'&&buffer.subarray(8,12).toString()==='WEBP')return'image/webp';if(buffer.subarray(0,5).toString()==='%PDF-')return'application/pdf';return null}
-function setup(){let base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');let key=process.env.SUPABASE_SERVICE_ROLE_KEY,pub=process.env.SUPABASE_PUBLISHABLE_KEY;if(process.env.PRESTIGE_ENABLED!=='true'||!base||!key||!pub)throw E(503,'Le Cercle est en préparation. Le dépôt de documents est désactivé.');let headers={apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})};async function db(t,q='',method='GET',body){let r=await fetch(base+'/rest/v1/'+TABLE+t+q,{method,headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});if(!r.ok)throw E(503,'Service Prestige momentanément indisponible.');return r.json()}async function request(path,opts={}){return fetch(base+path,{...opts,headers:{...headers,...opts.headers},signal:AbortSignal.timeout(15000)})}return{base,pub,db,request}}
+function setup(){let base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');let key=process.env.SUPABASE_SERVICE_ROLE_KEY,pub=process.env.SUPABASE_PUBLISHABLE_KEY;if(process.env.PRESTIGE_ENABLED!=='true'||!base||!key||!pub)throw E(503,'Le Cercle est en préparation. Le dépôt de documents est désactivé.');let headers={apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})};async function db(t,q='',method='GET',body){let r=await fetch(base+'/rest/v1/'+(t.startsWith('rpc/')?t:TABLE+t)+q,{method,headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});if(!r.ok)throw E(503,'Service Prestige momentanément indisponible.');return r.json()}async function request(path,opts={}){return fetch(base+path,{...opts,headers:{...headers,...opts.headers},signal:AbortSignal.timeout(15000)})}return{base,pub,db,request}}
 const byId=id=>'?id=eq.'+encodeURIComponent(id);
 const addressOf=b=>clean(b,['street','postal','city','country']);
 const validAddress=d=>!!(d?.street&&d?.postal&&d?.city&&d?.country);
@@ -193,6 +193,8 @@ export function makeHandler(admin=false){return async function handler(req,res){
 
  if(a==='stats'&&req.method==='GET'){let r=await s.request('/rest/v1/rpc/meca_prestige_club_stats',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw E(503,'Compteurs indisponibles.');return res.status(200).json(await r.json())}
  if(a==='daily-games'&&req.method==='GET')return res.status(200).json(await dailyGames(db,uid));
+ if(a==='game-ranking'&&req.method==='GET')return res.status(200).json(await monthlyRanking(db,uid));
+ if(a==='game-claim'&&req.method==='POST')return res.status(200).json(await claimGameAward(db,uid,b.month));
  if(a==='daily-game-answer'&&req.method==='POST')return res.status(200).json(await dailyPlay(db,uid,b));
  if(a==='activities'&&req.method==='GET'){const d=await activity(db,uid);return res.status(200).json({...d,demo:await demoAnim(db,d.week)})}
  if(a==='ballot'&&req.method==='POST')return res.status(200).json(await ballot(db,uid,b));
@@ -233,4 +235,4 @@ export async function prestigeCron(req,res){if(req.method!=='GET'||!process.env.
 export default makeHandler(false);
 
 
-export async function prestigeDemoCron(req,res){if(req.method!=='GET'||!process.env.CRON_SECRET||req.headers.authorization!=='Bearer '+process.env.CRON_SECRET)return res.status(403).json({message:'Accès interdit.'});try{const s=setup(),{db}=s;const [daily,market,dreams]=await Promise.allSettled([dailyDemo(db),refreshMarketQueue(db),refreshDreams(s)]);return res.status(daily.status==='fulfilled'?200:503).json({ok:daily.status==='fulfilled',...(daily.value||{}),market:market.value||{error:true},dreams:dreams.value||{error:true}})}catch{return res.status(503).json({message:'Animation indisponible.'})}}
+export async function prestigeDemoCron(req,res){if(req.method!=='GET'||!process.env.CRON_SECRET||req.headers.authorization!=='Bearer '+process.env.CRON_SECRET)return res.status(403).json({message:'Accès interdit.'});try{const s=setup(),{db}=s;const [daily,market,dreams,awards]=await Promise.allSettled([dailyDemo(db),refreshMarketQueue(db),refreshDreams(s),db('rpc/meca_prestige_game_close','','POST',{})]);return res.status(daily.status==='fulfilled'?200:503).json({ok:daily.status==='fulfilled',...(daily.value||{}),market:market.value||{error:true},dreams:dreams.value||{error:true}})}catch{return res.status(503).json({message:'Animation indisponible.'})}}
