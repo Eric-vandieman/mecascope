@@ -1,3 +1,4 @@
+import {isOwner,isParticular,isProfessional} from '../lib/owner-session.mjs';
 import {readVehicleOptions,chooseVehicleOptions,acceptedVehicleOptions,vehicleOptionCatalog,vehicleOptionsDisclosure,vehicleOptionsTotal} from '../lib/vehicle-quote-options.mjs';
 import {telephoneDecision,registerTelephoneDecision} from '../lib/devis-telephone.mjs';
 import {confirmerRetrait,retraitApplicable,retraitDate} from '../lib/retractation-vehicule.mjs';
@@ -80,7 +81,7 @@ async function clientAccount(req,d){
    const ur=await fetch(root+'/auth/v1/user',{headers:{apikey:pub,Authorization:'Bearer '+pro},signal:AbortSignal.timeout(8000)});
    if(!ur.ok)return false;
    const user=await obj(ur);
-   if(!user?.id||!user.email_confirmed_at||user.user_metadata?.profil!=='professionnel')return false;
+   if(!user?.id||!user.email_confirmed_at||!isProfessional(user))return false;
    const access=await fetch(root+'/rest/v1/rpc/meca_tableau_bord',{method:'POST',
     headers:{apikey:pub,Authorization:'Bearer '+pro,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(8500)});
    if(!access.ok)return false;
@@ -94,7 +95,7 @@ async function clientAccount(req,d){
   if(!response.ok)return false;
   const u=await obj(response);
   if(estEmpreinteHumaineV2(d)&&u?.id&&u.id===d.details._meca_human_session)return true;
-  return !!(u?.id&&u.email_confirmed_at&&u.user_metadata?.profil==='particulier'&&
+  return !!(u?.id&&u.email_confirmed_at&&isParticular(u)&&
    String(u.email||'').toLowerCase()===String(d.email||'').toLowerCase()&&
    (!d.particulier_id||d.particulier_id===u.id));
  }catch{return false}

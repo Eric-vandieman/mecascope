@@ -1,3 +1,4 @@
+import {isOwner,isParticular,isProfessional,restoreOwnerRequest} from '../lib/owner-session.mjs';
 'use strict';
 const cookieName='__Host-mecascope-particulier';
 function session(header){const part=String(header||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='));if(!part)return null;try{return decodeURIComponent(part.slice(cookieName.length+1))}catch{return null}}
@@ -7,6 +8,7 @@ export default async function handler(req,res){
  if(req.method==='POST'){
   try{if(!req.headers.origin||new URL(req.headers.origin).host!==req.headers.host)return res.status(403).json({message:'Origine non autorisée'})}catch{return res.status(403).json({message:'Origine non autorisée'})}
  }
+ await restoreOwnerRequest(req,res,'__Host-mecascope-particulier');
  const token=session(req.headers.cookie);
  if(!token)return res.status(401).json({message:'Connexion requise'});
  const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY;
@@ -16,7 +18,7 @@ export default async function handler(req,res){
   const u=await fetch(url+'/auth/v1/user',{headers,signal:AbortSignal.timeout(10000)});
   if(!u.ok)return res.status(401).json({message:'Session expirée'});
   const account=await u.json();
-  if(account.user_metadata?.profil!=='particulier')return res.status(403).json({message:'Espace particulier uniquement'});
+  if(!isParticular(account))return res.status(403).json({message:'Espace particulier uniquement'});
   const action=req.method==='GET'?'read':req.body?.action;
   const map={read:'meca_messages_lire_particulier',send:'meca_messages_envoyer_particulier'};
   if(!map[action])return res.status(400).json({message:'Action invalide'});

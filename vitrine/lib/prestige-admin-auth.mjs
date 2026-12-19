@@ -1,3 +1,4 @@
+import {isOwner,ownerCookies,clearOwnerCookies,hasOwnerSession,refreshOwner} from './owner-session.mjs';
 // Session durable Mécascope : jeton court + renouvellement côté serveur.
 const accessName='__Host-admin', refreshName='__Host-admin-refresh';
 const longAge=365*24*60*60;
@@ -47,7 +48,7 @@ export default async function handler(req,res){
     token=renewed?.access_token||'';
    }
    if(token)await fetch(url+'/auth/v1/logout',{method:'POST',headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(8000)}).catch(()=>{});
-   clearCookies(res);
+   if(hasOwnerSession(req))res.setHeader('Set-Cookie',clearOwnerCookies());else clearCookies(res);
    return res.status(204).end();
   }
   if(!['login','session'].includes(action))return res.status(400).json({message:'Action inconnue'});
@@ -58,17 +59,20 @@ export default async function handler(req,res){
    token=login.access_token;renewal=login.refresh_token;
    const allowed=await verify(token);
    if(!allowed)return deny();
-   setCookies(res,login);
+   const identity=await fetch(url+'/auth/v1/user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
+   if(identity.ok&&isOwner(await identity.json()))res.setHeader('Set-Cookie',ownerCookies(login));else setCookies(res,login);
    return res.status(200).json(allowed);
   }
   let allowed=await verify(token);
   if(allowed)return res.status(200).json(allowed);
+  if(hasOwnerSession(req)){const shared=await refreshOwner(req,res);const actual=shared&&await verify(shared.token);if(actual)return res.status(200).json(actual);return deny();}
   if(!renewal){clearCookies(res);return res.status(401).json({message:'Connectez-vous à votre espace administrateur.'})}
   const refreshed=await tokenRequest('refresh_token',{refresh_token:renewal});
   if(!refreshed){clearCookies(res);return res.status(401).json({message:'Votre session a été révoquée. Reconnectez-vous.'})}
   allowed=await verify(refreshed.access_token);
   if(!allowed){clearCookies(res);return deny()}
-  setCookies(res,refreshed);
+  const identity=await fetch(url+'/auth/v1/user',{headers:{...headers,Authorization:'Bearer '+refreshed.access_token},signal:AbortSignal.timeout(10000)});
+  if(identity.ok&&isOwner(await identity.json()))res.setHeader('Set-Cookie',ownerCookies(refreshed));else setCookies(res,refreshed);
   return res.status(200).json(allowed);
  }catch{return res.status(503).json({message:'Service de connexion momentanément indisponible'})}
 }

@@ -1,3 +1,4 @@
+import {isOwner,isParticular,ownerCookies,clearOwnerCookies,hasOwnerSession,refreshOwner} from '../lib/owner-session.mjs';
 import {makeHandler as makePrestigeHandler,prestigeCron,prestigeDemoCron} from '../lib/prestige.mjs';
 import prestigeAdminAuth from '../lib/prestige-admin-auth.mjs';
 const prestigeManage=makePrestigeHandler(true),prestigeMember=makePrestigeHandler(false);
@@ -33,7 +34,7 @@ async function clientPush(req,res){
   const response=await fetch(base+'/auth/v1/user',{headers:{apikey:pub,Authorization:'Bearer '+access},signal:AbortSignal.timeout(10000)});
   if(!response.ok)return res.status(401).json({message:'Session expirée'});
   const user=await response.json();
-  if(!user.id||!user.email_confirmed_at||user.user_metadata?.profil!=='particulier')return res.status(403).json({message:'Compte particulier confirmé requis'});
+  if(!user.id||!user.email_confirmed_at||!isParticular(user))return res.status(403).json({message:'Compte particulier confirmé requis'});
   const headers={apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json'};
   const action=req.method==='GET'?'config':req.body?.action==='push-subscribe'?'subscribe':req.body?.action==='push-unsubscribe'?'unsubscribe':req.body?.action==='push-status'?'status':null;
   const path=base+'/rest/v1/meca_client_push_subscriptions';
@@ -220,10 +221,10 @@ export default async function handler(req,res){
     if(req.method==='GET'){
       const token=readCookie(req.headers.cookie);
       const result=token?await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)}):null;
-      const user=result?.ok?await result.json():(await refreshVehicleLogin(req,res))?.user;
+      const user=result?.ok?await result.json():(await refreshOwner(req,res))?.user||(await refreshVehicleLogin(req,res))?.user;
       if(!user){if(token)res.setHeader('Set-Cookie',cookie('',0));return res.status(401).json({message:token?'Session expirée.':'Non connecté.'});}
       const m=user.user_metadata||{};
-      if(m.profil!=='particulier')return res.status(403).json({message:'Ce compte ne correspond pas à un espace particulier.'});
+      if(!isParticular(user))return res.status(403).json({message:'Ce compte ne correspond pas à un espace particulier.'});
       // Les demandes payées déposées sans compte sont automatiquement rattachées
       // UNIQUEMENT après confirmation de la propriété de la même adresse e-mail.
       if(user.id&&user.email&&user.email_confirmed_at&&process.env.SUPABASE_SERVICE_ROLE_KEY){
@@ -280,10 +281,10 @@ export default async function handler(req,res){
         });
         return res.status(200).json({dossiers});
       }
-      return res.status(200).json({email:user.email||null,prenom:m.prenom||'',nom:m.nom||'',telephone:m.telephone||'',authenticated:true});
+      return res.status(200).json({email:user.email||null,prenom:m.prenom||(isOwner(user)?'Eric':''),nom:m.nom||'',telephone:m.telephone||'',authenticated:true});
     }
     const {action}=req.body||{};
-    if(action==='logout'){res.setHeader('Set-Cookie',[cookie('',0),vehicleRefreshCookie('',0)]);return res.status(200).json({message:'Déconnexion effectuée.'})}
+    if(action==='logout'){res.setHeader('Set-Cookie',hasOwnerSession(req)?clearOwnerCookies():[cookie('',0),vehicleRefreshCookie('',0)]);return res.status(200).json({message:'Déconnexion effectuée.'})}
     if(action==='claim'){
       const accessToken=readCookie(req.headers.cookie),missionToken=String(req.body?.missionToken||'').trim();
       if(!accessToken)return res.status(401).json({message:'Connectez-vous à votre compte particulier.'});
@@ -291,7 +292,7 @@ export default async function handler(req,res){
       const vr=await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(10000)});
       if(!vr.ok)return res.status(401).json({message:'Session expirée.'});
       const user=await vr.json();
-      if(!user.email_confirmed_at||user.user_metadata?.profil!=='particulier')return res.status(403).json({message:'Compte particulier confirmé requis.'});
+      if(!user.email_confirmed_at||!isParticular(user))return res.status(403).json({message:'Compte particulier confirmé requis.'});
       const admin=process.env.SUPABASE_SERVICE_ROLE_KEY;
       if(!admin)return res.status(503).json({message:'Rattachement indisponible'});
       const dbHeaders={apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json'};
@@ -318,7 +319,7 @@ export default async function handler(req,res){
       const authenticated=await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+data.access_token},signal:AbortSignal.timeout(10000)});
       if(!authenticated.ok)return res.status(401).json({message:'Impossible de confirmer la session.'});
       const user=await authenticated.json();
-      if(user.user_metadata?.profil!=='particulier'||!user.email_confirmed_at)
+      if(!isParticular(user)||!user.email_confirmed_at)
         return res.status(403).json({message:'Cette confirmation ne concerne pas un compte particulier.'});
       res.setHeader('Set-Cookie',[cookie(data.access_token,Math.max(1,Math.min(Number(data.expires_in)||3600,3600))),vehicleRefreshCookie(data.refresh_token||'',data.refresh_token?2592000:0)]);
       return res.status(200).json({authenticated:true,message:'Adresse confirmée. Votre tableau de bord s’ouvre.'});
@@ -329,7 +330,7 @@ export default async function handler(req,res){
       const verification=await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
       if(!verification.ok)return res.status(401).json({message:'Lien de confirmation invalide ou expiré.'});
       const user=await verification.json();
-      if(user.user_metadata?.profil!=='particulier'||!user.email_confirmed_at)
+      if(!isParticular(user)||!user.email_confirmed_at)
         return res.status(403).json({message:'Ce lien ne correspond pas à un compte particulier confirmé.'});
       const age=Math.max(1,Math.min(Number(req.body.expires_in)||3600,3600));
       res.setHeader('Set-Cookie',cookie(token,age));
@@ -377,8 +378,8 @@ export default async function handler(req,res){
     const ur=await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+result.access_token},signal:AbortSignal.timeout(10000)});
     if(!ur.ok)return res.status(401).json({message:'Session non vérifiée.'});
     const user=await ur.json();
-    if(user.user_metadata?.profil!=='particulier')return res.status(403).json({message:'Ce compte est professionnel. Utilisez l’Espace Pro.'});
-    res.setHeader('Set-Cookie',[cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)),vehicleRefreshCookie(result.refresh_token||'',result.refresh_token?2592000:0)]);
+    if(!isParticular(user))return res.status(403).json({message:'Ce compte est professionnel. Utilisez l’Espace Pro.'});
+    res.setHeader('Set-Cookie',isOwner(user)&&result.refresh_token?ownerCookies(result):[...(hasOwnerSession(req)?clearOwnerCookies():[]),cookie(result.access_token,Math.min(Number(result.expires_in)||3600,3600)),vehicleRefreshCookie(result.refresh_token||'',result.refresh_token?2592000:0)]);
     return res.status(200).json({authenticated:true,message:'Connexion réussie.'});
   }catch{return res.status(503).json({message:'Le service est momentanément indisponible. Réessayez.'})}
 }

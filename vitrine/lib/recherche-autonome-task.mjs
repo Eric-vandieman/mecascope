@@ -1,3 +1,4 @@
+import {isOwner,isParticular,isProfessional} from './owner-session.mjs';
 import {searchAdminFacebook} from './admin-facebook-search.mjs';
 import {excludedSearchDomains,isExcludedSearchResult,isFacebookDomain} from './admin-search-sources.mjs';
 import {searchAdminDeepWeb} from './admin-deep-web.mjs';
@@ -480,7 +481,7 @@ export default async function handler(req,res){
  if(!userResponse?.ok)return reply(res,401,'Session expirée : reconnectez-vous');
  const user=await parse(userResponse);
  const guestSession=user?.is_anonymous===true||user?.app_metadata?.meca_auto_guest===true;
- if(!user?.id||(!guestSession&&(!user.email_confirmed_at||user.user_metadata?.profil!=='particulier')))return reply(res,403,'Session de recherche non valide');
+ if(!user?.id||(!guestSession&&(!user.email_confirmed_at||!isParticular(user))))return reply(res,403,'Session de recherche non valide');
  const rpc=async(name,args)=>{
   const response=await fetch(base+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args),signal:AbortSignal.timeout(10000)});
   const body=await parse(response);

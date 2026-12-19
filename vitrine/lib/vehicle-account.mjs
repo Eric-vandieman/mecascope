@@ -1,3 +1,4 @@
+import {isParticular,isOwner,ownerCookies} from './owner-session.mjs';
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import {vehicleQuote} from './ordre-mission.mjs';
 const web='https://xn--mcascope-b1a.fr';
@@ -32,7 +33,7 @@ export const vehicleRefreshCookie=(token,age)=>buildCookie(refreshName,token,age
 const readCookie=(req,name)=>{try{return decodeURIComponent(String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)||'')}catch{return ''}};
 const infoCookies=data=>[buildCookie(accessName,data.access_token,Math.max(1,Math.min(Number(data.expires_in)||3600,3600))),vehicleRefreshCookie(data.refresh_token,2592000)];
 const readUser=(c,token)=>token?request(c.base+'/auth/v1/user',{headers:headers(c.pub,token)}).catch(()=>null):null;
-const sameUser=(d,u)=>u?.id&&u.email_confirmed_at&&u.user_metadata?.profil==='particulier'&&u.email?.toLowerCase()===d.email?.toLowerCase()&&(!d.particulier_id||d.particulier_id===u.id);
+const sameUser=(d,u)=>u?.id&&u.email_confirmed_at&&isParticular(u)&&u.email?.toLowerCase()===d.email?.toLowerCase()&&(!d.particulier_id||d.particulier_id===u.id);
 
 export async function refreshVehicleLogin(req,res){
  const c=settings(), refresh=readCookie(req,refreshName);
@@ -40,8 +41,8 @@ export async function refreshVehicleLogin(req,res){
  try{
   const verified=await request(c.base+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:headers(c.pub),body:JSON.stringify({refresh_token:refresh})});
   const u=await readUser(c,verified.access_token);
-  if(!u?.email_confirmed_at||u.user_metadata?.profil!=='particulier'||!verified.refresh_token)return null;
-  res.setHeader('Set-Cookie',infoCookies(verified));return {token:verified.access_token,user:u};
+  if(!u?.email_confirmed_at||!isParticular(u)||!verified.refresh_token)return null;
+  res.setHeader('Set-Cookie',isOwner(u)?ownerCookies(verified):infoCookies(verified));return {token:verified.access_token,user:u};
  }catch{return null;}
 }
 

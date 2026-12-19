@@ -1,3 +1,4 @@
+import {isOwner,isProfessional,ownerCookies,clearOwnerCookies,hasOwnerSession,refreshOwner} from '../lib/owner-session.mjs';
 'use strict';
 const COOKIE='__Host-mecascope-professional';
 const cookie=(t,age)=>COOKIE+'='+encodeURIComponent(t||'')+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
@@ -5,7 +6,7 @@ function getCookie(h){const a=String(h||'').split(';').map(s=>s.trim()).find(s=>
 const clean=(x,n)=>typeof x==='string'&&x.trim().length<=n?x.trim():'';
 const phoneOK=s=>/^[+0-9 ()-]{8,22}$/.test(s)&&s.replace(/\D/g,'').length>=9;
 const profile=u=>{const m=u.user_metadata||{};return {email:u.email||'',etablissement:m.etablissement||'',siret:m.siret||'',adresse:m.adresse||'',code_postal:m.code_postal||'',ville:m.ville||'',contact:m.contact||'',telephone:m.telephone||''}};
-const ready=u=>u.user_metadata?.profil==='professionnel' && /^\d{14}$/.test(profile(u).siret) && phoneOK(profile(u).telephone) && !!profile(u).etablissement && !!profile(u).contact && !!profile(u).adresse && !!profile(u).ville && !!profile(u).code_postal;
+const ready=u=>isProfessional(u) && /^\d{14}$/.test(profile(u).siret) && phoneOK(profile(u).telephone) && !!profile(u).etablissement && !!profile(u).contact && !!profile(u).adresse && !!profile(u).ville && !!profile(u).code_postal;
 const fieldsFrom=b=>({siret:clean(b.siret,14),etablissement:clean(b.etablissement,160),adresse:clean(b.adresse,220),code_postal:clean(b.code_postal,16),ville:clean(b.ville,100),contact:clean(b.contact,120),telephone:clean(b.telephone,22)});
 const validFields=(fields,b)=>/^\d{14}$/.test(fields.siret)&&phoneOK(fields.telephone)&&Object.values(fields).every(Boolean)&&b.legalAccepted===true&&b.legalVersion==='2026-11-24';
 const confirmationUrl='https://xn--mcascope-b1a.fr/confirmation.html?espace=pro';
@@ -45,19 +46,19 @@ export default async function handler(req,res){
   const memberProfile=(user,data)=>({...profile(user),etablissement:data.garage.nom,siret:data.garage.siret,adresse:data.garage.adresse,code_postal:data.garage.code_postal,ville:data.garage.ville,role:data.role});
   try{
     if(req.method==='GET'){
-      const token=getCookie(req.headers.cookie);
-      if(!token)return res.status(401).json({message:'Non connecté.'});
-      const r=await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
-      if(!r.ok){res.setHeader('Set-Cookie',cookie('',0));return res.status(401).json({message:'Session expirée.'})}
-      const user=await r.json();
-      if(user.user_metadata?.profil==='particulier')return res.status(403).json({message:'Ce compte est un compte particulier.'});
+      let token=getCookie(req.headers.cookie);
+      const r=token?await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)}):null;
+      const renewed=r?.ok?null:await refreshOwner(req,res);
+      if(!r?.ok&&!renewed)return res.status(401).json({message:'Session expirée.'});
+      const user=renewed?.user||await r.json();if(renewed)token=renewed.token;
+      if(!isOwner(user)&&user.user_metadata?.profil==='particulier')return res.status(403).json({message:'Ce compte est un compte particulier.'});
       const member=await membership(token) || await acceptPendingInvite(token,user);
       if(member)return res.status(200).json({authenticated:true,profile:memberProfile(user,member)});
       if(!ready(user))return res.status(200).json({authenticated:false,needsProfile:true,profile:profile(user),message:'Complétez vos coordonnées professionnelles pour terminer votre accès.'});
       return res.status(200).json({authenticated:true,profile:profile(user)});
     }
     const b=req.body||{};
-    if(b.action==='logout'){res.setHeader('Set-Cookie',cookie('',0));return res.status(200).json({message:'Déconnecté.'})}
+    if(b.action==='logout'){res.setHeader('Set-Cookie',hasOwnerSession(req)?clearOwnerCookies():cookie('',0));return res.status(200).json({message:'Déconnecté.'})}
     if(b.action==='resume-confirmed'){
       // Reprise sécurisée après le lien de confirmation Supabase : le jeton est validé côté serveur.
       const accessToken=typeof b.access_token==='string'&&b.access_token.length<4096?b.access_token:'';
@@ -102,7 +103,7 @@ export default async function handler(req,res){
       const ur=await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
       if(!ur.ok)return res.status(401).json({message:'Session expirée. Reconnectez-vous.'});
       const user=await ur.json();
-      if(user.user_metadata?.profil==='particulier')return res.status(403).json({message:'Ce compte est réservé aux particuliers.'});
+      if(!isOwner(user)&&user.user_metadata?.profil==='particulier')return res.status(403).json({message:'Ce compte est réservé aux particuliers.'});
       const fields=fieldsFrom(b);
       if(!validFields(fields,b))return res.status(400).json({message:'Vérifiez tous les champs obligatoires, le SIRET, le téléphone et les conditions.'});
       const metadata={...user.user_metadata,...fields,profil:'professionnel',mecascope_legal_version:'2026-11-24',mecascope_legal_accepted_at:new Date().toISOString(),mecascope_marketing_opt_in:b.marketingOptIn===true};
@@ -140,9 +141,9 @@ export default async function handler(req,res){
     const ur=await fetch(base+'user',{headers:{...headers,Authorization:'Bearer '+data.access_token},signal:AbortSignal.timeout(10000)});
     if(!ur.ok)return res.status(401).json({message:'Session non vérifiée.'});
     const user=await ur.json();
-    if(user.user_metadata?.profil==='particulier')return res.status(403).json({message:'Ce compte est un compte particulier. Utilisez la connexion particuliers.'});
+    if(!isOwner(user)&&user.user_metadata?.profil==='particulier')return res.status(403).json({message:'Ce compte est un compte particulier. Utilisez la connexion particuliers.'});
     const member=await membership(data.access_token) || await acceptPendingInvite(data.access_token,user);
-    res.setHeader('Set-Cookie',cookie(data.access_token,Math.min(3600,Number(data.expires_in)||3600)));
+    res.setHeader('Set-Cookie',isOwner(user)&&data.refresh_token?ownerCookies(data):[...(hasOwnerSession(req)?clearOwnerCookies():[]),cookie(data.access_token,Math.min(3600,Number(data.expires_in)||3600))]);
     if(member)return res.status(200).json({authenticated:true,profile:memberProfile(user,member),message:'Connexion réussie.'});
     if(!ready(user))return res.status(200).json({authenticated:false,needsProfile:true,profile:profile(user),message:'Connexion réussie. Complétez votre profil professionnel afin d’accéder à votre espace.'});
     return res.status(200).json({authenticated:true,profile:profile(user),message:'Connexion réussie.'});

@@ -1,3 +1,4 @@
+import {isOwner,isParticular,isProfessional} from '../lib/owner-session.mjs';
 import handleInspection from '../lib/inspection-intake.mjs';
 import handleConseil from '../lib/conseil-intake.mjs';
 import intakeRequest from '../lib/intake-request.mjs';
@@ -69,7 +70,7 @@ export default async function handler(req,res){
    const userResponse=await fetch(dbUrl+'/auth/v1/user',{headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+decodeURIComponent(sessionToken)},signal:AbortSignal.timeout(8000)});
    if(userResponse.ok){
     const user=await userResponse.json();
-    if(user.id&&user.email_confirmed_at&&user.user_metadata?.profil==='particulier'&&String(user.email||'').toLowerCase()===email)particulierId=user.id;
+    if(user.id&&user.email_confirmed_at&&isParticular(user)&&String(user.email||'').toLowerCase()===email)particulierId=user.id;
    }
   }catch{}
  }

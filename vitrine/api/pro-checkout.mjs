@@ -1,3 +1,4 @@
+import {isOwner,isParticular,isProfessional} from '../lib/owner-session.mjs';
 import {inspectProBilling,isProPlan,proPrice} from '../lib/pro-billing-readiness.mjs';
 // Abonnements professionnels : la facturation reste désactivée tant que
 // Stripe LIVE, les prix, le webhook et le registre des crédits ne sont pas raccordés.
@@ -29,7 +30,7 @@ export default async function handler(req,res){
   ]);
   if(!identity.ok||!profile.ok)return res.status(403).json({message:'Compte professionnel non validé.'});
   const user=await identity.json(),data=await profile.json();
-  if(!user.email_confirmed_at||user.user_metadata?.profil!=='professionnel'||data.role!=='owner'||!data.garage?.id)
+  if(!user.email_confirmed_at||!isProfessional(user)||data.role!=='owner'||!data.garage?.id)
     return res.status(403).json({message:'Souscription réservée au titulaire d’un établissement professionnel validé.'});
   // Ne pas permettre le paiement tant que l'entreprise n'a pas été approuvée.
   // Ce champ doit être ajouté dans le parcours de vérification administrative.

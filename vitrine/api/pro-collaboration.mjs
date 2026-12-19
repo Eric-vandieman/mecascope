@@ -1,3 +1,4 @@
+import {isOwner,isParticular,isProfessional,restoreOwnerRequest} from '../lib/owner-session.mjs';
 import {normalizeMobile} from '../lib/ovh-sms.mjs';
 import {randomBytes,randomUUID,createHash,createHmac} from 'node:crypto';
 const COOKIE='__Host-mecascope-professional';
@@ -9,6 +10,7 @@ export default async function handler(req,res){
  if(req.method==='POST'){
   try{if(new URL(req.headers.origin).host!==req.headers.host)return res.status(403).json({message:'Origine non autorisée'})}catch{return res.status(403).json({message:'Origine non autorisée'})}
  }
+ await restoreOwnerRequest(req,res,'__Host-mecascope-professional');
  const token=cookieToken(req.headers.cookie);
  if(!token)return res.status(401).json({message:'Connectez-vous à votre compte professionnel'});
  const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY;
@@ -24,7 +26,7 @@ export default async function handler(req,res){
   const response=await fetch(url+'/auth/v1/user',{headers,signal:AbortSignal.timeout(10000)});
   if(!response.ok)return res.status(401).json({message:'Session expirée'});
   const user=await response.json();
-  if(user.user_metadata?.profil==='particulier')return res.status(403).json({message:'Accès professionnel uniquement'});
+  if(!isOwner(user)&&isParticular(user))return res.status(403).json({message:'Accès professionnel uniquement'});
   const action=req.method==='GET'?(req.query?.view==='credits'?'credits':req.query?.view==='messages'?'messages':req.query?.view==='oneoff'?'oneoff-list':'dashboard'):req.body?.action;
   if(action==='oneoff-list'||action==='oneoff-create'){
    const board=await rpc('meca_tableau_bord');
@@ -51,7 +53,7 @@ export default async function handler(req,res){
     return res.status(200).json({recherches:out});
    }
    if(req.method!=='POST')return res.status(405).json({message:'Méthode non autorisée'});
-   if(!user.id||!user.email_confirmed_at||user.user_metadata?.profil!=='professionnel')return res.status(403).json({message:'Compte professionnel confirmé requis'});
+   if(!user.id||!user.email_confirmed_at||!isProfessional(user))return res.status(403).json({message:'Compte professionnel confirmé requis'});
    const b=req.body||{},clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
    const brand=clean(b.brand,100),model=clean(b.model,120),part=clean(b.part,220);
    if(!brand||!model||!part)return res.status(400).json({message:'Marque, modèle et pièce recherchée sont obligatoires'});
