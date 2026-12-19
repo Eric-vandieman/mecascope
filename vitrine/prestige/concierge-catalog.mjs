@@ -6,9 +6,16 @@ const scope=select('scope','Transaction envisagée',[['outside','Hors réseau du
 const amount=f('amount','Prix ou budget envisagé (€)',{type:'number'});
 const notes=f('message','Précisions utiles pour Éric',optional);
 const contact=f('phone','Téléphone de rappel (facultatif)');
-const item=(id,title,description,fields)=>({id,title,description,fields:[...fields,notes,contact]});
+export const scheduleFields=[
+ f('schedule_mode','Disponibilités',{choices:[['preferences','Choix de créneaux'],['flexible','À convenir avec Éric']]}),
+ f('preferred_date_1','Premier choix · date',{type:'date'}),
+ f('preferred_time_1','Premier choix · heure',{type:'time'}),
+ f('preferred_date_2','Deuxième choix · date',{type:'date'}),
+ f('preferred_time_2','Deuxième choix · heure',{type:'time'})
+];
+const item=(id,title,description,fields)=>({id,title,description,fields:[...fields,...scheduleFields,notes,contact]});
 const place=f('location','Ville, code postal et pays de l’intervention',req);
-const time=f('deadline','Date, créneau ou fréquence souhaités',req);
+const time=f('deadline','Autres contraintes de délai ou fréquence (facultatif)');
 const count=f('quantity','Nombre de véhicules',{type:'number'});
 const access=f('access','Précisions d’accès au lieu (garage, stationnement, etc.)',optional);
 const home=(id,title,description,fields)=>({...item(id,title,description,[...vehicle,...fields,place,time,access]),group:'home'});
@@ -70,6 +77,12 @@ export function fieldApplies(opt,details){return !opt?.when||Object.entries(opt.
 export function normalizeDetails(service,raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Formulaire incomplet.');
  const d={};for(const [key,label,opt={}] of service.fields){if(!fieldApplies(opt,raw))continue;const value=typeof raw[key]==='string'?raw[key].trim():'';if(opt.required&&!value)throw Error('Champ obligatoire : '+label);if(value.length>(opt.long?3000:300))throw Error('Champ trop long : '+label);if(value&&opt.choices&&!opt.choices.some(([v])=>v===value))throw Error('Choix invalide : '+label);if(value&&opt.type==='number'&&(!Number.isFinite(Number(value))||Number(value)<0||Number(value)>1e9))throw Error('Montant ou valeur invalide : '+label);d[key]=value;}
+ const dateToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ for(const n of [1,2]){const date=d['preferred_date_'+n],time=d['preferred_time_'+n];if(date||time){if(!date||!time)throw Error('Indiquez la date et l’heure du créneau '+n+'.');if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||date<dateToday)throw Error('Date de créneau invalide ou passée.');if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('Horaire de créneau invalide.');}}
+ if(d.schedule_mode==='preferences'&&!d.preferred_date_1)throw Error('Indiquez votre premier créneau souhaité.');
+ if(d.preferred_date_2&&!d.preferred_date_1)throw Error('Indiquez le premier créneau avant le deuxième.');
+ if(d.preferred_date_1&&d.preferred_date_1===d.preferred_date_2&&d.preferred_time_1===d.preferred_time_2)throw Error('Choisissez deux créneaux différents.');
+ if(d.schedule_mode==='flexible'&&(d.preferred_date_1||d.preferred_date_2))throw Error('Choisissez des créneaux ou des disponibilités flexibles.');
  return d;
 }
 
