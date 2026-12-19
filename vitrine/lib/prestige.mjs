@@ -7,6 +7,7 @@ import {enqueueMarket,getMarketReport,refreshMarketQueue} from './prestige-marke
 import {services,tiers,activeTier,quoteFor,normalizeDetails,partnerQuote} from './concierge-catalog.mjs';
 import {demoProfiles,demoGarage,demoFeed,demoAnim,dailyDemo,maybeAnswer} from './prestige-demo.mjs';
 import {activity,ballot,garageList,moderation,prepareNext,aiJSON} from './prestige-social.mjs';
+import {dailyGames,dailyPlay} from './prestige-daily.mjs';
 import {randomUUID} from 'node:crypto';
 import {generateShowroom,statusShowroom,visibleShowroom,streamShowroom} from './prestige-showroom.mjs';
 const TABLE='meca_prestige_', BUCKET='meca-prestige-private', MAX=2621440;
@@ -191,6 +192,8 @@ export function makeHandler(admin=false){return async function handler(req,res){
  if(a==='wallet-request'&&req.method==='POST')throw E(400,'Les crédits prépayés ne sont pas disponibles.');
 
  if(a==='stats'&&req.method==='GET'){let r=await s.request('/rest/v1/rpc/meca_prestige_club_stats',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw E(503,'Compteurs indisponibles.');return res.status(200).json(await r.json())}
+ if(a==='daily-games'&&req.method==='GET')return res.status(200).json(await dailyGames(db,uid));
+ if(a==='daily-game-answer'&&req.method==='POST')return res.status(200).json(await dailyPlay(db,uid,b));
  if(a==='activities'&&req.method==='GET'){const d=await activity(db,uid);return res.status(200).json({...d,demo:await demoAnim(db,d.week)})}
  if(a==='ballot'&&req.method==='POST')return res.status(200).json(await ballot(db,uid,b));
 
