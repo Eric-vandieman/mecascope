@@ -196,3 +196,14 @@ dialog.prestige-showroom[open]{display:grid!important;grid-template-columns:clam
 .showroom-lightbox-title{font-size:13px;text-align:center;color:#e4cfa8;margin:0}
 .prestige-showroom.photo-only .showroom-shade{background:linear-gradient(180deg,#05060690,transparent 13%,transparent 87%,#05060690)}
 @media(max-width:850px){.prestige-showroom .showroom-hero{object-fit:contain;object-position:center}.prestige-showroom .showroom-empty{inset:0 6%;padding:12px}.showroom-empty>p{font-size:11px}.showroom-lightbox{padding:8px;grid-template-rows:52px minmax(0,1fr) 56px}.showroom-lightbox-nav{gap:7px}.showroom-lightbox-title{font-size:10px}}
+
+/* Garage listings: the image belongs to the immersive showroom, not the list. */
+.prestige-desktop .club .garage-list{display:grid;grid-template-columns:1fr;gap:12px;margin-top:22px}
+.prestige-desktop .club .garage-list-row{display:flex;align-items:center;justify-content:space-between;gap:20px;min-width:0;padding:18px 22px;border-radius:10px;background:linear-gradient(120deg,#1b1c19,#151615);border:1px solid #6c5a3d66}
+.prestige-desktop .club .garage-list-info{flex:1;min-width:0}
+.prestige-desktop .club .garage-list-info h3{margin:0 0 4px;font-size:clamp(19px,2vw,25px);line-height:1.2;color:#f1e8d6}
+.prestige-desktop .club .garage-list-info p{margin:4px 0;font-size:13px;color:#c5c0b5}
+.prestige-desktop .club .garage-list-row>.actions{margin:0;gap:12px;flex-shrink:0;justify-content:flex-end;align-items:center}
+.prestige-desktop .club .own-garage-row>.actions{flex:0 1 62%;min-width:0}
+@media(max-width:850px){.prestige-desktop .club .garage-list-row{align-items:flex-start;flex-direction:column;gap:14px;padding:17px}.prestige-desktop .club .garage-list-row>.actions{justify-content:flex-start;flex:0 1 auto;width:100%}}
+@media(max-width:480px){.prestige-desktop .club .garage-list-row>.actions>.button{flex:1 1 100%;text-align:center;max-width:100%}}

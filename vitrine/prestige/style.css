@@ -18,3 +18,9 @@
 @media(max-width:350px){.header-identity{gap:9px}.prestige-header .classic-return{max-width:94px}.header-identity .wordmark{font-size:13px;letter-spacing:1px}.header-identity .mark{width:35px;height:35px;font-size:26px}}
 
 .salon-public{margin-top:28px;display:flex;align-items:center;min-height:350px;padding:40px 5%;border:1px solid #987a46;background:linear-gradient(90deg,#12100de6,#12100d50 60%,transparent),url('assets/salon-prive.webp') center/cover}.salon-public>div{max-width:460px}.salon-public h3{font-size:clamp(38px,5vw,60px);margin:10px 0;color:#ffeed0}.salon-public p{color:#f5e8d5;line-height:1.65;margin:10px 0 22px}@media(max-width:600px){.salon-public{min-height:330px;background-position:64% center;background-image:linear-gradient(90deg,#12100de6,#12100d70),url('assets/salon-prive.webp')}}
+
+
+/* Breathing room for consecutive actions everywhere in Prestige. Existing flex/grid bars
+   use their own gap, so do not accumulate extra margins in those layouts. */
+:where(:not(.actions,.hero-actions,.member-controls,.salon-shortcuts,.salon-toolbar,.salon-controls,.concierge-hero-actions,.catalogue-back,.showroom-top,.showroom-navigation,.showroom-lightbox-nav,.club-nav,.salon-categories,.seleda-actions,.service-card-body)) > .button:not([hidden]):has(+ .button:not([hidden])){margin-inline-end:12px;margin-block-end:9px}
+:where(.actions,.hero-actions,.member-controls,.salon-shortcuts,.salon-toolbar,.concierge-hero-actions) > .button{max-width:100%}
