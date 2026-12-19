@@ -260,3 +260,9 @@ dialog.prestige-sale-dialog::backdrop{background:#050706b9;backdrop-filter:blur(
 
 /* Larger profile photos, with a thin metallic ring in every member context. */
 .account-avatar.avatar-ring{width:112px;height:112px}.salon-avatar.avatar-ring{width:52px;height:52px}.member-chip-avatar.avatar-ring{width:42px;height:42px}.member-chip:has(.member-chip-avatar){padding:4px 10px 4px 4px}.avatar-ring.avatar-president{box-shadow:0 0 7px #e6b94a65,0 0 14px #c28b282b}@media(max-width:600px){.account-avatar.avatar-ring{width:96px;height:96px}.salon-avatar.avatar-ring{width:48px;height:48px}.member-chip-avatar.avatar-ring{width:36px;height:36px}.member-chip:has(.member-chip-avatar){padding:3px 6px 3px 3px}}
+.vehicle-social,.vehicle-videos{margin-top:1rem;border-top:1px solid #736449;padding-top:1rem;overflow-wrap:anywhere}
+.vehicle-social h3,.vehicle-videos h3{font-size:1rem;color:#d9bd80;margin:.3rem 0 .7rem}
+.vehicle-social .actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.vehicle-social textarea{width:100%;min-height:4rem;background:#111;color:#fff;border:1px solid #6d624e;border-radius:.5rem;padding:.5rem;box-sizing:border-box}
+.vehicle-social button[aria-pressed=true]{border-color:#d6b66e;color:#e8c984}
+.vehicle-videos video{width:100%;max-height:14rem;background:#000}
