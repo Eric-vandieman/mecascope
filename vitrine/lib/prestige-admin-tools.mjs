@@ -35,7 +35,7 @@ export function financeSummary(d,now=new Date()){
  const work=new Map((d.work||[]).map(w=>[w.id,w]));
  const due=(d.concierge||[]).filter(x=>x.status!=='closed'&&(!x.payment||['pending','failed'].includes(x.payment.status))&&work.get(x.id)?.stage==='client_wait'&&work.get(x.id)?.quote?.payment_confirmed===true);
  const dueSum=x=>due.filter(x).reduce((n,r)=>n+Number(work.get(r.id).quote.payment_amount||0),0);
- return {month,received:sum(paid),membershipReceived:sum(paid.filter(x=>x.service_key==='membership')),subscriptionDue:dueSum(x=>x.service_key==='membership'),serviceDue:dueSum(x=>x.service_key!=='membership'),monthlyEquivalent:monthly,paidCount:paid.length,review:(d.concierge||[]).filter(x=>x.payment?.status==='review').length};
+ const monthlyPaid=(d.monthlyInvoices||[]).filter(x=>x.status==='paid'&&parisDay(new Date(x.paid_at)).startsWith(month)),monthlyReceived=monthlyPaid.reduce((n,x)=>n+x.amount,0);return {month,received:sum(paid)+monthlyReceived,membershipReceived:sum(paid.filter(x=>x.service_key==='membership'))+monthlyReceived,subscriptionDue:dueSum(x=>x.service_key==='membership')+(d.monthly||[]).filter(x=>['pending','past_due'].includes(x.status)).reduce((n,x)=>n+x.amount,0),serviceDue:dueSum(x=>x.service_key!=='membership'),monthlyEquivalent:monthly,paidCount:paid.length+monthlyPaid.length,review:(d.concierge||[]).filter(x=>x.payment?.status==='review').length+(d.monthly||[]).filter(x=>x.status==='review').length};
 }
 export const sections=[['editorial','Édito du président'],['club','La vie du Cercle'],['news','Actualités automobiles'],['paddock','Le Paddock des passionnés'],['events','Les rendez-vous Prestige'],['market','Marché & Radar Prestige'],['concierge','Conciergerie & privilèges']];
 const marker='GAZETTE-V1\n';

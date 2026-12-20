@@ -70,16 +70,83 @@ export async function checkoutRequest(db,u,b,admin){
  }
  if(amount!==row.amount||row.status!=='pending'||Date.now()-Date.parse(row.attempted_at)>23*3600000)throw err(409,'Règlement à vérifier auprès d’Éric.');
  // Same idempotency key and same request parameters for concurrent/retried calls.
- const fields={...common(cid,'concierge',false),mode:'payment','line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(row.amount),'line_items[0][price_data][product_data][name]':'Mécascope Prestige · '+row.label,'line_items[0][quantity]':'1','saved_payment_method_options[payment_method_save]':'enabled','saved_payment_method_options[payment_method_remove]':'enabled','metadata[prestige_payment]':row.id,'metadata[prestige_attempt]':row.attempt,'payment_intent_data[metadata][prestige_payment]':row.id,'payment_intent_data[metadata][prestige_attempt]':row.attempt};
+ const fields={...common(cid,'concierge',false),mode:'payment','invoice_creation[enabled]':'true','line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(row.amount),'line_items[0][price_data][product_data][name]':'Mécascope Prestige · '+row.label,'line_items[0][quantity]':'1','saved_payment_method_options[payment_method_save]':'enabled','saved_payment_method_options[payment_method_remove]':'enabled','metadata[prestige_payment]':row.id,'metadata[prestige_attempt]':row.attempt,'payment_intent_data[metadata][prestige_payment]':row.id,'payment_intent_data[metadata][prestige_attempt]':row.attempt};
  const session=await stripe('checkout/sessions',fields,undefined,'prestige-payment-'+row.attempt);
  await db('payments',ref(row.id)+'&attempt=eq.'+row.attempt,'PATCH',{stripe_session:session.id});
  return {url:session.url};
 }
+// Stripe Billing: one recurring invoice per month, with a fixed twelve-month end.
+export function termEnd(anchor){
+ const d=new Date(anchor*1000),month=d.getUTCMonth(),day=d.getUTCDate();d.setUTCDate(1);d.setUTCFullYear(d.getUTCFullYear()+1);d.setUTCMonth(month);const last=new Date(Date.UTC(d.getUTCFullYear(),month+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return Math.floor(d.getTime()/1000);
+}
+export function monthlyCheckoutFields(row,cid){
+ const label=row.tier.startsWith('gold')?'Gold VIP':'Black';
+ return {...common(cid,'privilege',false),mode:'subscription','line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(row.amount),'line_items[0][price_data][recurring][interval]':'month','line_items[0][price_data][product_data][name]':'Mécascope Prestige '+label+' · 12 mensualités','line_items[0][quantity]':'1','metadata[prestige_monthly]':row.id,'metadata[prestige_attempt]':row.attempt,'subscription_data[metadata][prestige_monthly]':row.id,'subscription_data[metadata][prestige_attempt]':row.attempt,'custom_text[submit][message]':'Engagement de 12 mensualités. Arrêt automatique à la fin des 12 mois, sans renouvellement tacite.'};
+}
+export async function checkoutMonthly(db,u,b){
+ if(!stripeReady()||b.confirm!==true||![4900,6900,9900,11900].includes(b.amount)||!['black','gold'].includes(b.tier))throw err(400,'Choix ou paiement indisponible.');
+ let offer;try{offer=await db('rpc/meca_prestige_monthly_quote','','POST',{p_uid:u.id,p_tier:b.tier,p_amount:b.amount})}catch{throw err(409,'Tarif ou abonnement à vérifier. Actualisez votre compte ou contactez Éric.');}
+ let [row]=await db('monthly',ref(offer.id)+'&owner_id=eq.'+encodeURIComponent(u.id));if(!row||row.status!=='pending'||row.amount!==b.amount||row.stripe_subscription)throw err(409,'Abonnement déjà en cours.');
+ const cid=await customer(db,u);
+ if(row.stripe_session){const session=await stripe('checkout/sessions/'+encodeURIComponent(row.stripe_session));if(session.status==='open')return {url:session.url};if(session.status!=='expired')throw err(409,'Paiement en cours de vérification.');const next=await db('monthly',ref(row.id)+'&attempt=eq.'+row.attempt+'&stripe_subscription=is.null','PATCH',{attempt:randomUUID(),attempted_at:new Date().toISOString(),stripe_session:null});[row]=next.length?next:await db('monthly',ref(row.id));}
+ if(row.stripe_subscription||Date.now()-Date.parse(row.attempted_at)>23*3600000)throw err(409,'Abonnement à vérifier auprès d’Éric.');
+ const session=await stripe('checkout/sessions',monthlyCheckoutFields(row,cid),undefined,'prestige-monthly-'+row.attempt);
+ await db('monthly',ref(row.id)+'&attempt=eq.'+row.attempt,'PATCH',{stripe_session:session.id});return {url:session.url};
+}
+const subscriptionId=o=>safeId(o.parent?.subscription_details?.subscription||o.subscription);
+export async function handleMonthly(event,db,key){
+ const o=event.data?.object||{},kind=event.type,meta=o.metadata||{};
+ const invoiceEvent=['invoice.paid','invoice.payment_failed'].includes(kind),subEvent=kind.startsWith('customer.subscription.'),checkoutEvent=kind.startsWith('checkout.session.');
+ if(!invoiceEvent&&!subEvent&&!checkoutEvent&&!['charge.refunded','charge.dispute.created','radar.early_fraud_warning.created'].includes(kind))return false;
+ let sid=subEvent?o.id:subscriptionId(o),hint=meta.prestige_monthly||o.parent?.subscription_details?.metadata?.prestige_monthly||o.subscription_details?.metadata?.prestige_monthly,invoice=o,risk=false;
+ if(checkoutEvent&&!hint)return false;
+ if(!invoiceEvent&&!subEvent&&!checkoutEvent){
+  let charge=o;if(kind!=='charge.refunded'){const chargeId=safeId(o.charge);if(!chargeId)return false;charge=await stripe('charges/'+encodeURIComponent(chargeId),null,key);}
+  const customerId=safeId(charge.customer);if(!customerId||(await db('billing_customers','?stripe_customer=eq.'+encodeURIComponent(customerId))).length===0)return false;
+  const pi=safeId(charge.payment_intent);let iid=safeId(charge.invoice);if(!iid&&pi){const list=await stripe('invoice_payments?payment%5Btype%5D=payment_intent&payment%5Bpayment_intent%5D='+encodeURIComponent(pi),null,key);iid=safeId(list.data?.find(x=>x.status==='paid')?.invoice);}if(!iid)return false;
+  invoice=await stripe('invoices/'+encodeURIComponent(iid),null,key);sid=subscriptionId(invoice);hint=invoice.parent?.subscription_details?.metadata?.prestige_monthly||invoice.subscription_details?.metadata?.prestige_monthly;risk=true;
+ }
+ let [row]=sid?await db('monthly','?stripe_subscription=eq.'+encodeURIComponent(sid)):[];
+ if(!row&&hint)[row]=await db('monthly',ref(hint));
+ if(!row&&sid&&(invoiceEvent||subEvent||risk)){
+  const customerId=safeId(invoice.customer||o.customer);
+  if(!customerId||(await db('billing_customers','?stripe_customer=eq.'+encodeURIComponent(customerId))).length===0)return false;
+  const sub=await stripe('subscriptions/'+encodeURIComponent(sid),null,key);hint=sub.metadata?.prestige_monthly;if(hint)[row]=await db('monthly',ref(hint));
+ }
+ if(!row){if(hint)throw Error('Missing Prestige monthly reference');return false;}
+ if(checkoutEvent&&kind==='checkout.session.expired'&&!sid)return true;
+ if(!sid||!/^sub_/.test(sid))throw Error('Missing Stripe subscription');
+ const sub=await stripe('subscriptions/'+encodeURIComponent(sid),null,key),[c]=await db('billing_customers',owner(row.owner_id));
+ const item=sub.items?.data?.[0],price=item?.price;
+ if(!c||safeId(sub.customer)!==c.stripe_customer||sub.metadata?.prestige_monthly!==row.id||sub.metadata?.prestige_attempt!==row.attempt||row.stripe_subscription&&row.stripe_subscription!==sid||sub.items?.data?.length!==1||item.quantity!==1||price?.unit_amount!==row.amount||price?.currency!=='eur'||price?.recurring?.interval!=='month'||price?.recurring?.interval_count!==1)throw Error('Subscription ownership/price mismatch');
+ if(checkoutEvent&&(safeId(o.customer)!==c.stripe_customer||o.mode!=='subscription'||(row.stripe_session&&row.stripe_session!==o.id)))throw Error('Checkout ownership mismatch');
+ const cap=row.term_end?Math.floor(Date.parse(row.term_end)/1000):termEnd(sub.billing_cycle_anchor);
+ if(!Number.isFinite(cap))throw Error('Invalid term');
+ await db('monthly',ref(row.id)+'&attempt=eq.'+row.attempt,'PATCH',{stripe_subscription:sid,term_end:new Date(cap*1000).toISOString()});
+ // Never renew beyond agreed term. Respect an earlier manual cancellation.
+ if(['active','trialing','past_due','unpaid'].includes(sub.status)&&(!sub.cancel_at||sub.cancel_at>cap)&&!sub.cancel_at_period_end){
+  await stripe('subscriptions/'+encodeURIComponent(sid),{cancel_at:String(cap),proration_behavior:'none'},key,'prestige-term-'+sid+'-'+cap);
+ }
+ if(risk){await db('rpc/meca_prestige_monthly_risk','','POST',{p_id:row.id,p_invoice:invoice.id});return true;}
+ if(invoiceEvent){
+  if(safeId(o.customer)!==c.stripe_customer||o.currency!=='eur')throw Error('Invoice customer mismatch');
+  if(kind==='invoice.payment_failed'){if(row.status!=='review'&&row.status!=='ended')await db('monthly',ref(row.id)+'&status=neq.review&status=neq.ended','PATCH',{status:'past_due'});return true;}
+  if(o.status!=='paid'||o.amount_paid!==row.amount||!['subscription_create','subscription_cycle'].includes(o.billing_reason))throw Error('Invoice not confirmed or amount mismatch');
+  const line=o.lines?.data?.find(x=>x.amount===row.amount&&x.period?.end&&safeId(x.parent?.subscription_item_details?.subscription_item||x.subscription_item)===item.id)|| (o.lines?.data?.length===1?o.lines.data[0]:null);
+  if(!line||line.amount!==row.amount||!line.period?.end||line.period.end>cap+60)throw Error('Monthly invoice period mismatch');
+  await db('rpc/meca_prestige_monthly_paid','','POST',{p_id:row.id,p_subscription:sid,p_invoice:o.id,p_amount:row.amount,p_period_end:new Date(line.period.end*1000).toISOString(),p_paid_at:new Date((o.status_transitions?.paid_at||event.created)*1000).toISOString()});
+ }
+ if(subEvent&&['canceled','incomplete_expired'].includes(sub.status)){
+  await db('monthly',ref(row.id)+'&status=neq.review','PATCH',{status:'ended'});
+  await db('concierge',ref(row.id),'PATCH',{status:'closed'});
+ }
+ return true;
+}
 export async function handlePrestigeBilling(event,res,{key,url,admin}){
  const o=event.data?.object||{},meta=o.metadata||{};
- if(!meta.prestige_payment&&!meta.prestige_setup)return false;
- const db=async(t,q='',method='GET',body)=>{const r=await fetch(url+'/rest/v1/meca_prestige_'+t+q,{method,headers:{apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json',Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('Prestige billing storage unavailable');return r.json()};
+ const db=async(t,q='',method='GET',body)=>{const r=await fetch(url+'/rest/v1/'+(t.startsWith('rpc/')?t:'meca_prestige_'+t)+q,{method,headers:{apikey:admin,...(admin.startsWith('eyJ')?{Authorization:'Bearer '+admin}:{}),'Content-Type':'application/json',Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('Prestige billing storage unavailable');const raw=await r.text();return raw?JSON.parse(raw):null};
  try{
+  if(!meta.prestige_payment&&!meta.prestige_setup){if(await handleMonthly(event,db,key)){res.status(200).json({ok:true});return true;}return false;}
   if(event.type==='charge.refunded'){
    const pid=safeId(o.payment_intent);if(!pid)return false;
    let [row]=await db('payments','?stripe_payment_intent=eq.'+encodeURIComponent(pid));if(!row){[row]=await db('payments',ref(meta.prestige_payment));if(!row||row.attempt!==meta.prestige_attempt)throw Error('Refund reference mismatch');}

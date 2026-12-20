@@ -30,3 +30,9 @@ test('legacy published Porsche goes to Selection Prestige; unverified exclusivit
  assert.equal(distributionDetails(confirmed.details,'selection').market_exclusive_verified_at,undefined);
  assert.ok(distributionDetails(confirmed.details,'exclusive',{preserve:true}).market_exclusive_verified_at);
 });
+test('buyers never see verified exclusive inventory regardless of publication age',()=>{
+ const c={...offer('sale',1000),details:{market_distribution:'exclusive',market_exclusive_verified_at:'2026-12-19'}};
+ for(const m of [null,{status:'pending'},{status:'rejected'},{status:'suspended'}]){assert.equal(offerVisible(c,m,{buyer:true},'guest',now),false);assert.equal(marketVisible(c,m,{buyer:true},'guest',now),false);}
+ assert.equal(offerVisible(c,classic,{},'buyer',now),true);
+ assert.equal(offerVisible({...c,details:{market_distribution:'selection'}},null,{buyer:true},'guest',now),true);
+});

@@ -4,6 +4,8 @@ export const isExternal=c=>c?.details?.market_origin==='external';
 export const isOffer=c=>!!c&&['sale','considering'].includes(c.intent);
 export const marketVisible=(c,m,profile,uid,now=Date.now())=>{
  if(c?.status!=='published'||m?.status==='suspended')return false;
+ if(isOffer(c)&&marketSection(c)!=='selection'&&m?.status!=='approved')return false;
+ if(isOffer(c)&&marketSection(c)===null&&!isPresident(m)&&c.owner_id!==uid)return false;
  if(c.owner_id===uid||isPresident(m))return true;
  if(!isOffer(c))return !isExternal(c)&&m?.status==='approved';
  const approved=m?.status==='approved';if(!approved&&!profile?.buyer)return false;

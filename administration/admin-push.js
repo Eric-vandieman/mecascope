@@ -79,7 +79,7 @@
    details.replaceChildren();
    const items=data.notifications||[];
    for(const n of items){
-    if(n.event_type!=='demande_urgente'||n.lu_le)continue;
+    if(!['demande_urgente','prestige_urgence'].includes(n.event_type)||n.lu_le)continue;
     if(urgentBaseline&&!urgentSeen.has(n.id))playUrgentTone();
     urgentSeen.add(n.id);
    }
@@ -89,8 +89,8 @@
     const entry=document.createElement('button');entry.type='button';
     entry.className='meca-push-item'+(!n.lu_le?' unread':'');
     const date=new Date(n.cree_le).toLocaleString('fr-FR');
-    entry.textContent=(n.event_type==='demande_urgente'?'🚨 URGENT · ':'')+(n.lu_le?'':'● ')+[n.event_type==='nouvelle_demande_vehicule'?'🚗 Nouvelle demande véhicule':n.event_type==='solde_regle'&&/^Facture /.test(n.reference||'')?'💳 Facture réglée':n.event_type==='avis_client'?'⭐ Nouvel avis client':n.titre||'Notification',n.message,n.reference,date].filter(Boolean).join(' · ');
-    if(n.event_type==='demande_urgente'){entry.style.border='2px solid #e88c3b';entry.style.background='rgba(152,64,29,.19)';}
+    entry.textContent=(['demande_urgente','prestige_urgence'].includes(n.event_type)?'🚨 URGENT · ':'')+(n.lu_le?'':'● ')+[n.event_type==='nouvelle_demande_vehicule'?'🚗 Nouvelle demande véhicule':n.event_type==='solde_regle'&&/^Facture /.test(n.reference||'')?'💳 Facture réglée':n.event_type==='avis_client'?'⭐ Nouvel avis client':n.titre||'Notification',n.message,n.reference,date].filter(Boolean).join(' · ');
+    if(['demande_urgente','prestige_urgence'].includes(n.event_type)){entry.style.border='2px solid #e88c3b';entry.style.background='rgba(152,64,29,.19)';}
     entry.onclick=async()=>{
      await api({action:'center',mark:n.id}).catch(()=>{});
      host.hidden=true;
@@ -151,6 +151,7 @@
  }
  const catalog=[
   ['Mécascope Prestige','prestige_inscription','Nouvelle candidature au Cercle'],
+  ['Mécascope Prestige','prestige_urgence','Demande urgente Prestige · signal sonore'],
   ['Mécascope Prestige','prestige_concierge','Conciergerie et carte Privilège'],
   ['Mécascope Prestige','prestige_message','Message et Radar'],
   ['Mécascope Prestige','prestige_marche','Demande Marché Prestige'],

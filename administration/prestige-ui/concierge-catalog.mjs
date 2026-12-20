@@ -71,7 +71,7 @@ export function commissionEstimate(price,tier,scope){
 }
 export const conciergeDiscount=tier=>String(tier).startsWith('gold')?20:String(tier).startsWith('black')?10:0;
 export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
- const paid=tier!=='classic',gold=tier.startsWith('gold'),discount=conciergeDiscount(tier);
+ const paid=tier!=='classic',gold=tier.startsWith('gold'),discount=conciergeDiscount(tier),urgentFee=d.urgent==='yes'?5000:0;
  const lines=[]; let base=null,commission=null;const startingAt=id==='restoration';
  const fixed={acquisition:7900,history:4900,passport:2900,admin:6900,restoration:24900,storage:7900};
  if(Object.hasOwn(fixed,id))base=fixed[id];
@@ -92,13 +92,14 @@ export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
  if(services.some(s=>s.id===id&&s.group==='home'))lines.push('Sur devis personnalisé'+(paid?' · −'+discount+' % sur les honoraires Mécascope éligibles.':'.'),'Un devis Mécascope pour l’organisation et la prestation externe, selon disponibilité locale.');
  if(['gps','valet','closed_transport','financing','authenticity','experiences'].includes(id))lines.push('Sur devis, sous réserve de disponibilité et des conditions du partenaire.');
  if(id==='exchange')lines.push('Sur devis personnalisé'+(paid?' · −'+discount+' % sur les honoraires Mécascope éligibles.':'.'),'Les commissions éventuelles sont précisées dans le devis en fonction de la transaction.');
+ if(urgentFee)lines.push('Traitement urgent 24 h/24 · supplément fixe de '+euros(urgentFee)+' non remisé, sous réserve de disponibilité.');
  lines.push('Frais externes, taxes, pièces, transport et débours non remisés. Aucun paiement à cette étape.');
- return {tier,tierLabel:tiers[tier]||tiers.classic,discount,base,net,startingAt,commission,lines};
+ return {tier,tierLabel:tiers[tier]||tiers.classic,discount,base,net,urgentFee,total:net===null?null:net+urgentFee,startingAt,commission,lines};
 }
 export function fieldApplies(opt,details){return !opt?.when||Object.entries(opt.when).every(([k,v])=>details?.[k]===v)}
 export function normalizeDetails(service,raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Formulaire incomplet.');
- const d={};for(const [key,label,opt={}] of service.fields){if(!fieldApplies(opt,raw))continue;const value=typeof raw[key]==='string'?raw[key].trim():'';if(opt.required&&!value)throw Error('Champ obligatoire : '+label);if(value.length>(opt.long?3000:300))throw Error('Champ trop long : '+label);if(value&&opt.choices&&!opt.choices.some(([v])=>v===value))throw Error('Choix invalide : '+label);if(value&&opt.type==='number'&&(!Number.isFinite(Number(value))||Number(value)<0||Number(value)>1e9))throw Error('Montant ou valeur invalide : '+label);d[key]=value;}
+ const d={};if(raw.urgent==='yes')d.urgent='yes';for(const [key,label,opt={}] of service.fields){if(!fieldApplies(opt,raw))continue;const value=typeof raw[key]==='string'?raw[key].trim():'';if(opt.required&&!value)throw Error('Champ obligatoire : '+label);if(value.length>(opt.long?3000:300))throw Error('Champ trop long : '+label);if(value&&opt.choices&&!opt.choices.some(([v])=>v===value))throw Error('Choix invalide : '+label);if(value&&opt.type==='number'&&(!Number.isFinite(Number(value))||Number(value)<0||Number(value)>1e9))throw Error('Montant ou valeur invalide : '+label);d[key]=value;}
  if(d.quantity&&(!Number.isSafeInteger(Number(d.quantity))||Number(d.quantity)<1))throw Error('Indiquez un nombre entier de véhicules.');
  const dateToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  for(const n of [1,2]){const date=d['preferred_date_'+n],time=d['preferred_time_'+n];if(date||time){if(!date||!time)throw Error('Indiquez la date et l’heure du créneau '+n+'.');if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||date<dateToday)throw Error('Date de créneau invalide ou passée.');if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('Horaire de créneau invalide.');}}
@@ -111,8 +112,10 @@ export function normalizeDetails(service,raw){
 
 // Le coût fournisseur est une somme en centimes. La majoration se calcule sur ce coût,
 // sans remise sur la facture du prestataire.
-export function partnerQuote(providerCents,markup,tier='classic'){
+export function partnerQuote(providerCents,markup,tier='classic',urgent=false){
  if(!Number.isSafeInteger(providerCents)||providerCents<=0||providerCents>100000000||![20,25,30].includes(markup)||!Object.hasOwn(tiers,tier))throw Error('Coût ou majoration invalide.');
  const fee=Math.round(providerCents*markup/100),discount=conciergeDiscount(tier),netFee=Math.round(fee*(100-discount)/100);
- return {providerCents,markup,fee,netFee,discount,total:providerCents+netFee};
+ const urgentFee=urgent?5000:0;return {providerCents,markup,fee,netFee,discount,urgentFee,total:providerCents+netFee+urgentFee};
 }
+
+export function manualConciergeQuote(fee,tier='classic',urgent=false,external=0){if(!Number.isSafeInteger(fee)||fee<0||fee>99999999||!Number.isSafeInteger(external)||external<0||external>99999999)throw Error('Honoraires ou frais invalides.');const discount=conciergeDiscount(tier),netFee=Math.round(fee*(100-discount)/100),urgentFee=urgent?5000:0;return {providerCents:external,fee,netFee,discount,urgentFee,total:external+netFee+urgentFee};}

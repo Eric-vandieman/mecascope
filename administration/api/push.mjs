@@ -68,7 +68,7 @@ async function dispatch(id){
   data.event_type==='web_paiement'?'/recherches-autonomes.html':
   data.event_type==='message_client'&&data.source_type==='unitaire'?('/#/admin/messages'+(uuid?'?dossier='+uuid:'')):
   '/#/admin/demandes'+(uuid?'?dossier='+uuid+(data.source_type==='professionnel'?'&source=professionnel':'')+(review?'&onglet=avis':facture?'&onglet=facture':''):'');
- const isUrgent=data.event_type==='demande_urgente';
+ const isUrgent=['demande_urgente','prestige_urgence'].includes(data.event_type);
  const eventLabels={
   prospection_nouvelle:['🔎 Mécascope — Nouvelle piste de prospection',data.reference+' · Date indexée récente, publication à vérifier.'],
   devis_accepte:['✅ Mécascope — Devis accepté','Le client a accepté votre proposition ; paiement initial attendu.'],
@@ -94,9 +94,9 @@ async function dispatch(id){
  };
  const notification=prestige?['Mécascope Prestige — '+({'prestige_inscription':'Nouvelle candidature','prestige_concierge':'Conciergerie','prestige_message':'Nouveau message','prestige_marche':'Marché Prestige','prestige_paiement':'Paiement confirmé'}[data.event_type]||'Nouvelle demande'),'Une nouvelle activité vous attend dans votre administration Prestige.']:touran?['🚗 Mécascope — Touran détecté',data.reference+' · Annonce à vérifier auprès du vendeur.']:facture?['💳 Mécascope — Facture réglée','Un paiement de facture est confirmé. Consultez le dossier.']:eventLabels[data.event_type];
  const result=data.subscribers?.length===0?{success:0,expired:[],errors:[]}:await deliver(data.subscribers,{
-  id:data.id,title:isUrgent?'🚨🚨 MÉCASCOPE — DEMANDE URGENTE':(notification?.[0]||'🔧 Mécascope — Nouvelle alerte'),
+  id:data.id,title:isUrgent?(prestige?'🚨 MÉCASCOPE PRESTIGE — DEMANDE URGENTE':'🚨🚨 MÉCASCOPE — DEMANDE URGENTE'):(notification?.[0]||'🔧 Mécascope — Nouvelle alerte'),
   urgent:isUrgent,
-  body:isUrgent?'Nouveau client en urgence : à examiner en priorité (Express non souscrit).':(notification?.[1]||data.reference+' : nouvelle activité à consulter.'),
+  body:isUrgent?(prestige?'Demande urgente de conciergerie · supplément 50 €.':'Nouveau client en urgence : à examiner en priorité (Express non souscrit).'):(notification?.[1]||data.reference+' : nouvelle activité à consulter.'),
   url,prestige,tag:'meca-'+data.id
  });
  const nobodyEnabled=Array.isArray(data.subscribers)&&data.subscribers.length===0;
