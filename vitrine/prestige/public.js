@@ -7,7 +7,7 @@ function renderFees(){
  document.querySelector('#rate').textContent=rate+' %';
  document.querySelector('#commission').textContent=money(price*rate/100);
  document.querySelector('#fee-quote').href='espace.html?projet='+(sale?'vente':'recherche');
- document.querySelector('#fee-note').textContent=mode==='exclusive'?'Le tarif vendeur de 1 % est soumis à vérification de l’exclusivité.':sale?'Dépôt initial gratuit. Autres prestations confirmées sur devis.':'Forfait de démarrage recherche proposé : 79 €, sous réserve de confirmation du devis.';
+ document.querySelector('#fee-note').textContent=mode==='exclusive'?'Le tarif vendeur de 1 % est soumis à vérification de l’exclusivité.':sale?'Dépôt initial gratuit. Autres prestations confirmées sur devis.':'Forfait de démarrage et prestations complémentaires précisés sur devis.';
 }
 budget.addEventListener('input',renderFees);transaction.addEventListener('change',renderFees);tier.addEventListener('change',renderFees);renderFees();
 const menu=document.querySelector('.menu'),nav=document.querySelector('#lp-nav');
