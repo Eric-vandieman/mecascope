@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {commercialDecision,moderationResult,handleCircleFeed} from '../vitrine/lib/prestige-circle-feed.mjs';
+test('une intention de vendre explicite est identifiée même sans IA',async()=>{let called=false;assert.equal(await commercialDecision('Je souhaite vendre ma Mercedes',{ask:async()=>{called=true;return null}}),'market');assert.equal(called,false)});
+test('la vente et la conciergerie ont le même titre et la redirection structurée',()=>{for(const key of ['market','concierge']){const result=moderationResult(key);assert.equal(result.ok,false);assert.equal(result.title,'Votre demande relève de la conciergerie Prestige');assert.ok(result.message);}});
+test('le serveur bloque la vente et renvoie la réponse exploitable sans enregistrer le post',async()=>{let inserted=false,code,result;const db=async(t,q,method)=>{if(method==='POST')inserted=true;return []};const res={status(c){code=c;return this},json(x){result=x;return x}};await handleCircleFeed({db,uid:'u',m:{status:'approved'},a:'feed-create',b:{category:'discussion',body:'je souhaite vendre ma Mercedes'},req:{method:'POST'},res,maskContact:s=>s});assert.equal(code,200);assert.equal(result.decision,'market');assert.equal(result.ok,false);assert.equal(inserted,false);});
+test('un souvenir automobile reste une discussion, sous contrôle IA',async()=>{assert.equal(await commercialDecision('Je viens de sortir ma Mercedes ce matin',{ask:async()=>({decision:'allow'})}),'allow')});

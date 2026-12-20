@@ -13,6 +13,8 @@ export async function commercialDecision(message,{context='',image=null,maskCont
  if(maskContact&&maskContact(message)!==message)return 'reject';
  const normalized=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/\b(?:qui connait|quelqu.un connait|vous connaissez|connaissez.vous|vous avez|quelqu.un a)\b.{0,100}\b(?:garage|specialiste|prestataire|transporteur|adresse|contact|piece|vendeur)\b/.test(normalized))return 'concierge';
+ // Une intention explicite de transaction doit être reconnue même si le service IA est indisponible.
+ if(/\b(?:je|j)\s+(?:(?:souhaite|veux|voudrais|desire|compte|envisage|pense|cherche a|mets? en vente)\s+)?(?:vendre|acheter|echanger|vends|achete|echange)\b|\b(?:j['’]aimerais|j['’]envisage|j['’]ai envie de)\s+(?:vendre|acheter|echanger)\b|\b(?:a vendre|mise en vente|cherche acheteur)\b/.test(normalized))return 'market';
  let result;
  if(image){
   if(!process.env.OPENAI_API_KEY)return 'uncertain';
@@ -20,8 +22,8 @@ export async function commercialDecision(message,{context='',image=null,maskCont
  }else result=await ask(rules,{message,context},80);
  return ['allow','concierge','market','reject'].includes(result?.decision)?result.decision:'uncertain';
 }
-const messages={concierge:'Votre demande relève de la conciergerie Prestige. Transmettez-la à Éric en privé.',market:'Les offres et recherches de véhicules passent par le Marché Prestige ou Éric.',reject:'Cette publication ne respecte pas la charte du Cercle. Retirez les coordonnées, publicités ou données privées.',uncertain:'Le contrôle automatique ne peut pas valider ce contenu. Réessayez ou contactez Éric.'};
-export const moderationResult=decision=>({ok:false,decision,message:messages[decision]});
+const messages={concierge:'Éric peut rechercher et sélectionner une solution adaptée à votre véhicule et à vos besoins.',market:'Éric peut vous accompagner dans votre projet de vente, d’achat ou de mise en relation automobile.',reject:'Retirez les coordonnées, publicités, données privées ou contenus non conformes à la charte du Cercle.',uncertain:'Le contrôle automatique n’a pas pu valider votre contenu. Modifiez-le ou réessayez dans quelques instants.'};
+export const moderationResult=decision=>({ok:false,decision,title:['concierge','market'].includes(decision)?'Votre demande relève de la conciergerie Prestige':decision==='reject'?'Votre publication ne peut pas être diffusée':'Votre publication n’a pas été validée',message:messages[decision]});
 const visible=async(db,id)=>{
  if(!validId(id))throw err(400,'Publication invalide.');
  const [p]=await db('feed_entries',byId(id)+'&status=eq.published&select=id,owner_id,parent_id,body,category,vehicle_id,created_at,status');
