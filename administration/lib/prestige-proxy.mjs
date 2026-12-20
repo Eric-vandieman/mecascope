@@ -8,7 +8,7 @@ export async function prestigeProxy(req,res,fetcher=fetch){
  const access=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin='));
  if(!access)return res.status(401).json({message:'Session administrateur expirée'});
  const url=new URL('/api/particulier-auth?prestige=manage',upstream);
- for(const key of ['action','id'])if(typeof req.query?.[key]==='string')url.searchParams.set(key,req.query[key]);
+ for(const key of ['action','id','doc'])if(typeof req.query?.[key]==='string')url.searchParams.set(key,req.query[key]);
  try{
   const response=await fetcher(url,{method:req.method,redirect:'error',headers:{Cookie:access,...(req.method==='POST'?{Origin:upstream,'Content-Type':'application/json'}:{})},...(req.method==='POST'?{body:JSON.stringify(req.body||{})}:{}),signal:AbortSignal.timeout(25000)});
   for(const name of ['content-type','content-disposition'])if(response.headers.has(name))res.setHeader(name,response.headers.get(name));

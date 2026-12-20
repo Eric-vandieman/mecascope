@@ -21,5 +21,5 @@ test('summary reports partial failure instead of invented zero; Paris month boun
 });
 test('same-origin dashboard and canonical assets remain synchronized',()=>{
  const html=readFileSync(new URL('../administration/prestige.html',import.meta.url),'utf8');assert.match(html,/data-prestige-api="\/api\/admin\?prestige=manage"/);assert.match(html,/data-session-api="\/api\/admin"/);assert.match(html,/Mécascope normal/);
- for(const f of ['admin.js','admin-pilot.mjs','pilot-model.mjs','concierge-catalog.mjs','prestige-matching.mjs','admin-pilot.css'])assert.equal(readFileSync(new URL('../administration/prestige-ui/'+f,import.meta.url),'utf8'),readFileSync(new URL('../vitrine/prestige/'+f,import.meta.url),'utf8'));
+ for(const f of ['admin.js','admin-gazette.mjs','admin-pilot.mjs','pilot-model.mjs','concierge-catalog.mjs','prestige-matching.mjs','admin-pilot.css'])assert.equal(readFileSync(new URL('../administration/prestige-ui/'+f,import.meta.url),'utf8'),readFileSync(new URL('../vitrine/prestige/'+f,import.meta.url),'utf8'));
 });
