@@ -1,7 +1,7 @@
 import {renderCircleFeed} from './circle-feed.mjs?v=5';
 import {readClubRoute,permittedClubTab,clubRouteUrl,validClubTab} from './club-route.mjs?v=1';
 import {openPrelaunchPreview,attachPrelaunchReturn} from './prelaunch-preview.mjs?v=1';
-import {renderSignature,signatureCard} from './signature-ui.mjs?v=3';
+import {renderSignature,signatureCard} from './signature-ui.mjs?v=4';
 import {memberCardKind,cardLabels} from './card-display.mjs?v=27';
 import {encodeAvatar,avatarAccept} from './avatar-upload.mjs?v=22';
 import {services,activeTier,coveredTier,isVipTier,quoteFor,tiers,fieldApplies,commissionRate,commissionEstimate} from './concierge-catalog.mjs?v=13';
@@ -578,10 +578,14 @@ async function showPrivilege(){
  ];
  for(const [key,title,founderLimit,benefit,comm] of offers){
  const rates=prices[key],vip=key==='vip';
- const found=euroAmount(rates.founderMonthly)+' / mois · '+founderLimit+' premiers';
- const after='Puis '+euroAmount(rates.standardMonthly)+'/mois'+(vip?' · 5 places supplémentaires':'');
- const billing=vip?'10 places maximum · 12 mensualités':euroAmount(rates.founderAnnual)+' fondateur / '+euroAmount(rates.standardAnnual)+' standard en paiement annuel';
- const t=el('article',undefined,'privilege-card '+key);t.append(cardVisual(key,true),el('h2',title),el('strong',found),el('p',after),el('p',billing),el('p',benefit),el('p','Commissions : '+comm));
+ const found=euroAmount(rates.founderMonthly)+' / mois';
+ const after='Puis '+euroAmount(rates.standardMonthly)+' / mois'+(vip?' · limité aux 5 places suivantes':' · tarif standard');
+ const billing=vip?'Engagement annuel · 12 mensualités':euroAmount(rates.founderAnnual)+' fondateur / '+euroAmount(rates.standardAnnual)+' standard en paiement annuel';
+ const t=el('article',undefined,'privilege-card '+key);t.append(cardVisual(key,true),el('h2',title),el('strong',found),el('p','Tarif fondateur limité aux '+founderLimit+' premiers membres.'));
+ if(vip)t.append(el('p',euroAmount(rates.founderMonthly*12)+' / an · 12 mensualités'));
+ t.append(el('p',after));
+ if(vip)t.append(el('p',euroAmount(rates.standardMonthly*12)+' / an · 12 mensualités'),el('strong','10 membres maximum'));
+ t.append(el('p',billing),el('p',benefit),el('p','Honoraires de transaction : '+comm));
  for(const x of (key==='vip'?['Conciergerie personnelle illimitée pour les véhicules couverts','Urgences 24/7 sans supplément sur les véhicules couverts, sous réserve de disponibilité','Gestion administrative et technique, entretien, nettoyage et révisions','Tous les avantages Black et Gold',...common]:common))t.append(el('p','✓ '+x));
  t.append(el('p','Frais de prestataires, pièces, débours et commissions sur transactions non inclus.','muted'));
  const actions=el('div',undefined,'privilege-actions');if(key==='vip')actions.append(btn('Plus de trois véhicules ? Devis personnalisé',()=>assistantPhone('messages')));
@@ -590,7 +594,7 @@ async function showPrivilege(){
  }
  const openSignature=()=>{root.replaceChildren();const back=btn('Retour aux cartes',()=>navigate('privilege'));root.append(back);renderSignature(root,{call,cars:state.cars||[],president:state.member?.president===true,onSent:()=>{tab='concierge';load()}})};
  const signature=el('article',undefined,'privilege-card signature'),art=el('figure',undefined,'privilege-art privilege-art-signature'),caption=el('button','Découvrir la carte Signature','privilege-art-link');caption.type='button';caption.onclick=openSignature;art.append(signatureCard(),caption);
- signature.append(art,el('h2','SIGNATURE'),el('strong','Contrat annuel personnalisé'),el('p','Un règlement unique · jusqu’à trois véhicules'),el('p','Sport · Grand Tourisme · Supercar · Exception'),el('p','Éric règle les prestataires pour les opérations comprises au contrat.'));
+ signature.append(art,el('h2','SIGNATURE'),el('strong','Contrat annuel personnalisé'),el('p','Offre limitée à 3 membres maximum · sur validation d’Éric'),el('p','Un règlement unique · jusqu’à trois véhicules'),el('p','Honoraires de transaction : 2 % hors réseau · 1 % entre membres'),el('p','Sport · Grand Tourisme · Supercar · Exception'),el('p','Éric règle les prestataires pour les opérations comprises au contrat.'));
  for(const benefit of ['Gestion personnelle et calendrier d’entretien constructeur','12 lavages manuels et un detailing courant par véhicule','Révision programmée et pneumatiques dans les plafonds de la gamme','Contrôle technique si nécessaire et gestion administrative','Conciergerie illimitée sur les véhicules identifiés','Organisation des réparations hors forfait sans honoraires supplémentaires'])signature.append(el('p','✓ '+benefit));
  signature.append(el('p','Réparations et pièces non prévues : devis séparé et accord préalable.','muted'));
  const sigActions=el('div',undefined,'privilege-actions');sigActions.append(btn('Voir les tarifs et composer mon contrat',openSignature,true));signature.append(sigActions);grid.append(signature);

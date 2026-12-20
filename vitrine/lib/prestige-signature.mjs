@@ -7,7 +7,7 @@ export const signaturePlans=Object.freeze({
  exception:{label:'Signature Exception',amount:null,revisionLimit:null,tireLimit:null}
 });
 export const signatureTerms={
- version:'2026-12-20-v3',
+ version:'2026-12-21-v4',
  included:[
   'Interlocuteur personnel : Éric organise les rendez-vous, négocie avec les prestataires et règle les opérations couvertes.',
   'Conciergerie personnelle illimitée pour les véhicules inscrits au contrat : demandes, organisation, négociation et suivi des prestations couvertes, sans honoraires supplémentaires Mécascope.',
@@ -60,7 +60,7 @@ export const signatureTerms={
   'Autres prestations non expressément incluses : à préciser sur devis distinct.',
   'Véhicules non déclarés et travaux au-delà du périmètre contractuel.'
  ],
- conditions:'Contrat de 12 mois, règlement unique après validation du devis par Éric, sans renouvellement automatique. Jusqu’à trois véhicules identifiés. État initial, kilométrage prévu, opérations et plafonds monétaires par véhicule fixés au contrat avant paiement. Les plafonds de révision et de pneumatiques sont annuels, par véhicule, TTC, et ne constituent pas une enveloppe transférable entre prestations. Pour Signature Exception, les deux plafonds sont établis sur devis. Les modalités des expertises et de l’intendance sont précisées dans le contrat validé, sans supprimer la conciergerie illimitée ni l’accès aux urgences 24 h/24 et 7 j/7. Les demandes urgentes sont traitées selon la disponibilité des intervenants ; aucun délai d’intervention garanti. Toute réparation ou dépense supplémentaire non couverte fait l’objet d’un devis complémentaire et de l’accord préalable du client. L’organisation des réparations hors forfait par Mécascope reste comprise ; les services expressément exclus (acquisition, vente, transport, etc.) font l’objet d’un devis distinct.'
+ conditions:'Contrat de 12 mois, règlement unique après validation du devis par Éric, sans renouvellement automatique. Offre limitée à trois membres simultanément, sous réserve de validation et de disponibilité. Jusqu’à trois véhicules identifiés. Pour les contrats Signature valides, honoraires de transaction de 1 % entre membres validés et de 2 % hors réseau, hors contrat annuel et confirmés par devis. État initial, kilométrage prévu, opérations et plafonds monétaires par véhicule fixés au contrat avant paiement. Les plafonds de révision et de pneumatiques sont annuels, par véhicule, TTC, et ne constituent pas une enveloppe transférable entre prestations. Pour Signature Exception, les deux plafonds sont établis sur devis. Les modalités des expertises et de l’intendance sont précisées dans le contrat validé, sans supprimer la conciergerie illimitée ni l’accès aux urgences 24 h/24 et 7 j/7. Les demandes urgentes sont traitées selon la disponibilité des intervenants ; aucun délai d’intervention garanti. Toute réparation ou dépense supplémentaire non couverte fait l’objet d’un devis complémentaire et de l’accord préalable du client. L’organisation des réparations hors forfait par Mécascope reste comprise ; les services expressément exclus (acquisition, vente, transport, etc.) font l’objet d’un devis distinct.'
 };
 // Families intentionally split where variants change the service exposure.
 // Explicit trims for ambiguous model ranges; no brand-wide wildcard.
