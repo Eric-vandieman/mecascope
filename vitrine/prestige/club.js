@@ -1,4 +1,4 @@
-import {renderSignature,signatureCard} from './signature-ui.mjs?v=1';
+import {renderSignature,signatureCard} from './signature-ui.mjs?v=2';
 import {memberCardKind,cardLabels} from './card-display.mjs?v=27';
 import {encodeAvatar,avatarAccept} from './avatar-upload.mjs?v=22';
 import {services,activeTier,coveredTier,isVipTier,quoteFor,tiers,fieldApplies,commissionRate,commissionEstimate} from './concierge-catalog.mjs?v=13';

@@ -17,7 +17,32 @@ export async function renderSignature(container,{call,cars=[],onSent,president=f
  const form=node('form',null,'signature-configurator'),rows=node('div'),total=node('section',null,'signature-total'),err=node('p',null,'request-error');err.setAttribute('role','status');
  const items=[];const byId=new Map(catalog.map(x=>[x.id,x]));
  const brands=[...new Set(catalog.map(x=>x.brand))].sort((a,b)=>a.localeCompare(b,'fr'));
- function summary(){const selected=items.map(x=>byId.get(x.model.value));const sum=selected.reduce((a,v)=>a+(v?plans[v.tier].amount||0:0),0),review=selected.some(v=>!v||plans[v.tier].amount===null);total.replaceChildren(node('h3','Votre proposition annuelle'),node('strong',review?(sum?euro(sum)+' + véhicules sur devis':'Sur devis'):euro(sum)),node('p',review?'Éric confirmera le montant total après étude des véhicules non tarifés.':'Un paiement unique pour 12 mois, après validation par Éric.'));add.disabled=items.length>=3;submit.disabled=president}
+ function summary(){
+  const selected=items.map(x=>byId.get(x.model.value));
+  const sum=selected.reduce((a,v)=>a+(v?plans[v.tier].amount||0:0),0),review=selected.some(v=>!v||plans[v.tier].amount===null);
+  total.replaceChildren(node('h3','Votre proposition annuelle'));
+  const breakdown=node('ul',null,'signature-quote-vehicles');
+  items.forEach((item,i)=>{
+   const vehicle=selected[i],plan=vehicle?plans[vehicle.tier]:null;
+   const name=vehicle?[vehicle.brand,vehicle.model].join(' '):[item.manualBrand.value,item.manualModel.value].filter(Boolean).join(' ')||'Véhicule à préciser';
+   const row=node('li',null,'signature-quote-vehicle'),label=node('div');
+   label.append(node('b','Véhicule '+(i+1)+' · '+name),node('p',plan?plan.label:'Classification à confirmer par Éric'));
+   row.append(label,node('b',plan?.amount!=null?euro(plan.amount)+' / an':'Sur devis','signature-quote-price'));breakdown.append(row);
+  });
+  const price=node('div',null,'signature-quote-total');
+  price.append(node('span',review?'Montant annuel indicatif':'Total annuel'),node('strong',review?(sum?euro(sum)+' + véhicules sur devis':'Sur devis'):euro(sum)));
+  total.append(breakdown,price,node('p',review?'Éric confirmera le montant total après étude des véhicules non tarifés.':'Un paiement unique pour 12 mois, après validation par Éric.'));
+  const coverage=node('div',null,'signature-quote-coverage');
+  const included=node('section',null,'signature-quote-included'),excluded=node('section',null,'signature-quote-excluded');
+  included.append(node('h4','Ce qui est compris dans votre contrat'),node('p','Prestations comprises pour chacun des véhicules sélectionnés, dans les limites du contrat annuel.'));
+  const inList=node('ul');for(const line of terms.included)inList.append(node('li',line));included.append(inList);
+  excluded.append(node('h4','Ce qui n’est pas compris dans votre contrat'));
+  const outList=node('ul');for(const line of terms.excluded)outList.append(node('li',line));excluded.append(outList);
+  coverage.append(included,excluded);
+  const conditions=node('section',null,'signature-quote-conditions');conditions.append(node('h4','Conditions de votre contrat annuel'),node('p',terms.conditions));
+  total.append(coverage,conditions);
+  add.disabled=items.length>=3;submit.disabled=president;
+ }
  function addVehicle(){
   if(items.length>=3)return;
   const row=node('fieldset',null,'signature-vehicle'),title=node('legend','Véhicule '+(items.length+1)),garage=node('select'),brand=node('select'),model=node('select'),manualBrand=field('text','Marque'),manualModel=field('text','Modèle exact'),year=field('number','2022'),mileage=field('number','25000'),version=field('text','Version / finition exacte'),result=node('p',null,'signature-classification');
@@ -27,7 +52,7 @@ export async function renderSignature(container,{call,cars=[],onSent,president=f
   const manual=node('div',null,'fields');manual.append(labeled('Marque exacte',manualBrand),labeled('Modèle exact',manualModel));
   function updateModels(){const matches=catalog.filter(x=>x.brand===brand.value).sort((a,b)=>a.model.localeCompare(b.model,'fr',{numeric:true}));options(model,[['','Sélectionner le modèle et la version'],...matches.map(x=>[x.id,x.model]),['other','Modèle / version non référencé']]);if(brand.value==='other')model.value='other';update()}
   function update(){const e=byId.get(model.value),unknown=brand.value==='other'||model.value==='other';manual.hidden=!unknown;manualBrand.required=unknown;manualModel.required=unknown;model.required=true;result.textContent=e?plans[e.tier].label+' · '+(plans[e.tier].amount===null?'Sur devis':euro(plans[e.tier].amount)+' / an'):'Classification à confirmer par Éric';summary()}
-  brand.onchange=updateModels;model.onchange=update;
+  brand.onchange=updateModels;model.onchange=update;manualBrand.oninput=summary;manualModel.oninput=summary;
   garage.onchange=()=>{const c=cars.find(c=>c.id===garage.value);if(!c)return;const d=c.details||{};year.value=d.year||'';mileage.value=d.mileage??'';version.value=d.version||'';const b=brands.find(x=>norm(x)===norm(d.brand));brand.value=b||'other';updateModels();const e=catalog.find(x=>x.brand===b&&norm(x.model)===norm([d.model,d.version].filter(Boolean).join(' ')))||(!d.version&&catalog.find(x=>x.brand===b&&norm(x.model)===norm(d.model)));model.value=e?.id||'other';manualBrand.value=d.brand||'';manualModel.value=d.model||'';update()};
   const inputs=node('div',null,'fields');inputs.append(labeled('Depuis mon garage (facultatif)',garage),labeled('Marque',brand),labeled('Modèle / version',model),labeled('Année',year),labeled('Kilométrage réel (km)',mileage),labeled('Précisions sur la version',version));row.append(title,inputs,manual,result,button('Retirer ce véhicule',()=>{if(items.length===1)return;items.splice(items.findIndex(x=>x.row===row),1);row.remove();items.forEach((v,i)=>v.title.textContent='Véhicule '+(i+1));summary()}));rows.append(row);items.push({row,title,garage,brand,model,manualBrand,manualModel,year,mileage,version});updateModels();
  }

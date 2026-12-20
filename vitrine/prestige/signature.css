@@ -12,3 +12,18 @@
 .signature-details{margin-top:16px;line-height:1.55}.signature-details summary{cursor:pointer;color:#c4e0fa;font-weight:600}.signature-details li{margin-bottom:8px}
 .signature-configurator{margin-top:25px}.signature-vehicle{margin:18px 0;border:1px solid #7891a766;border-radius:12px;padding:18px;min-width:0}.signature-vehicle legend{padding:0 10px;color:#e0eaf4}.signature-vehicle [hidden]{display:none!important}.signature-classification{padding:10px;background:#1f3547;border-radius:6px;color:#e2eef8;font-weight:600}.signature-total{margin:20px 0;padding:20px;background:#20313e;border:1px solid #9ab6cd;border-radius:12px}.signature-configurator input[type=checkbox]{width:auto;margin:8px}.signature-configurator>label{margin-bottom:15px;display:block}
 @media(min-width:1250px){.privilege-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}.prestige-landing .lp-memberships .service-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Détail complet de la proposition, toujours déplié avant le consentement. */
+.signature-quote-vehicles{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}
+.signature-quote-vehicle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #7996ac55;border-radius:8px;background:#152431;overflow-wrap:anywhere}
+.signature-quote-vehicle p{margin:4px 0 0;color:#ccdaea;font-size:.92em}
+.signature-quote-price{color:#e6eff9;text-align:right;white-space:nowrap}
+.signature-quote-total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #9ab6cd70}
+.signature-quote-coverage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}
+.signature-quote-coverage section,.signature-quote-conditions{padding:16px;border:1px solid;border-radius:10px;min-width:0;background:#14232e}
+.signature-quote-included{border-color:#7bb99a88!important}.signature-quote-excluded{border-color:#d6ad7188!important}
+.signature-quote-coverage h4,.signature-quote-conditions h4{margin:0 0 10px;font-size:1.04rem;line-height:1.4}
+.signature-quote-included h4{color:#a9e3c2}.signature-quote-excluded h4{color:#f5ce92}
+.signature-quote-coverage ul{padding-left:20px;margin:10px 0 0;line-height:1.55}.signature-quote-coverage li{margin:0 0 10px}.signature-quote-included li::marker{color:#a9e3c2}.signature-quote-excluded li::marker{color:#f5ce92}
+.signature-quote-conditions{border-color:#809aaf80;background:#1a2a37}.signature-quote-conditions p{margin:0;line-height:1.55}
+@media(max-width:720px){.signature-quote-coverage{grid-template-columns:1fr}.signature-quote-vehicle{align-items:flex-start;flex-wrap:wrap}.signature-quote-price{text-align:left}.signature-quote-total{align-items:flex-start;flex-direction:column}}
