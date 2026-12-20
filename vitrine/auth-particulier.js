@@ -1,7 +1,7 @@
 'use strict';
 const API='/api/particulier-auth';
 const retour=new URLSearchParams(location.search);
-if(retour.get('retour')==='prestige'){const project=retour.get('projet');sessionStorage.setItem('meca-retour-prestige',['achat','vente','privilege'].includes(project)?project:'home');}
+if(retour.get('retour')==='prestige'){const project=retour.get('projet');sessionStorage.setItem('meca-retour-prestige',['achat','vente','privilege','concierge','recherche','offmarket'].includes(project)?project:'home');}
 const prestigeReturn=sessionStorage.getItem('meca-retour-prestige');
 if(prestigeReturn){for(const a of document.querySelectorAll('a[href="/connexion.html"],a[href="/inscription.html"]')){a.href+= '?retour=prestige'+(prestigeReturn==='home'?'':'&projet='+encodeURIComponent(prestigeReturn));}}
 const form=document.getElementById('meca-auth-form');
