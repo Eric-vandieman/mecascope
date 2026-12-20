@@ -29,7 +29,7 @@ const common=(cid,tab,admin)=>({customer:cid,success_url:dest(tab,'retour',admin
 export async function billingView(db,uid,requests){
  const [rows,works]=await Promise.all([db('payments',owner(uid)),requests.length?db('work','?id=in.('+requests.map(x=>x.id).join(',')+')'):[]]);
  const p=new Map(rows.map(x=>[x.id,x])),w=new Map(works.map(x=>[x.id,x]));
- return requests.map(q=>({...q,payment:paymentSummary(p.get(q.id)),payableAmount:confirmedAmount(q,w.get(q.id))}));
+ return requests.map(q=>{const work=w.get(q.id),amount=confirmedAmount(q,work);return {...q,payment:paymentSummary(p.get(q.id)),payableAmount:amount,quoteDescription:amount&&typeof work?.quote?.client_description==='string'?work.quote.client_description:null}});
 }
 export async function savedCards(db,uid){
  if(!stripeReady())return {cards:[]};
