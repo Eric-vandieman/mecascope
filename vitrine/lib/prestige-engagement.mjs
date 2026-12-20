@@ -94,8 +94,8 @@ export async function sendInbox(db,uid,body,admin=false){
  await db('inbox','','POST',{owner_id:uid,direction,kind:'message',body});return {ok:true};
 }
 export async function operatorInbox(db){
- const [messages,members,radar]=await Promise.all([db('inbox','?order=created_at.desc&limit=1000'),db('members','?status=eq.approved&select='+memberColumns+'&limit=1000'),db('radar_matches','?order=checked_at.desc&limit=250')]);
- return {members:members.map(publicMember),messages,radar,unread:messages.filter(x=>x.direction==='to_admin'&&!x.read_at).length,requests:radar.filter(x=>x.status==='requested').length};
+ const [messages,members,radar,market,buyers]=await Promise.all([db('inbox','?order=created_at.desc&limit=1000'),db('members','?status=eq.approved&select='+memberColumns+'&limit=1000'),db('radar_matches','?order=checked_at.desc&limit=250'),db('interests','?status=eq.pending&car_id=not.is.null&select=id&limit=1000'),db('buyer_requests','?status=eq.pending&select=id&limit=1000')]);
+ return {members:members.map(publicMember),messages,radar,marketRequests:market.length+buyers.length,unread:messages.filter(x=>x.direction==='to_admin'&&!x.read_at).length,requests:radar.filter(x=>x.status==='requested').length};
 }
 export async function operatorRadar(db,b){
  if(!uuid(b.id)||!['contacted','dismissed'].includes(b.status))throw err(400,'Statut invalide.');

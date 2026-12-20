@@ -27,5 +27,5 @@ export function queue(data,now=Date.now()){
  return items.sort((a,b)=>b.priority-a.priority);
 }
 export function matchVehicles(data){
- const rows=[];for(const q of data.searches||[]){if(!['published','pending'].includes(q.status))continue;for(const c of data.cars||[]){if(c.status!=='published'||!['considering','sale'].includes(c.intent)||c.owner_id===q.owner_id)continue;if(!norm(q.details?.brand)||!norm(q.details?.model)||norm(q.details.brand)!==norm(c.details?.brand)||norm(q.details.model)!==norm(c.details?.model))continue;if(q.details.budget&&c.details.price&&Number(c.details.price)>Number(q.details.budget))continue;rows.push({q,c})}}return rows;
+ const rows=[];for(const q of data.searches||[]){if(!['published','pending'].includes(q.status))continue;for(const c of data.cars||[]){if(c.details?.market_origin==='external'||c.status!=='published'||!['considering','sale'].includes(c.intent)||c.owner_id===q.owner_id)continue;if(!norm(q.details?.brand)||!norm(q.details?.model)||norm(q.details.brand)!==norm(c.details?.brand)||norm(q.details.model)!==norm(c.details?.model))continue;if(q.details.budget&&c.details.price&&Number(c.details.price)>Number(q.details.budget))continue;rows.push({q,c})}}return rows;
 }
