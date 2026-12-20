@@ -1,5 +1,5 @@
 import {prestigePush} from './prestige-push.mjs';
-import {isExternal,offerVisible,marketVisible,contactReason,externalDetails,validPrice,validCountry,distributionOf,distributionDetails,exclusivityVerified,marketSection} from './prestige-offmarket.mjs';
+import {isExternal,offerVisible,marketVisible,publicOfferVisible,contactReason,externalDetails,validPrice,validCountry,distributionOf,distributionDetails,exclusivityVerified,marketSection} from './prestige-offmarket.mjs';
 import {uploadPartner,readPartner,financeSummary,gazettePrefill,previewGazette,saveGazette,serveGazette,serveGazetteImage,emailGazette,readableGazette,parseGazette} from './prestige-admin-tools.mjs';
 import {pilotSummary} from './prestige-pilot-summary.mjs';
 import {radarView,radarToggle,radarRequest,radarSweep,inbox,readInbox,sendInbox,operatorInbox,operatorRadar,editorialView,editorialSave,careSweep,gazetteSweep} from './prestige-engagement.mjs';
@@ -58,6 +58,36 @@ async function getCar(db,id,u){if(!uuid(id))throw E(400,'Véhicule invalide.');c
 async function auth(req,s,admin){const token=cookie(req,admin?'__Host-admin':'__Host-mecascope-particulier');if(!token)throw E(401,'Connexion requise.');let h={apikey:s.pub,Authorization:'Bearer '+token,'Content-Type':'application/json'};let r=await fetch(s.base+'/auth/v1/user',{headers:h,signal:AbortSignal.timeout(10000)});if(!r.ok)throw E(401,'Session expirée.');let u=await r.json();if(!uuid(u.id)||!u.email_confirmed_at)throw E(403,'Compte confirmé requis.');if(admin){let v=await fetch(s.base+'/rest/v1/rpc/synthese_administration',{method:'POST',headers:h,body:'{}',signal:AbortSignal.timeout(10000)});if(!v.ok||!await v.json())throw E(403,'Accès administrateur requis.')}return u}
 const fileSafe=f=>({id:f.id,kind:f.kind,car_id:f.car_id,mime:f.mime,approved_photo:f.approved_photo});
 async function streamFile(res,s,f){let r=await s.request('/storage/v1/object/authenticated/'+BUCKET+'/'+f.object_path.split('/').map(encodeURIComponent).join('/'));if(!r.ok)throw E(404,'Fichier indisponible.');let b=Buffer.from(await r.arrayBuffer());res.setHeader('Content-Type',f.mime);res.setHeader('Content-Disposition',['photo','video'].includes(f.kind)?'inline':'attachment; filename="document-prestige.'+(f.mime==='application/pdf'?'pdf':f.mime==='image/png'?'png':f.mime==='image/webp'?'webp':'jpg')+'"');res.setHeader('X-Content-Type-Options','nosniff');return res.status(200).send(b)}
+export function publicMarketProjection(c,files=[]){
+ const published=pubCar(c.public_details||{});
+ // The public page exposes only approved listing fields, not free-form descriptions, private records or identity.
+ const details=Object.fromEntries(['brand','model','version','year','mileage','engine','power','gearbox','exterior','interior','price','market_country'].map(k=>[k,published[k]]));
+ return {id:c.id,intent:c.intent,details,photos:files.filter(f=>f.car_id===c.id&&f.approved_photo===true&&f.kind==='photo'&&['image/jpeg','image/png','image/webp'].includes(f.mime)).map(f=>f.id)};
+}
+export async function prestigePublicMarket(req,res){
+ res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ try{
+  if(req.method!=='GET')throw E(405,'Méthode non autorisée.');
+  const s=setup(),{db}=s;
+  if(req.query?.action==='photo'){
+   const [f]=uuid(req.query.id)?await db('files',byId(req.query.id)):[];
+   if(!f||f.kind!=='photo'||f.approved_photo!==true||!f.car_id||!['image/jpeg','image/png','image/webp'].includes(f.mime))throw E(404,'Photo indisponible.');
+   const [c]=await db('cars',byId(f.car_id));
+   if(!publicOfferVisible(c)||c.owner_id!==f.owner_id)throw E(404,'Photo indisponible.');
+   const [seller]=await db('members','?user_id=eq.'+c.owner_id+'&status=eq.approved&select=user_id');
+   if(!seller)throw E(404,'Photo indisponible.');
+   return streamFile(res,s,f);
+  }
+  if(req.query?.action&&req.query.action!=='list')throw E(400,'Action inconnue.');
+  const [cars,files,members]=await Promise.all([
+   db('cars','?status=eq.published&intent=in.(sale,considering)&order=published_at.desc&limit=1000'),
+   db('files','?kind=eq.photo&approved_photo=eq.true&select=id,car_id,kind,mime,approved_photo&limit=1000'),
+   db('members','?status=eq.approved&select=user_id&limit=1000')
+  ]);
+  const allowed=new Set(members.map(m=>m.user_id));
+  return res.status(200).json({cars:cars.filter(c=>allowed.has(c.owner_id)&&publicOfferVisible(c)).map(c=>publicMarketProjection(c,files))});
+ }catch(e){return res.status(e.status||503).json({message:e.status?e.message:'Marché Prestige momentanément indisponible.'});}
+}
 export function makeHandler(admin=false){return async function handler(req,res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');try{if(!['GET','POST'].includes(req.method))throw E(405,'Méthode non autorisée.');if(req.method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw E(403,'Origine non autorisée.');await restoreOwnerRequest(req,res,admin||req.query?.prestige==='member-admin'?'__Host-admin':'__Host-mecascope-particulier');let s=setup(),u=await auth(req,s,admin||req.query?.prestige==='member-admin'),db=s.db,uid=u.id,a=req.method==='GET'?req.query?.action||'home':req.body?.action,b=req.body||{};
  if(admin){
   if(a==='pilot-summary'&&req.method==='GET')return res.status(200).json(await pilotSummary(db));

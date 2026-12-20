@@ -1,5 +1,5 @@
 import {isOwner,isParticular,ownerCookies,clearOwnerCookies,hasOwnerSession,refreshOwner} from '../lib/owner-session.mjs';
-import {makeHandler as makePrestigeHandler,prestigeCron,prestigeDemoCron} from '../lib/prestige.mjs';
+import {makeHandler as makePrestigeHandler,prestigeCron,prestigeDemoCron,prestigePublicMarket} from '../lib/prestige.mjs';
 import prestigeAdminAuth from '../lib/prestige-admin-auth.mjs';
 const prestigeManage=makePrestigeHandler(true),prestigeMember=makePrestigeHandler(false);
 import {vehicleAccessHandler,refreshVehicleLogin,vehicleRefreshCookie} from '../lib/vehicle-account.mjs';
@@ -181,6 +181,7 @@ async function guestAutoInit(req,res){
 }
 
 export default async function handler(req,res){
+  if(req.query?.prestige==='public-market')return prestigePublicMarket(req,res);
   if(req.query?.prestige==='demo-cron')return prestigeDemoCron(req,res);
   if(req.query?.prestige==='cron')return prestigeCron(req,res);
   if(req.query?.prestige==='admin-auth')return prestigeAdminAuth(req,res);
