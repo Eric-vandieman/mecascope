@@ -6,13 +6,23 @@ function button(label,fn,primary=false){const b=node('button',label,'button '+(p
 function labeled(label,input){const l=node('label',label);l.append(input);return l}
 function field(type,placeholder=''){const input=node('input');input.type=type;input.placeholder=placeholder;return input}
 function options(select,values){select.replaceChildren();for(const [v,label] of values){const o=node('option',label);o.value=v;select.append(o)}}
-function termsDetails(terms,plan){const section=node('details',null,'signature-details');section.append(node('summary','Voir les détails de '+plan.label),node('p',terms.conditions),node('h4','Ce qui est compris'));const list=node('ul');for(const line of terms.included)list.append(node('li',line));section.append(list,node('h4','Ce qui n’est pas compris'));const excluded=node('ul');for(const line of terms.excluded)excluded.append(node('li',line));section.append(excluded);return section}
+function limitsLabel(plan){return plan?.revisionLimit!=null&&plan?.tireLimit!=null?'Plafonds TTC par véhicule et par an : révision '+euro(plan.revisionLimit)+' · pneumatiques '+euro(plan.tireLimit):'Plafonds de révision et de pneumatiques à définir sur devis.'}
+function coverageTiles(terms){
+ const coverage=node('div',null,'signature-quote-coverage');
+ const included=node('section',null,'signature-quote-included'),excluded=node('section',null,'signature-quote-excluded');
+ included.append(node('h4','Ce qui est compris dans votre contrat'));
+ const inList=node('ul');for(const line of terms.included)inList.append(node('li',line));included.append(inList);
+ excluded.append(node('h4','Ce qui n’est pas compris dans votre contrat'));
+ const outList=node('ul');for(const line of terms.excluded)outList.append(node('li',line));excluded.append(outList);
+ coverage.append(included,excluded);return coverage;
+}
+function termsDetails(terms,plan){const section=node('details',null,'signature-details');section.append(node('summary','Voir les détails de '+plan.label),node('p',limitsLabel(plan),'signature-caps'),coverageTiles(terms),node('h4','Conditions de votre contrat annuel'),node('p',terms.conditions));return section}
 export async function renderSignature(container,{call,cars=[],onSent,president=false}){
  const p=node('section',null,'panel signature-panel');p.append(node('h2','Mécascope Signature'),signatureCard(),node('p','Un seul règlement annuel. Éric prend en charge vos véhicules, établit le calendrier d’entretien selon leur carnet constructeur, coordonne et règle les prestataires pour les prestations comprises. Jusqu’à trois véhicules.'),node('p','Chaque véhicule a son propre tarif ; les montants s’additionnent. Aucun engagement ni paiement avant validation du contrat.'));
  container.append(p);
  let data;try{data=await call('signature-catalog')}catch(e){p.append(node('p',e.message,'request-error'));return}
  const {catalog,plans,terms}=data;
- const grid=node('div',null,'signature-plans');for(const plan of Object.values(plans)){const t=node('article',null,'tile');t.append(node('h3',plan.label),node('strong',plan.amount===null?'Exclusivement sur devis':euro(plan.amount)+' / an / véhicule'),termsDetails(terms,plan));grid.append(t)}p.append(grid);
+ const grid=node('div',null,'signature-plans');for(const plan of Object.values(plans)){const t=node('article',null,'tile');t.append(node('h3',plan.label),node('strong',plan.amount===null?'Exclusivement sur devis':euro(plan.amount)+' / an / véhicule'),node('p',limitsLabel(plan),'signature-caps'),termsDetails(terms,plan));grid.append(t)}p.append(grid);
  if(president){p.append(node('p','Mode président : aperçu du configurateur. Aucune demande ne pourra être envoyée.','notice'))}
  const form=node('form',null,'signature-configurator'),rows=node('div'),total=node('section',null,'signature-total'),err=node('p',null,'request-error');err.setAttribute('role','status');
  const items=[];const byId=new Map(catalog.map(x=>[x.id,x]));
@@ -26,19 +36,13 @@ export async function renderSignature(container,{call,cars=[],onSent,president=f
    const vehicle=selected[i],plan=vehicle?plans[vehicle.tier]:null;
    const name=vehicle?[vehicle.brand,vehicle.model].join(' '):[item.manualBrand.value,item.manualModel.value].filter(Boolean).join(' ')||'Véhicule à préciser';
    const row=node('li',null,'signature-quote-vehicle'),label=node('div');
-   label.append(node('b','Véhicule '+(i+1)+' · '+name),node('p',plan?plan.label:'Classification à confirmer par Éric'));
+   label.append(node('b','Véhicule '+(i+1)+' · '+name),node('p',plan?plan.label:'Classification à confirmer par Éric'),node('p',limitsLabel(plan),'signature-caps'));
    row.append(label,node('b',plan?.amount!=null?euro(plan.amount)+' / an':'Sur devis','signature-quote-price'));breakdown.append(row);
   });
   const price=node('div',null,'signature-quote-total');
   price.append(node('span',review?'Montant annuel indicatif':'Total annuel'),node('strong',review?(sum?euro(sum)+' + véhicules sur devis':'Sur devis'):euro(sum)));
   total.append(breakdown,price,node('p',review?'Éric confirmera le montant total après étude des véhicules non tarifés.':'Un paiement unique pour 12 mois, après validation par Éric.'));
-  const coverage=node('div',null,'signature-quote-coverage');
-  const included=node('section',null,'signature-quote-included'),excluded=node('section',null,'signature-quote-excluded');
-  included.append(node('h4','Ce qui est compris dans votre contrat'),node('p','Prestations comprises pour chacun des véhicules sélectionnés, dans les limites du contrat annuel.'));
-  const inList=node('ul');for(const line of terms.included)inList.append(node('li',line));included.append(inList);
-  excluded.append(node('h4','Ce qui n’est pas compris dans votre contrat'));
-  const outList=node('ul');for(const line of terms.excluded)outList.append(node('li',line));excluded.append(outList);
-  coverage.append(included,excluded);
+  const coverage=coverageTiles(terms);
   const conditions=node('section',null,'signature-quote-conditions');conditions.append(node('h4','Conditions de votre contrat annuel'),node('p',terms.conditions));
   total.append(coverage,conditions);
   add.disabled=items.length>=3;submit.disabled=president;

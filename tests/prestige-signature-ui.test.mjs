@@ -24,6 +24,7 @@ test('Signature shows complete annual breakdown, inclusions, exclusions and cond
   assert.match(content(total),/911 Carrera S/);
   assert.match(content(total),/Signature Grand Tourisme/);
   assert.match(content(total),/10\s000\s€/);
+  assert.match(content(total),/révision 1\s500\s€/);assert.match(content(total),/pneumatiques 1\s800\s€/);
   for(const entry of signatureTerms.included)assert.ok(content(locate(total,'signature-quote-included')).includes(entry));
   for(const entry of signatureTerms.excluded)assert.ok(content(locate(total,'signature-quote-excluded')).includes(entry));
   assert.ok(content(locate(total,'signature-quote-conditions')).includes(signatureTerms.conditions));

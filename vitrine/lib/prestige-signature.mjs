@@ -1,16 +1,47 @@
 // Mécascope Signature: commercial classification, not a manufacturer's taxonomy.
 // Unknown/ambiguous variants require an individual review; never default to a cheaper rate.
 export const signaturePlans=Object.freeze({
- sport:{label:'Signature Sport',amount:750000},
- gt:{label:'Signature Grand Tourisme',amount:1000000},
- supercar:{label:'Signature Supercar',amount:1750000},
- exception:{label:'Signature Exception',amount:null}
+ sport:{label:'Signature Sport',amount:750000,revisionLimit:90000,tireLimit:140000},
+ gt:{label:'Signature Grand Tourisme',amount:1000000,revisionLimit:150000,tireLimit:180000},
+ supercar:{label:'Signature Supercar',amount:1750000,revisionLimit:300000,tireLimit:300000},
+ exception:{label:'Signature Exception',amount:null,revisionLimit:null,tireLimit:null}
 });
 export const signatureTerms={
- version:'2026-12-20-v1',
- included:['Éric est votre interlocuteur unique : planning selon le carnet constructeur, usage et état du véhicule, prise de rendez-vous, suivi et règlement direct des prestataires agréés par Mécascope.','12 lavages manuels intérieur/extérieur premium par véhicule et par période de 12 mois.','1 detailing annuel courant (hors rénovation lourde et protection intégrale).','Révision constructeur annuelle selon échéance et opérations prévues au devis ; pièces et main-d’œuvre incluses pour ces opérations.','Jusqu’à 4 pneumatiques routiers équivalents à la monte homologuée, pose/équilibrage selon usure, et une géométrie.','Contrôle technique si nécessaire (jusqu’à un par an), préparation saisonnière (jusqu’à deux), suivi de batterie, freins et petits consommables selon l’enveloppe contractuelle.','Gestion des démarches et documents usuels, carnet d’entretien et rappels, bilan annuel ; deux prises en charge/restitutions locales selon le périmètre convenu.','Conciergerie personnelle illimitée pour les véhicules identifiés ; aucun règlement supplémentaire pour les prestations comprises au contrat.'],
- excluded:['Pannes et réparations majeures, accidents, sinistres, restauration, défauts préexistants, modifications et pièces de collection rares.','Carburant, assurance, financement, péages, taxes et frais d’immatriculation, amendes, commissions de transaction.','Circuit, compétition et consommables liés à cet usage, gardiennage, transport longue distance, PPF, traitement céramique, prestations événementielles et autres services exceptionnels.','Véhicules non déclarés, travaux au-delà du périmètre ou des plafonds fixés au devis ; uniquement sur devis distinct et accord préalable du client.'],
- conditions:'Contrat de 12 mois, paiement unique après validation du devis par Éric. Jusqu’à trois véhicules identifiés. État initial, kilométrage prévu, opérations et plafonds monétaires par véhicule fixés au contrat avant paiement. Aucun renouvellement automatique. Les tarifs sont indicatifs jusqu’à cette validation.'
+ version:'2026-12-20-v2',
+ included:[
+  'Interlocuteur personnel : Éric organise les rendez-vous, négocie avec les prestataires et règle les opérations couvertes.',
+  '12 lavages manuels d’entretien intérieur et extérieur par véhicule et par période de 12 mois : carrosserie, jantes, séchage, aspiration, plastiques, vitres et entretien superficiel des cuirs.',
+  '1 detailing annuel courant (nettoyage approfondi, sans rénovation lourde ni protection intégrale).',
+  '1 révision constructeur programmée par période de 12 mois, selon l’échéance prévue au carnet, dans le plafond de la gamme : pièces et main-d’œuvre des opérations suivantes uniquement.',
+  'Vidange et huile moteur ; remplacement du filtre à huile.',
+  'Remplacement des filtres à air, d’habitacle et à carburant lorsque prévu au carnet.',
+  'Remplacement des bougies d’allumage lorsque prévu au carnet.',
+  'Remplacement du liquide de frein lorsque prévu au carnet.',
+  'Contrôle des niveaux et appoints, pression des pneus et éclairage.',
+  'Diagnostic électronique courant, inspection des freins, de la batterie et des suspensions (contrôle uniquement).',
+  'Mise à jour du carnet d’entretien et rappels des échéances.',
+  'Jusqu’à 4 pneumatiques routiers équivalents à la monte homologuée, pose et équilibrage selon l’usure, dans le plafond annuel de la gamme ; 1 géométrie.',
+  '1 contrôle technique si nécessaire ; jusqu’à 2 préparations saisonnières de contrôle.',
+  'Gestion des démarches et documents usuels, bilan annuel ; jusqu’à 2 prises en charge/restitutions locales selon le périmètre convenu.',
+  'Conciergerie personnelle illimitée pour les véhicules identifiés, y compris organisation, négociation et suivi des réparations hors forfait sans honoraires de conciergerie supplémentaires.'
+ ],
+ excluded:[
+  'Toute réparation ou pièce non expressément prévue dans la liste des opérations comprises, même si le défaut est découvert pendant une révision.',
+  'Embrayage et volant moteur.',
+  'Plaquettes et disques de frein, batterie neuve.',
+  'Courroie ou chaîne de distribution, amortisseurs et suspensions.',
+  'Turbo, injecteurs, alternateur, moteur et boîte de vitesses (réparations ou remplacement).',
+  'Vidange de boîte de vitesses : devis distinct.',
+  'Pannes, accidents, sinistres, défauts préexistants, modifications, restauration et pièces rares.',
+  'Polissage, correction des rayures, rénovation des cuirs, traitement céramique et film de protection PPF.',
+  'Pneumatiques supplémentaires ou coûts au-delà du plafond annuel de la gamme.',
+  'Opérations de révision supplémentaires ou coûts au-delà du plafond annuel de la gamme.',
+  'Carburant, assurances, financement, péages, taxes et frais d’immatriculation, amendes, commissions de transaction.',
+  'Circuit, compétition et consommables liés à cet usage.',
+  'Gardiennage, transport longue distance, événements et prestations exceptionnelles.',
+  'Véhicules non déclarés et travaux au-delà du périmètre contractuel.'
+ ],
+ conditions:'Contrat de 12 mois, règlement unique après validation du devis par Éric, sans renouvellement automatique. Jusqu’à trois véhicules identifiés. État initial, kilométrage prévu, opérations et plafonds monétaires par véhicule fixés au contrat avant paiement. Les plafonds de révision et de pneumatiques sont annuels, par véhicule, TTC, et ne constituent pas une enveloppe transférable entre prestations. Pour Signature Exception, les deux plafonds sont établis sur devis. Toute réparation ou dépense supplémentaire non couverte fait l’objet d’un devis complémentaire et de l’accord préalable du client : seul le coût extérieur non couvert reste à sa charge, sans honoraires supplémentaires pour son organisation par Mécascope.'
 };
 // Families intentionally split where variants change the service exposure.
 // Explicit trims for ambiguous model ranges; no brand-wide wildcard.
@@ -127,7 +158,7 @@ export function signatureQuote(vehicles){
  const items=vehicles.map(v=>{
   const entry=byId.get(v?.catalogId);const brand=entry?.brand||clean(v?.brand,80),model=entry?.model||clean(v?.model,100),year=Number(v?.year),mileage=Number(v?.mileage),version=clean(v?.version,120);
   if(!brand||!model||!v?.year||!Number.isInteger(year)||year<1886||year>new Date().getFullYear()+1||v?.mileage===''||v?.mileage==null||!Number.isInteger(mileage)||mileage<0||mileage>2000000)throw Error('Marque, modèle, année et kilométrage réel sont requis pour chaque véhicule.');
-  return {catalogId:entry?.id||null,brand,model,version,year,mileage,tier:entry?.tier||'review',label:entry?signaturePlans[entry.tier].label:'Classification à vérifier',amount:entry?signaturePlans[entry.tier].amount:null,garageId:clean(v?.garageId,40)||null};
+  return {catalogId:entry?.id||null,brand,model,version,year,mileage,tier:entry?.tier||'review',label:entry?signaturePlans[entry.tier].label:'Classification à vérifier',amount:entry?signaturePlans[entry.tier].amount:null,revisionLimit:entry?signaturePlans[entry.tier].revisionLimit:null,tireLimit:entry?signaturePlans[entry.tier].tireLimit:null,garageId:clean(v?.garageId,40)||null};
  });
  const subtotal=items.reduce((sum,v)=>sum+(v.amount||0),0),requiresReview=items.some(v=>v.amount===null);
  return {vehicles:items,subtotal,total:requiresReview?null:subtotal,requiresReview,termsVersion:signatureTerms.version};

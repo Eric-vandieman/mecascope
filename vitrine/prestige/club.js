@@ -1,4 +1,4 @@
-import {renderSignature,signatureCard} from './signature-ui.mjs?v=2';
+import {renderSignature,signatureCard} from './signature-ui.mjs?v=3';
 import {memberCardKind,cardLabels} from './card-display.mjs?v=27';
 import {encodeAvatar,avatarAccept} from './avatar-upload.mjs?v=22';
 import {services,activeTier,coveredTier,isVipTier,quoteFor,tiers,fieldApplies,commissionRate,commissionEstimate} from './concierge-catalog.mjs?v=13';
@@ -578,11 +578,16 @@ async function showPrivilege(){
  const t=el('article',undefined,'privilege-card '+key);t.append(cardVisual(key,true),el('h2',title),el('strong',found),el('p',after),el('p',billing),el('p',benefit),el('p','Commissions : '+comm));
  for(const x of (key==='vip'?['Conciergerie personnelle illimitée pour les véhicules couverts','Urgences 24/7 sans supplément sur les véhicules couverts, sous réserve de disponibilité','Gestion administrative et technique, entretien, nettoyage et révisions','Tous les avantages Black et Gold',...common]:common))t.append(el('p','✓ '+x));
  t.append(el('p','Frais de prestataires, pièces, débours et commissions sur transactions non inclus.','muted'));
- if(key==='vip')t.append(btn('Plus de trois véhicules ? Devis personnalisé',()=>assistantPhone('messages')));
- if(canJoin){const existing=monthly&&monthly.tier.startsWith(key)&&monthly.status==='pending';if(key==='vip'&&(vipPlaces>=10||((counts.vip||0)>=5&&(state.vipStandardPlaces||0)>=5))&&!existing)t.append(note('Les dix places VIP sont actuellement réservées.'));else t.append(btn('Adhérer à '+title,()=>membershipPaywall(key.toUpperCase(),prices),true));}
- grid.append(t);
+ const actions=el('div',undefined,'privilege-actions');if(key==='vip')actions.append(btn('Plus de trois véhicules ? Devis personnalisé',()=>assistantPhone('messages')));
+ if(canJoin){const existing=monthly&&monthly.tier.startsWith(key)&&monthly.status==='pending';if(key==='vip'&&(vipPlaces>=10||((counts.vip||0)>=5&&(state.vipStandardPlaces||0)>=5))&&!existing)actions.append(note('Les dix places VIP sont actuellement réservées.'));else actions.append(btn('Adhérer à '+title,()=>membershipPaywall(key.toUpperCase(),prices),true));}
+ if(actions.childNodes.length)t.append(actions);grid.append(t);
  }
- const signature=el('article',undefined,'privilege-card signature');signature.append(signatureCard(),el('h2','SIGNATURE'),el('strong','Contrat annuel personnalisé'),el('p','Un règlement unique · jusqu’à trois véhicules'),el('p','Éric organise l’entretien selon le carnet constructeur, suit les échéances et règle directement les prestataires pour les prestations comprises.'),el('p','Quatre gammes : Sport, Grand Tourisme, Supercar et Exception.'),btn('Voir les tarifs et composer mon contrat',()=>{root.replaceChildren();const back=btn('Retour aux cartes',()=>navigate('privilege'));root.append(back);renderSignature(root,{call,cars:state.cars||[],president:state.member?.president===true,onSent:()=>{tab='concierge';load()}})},true));grid.append(signature);
+ const openSignature=()=>{root.replaceChildren();const back=btn('Retour aux cartes',()=>navigate('privilege'));root.append(back);renderSignature(root,{call,cars:state.cars||[],president:state.member?.president===true,onSent:()=>{tab='concierge';load()}})};
+ const signature=el('article',undefined,'privilege-card signature'),art=el('figure',undefined,'privilege-art privilege-art-signature'),caption=el('button','Découvrir la carte Signature','privilege-art-link');caption.type='button';caption.onclick=openSignature;art.append(signatureCard(),caption);
+ signature.append(art,el('h2','SIGNATURE'),el('strong','Contrat annuel personnalisé'),el('p','Un règlement unique · jusqu’à trois véhicules'),el('p','Sport · Grand Tourisme · Supercar · Exception'),el('p','Éric règle les prestataires pour les opérations comprises au contrat.'));
+ for(const benefit of ['Gestion personnelle et calendrier d’entretien constructeur','12 lavages manuels et un detailing courant par véhicule','Révision programmée et pneumatiques dans les plafonds de la gamme','Contrôle technique si nécessaire et gestion administrative','Conciergerie illimitée sur les véhicules identifiés','Organisation des réparations hors forfait sans honoraires supplémentaires'])signature.append(el('p','✓ '+benefit));
+ signature.append(el('p','Réparations et pièces non prévues : devis séparé et accord préalable.','muted'));
+ const sigActions=el('div',undefined,'privilege-actions');sigActions.append(btn('Voir les tarifs et composer mon contrat',openSignature,true));signature.append(sigActions);grid.append(signature);
  p.append(grid,note('Engagement de douze mois, sans renouvellement automatique. Les privilèges sont activés après confirmation des règlements Stripe.'));
 }
 async function membershipPaywall(tier,prices){

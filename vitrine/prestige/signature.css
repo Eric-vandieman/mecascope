@@ -27,3 +27,54 @@
 .signature-quote-coverage ul{padding-left:20px;margin:10px 0 0;line-height:1.55}.signature-quote-coverage li{margin:0 0 10px}.signature-quote-included li::marker{color:#a9e3c2}.signature-quote-excluded li::marker{color:#f5ce92}
 .signature-quote-conditions{border-color:#809aaf80;background:#1a2a37}.signature-quote-conditions p{margin:0;line-height:1.55}
 @media(max-width:720px){.signature-quote-coverage{grid-template-columns:1fr}.signature-quote-vehicle{align-items:flex-start;flex-wrap:wrap}.signature-quote-price{text-align:left}.signature-quote-total{align-items:flex-start;flex-direction:column}}
+
+/* Une seule grille et un même gabarit visuel pour les quatre cartes Privilège. */
+.privilege-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:stretch}
+.privilege-grid .privilege-card{display:flex;flex-direction:column;min-width:0;position:relative;isolation:isolate;overflow:hidden;padding:clamp(14px,1.5vw,24px)}
+.privilege-art,.privilege-public-art{background:transparent!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important}
+.privilege-grid .privilege-card>.privilege-art{width:100%;margin:0 0 16px;display:grid;grid-template-rows:auto 36px;align-items:start;gap:4px;line-height:normal}
+.privilege-grid .privilege-art img,.privilege-grid .privilege-art .signature-metal-card{width:100%;max-width:none;aspect-ratio:1.62;height:auto;object-fit:contain;display:block;margin:0;border-radius:10px}
+.privilege-grid .privilege-art .signature-metal-card{display:flex;container-type:inline-size}
+.privilege-grid .privilege-art-link{align-self:center;justify-self:center;text-align:center;padding:5px 0;margin:0;min-height:30px;font:inherit;font-size:12px;line-height:1.25;color:#cadde9;text-decoration:underline;background:none;border:0;cursor:pointer}
+.privilege-grid .privilege-card h2{margin:0 0 12px;min-height:1.25em;line-height:1.25;font-size:clamp(21px,1.9vw,31px);letter-spacing:.035em}
+.privilege-grid .privilege-card>strong{display:block;min-height:3em;font-size:clamp(17px,1.5vw,23px);line-height:1.3}
+.privilege-grid .privilege-card p{line-height:1.5;overflow-wrap:anywhere}
+.privilege-grid .privilege-card .privilege-actions{display:grid;gap:8px;margin-top:auto;padding-top:16px}
+.privilege-grid .privilege-actions .button{width:100%;white-space:normal;text-align:center;justify-content:center}
+.privilege-grid .privilege-card.signature{border:1px solid #b5caff!important;background:radial-gradient(ellipse at 18% 0%,#3e5a80 0%,#1d334a 37%,#101b2c 80%)!important;box-shadow:0 0 32px #92baff70,inset 0 0 24px #a5bfff1f}
+.privilege-grid .privilege-card.signature h2,.signature-public h3{color:#edf4ff!important;text-shadow:0 0 14px #b4cfff8c}
+.privilege-grid .privilege-card.vip,.prestige-landing .lp-memberships .vip-public{border-color:#a6e4ff!important;box-shadow:0 0 18px #98dcff43!important}
+.privilege-grid .privilege-card.vip,.privilege-grid .privilege-card.signature,.prestige-landing .lp-memberships .vip-public,.prestige-landing .lp-memberships .signature-public{position:relative;isolation:isolate;overflow:hidden}
+.privilege-grid .privilege-card.vip::before,.prestige-landing .lp-memberships .vip-public::before,.privilege-grid .privilege-card.signature::before,.prestige-landing .lp-memberships .signature-public::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(115deg,transparent 28%,#c9ecff13 44%,#f2fcff36 50%,transparent 62%);transform:translateX(-115%);animation:privilege-diamond-sweep 9s ease-in-out infinite}
+.privilege-grid .privilege-card.signature::before,.prestige-landing .lp-memberships .signature-public::before{background:linear-gradient(115deg,transparent 20%,#b4c5ff28 38%,#e0f6ff6b 50%,#b4c5ff28 60%,transparent 77%);animation:privilege-diamond-sweep 5.2s ease-in-out infinite}
+.privilege-grid .privilege-card.signature,.prestige-landing .lp-memberships .signature-public{animation:signature-aura 5.2s ease-in-out infinite}
+@keyframes privilege-diamond-sweep{0%,20%{transform:translateX(-115%)}68%,100%{transform:translateX(115%)}}
+@keyframes signature-aura{0%,100%{box-shadow:0 0 17px #9bbdff45,inset 0 0 16px #b0d7ff21}50%{box-shadow:0 0 34px #a7c7ff90,inset 0 0 25px #c5e1ff33}}
+.privilege-grid .signature-metal-card{box-shadow:inset 0 0 3px #f4faff,inset 0 0 35px #061018,0 0 17px #d2e7ff40}
+.privilege-grid .signature-name{font-size:clamp(14px,9cqw,26px)}.privilege-grid .signature-monogram{font-size:clamp(25px,19cqw,55px)}.privilege-grid .signature-crown{font-size:clamp(12px,8cqw,22px)}.privilege-grid .signature-brand{font-size:clamp(7px,4cqw,11px)}.privilege-grid .signature-sub{font-size:clamp(5px,2.7cqw,8px)}
+/* Même présentation sur la vitrine publique, sans faire apparaître de prix. */
+.prestige-landing .lp-memberships .service-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.prestige-landing .lp-memberships .service{min-width:0;padding:clamp(14px,1.5vw,23px)}
+.prestige-landing .lp-memberships .privilege-public-art{width:100%;max-width:none;display:grid;grid-template-rows:auto 34px;gap:4px;margin:0 0 14px;line-height:normal}
+.prestige-landing .lp-memberships .privilege-public-art img,.prestige-landing .lp-memberships .privilege-public-art .signature-metal-card{aspect-ratio:1.62;width:100%;height:auto;max-width:none;margin:0;object-fit:contain;border-radius:10px}
+.prestige-landing .lp-memberships .privilege-public-caption{font-size:12px;line-height:1.25;text-align:center;align-self:center;color:#cadde9}
+.prestige-landing .lp-memberships .signature-public{background:radial-gradient(ellipse at 18% 0%,#3e5a80,#1d334a 40%,#101b2c)!important;border-color:#b5caff!important}
+.prestige-landing .lp-memberships .service h3{margin:0 0 10px;line-height:1.3}
+.prestige-landing .lp-memberships .service>p:first-of-type{min-height:3em}
+.signature-quote-coverage .signature-quote-included{background:linear-gradient(145deg,#173e31,#132a22)!important;border-color:#6bcf9e!important}
+.signature-quote-coverage .signature-quote-excluded{background:linear-gradient(145deg,#47331f,#302619)!important;border-color:#e7ad60!important}
+.signature-quote-coverage .signature-quote-included h4{color:#b4f1cc}.signature-quote-coverage .signature-quote-excluded h4{color:#ffd39a}
+.signature-quote-coverage li{padding-left:2px;line-height:1.5}
+.signature-details .signature-quote-coverage{grid-template-columns:minmax(0,1fr)}
+.signature-caps{color:#d7e8f4;font-size:.92em;line-height:1.45}
+@media(max-width:1249px){.privilege-grid,.prestige-landing .lp-memberships .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:680px){.privilege-grid,.prestige-landing .lp-memberships .service-grid{grid-template-columns:minmax(0,1fr)!important}.privilege-grid .privilege-card>strong{min-height:0}}
+@media(prefers-reduced-motion:reduce){.privilege-grid .privilege-card.vip::before,.privilege-grid .privilege-card.signature::before,.prestige-landing .lp-memberships .vip-public::before,.prestige-landing .lp-memberships .signature-public::before,.privilege-grid .privilege-card.signature,.prestige-landing .lp-memberships .signature-public{animation:none!important}}
+
+/* Proportions du lettrage adaptées aux cartes, quelle que soit la largeur de la grille. */
+.privilege-grid .signature-metal-card,.lp-memberships .signature-metal-card{container-type:inline-size;padding:6px;box-sizing:border-box}
+.privilege-grid .signature-name,.lp-memberships .signature-name{font-size:clamp(12px,9cqw,26px);margin:4px 0 3px;line-height:1}
+.privilege-grid .signature-monogram,.lp-memberships .signature-monogram{font-size:clamp(24px,19cqw,55px);margin-bottom:3px}
+.privilege-grid .signature-crown,.lp-memberships .signature-crown{font-size:clamp(11px,8cqw,22px)}
+.privilege-grid .signature-brand,.lp-memberships .signature-brand{font-size:clamp(7px,4cqw,11px);line-height:1.1}
+.privilege-grid .signature-sub,.lp-memberships .signature-sub{font-size:clamp(5px,2.7cqw,8px);line-height:1.1}

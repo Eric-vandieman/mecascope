@@ -35,3 +35,11 @@ test('public offer stays price-free and server endpoint is gated',()=>{
  assert.ok(server.indexOf("if(m.status!=='approved')throw")<server.indexOf("a==='signature-catalog'"));
  assert.match(server,/signatureQuote\(b.vehicles\)/);
 });
+
+test('approved limits and strict maintenance coverage are captured in the quote snapshot',()=>{
+ assert.equal(signatureTerms.version,'2026-12-20-v2');
+ assert.deepEqual(Object.values(signaturePlans).map(p=>[p.revisionLimit,p.tireLimit]),[[90000,140000],[150000,180000],[300000,300000],[null,null]]);
+ const q=signatureQuote([vehicle('ford-mustangshelbygt500',{revisionLimit:99999999,tireLimit:99999999}),vehicle('porsche-911carreras'),vehicle('ferrari-488gtb')]);
+ assert.deepEqual(q.vehicles.map(v=>[v.revisionLimit,v.tireLimit]),[[90000,140000],[150000,180000],[300000,300000]]);
+ assert.ok(signatureTerms.excluded.some(x=>x.includes('Embrayage')));assert.ok(signatureTerms.excluded.some(x=>x.includes('disques de frein')));
+});
