@@ -1,6 +1,6 @@
 import {memberCardKind,cardLabels} from './card-display.mjs?v=27';
 import {encodeAvatar,avatarAccept} from './avatar-upload.mjs?v=22';
-import {services,activeTier,coveredTier,isVipTier,quoteFor,tiers,fieldApplies,commissionRate,commissionEstimate} from './concierge-catalog.mjs?v=12';
+import {services,activeTier,coveredTier,isVipTier,quoteFor,tiers,fieldApplies,commissionRate,commissionEstimate} from './concierge-catalog.mjs?v=13';
 const previewMode=['member','buyer'].includes(new URLSearchParams(location.search).get('preview'))?new URLSearchParams(location.search).get('preview'):null;let previewState={member:null,profile:null,user:{accountName:'Camille Dupont'},cars:[],files:[]};
 const root=document.querySelector('#club-content'),status=document.querySelector('#status'),adminMode=new URLSearchParams(location.search).get('admin')==='1',api='/api/particulier-auth?prestige='+(adminMode?'member-admin':'member');let state={},tab='home',salonAnchor='',conciergeCategory='';
 const el=(tag,txt,cls)=>{let x=document.createElement(tag);if(txt!==undefined)x.textContent=txt;if(cls)x.className=cls;return x};const btn=(txt,fn,primary=false)=>{let b=el('button',txt,'button '+(primary?'primary':'outline'));b.type='button';b.addEventListener('click',fn);return b};const link=(txt,href)=>{let a=el('a',txt,'button outline');a.href=href;return a};const note=t=>el('p',t,'notice');const panel=(title)=>{let p=el('section',undefined,'panel');p.append(el('h2',title));return p};
@@ -444,7 +444,7 @@ function vehicleShowcase(initial,collection=[initial],context={}){
  dialog.addEventListener('close',()=>{renderId++;photoToken++;clearTimeout(pollTimer);dialog.remove()});
  document.body.append(dialog);draw();dialog.showModal();
 }
-function priceCard(service,d={}){const car=state.cars?.find(c=>c.id===d.vehicle_id),q=quoteFor(service.id,d,coveredTier(activeTier(state.member),d.vehicle_id,state.monthly?.covered_vehicle_ids||[]),{exclusiveSeller:service.id==='sale'&&car?.status==='published'&&marketExclusive(car)});let p=el('div',undefined,'concierge-price');p.append(el('span',q.tierLabel,'eyebrow'));for(const line of q.lines)p.append(el('p',line));return p}
+function priceCard(service,d={}){const car=state.cars?.find(c=>c.id===d.vehicle_id),q=quoteFor(service.id,d,coveredTier(activeTier(state.member),d.vehicle_id,state.monthly?.covered_vehicle_ids||[]),{commissionTier:activeTier(state.member),exclusiveSeller:service.id==='sale'&&car?.status==='published'&&marketExclusive(car)});let p=el('div',undefined,'concierge-price');p.append(el('span',q.tierLabel,'eyebrow'));for(const line of q.lines)p.append(el('p',line));return p}
 function formatSlot(date,time){if(!date||!time)return '';return new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' à '+time.replace(':',' h ')}
 function hasPrivateAddress(){const a=state.profile?.address;return !!(a?.street&&a?.postal&&a?.city&&a?.country)}
 function openConcierge(service,initial={}){
@@ -560,7 +560,7 @@ function showPrivilege(){
  const offers=[
  ['black','BLACK','49 € / mois · 100 premiers','Puis 69 €/mois','490 € fondateur / 690 € standard en paiement annuel','10 % sur les honoraires de conciergerie','5 % hors réseau · 4 % entre membres'],
  ['gold','GOLD','99 € / mois · 50 premiers','Puis 119 €/mois','1 188 € fondateur / 1 428 € standard en paiement annuel','20 % sur les honoraires de conciergerie','4 % hors réseau · 3 % entre membres'],
- ['vip','VIP DIAMANT','399 € / mois · 5 premiers','Puis 499 €/mois · 5 places supplémentaires','10 places maximum · 12 mensualités','100 % des honoraires de conciergerie inclus pour trois véhicules personnels maximum','4 % hors réseau · 3 % entre membres']
+ ['vip','VIP DIAMANT','399 € / mois · 5 premiers','Puis 499 €/mois · 5 places supplémentaires','10 places maximum · 12 mensualités','100 % des honoraires de conciergerie inclus pour trois véhicules personnels maximum','2 % hors réseau et entre membres']
  ];
  for(const [key,title,found,after,billing,benefit,comm] of offers){
  const t=el('article',undefined,'privilege-card '+key);t.append(cardVisual(key,true),el('h2',title),el('strong',found),el('p',after),el('p',billing),el('p',benefit),el('p','Commissions : '+comm));

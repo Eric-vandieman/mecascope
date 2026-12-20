@@ -11,4 +11,4 @@ export function dreamMatch(dream,car){
  // Free-text options/history always require human verification before contractual discount.
  return true;
 }
-export function dreamRate(tier){return tier?.startsWith('gold')?2:tier?.startsWith('black')?3:4}
+export function dreamRate(tier){return /^(gold|vip)/.test(tier||'')?2:tier?.startsWith('black')?3:4}

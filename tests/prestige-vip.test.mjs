@@ -15,7 +15,7 @@ test('only covered vehicles receive zero concierge charges and zero urgency; com
   assert.equal(coveredTier(t,'a',['a','b','c']),t);assert.equal(coveredTier(t,'d',['a','b','c']),'gold');assert.equal(coveredTier(t,undefined,['a','b','c']),'gold');
   const q=manualConciergeQuote(10000,t,true,20000);assert.equal(q.total,20000);assert.equal(q.discount,100);assert.equal(q.urgentFee,0);assert.equal(q.netFee,0);
   assert.equal(manualConciergeQuote(10000,t,true).total,0);
-  assert.equal(partnerQuote(20000,25,t,true).total,20000);assert.equal(commissionRate(t,'outside'),4);assert.equal(commissionRate(t,'network'),3);
+  assert.equal(partnerQuote(20000,25,t,true).total,20000);assert.equal(commissionRate(t,'outside'),2);assert.equal(commissionRate(t,'network'),2);
   assert.equal(quoteFor('admin',{urgent:'yes'},t).total,0);
   assert.equal(manualConciergeQuote(10000,coveredTier(t,'d',['a']),true,20000).total,33000);
  }
@@ -31,4 +31,12 @@ test('VIP Checkout uses the correct subscription prices and sends covered IDs to
 test('a zero EUR confirmed VIP quote is included and not payable by Stripe',async()=>{
  const [v]=await billingView(async t=>t==='payments'?[]:[{id:'a',stage:'client_wait',quote:{payment_confirmed:true,payment_amount:0,tier:'vip',client_description:'Organisation entretien'}}],'u',[{id:'a',status:'contacted',service_key:'home_clean'}]);
  assert.equal(v.included,true);assert.equal(v.payableAmount,null);assert.equal(v.quoteDescription,'Organisation entretien');
+});
+
+test('VIP transactions retain 2% even for vehicles outside the included concierge coverage',()=>{
+ for(const t of ['vip','vip_founder']) for(const scope of ['outside','network']){
+  const q=quoteFor('acquisition',{amount:100000,scope},coveredTier(t,'outside',['a']),{commissionTier:t});
+  assert.equal(q.discount,20);assert.equal(q.commission.estimated,200000);assert.equal(q.commission.outside,2);assert.equal(q.commission.network,2);
+  assert.equal(quoteFor('sale',{amount:100000,scope},t,{exclusiveSeller:true}).commission.estimated,100000);
+ }
 });

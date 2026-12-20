@@ -60,10 +60,11 @@ export const euros=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'
 export const commissionRates=Object.freeze({
  classic:Object.freeze({outside:6,network:5}),
  black:Object.freeze({outside:5,network:4}),
- gold:Object.freeze({outside:4,network:3})
+ gold:Object.freeze({outside:4,network:3}),
+ vip:Object.freeze({outside:2,network:2})
 });
 export function commissionRate(tier,scope){
- const key=/^(gold|vip)/.test(String(tier||''))?'gold':String(tier||'').startsWith('black')?'black':'classic';
+ const key=String(tier||'').startsWith('vip')?'vip':String(tier||'').startsWith('gold')?'gold':String(tier||'').startsWith('black')?'black':'classic';
  return commissionRates[key][scope==='network'?'network':'outside'];
 }
 export function commissionEstimate(price,tier,scope){
@@ -73,7 +74,7 @@ export const isVipTier=tier=>String(tier||'').startsWith('vip');
 // An active VIP receives Gold pricing for vehicles outside the identified coverage.
 export const coveredTier=(tier,vehicleId,ids=[])=>isVipTier(tier)&&!ids.includes(vehicleId)?'gold':tier;
 export const conciergeDiscount=tier=>isVipTier(tier)?100:String(tier).startsWith('gold')?20:String(tier).startsWith('black')?10:0;
-export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
+export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false,commissionTier=tier}={}){
  const paid=tier!=='classic',gold=/^(gold|vip)/.test(tier),discount=conciergeDiscount(tier),urgentFee=d.urgent==='yes'&&!isVipTier(tier)?5000:0;
  const lines=[]; let base=null,commission=null;const startingAt=id==='restoration';
  const fixed={acquisition:7900,history:4900,passport:2900,admin:6900,restoration:24900,storage:7900};
@@ -86,7 +87,7 @@ export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
  if(id==='restoration')lines.push('Tarif de départ pour la recherche et le pilotage. Travaux et prestations des spécialistes sur devis.');
  if(id==='storage')lines.push('Recherche du lieu de conservation : loyer et frais de stockage non compris.');
  if(id==='acquisition'||id==='sale'){
- const exclusive=id==='sale'&&exclusiveSeller===true,outside=exclusive?1:commissionRate(tier,'outside'),network=exclusive?1:commissionRate(tier,'network');
+ const exclusive=id==='sale'&&exclusiveSeller===true,outside=exclusive?1:commissionRate(commissionTier,'outside'),network=exclusive?1:commissionRate(commissionTier,'network');
  commission={outside,network,scope:d.scope||'unknown',...(exclusive?{exclusiveSeller:true}:{})};
  lines.push(exclusive?'Commission vendeur : 1 % si l’exclusivité Off Market reste valide à la vente.':'Commission à la réalisation, par partie : '+outside+' % hors réseau · '+network+' % entre membres validés.');
  const n=Number(d.amount);if(n>0&&n<=1e9&&(exclusive||['outside','network'].includes(d.scope))){commission.estimated=Math.round(n*(exclusive?1:commission[d.scope]));lines.push('Estimation de votre commission : '+euros(commission.estimated)+' (sous réserve du prix final et du statut des parties).');}
