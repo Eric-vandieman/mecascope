@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {commercialDecision,handleCircleFeed} from '../vitrine/lib/prestige-circle-feed.mjs';
+test('une demande de spécialiste est redirigée avant publication',async()=>assert.equal(await commercialDecision("Quelqu'un connaît-il un excellent spécialiste Aston Martin dans l'Ouest de la France ?",{ask:async()=>({decision:'allow'})}),'concierge'));
+test('un récit passion peut être autorisé',async()=>assert.equal(await commercialDecision('Enfin une belle journée pour sortir ma 911 GT3 !',{ask:async()=>({decision:'allow'})}),'allow'));
+test('une panne personnalisée classée conciergerie reste interdite',async()=>assert.equal(await commercialDecision('Ma Vantage a un voyant, quel atelier pourrait me dépanner ?', {ask:async()=>({decision:'concierge'})}),'concierge'));
+test('le filtre ne publie pas si le moteur ne répond pas',async()=>assert.equal(await commercialDecision('Une balade', {ask:async()=>null}),'uncertain'));
+test('les coordonnées ne sont jamais validées',async()=>assert.equal(await commercialDecision('contactez-moi au 06...', {maskContact:()=> '[masqué]',ask:async()=>({decision:'allow'})}),'reject'));
+test('les non-membres ne peuvent pas accéder au fil', async()=>assert.rejects(handleCircleFeed({m:{status:'pending'},req:{method:'GET'},a:'feed-list'}),e=>e.status===403));
+test('le retrait d’un post est réservé au propriétaire ou au président', async()=>assert.rejects(handleCircleFeed({m:{status:'approved',user_id:'not-president'},uid:'member',a:'feed-remove',b:{id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},req:{method:'POST'},db:async()=>[{id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',owner_id:'other'}]}),e=>e.status===403));
