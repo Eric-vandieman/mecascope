@@ -88,6 +88,20 @@ export async function prestigePublicMarket(req,res){
   return res.status(200).json({cars:cars.filter(c=>allowed.has(c.owner_id)&&publicOfferVisible(c)).map(c=>publicMarketProjection(c,files))});
  }catch(e){return res.status(e.status||503).json({message:e.status?e.message:'Marché Prestige momentanément indisponible.'});}
 }
+
+function privateMembershipPrices(){
+ try{
+  const configured=JSON.parse(process.env.PRESTIGE_MEMBER_DISPLAY_PRICES||'null');
+  const prices={};
+  for(const key of ['black','gold','vip']){
+   const {founderMonthly,standardMonthly,founderAnnual,standardAnnual}=configured[key];
+   const amounts=key==='vip'?[founderMonthly,standardMonthly]:[founderMonthly,standardMonthly,founderAnnual,standardAnnual];
+   if(!amounts.every(n=>Number.isSafeInteger(n)&&n>=50&&n<=99999999))return null;
+   prices[key]=key==='vip'?{founderMonthly,standardMonthly}:{founderMonthly,standardMonthly,founderAnnual,standardAnnual};
+  }
+  return prices;
+ }catch{return null;}
+}
 export function makeHandler(admin=false){return async function handler(req,res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');try{if(!['GET','POST'].includes(req.method))throw E(405,'Méthode non autorisée.');if(req.method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw E(403,'Origine non autorisée.');await restoreOwnerRequest(req,res,admin||req.query?.prestige==='member-admin'?'__Host-admin':'__Host-mecascope-particulier');let s=setup(),u=await auth(req,s,admin||req.query?.prestige==='member-admin'),db=s.db,uid=u.id,a=req.method==='GET'?req.query?.action||'home':req.body?.action,b=req.body||{};
  if(admin){
   if(a==='pilot-summary'&&req.method==='GET')return res.status(200).json(await pilotSummary(db));
@@ -163,6 +177,12 @@ export function makeHandler(admin=false){return async function handler(req,res){
  }
  let [m]=await db('members','?user_id=eq.'+uid);
  let [profile]=await db('profiles',owner(uid));const approved=m?.status==='approved';const canBuy=m?.status!=='suspended'&&(approved||profile?.buyer===true);
+ if(a==='membership-prices'&&req.method==='GET'){
+  if(!approved)throw E(403,'Tarifs réservés aux membres admis.');
+  const prices=privateMembershipPrices();
+  if(!prices)throw E(503,'Tarifs momentanément indisponibles.');
+  return res.status(200).json({prices});
+ }
  const accountName=[text(u.user_metadata?.prenom,80),text(u.user_metadata?.nom,80)].filter(Boolean).join(' ');
  if(a==='home') {let files=m?await db('files',owner(uid)):[];let cars=m&&['pending','approved'].includes(m.status)?await db('cars',owner(uid)):[];let searches=m?.status==='approved'?await db('searches',owner(uid)):[];let founders=await db('founders','?select=tier,number,owner_id&limit=155');let vipRows=await db('monthly','?tier=in.(vip,vip_founder)&or=(status.neq.ended,paid_until.gt.'+encodeURIComponent(new Date().toISOString())+')&select=id,tier&limit=10'),vipPlaces=vipRows.length,vipStandardPlaces=vipRows.filter(x=>x.tier==='vip').length;return res.status(200).json({member:m?{...Object.fromEntries(Object.entries(m).filter(([k])=>!['full_name','email','avatar_key'].includes(k))),...publicMember(m)}:null,profile:profile||null,newsletter:approved?(await db('newsletter_subscribers',owner(uid)+'&subscribed=eq.true&limit=1').catch(()=>[])).length>0:false,founderNumber:founders.find(x=>x.owner_id===uid&&x.tier===m?.privilege_tier)?.number||null,interests:approved?await db('interests',owner(uid)+'&order=created_at.desc&limit=100'):profile?.buyer?await db('buyer_requests',owner(uid)+'&order=created_at.desc&limit=100'):[],vipPlaces,vipStandardPlaces,founderCounts:{vip:founders.filter(x=>x.tier==='vip_founder').length,black:founders.filter(x=>x.tier==='black_founder').length,gold:founders.filter(x=>x.tier==='gold_founder').length},user:{email:u.email,accountName},files:files.map(fileSafe),cars:cars.filter(c=>!isExternal(c)).map(c=>activeTier(m)==='classic'?{...c,care:{}}:c),searches,billingEnabled:stripeReady(),monthly:approved?(await db('monthly',owner(uid)+'&select=id,owner_id,tier,amount,status,term_end,paid_until,covered_vehicle_ids&or=(status.neq.ended,paid_until.gt.'+encodeURIComponent(new Date().toISOString())+')&order=created_at.desc&limit=1'))[0]||null:null,concierge:approved?await billingView(db,uid,await db('concierge',owner(uid)+'&order=created_at.desc&limit=100')):[]})}
  if(a==='member-profile-save'&&req.method==='POST'){

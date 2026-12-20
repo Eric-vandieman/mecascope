@@ -550,31 +550,46 @@ function showConcierge(){
 }
 
 
-function showPrivilege(){
+async function showPrivilege(){
  const p=panel('Les Cartes Privilège'),tierNow=activeTier(state.member),monthly=state.monthly,canJoin=tierNow==='classic'&&!state.member?.president;
  if(!state.member.president)p.append(profileIdentity(state.member,true));
  const counts=state.founderCounts||{},vipPlaces=state.vipPlaces||0;
  p.append(note('Places fondateurs réservées ou attribuées : Black '+(counts.black||0)+'/100 · Gold '+(counts.gold||0)+'/50 · VIP '+(counts.vip||0)+'/5. Places VIP occupées ou réservées : '+vipPlaces+'/10.'));
  if(monthly){p.append(note('Abonnement mensuel · '+euroAmount(monthly.amount)+' / mois · '+({pending:'en attente de paiement',active:'actif',past_due:'échéance à régler',review:'en vérification',ended:'terminé'}[monthly.status]||monthly.status)+(monthly.term_end?' · fin prévue le '+new Date(monthly.term_end).toLocaleDateString('fr-FR'):'')));if(isVipTier(monthly.tier)){let v=el('section',undefined,'tile');v.append(el('h3','Mes véhicules VIP couverts'));for(const id of monthly.covered_vehicle_ids||[]){const c=(state.cars||[]).find(x=>x.id===id);v.append(el('p',c?carTitle(c):'Dossier véhicule à vérifier'));}v.append(btn('Demander un changement à Éric',()=>assistantPhone('messages')));p.append(v);}}
+ const loading=note('Chargement des tarifs…');p.append(loading);root.append(p);
+ let prices;
+ try{({prices}=await call('membership-prices'));}
+ catch(e){if(p.isConnected){loading.textContent=e.message;p.append(btn('Réessayer',()=>navigate('privilege')));}return;}
+ if(!p.isConnected)return;
+ loading.remove();
  const grid=el('div',undefined,'cards privilege-grid');
  const common=['Off Market : accès dès publication','Alertes et conciergerie prioritaires','Observatoire avancé et bilan annuel','Garage Premium : carnet numérique, coffre-fort, factures et rappels','Suivi patrimonial et événements exclusifs','Carte nominative et statut distinctif'];
  const offers=[
- ['black','BLACK','49 € / mois · 100 premiers','Puis 69 €/mois','490 € fondateur / 690 € standard en paiement annuel','10 % sur les honoraires de conciergerie','5 % hors réseau · 4 % entre membres'],
- ['gold','GOLD','99 € / mois · 50 premiers','Puis 119 €/mois','1 188 € fondateur / 1 428 € standard en paiement annuel','20 % sur les honoraires de conciergerie','4 % hors réseau · 3 % entre membres'],
- ['vip','VIP DIAMANT','399 € / mois · 5 premiers','Puis 499 €/mois · 5 places supplémentaires','10 places maximum · 12 mensualités','100 % des honoraires de conciergerie inclus pour trois véhicules personnels maximum','2 % hors réseau et entre membres']
+ ['black','BLACK',100,'10 % sur les honoraires de conciergerie','5 % hors réseau · 4 % entre membres'],
+ ['gold','GOLD',50,'20 % sur les honoraires de conciergerie','4 % hors réseau · 3 % entre membres'],
+ ['vip','VIP DIAMANT',5,'100 % des honoraires de conciergerie inclus pour trois véhicules personnels maximum','2 % hors réseau et entre membres']
  ];
- for(const [key,title,found,after,billing,benefit,comm] of offers){
+ for(const [key,title,founderLimit,benefit,comm] of offers){
+ const rates=prices[key],vip=key==='vip';
+ const found=euroAmount(rates.founderMonthly)+' / mois · '+founderLimit+' premiers';
+ const after='Puis '+euroAmount(rates.standardMonthly)+'/mois'+(vip?' · 5 places supplémentaires':'');
+ const billing=vip?'10 places maximum · 12 mensualités':euroAmount(rates.founderAnnual)+' fondateur / '+euroAmount(rates.standardAnnual)+' standard en paiement annuel';
  const t=el('article',undefined,'privilege-card '+key);t.append(cardVisual(key,true),el('h2',title),el('strong',found),el('p',after),el('p',billing),el('p',benefit),el('p','Commissions : '+comm));
  for(const x of (key==='vip'?['Conciergerie personnelle illimitée pour les véhicules couverts','Urgences 24/7 sans supplément sur les véhicules couverts, sous réserve de disponibilité','Gestion administrative et technique, entretien, nettoyage et révisions','Tous les avantages Black et Gold',...common]:common))t.append(el('p','✓ '+x));
  t.append(el('p','Frais de prestataires, pièces, débours et commissions sur transactions non inclus.','muted'));
  if(key==='vip')t.append(btn('Plus de trois véhicules ? Devis personnalisé',()=>assistantPhone('messages')));
- if(canJoin){const existing=monthly&&monthly.tier.startsWith(key)&&monthly.status==='pending';if(key==='vip'&&(vipPlaces>=10||((counts.vip||0)>=5&&(state.vipStandardPlaces||0)>=5))&&!existing)t.append(note('Les dix places VIP sont actuellement réservées.'));else t.append(btn('Adhérer à '+title,()=>membershipPaywall(key.toUpperCase()),true));}
+ if(canJoin){const existing=monthly&&monthly.tier.startsWith(key)&&monthly.status==='pending';if(key==='vip'&&(vipPlaces>=10||((counts.vip||0)>=5&&(state.vipStandardPlaces||0)>=5))&&!existing)t.append(note('Les dix places VIP sont actuellement réservées.'));else t.append(btn('Adhérer à '+title,()=>membershipPaywall(key.toUpperCase(),prices),true));}
  grid.append(t);
  }
- p.append(grid,note('Engagement de douze mois, sans renouvellement automatique. Les privilèges sont activés après confirmation des règlements Stripe.'));root.append(p);
+ p.append(grid,note('Engagement de douze mois, sans renouvellement automatique. Les privilèges sont activés après confirmation des règlements Stripe.'));
 }
-function membershipPaywall(tier){
- const key=tier.toLowerCase().startsWith('vip')?'vip':tier.toLowerCase().startsWith('gold')?'gold':'black',vip=key==='vip',gold=key==='gold',p=panel('Adhérer à Prestige '+key.toUpperCase()),count=state.founderCounts?.[key]||0,existing=(state.concierge||[]).find(q=>q.service_key==='membership'&&q.status!=='closed'&&q.details?.offer_tier?.startsWith(key)),found=existing?existing.details.offer_tier.endsWith('_founder'):count<(vip?5:gold?50:100),annual=existing?.details?.annual_amount||(gold?(found?118800:142800):(found?49000:69000)),monthly=existing?.details?.monthly_amount||(vip?(found?39900:49900):gold?(found?9900:11900):(found?4900:6900)),info=el('p','','request-error');
+async function membershipPaywall(tier,prices){
+ const origin=root.firstChild;
+ if(!prices){
+  try{({prices}=await call('membership-prices'));}catch(e){if(origin===root.firstChild)root.append(note(e.message));return;}
+  if(origin!==root.firstChild)return;
+ }
+ const key=tier.toLowerCase().startsWith('vip')?'vip':tier.toLowerCase().startsWith('gold')?'gold':'black',vip=key==='vip',gold=key==='gold',p=panel('Adhérer à Prestige '+key.toUpperCase()),count=state.founderCounts?.[key]||0,rates=prices[key],existing=(state.concierge||[]).find(q=>q.service_key==='membership'&&q.status!=='closed'&&q.details?.offer_tier?.startsWith(key)),found=existing?existing.details.offer_tier.endsWith('_founder'):count<(vip?5:gold?50:100),annual=existing?.details?.annual_amount||(found?rates.founderAnnual:rates.standardAnnual),monthly=existing?.details?.monthly_amount||(found?rates.founderMonthly:rates.standardMonthly),info=el('p','','request-error');
  let mode=existing?.details?.payment==='annuel'?'annual':'monthly';p.append(cardVisual(key,true),el('p',(found?'Tarif fondateur sous réserve de disponibilité.':'Tarif standard.')+' · Engagement de douze mois, sans renouvellement automatique.'),el('p',vip?'Honoraires de conciergerie et urgences inclus pour les véhicules couverts. Frais des prestataires et commissions distincts.':(gold?'20':'10')+' % de remise sur les honoraires de conciergerie, hors prestataires, commissions et supplément urgence.'),btn('Retour aux cartes',()=>navigate('privilege')));
  let picked=[];if(vip){const v=el('section',undefined,'tile');v.append(el('h3','Sélectionnez 1 à 3 véhicules de votre garage'),note('Ces véhicules sont les seuls couverts par la conciergerie illimitée. Tout remplacement doit être validé par Éric. Plus de trois véhicules : sur devis.'));const locked=existing&&state.monthly?.id===existing.id;for(const c of (state.cars||[]).filter(c=>c.status!=='withdrawn')){const l=el('label'),check=el('input');check.type='checkbox';check.value=c.id;check.checked=!!locked&&state.monthly.covered_vehicle_ids?.includes(c.id);check.disabled=!!locked;l.append(check,document.createTextNode(' '+carTitle(c)));check.onchange=()=>{if(picked.filter(x=>x.checked).length>3){check.checked=false;info.textContent='Trois véhicules au maximum.'}else info.textContent='';};picked.push(check);v.append(l,el('br'));}if(!picked.length)v.append(btn('Ajouter un véhicule à mon garage',()=>navigate('collection'),true));p.append(v);}
  const options=el('div',undefined,'cards'),summary=el('strong'),box=el('label'),consent=el('input');consent.type='checkbox';box.append(consent,document.createTextNode(' Je confirme mon choix, le montant et la durée de douze mois.'));

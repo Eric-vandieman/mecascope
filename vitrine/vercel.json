@@ -55,6 +55,21 @@
   },
   "redirects": [
     {
+      "source": "/lib/prestige.mjs",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/lib/prestige-billing.mjs",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/lib/prestige-admin-tools.mjs",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
       "source": "/paiements-test.html",
       "destination": "/tarifs.html",
       "permanent": false
