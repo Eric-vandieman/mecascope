@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {clubTabs,readClubRoute,clubRouteUrl,permittedClubTab} from '../vitrine/prestige/club-route.mjs';
+test('every club tab survives reload',()=>{for(const t of clubTabs){const url=new URL(clubRouteUrl('https://club.example/prestige/espace.html?admin=1',t));assert.equal(readClubRoute(url.search).tab,t);assert.equal(url.searchParams.get('admin'),'1')}});
+test('private feed view survives reload and is discarded on leaving feed',()=>{const privateUrl=clubRouteUrl('https://club.example/prestige/espace.html','feed',true);assert.equal(readClubRoute(new URL(privateUrl).search).mine,true);assert.equal(readClubRoute(new URL(clubRouteUrl(privateUrl,'account',true)).search).mine,false)});
+test('existing project and salon links work; explicit page wins on reload',()=>{assert.equal(readClubRoute('?projet=recherche').tab,'concierge');assert.equal(readClubRoute('?projet=offmarket').tab,'marche');assert.equal(readClubRoute('?salon=1').tab,'salon');assert.equal(readClubRoute('?espace=feed&projet=recherche').landingProject,null);assert.equal(readClubRoute('?espace=feed&projet=recherche').tab,'feed')});
+test('pending and suspended applicants cannot restore member-only pages',()=>{assert.equal(permittedClubTab('feed','pending'),'home');assert.equal(permittedClubTab('marche','suspended'),'home');assert.equal(permittedClubTab('marche','pending'),'marche');assert.equal(permittedClubTab('feed','approved'),'feed');assert.equal(permittedClubTab('__proto__','approved'),'home')});
