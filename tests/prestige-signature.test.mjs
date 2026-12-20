@@ -37,9 +37,16 @@ test('public offer stays price-free and server endpoint is gated',()=>{
 });
 
 test('approved limits and strict maintenance coverage are captured in the quote snapshot',()=>{
- assert.equal(signatureTerms.version,'2026-12-20-v2');
+ assert.equal(signatureTerms.version,'2026-12-20-v3');
  assert.deepEqual(Object.values(signaturePlans).map(p=>[p.revisionLimit,p.tireLimit]),[[90000,140000],[150000,180000],[300000,300000],[null,null]]);
  const q=signatureQuote([vehicle('ford-mustangshelbygt500',{revisionLimit:99999999,tireLimit:99999999}),vehicle('porsche-911carreras'),vehicle('ferrari-488gtb')]);
  assert.deepEqual(q.vehicles.map(v=>[v.revisionLimit,v.tireLimit]),[[90000,140000],[150000,180000],[300000,300000]]);
  assert.ok(signatureTerms.excluded.some(x=>x.includes('Embrayage')));assert.ok(signatureTerms.excluded.some(x=>x.includes('disques de frein')));
 });
+
+ test('Signature contract includes concierge access and listed services without extending maintenance caps',()=>{
+ const included=signatureTerms.included.join(' '),excluded=signatureTerms.excluded.join(' ');
+ for(const term of ['Conciergerie personnelle illimitée','24 h/24 et 7 j/7','50 €','matching numbers','Recherche de pièces rares','Expertise et recherche d’historique','Passeport Mécascope','Gestion administrative','Intendance de collection'])assert.ok(included.includes(term),term);
+ for(const term of ['Acquisition confidentielle','Vente confidentielle','Inspection avant achat','Échange de véhicules','remorque fermée','Protection GPS','Expériences automobiles','Stockage sécurisé','Équipement du garage privé','housses','batterie neuve','achat et pose de pièces rares'])assert.ok(excluded.includes(term),term);
+ assert.equal(signatureQuote([vehicle('ford-mustanggt')]).termsVersion,signatureTerms.version);
+ });

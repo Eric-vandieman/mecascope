@@ -7,9 +7,11 @@ export const signaturePlans=Object.freeze({
  exception:{label:'Signature Exception',amount:null,revisionLimit:null,tireLimit:null}
 });
 export const signatureTerms={
- version:'2026-12-20-v2',
+ version:'2026-12-20-v3',
  included:[
   'Interlocuteur personnel : Éric organise les rendez-vous, négocie avec les prestataires et règle les opérations couvertes.',
+  'Conciergerie personnelle illimitée pour les véhicules inscrits au contrat : demandes, organisation, négociation et suivi des prestations couvertes, sans honoraires supplémentaires Mécascope.',
+  'Conciergerie d’urgence disponible 24 h/24 et 7 j/7 : prise en charge des demandes urgentes sans le supplément habituel de 50 € ; les interventions hors forfait restent sur devis.',
   '12 lavages manuels d’entretien intérieur et extérieur par véhicule et par période de 12 mois : carrosserie, jantes, séchage, aspiration, plastiques, vitres et entretien superficiel des cuirs.',
   '1 detailing annuel courant (nettoyage approfondi, sans rénovation lourde ni protection intégrale).',
   '1 révision constructeur programmée par période de 12 mois, selon l’échéance prévue au carnet, dans le plafond de la gamme : pièces et main-d’œuvre des opérations suivantes uniquement.',
@@ -18,12 +20,19 @@ export const signatureTerms={
   'Remplacement des bougies d’allumage lorsque prévu au carnet.',
   'Remplacement du liquide de frein lorsque prévu au carnet.',
   'Contrôle des niveaux et appoints, pression des pneus et éclairage.',
-  'Diagnostic électronique courant, inspection des freins, de la batterie et des suspensions (contrôle uniquement).',
+  'Diagnostic électronique courant, inspection des freins et des suspensions (contrôle uniquement).',
+  'Batterie et maintien de charge : contrôle préventif, diagnostic courant et organisation des interventions ; remplacement et achat de matériel hors forfait.',
   'Mise à jour du carnet d’entretien et rappels des échéances.',
   'Jusqu’à 4 pneumatiques routiers équivalents à la monte homologuée, pose et équilibrage selon l’usure, dans le plafond annuel de la gamme ; 1 géométrie.',
   '1 contrôle technique si nécessaire ; jusqu’à 2 préparations saisonnières de contrôle.',
-  'Gestion des démarches et documents usuels, bilan annuel ; jusqu’à 2 prises en charge/restitutions locales selon le périmètre convenu.',
-  'Conciergerie personnelle illimitée pour les véhicules identifiés, y compris organisation, négociation et suivi des réparations hors forfait sans honoraires de conciergerie supplémentaires.'
+  'Authenticité, provenance et matching numbers : vérification des numéros, de la provenance et de la cohérence des documents des véhicules inscrits.',
+  'Recherche de pièces rares et de collection : identification, recherche et sourcing par Mécascope (achat des pièces hors forfait).',
+  'Expertise et recherche d’historique des véhicules inscrits : historique, provenance et cohérence du dossier.',
+  'Passeport Mécascope : examen des justificatifs, constitution et suivi du dossier, attribution du label sous réserve de vérification conforme.',
+  'Gestion administrative des véhicules inscrits : démarches, carte grise, formalités et suivi documentaire (taxes et frais officiels hors forfait).',
+  'Intendance de collection : planification, visites et contrôles de conservation, état visuel, pression des pneumatiques et maintien de charge selon le périmètre convenu.',
+  'Bilan annuel et jusqu’à 2 prises en charge/restitutions locales selon le périmètre convenu.',
+  'Organisation, négociation et suivi des réparations hors forfait sans honoraires de conciergerie supplémentaires ; pièces et travaux non couverts sur devis.'
  ],
  excluded:[
   'Toute réparation ou pièce non expressément prévue dans la liste des opérations comprises, même si le défaut est découvert pendant une révision.',
@@ -32,16 +41,26 @@ export const signatureTerms={
   'Courroie ou chaîne de distribution, amortisseurs et suspensions.',
   'Turbo, injecteurs, alternateur, moteur et boîte de vitesses (réparations ou remplacement).',
   'Vidange de boîte de vitesses : devis distinct.',
-  'Pannes, accidents, sinistres, défauts préexistants, modifications, restauration et pièces rares.',
+  'Pannes, accidents, sinistres, défauts préexistants, modifications et travaux de restauration ; achat et pose de pièces rares (leur recherche est comprise).',
   'Polissage, correction des rayures, rénovation des cuirs, traitement céramique et film de protection PPF.',
   'Pneumatiques supplémentaires ou coûts au-delà du plafond annuel de la gamme.',
   'Opérations de révision supplémentaires ou coûts au-delà du plafond annuel de la gamme.',
   'Carburant, assurances, financement, péages, taxes et frais d’immatriculation, amendes, commissions de transaction.',
   'Circuit, compétition et consommables liés à cet usage.',
-  'Gardiennage, transport longue distance, événements et prestations exceptionnelles.',
+  'Acquisition confidentielle et recherche de véhicules à acheter.',
+  'Vente confidentielle et commissions de vente.',
+  'Inspection avant achat et convoyage / récupération de véhicules.',
+  'Échange de véhicules.',
+  'Transport confidentiel en remorque fermée et transport longue distance.',
+  'Protection GPS et géolocalisation : recherche, installation et abonnement.',
+  'Expériences automobiles, circuit, rallyes et événements.',
+  'Stockage sécurisé et gardiennage.',
+  'Équipement du garage privé, recherche et achat de housses, maintien de charge et autres équipements.',
+  'Prestations de restauration et detailing au-delà du forfait annuel.',
+  'Autres prestations non expressément incluses : à préciser sur devis distinct.',
   'Véhicules non déclarés et travaux au-delà du périmètre contractuel.'
  ],
- conditions:'Contrat de 12 mois, règlement unique après validation du devis par Éric, sans renouvellement automatique. Jusqu’à trois véhicules identifiés. État initial, kilométrage prévu, opérations et plafonds monétaires par véhicule fixés au contrat avant paiement. Les plafonds de révision et de pneumatiques sont annuels, par véhicule, TTC, et ne constituent pas une enveloppe transférable entre prestations. Pour Signature Exception, les deux plafonds sont établis sur devis. Toute réparation ou dépense supplémentaire non couverte fait l’objet d’un devis complémentaire et de l’accord préalable du client : seul le coût extérieur non couvert reste à sa charge, sans honoraires supplémentaires pour son organisation par Mécascope.'
+ conditions:'Contrat de 12 mois, règlement unique après validation du devis par Éric, sans renouvellement automatique. Jusqu’à trois véhicules identifiés. État initial, kilométrage prévu, opérations et plafonds monétaires par véhicule fixés au contrat avant paiement. Les plafonds de révision et de pneumatiques sont annuels, par véhicule, TTC, et ne constituent pas une enveloppe transférable entre prestations. Pour Signature Exception, les deux plafonds sont établis sur devis. Les modalités des expertises et de l’intendance sont précisées dans le contrat validé, sans supprimer la conciergerie illimitée ni l’accès aux urgences 24 h/24 et 7 j/7. Les demandes urgentes sont traitées selon la disponibilité des intervenants ; aucun délai d’intervention garanti. Toute réparation ou dépense supplémentaire non couverte fait l’objet d’un devis complémentaire et de l’accord préalable du client. L’organisation des réparations hors forfait par Mécascope reste comprise ; les services expressément exclus (acquisition, vente, transport, etc.) font l’objet d’un devis distinct.'
 };
 // Families intentionally split where variants change the service exposure.
 // Explicit trims for ambiguous model ranges; no brand-wide wildcard.
