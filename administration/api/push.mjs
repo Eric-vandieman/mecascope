@@ -63,7 +63,7 @@ async function dispatch(id){
  const facture=data.event_type==='solde_regle'&&data.source_type==='unitaire'&&/^Facture /.test(data.reference||'');
  const review=data.event_type==='avis_client'&&data.source_type==='unitaire';
  const touran=data.event_type==='prospection_nouvelle'&&/^Touran ·/.test(data.reference||'');
- const prestige=data.event_type==='nouvelle_demande'&&/^Prestige · /.test(data.reference||'');
+ const prestige=String(data.event_type).startsWith('prestige_')||data.event_type==='nouvelle_demande'&&/^Prestige · /.test(data.reference||'');
  const url=prestige?'/prestige.html':touran?('/#/admin/prospection'+(uuid?'?touran='+uuid:'')):data.event_type==='prospection_nouvelle'?('/#/admin/prospection'+(uuid?'?prospect='+uuid:'')):passive?('/#/admin/clients-passifs'+(uuid?'?passif='+uuid:'')):
   data.event_type==='web_paiement'?'/recherches-autonomes.html':
   data.event_type==='message_client'&&data.source_type==='unitaire'?('/#/admin/messages'+(uuid?'?dossier='+uuid:'')):
@@ -92,12 +92,12 @@ async function dispatch(id){
   humaine_capture:['💳 Mécascope — Recherche humaine réglée','Le règlement d’une recherche humaine a été confirmé.'],
   humaine_annulation:['🔓 Mécascope — Empreinte libérée','L’autorisation bancaire d’une recherche humaine a été annulée.']
  };
- const notification=prestige?['Mécascope Prestige — Conciergerie',data.reference+' · Nouvelle demande à consulter.']:touran?['🚗 Mécascope — Touran détecté',data.reference+' · Annonce à vérifier auprès du vendeur.']:facture?['💳 Mécascope — Facture réglée','Un paiement de facture est confirmé. Consultez le dossier.']:eventLabels[data.event_type];
+ const notification=prestige?['Mécascope Prestige — '+({'prestige_inscription':'Nouvelle candidature','prestige_concierge':'Conciergerie','prestige_message':'Nouveau message','prestige_marche':'Marché Prestige','prestige_paiement':'Paiement confirmé'}[data.event_type]||'Nouvelle demande'),'Une nouvelle activité vous attend dans votre administration Prestige.']:touran?['🚗 Mécascope — Touran détecté',data.reference+' · Annonce à vérifier auprès du vendeur.']:facture?['💳 Mécascope — Facture réglée','Un paiement de facture est confirmé. Consultez le dossier.']:eventLabels[data.event_type];
  const result=data.subscribers?.length===0?{success:0,expired:[],errors:[]}:await deliver(data.subscribers,{
   id:data.id,title:isUrgent?'🚨🚨 MÉCASCOPE — DEMANDE URGENTE':(notification?.[0]||'🔧 Mécascope — Nouvelle alerte'),
   urgent:isUrgent,
   body:isUrgent?'Nouveau client en urgence : à examiner en priorité (Express non souscrit).':(notification?.[1]||data.reference+' : nouvelle activité à consulter.'),
-  url,tag:'meca-'+data.id
+  url,prestige,tag:'meca-'+data.id
  });
  const nobodyEnabled=Array.isArray(data.subscribers)&&data.subscribers.length===0;
  // An opt-out is not a failure and must not become a backlog sent after changing preferences.
@@ -110,13 +110,15 @@ async function dispatch(id){
 async function dispatchClient(id){
  const claimed=await rpc('meca_client_push_claim',{p_secret:secret(),p_id:id});
  if(!claimed?.claimed)return {ignored:true};
+ const prestige=String(claimed.event_type).startsWith('prestige_');
+ const labels={prestige_message:'Nouveau message',prestige_radar:'Radar Prestige',prestige_gazette:'Nouvelle gazette',prestige_offre:'Offre confidentielle',prestige_rappel:'Rappel automobile',prestige_devis:'Devis disponible',prestige_paiement:'Paiement confirmé',prestige_inscription:'Inscription validée'};
  const quote=claimed.event_type==='devis_disponible';
  const vehicleMessage=claimed.event_type==='message_vehicule';
  const payload={
   id:claimed.id,
-  title:vehicleMessage?'Mécascope — Nouveau message':quote?'📋 Mécascope — Votre devis est disponible':'✅ Mécascope — Une pièce a été trouvée',
-  body:vehicleMessage?'Un nouveau message est disponible. Consultez-le dans votre espace Mécascope.':quote?'Votre proposition de recherche est prête. Connectez-vous pour consulter votre devis et répondre.':'Une source de pièce a été identifiée pour votre dossier. Consultez le résultat dans votre espace Mécascope.',
-  url:'/mon-espace.html#demandes',
+  title:prestige?'Mécascope Prestige — '+(labels[claimed.event_type]||'Notification'):vehicleMessage?'Mécascope — Nouveau message':quote?'📋 Mécascope — Votre devis est disponible':'✅ Mécascope — Une pièce a été trouvée',
+  body:prestige?'Une nouvelle information vous attend dans votre espace privé.':vehicleMessage?'Un nouveau message est disponible. Consultez-le dans votre espace Mécascope.':quote?'Votre proposition de recherche est prête. Connectez-vous pour consulter votre devis et répondre.':'Une source de pièce a été identifiée pour votre dossier. Consultez le résultat dans votre espace Mécascope.',
+  url:prestige?'/prestige/espace.html?phone=1':'/mon-espace.html#demandes',prestige,
   tag:'meca-client-'+claimed.id
  };
  const noSubscribers=Array.isArray(claimed.subscribers)&&!claimed.subscribers.length;

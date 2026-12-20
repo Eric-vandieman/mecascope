@@ -11,7 +11,7 @@ self.addEventListener('push',event=>{
  const url=allowed(data.url)?data.url:'/#/admin';
  event.waitUntil(self.registration.showNotification(String(data.title||'Mécascope — Notification').slice(0,100),{
   body:String(data.body||'Un événement vous attend dans votre administration.').slice(0,160),
-  icon:'/logo-ms-officiel.webp',badge:'/badge-96.png',color:'#ff951f',tag:String(data.tag||id).slice(0,95),
+  icon:data.prestige===true?'/prestige-notification.png':'/logo-ms-officiel.webp',badge:data.prestige===true?'/prestige-notification.png':'/badge-96.png',color:data.prestige===true?'#c5a15b':'#ff951f',tag:String(data.tag||id).slice(0,95),
   renotify:urgent,requireInteraction:urgent,vibrate:urgent?[220,110,220,110,380]:undefined,data:{url,urgent},silent:false
  }));
 });

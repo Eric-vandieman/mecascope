@@ -39,7 +39,7 @@ async function clientPush(req,res){
   const action=req.method==='GET'?'config':req.body?.action==='push-subscribe'?'subscribe':req.body?.action==='push-unsubscribe'?'unsubscribe':req.body?.action==='push-status'?'status':null;
   const path=base+'/rest/v1/meca_client_push_subscriptions';
   if(action==='config'){
-   const r=await fetch(path+'?utilisateur=eq.'+encodeURIComponent(user.id)+'&actif=eq.true&select=id&limit=10',{headers,signal:AbortSignal.timeout(9000)});
+   const r=await fetch(path+'?utilisateur=eq.'+encodeURIComponent(user.id)+'&prestige=eq.false&actif=eq.true&select=id&limit=10',{headers,signal:AbortSignal.timeout(9000)});
    if(!r.ok)throw Error('Abonnement indisponible');
    const rows=await r.json();
    return res.status(200).json({publicKey:process.env.MECA_CLIENT_VAPID_PUBLIC||null,subscriptions:rows.length});
@@ -48,7 +48,7 @@ async function clientPush(req,res){
    const endpoint=req.body?.endpoint;
    if(typeof endpoint!=='string'||endpoint.length>1900||!clientPushEndpointAllowed(endpoint))
     return res.status(400).json({message:'Abonnement invalide'});
-   const r=await fetch(path+'?utilisateur=eq.'+encodeURIComponent(user.id)+'&endpoint=eq.'+encodeURIComponent(endpoint)+'&actif=eq.true&select=id&limit=1',
+   const r=await fetch(path+'?utilisateur=eq.'+encodeURIComponent(user.id)+'&endpoint=eq.'+encodeURIComponent(endpoint)+'&prestige=eq.false&actif=eq.true&select=id&limit=1',
     {headers,signal:AbortSignal.timeout(9000)});
    if(!r.ok)throw Error('Abonnement indisponible');
    return res.status(200).json({active:(await r.json()).length===1});
@@ -60,7 +60,7 @@ async function clientPush(req,res){
      typeof keys.auth!=='string'||!/^[A-Za-z0-9_-]{12,200}$/.test(keys.auth))
      return res.status(400).json({message:'Abonnement Push invalide'});
    // Evite qu'un ancien appareil attribué à un autre compte reçoive ses notifications.
-   const body={utilisateur:user.id,endpoint:s.endpoint,p256dh:keys.p256dh,auth_secret:keys.auth,actif:true,actualise_le:new Date().toISOString()};
+   const body={utilisateur:user.id,endpoint:s.endpoint,p256dh:keys.p256dh,auth_secret:keys.auth,actif:true,prestige:false,actualise_le:new Date().toISOString()};
    const r=await fetch(path+'?on_conflict=endpoint',{method:'POST',headers:{...headers,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
    if(!r.ok)throw Error('Abonnement impossible');
    return res.status(200).json({active:true});
@@ -68,7 +68,7 @@ async function clientPush(req,res){
   if(action==='unsubscribe'){
    const endpoint=req.body?.endpoint;
    if(typeof endpoint!=='string'||endpoint.length>1900||!clientPushEndpointAllowed(endpoint))return res.status(400).json({message:'Abonnement invalide'});
-   const r=await fetch(path+'?utilisateur=eq.'+encodeURIComponent(user.id)+'&endpoint=eq.'+encodeURIComponent(endpoint),{method:'PATCH',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify({actif:false,actualise_le:new Date().toISOString()}),signal:AbortSignal.timeout(10000)});
+   const r=await fetch(path+'?utilisateur=eq.'+encodeURIComponent(user.id)+'&endpoint=eq.'+encodeURIComponent(endpoint)+'&prestige=eq.false',{method:'PATCH',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify({actif:false,actualise_le:new Date().toISOString()}),signal:AbortSignal.timeout(10000)});
    if(!r.ok)throw Error('Désactivation impossible');
    return res.status(200).json({active:false});
   }

@@ -69,15 +69,16 @@ export function commissionRate(tier,scope){
 export function commissionEstimate(price,tier,scope){
  const n=Number(price);return Number.isFinite(n)&&n>0&&n<=1e9?Math.round(n*commissionRate(tier,scope))/100:null;
 }
+export const conciergeDiscount=tier=>String(tier).startsWith('gold')?20:String(tier).startsWith('black')?10:0;
 export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
- const paid=tier!=='classic',gold=tier.startsWith('gold'),discount=paid?20:0;
+ const paid=tier!=='classic',gold=tier.startsWith('gold'),discount=conciergeDiscount(tier);
  const lines=[]; let base=null,commission=null;const startingAt=id==='restoration';
  const fixed={acquisition:7900,history:4900,passport:2900,admin:6900,restoration:24900,storage:7900};
  if(Object.hasOwn(fixed,id))base=fixed[id];
  if(id==='parts'&&['fr','intl'].includes(d.zone))base=d.zone==='fr'?5990:7990;
  const net=base===null?null:Math.round(base*(100-discount)/100);
- if(base!==null)lines.push('Honoraires Mécascope : '+(startingAt?'à partir de ':'')+euros(net)+(paid?' au lieu de '+euros(base)+' (−20 %)':''));
- if(id==='parts'&&!d.zone)lines.push('France : '+euros(paid?4792:5990)+' · International : '+euros(paid?6392:7990)+(paid?' (−20 %)':''));
+ if(base!==null)lines.push('Honoraires Mécascope : '+(startingAt?'à partir de ':'')+euros(net)+(paid?' au lieu de '+euros(base)+' (−'+discount+' %)':''));
+ if(id==='parts'&&!d.zone)lines.push('France : '+euros(Math.round(5990*(100-discount)/100))+' · International : '+euros(Math.round(7990*(100-discount)/100))+(paid?' (−'+discount+' %)':''));
  if(id==='admin')lines.push('Immatriculation, import et formalités : hors taxes et frais administratifs externes.');
  if(id==='restoration')lines.push('Tarif de départ pour la recherche et le pilotage. Travaux et prestations des spécialistes sur devis.');
  if(id==='storage')lines.push('Recherche du lieu de conservation : loyer et frais de stockage non compris.');
@@ -87,10 +88,10 @@ export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
  lines.push(exclusive?'Commission vendeur : 1 % si l’exclusivité Off Market reste valide à la vente.':'Commission à la réalisation, par partie : '+outside+' % hors réseau · '+network+' % entre membres validés.');
  const n=Number(d.amount);if(n>0&&n<=1e9&&(exclusive||['outside','network'].includes(d.scope))){commission.estimated=Math.round(n*(exclusive?1:commission[d.scope]));lines.push('Estimation de votre commission : '+euros(commission.estimated)+' (sous réserve du prix final et du statut des parties).');}
  }
- if(id==='inspection'){const refs={local:'349 €',frday:'550 à 950 €',frnight:'850 à 1 250 €',europe:'1 200 à 1 800 €'};lines.push(d.zone&&refs[d.zone]?'Tarif indicatif : '+refs[d.zone]:'Tarif de référence : à partir de 349 € autour du Mans, autres déplacements sur devis.');if(d.mission==='recovery')lines.push('Inspection incluse dans la mission de récupération ; transport, itinéraire et frais de déplacement confirmés sur devis.');else if(!d.mission)lines.push('Récupération du véhicule avec inspection préalable : devis selon le trajet.');if(paid)lines.push('−20 % sur les honoraires Mécascope éligibles, hors frais externes.');}
- if(services.some(s=>s.id===id&&s.group==='home'))lines.push('Sur devis personnalisé'+(paid?' · −20 % sur les honoraires Mécascope éligibles.':'.'),'Un devis Mécascope pour l’organisation et la prestation externe, selon disponibilité locale.');
+ if(id==='inspection'){const refs={local:'349 €',frday:'550 à 950 €',frnight:'850 à 1 250 €',europe:'1 200 à 1 800 €'};lines.push(d.zone&&refs[d.zone]?'Tarif indicatif : '+refs[d.zone]:'Tarif de référence : à partir de 349 € autour du Mans, autres déplacements sur devis.');if(d.mission==='recovery')lines.push('Inspection incluse dans la mission de récupération ; transport, itinéraire et frais de déplacement confirmés sur devis.');else if(!d.mission)lines.push('Récupération du véhicule avec inspection préalable : devis selon le trajet.');if(paid)lines.push('−'+discount+' % sur les honoraires Mécascope éligibles, hors frais externes.');}
+ if(services.some(s=>s.id===id&&s.group==='home'))lines.push('Sur devis personnalisé'+(paid?' · −'+discount+' % sur les honoraires Mécascope éligibles.':'.'),'Un devis Mécascope pour l’organisation et la prestation externe, selon disponibilité locale.');
  if(['gps','valet','closed_transport','financing','authenticity','experiences'].includes(id))lines.push('Sur devis, sous réserve de disponibilité et des conditions du partenaire.');
- if(id==='exchange')lines.push('Sur devis personnalisé'+(paid?' · −20 % sur les honoraires Mécascope éligibles.':'.'),'Les commissions éventuelles sont précisées dans le devis en fonction de la transaction.');
+ if(id==='exchange')lines.push('Sur devis personnalisé'+(paid?' · −'+discount+' % sur les honoraires Mécascope éligibles.':'.'),'Les commissions éventuelles sont précisées dans le devis en fonction de la transaction.');
  lines.push('Frais externes, taxes, pièces, transport et débours non remisés. Aucun paiement à cette étape.');
  return {tier,tierLabel:tiers[tier]||tiers.classic,discount,base,net,startingAt,commission,lines};
 }
@@ -112,6 +113,6 @@ export function normalizeDetails(service,raw){
 // sans remise sur la facture du prestataire.
 export function partnerQuote(providerCents,markup,tier='classic'){
  if(!Number.isSafeInteger(providerCents)||providerCents<=0||providerCents>100000000||![20,25,30].includes(markup)||!Object.hasOwn(tiers,tier))throw Error('Coût ou majoration invalide.');
- const fee=Math.round(providerCents*markup/100),discount=tier==='classic'?0:20,netFee=Math.round(fee*(100-discount)/100);
+ const fee=Math.round(providerCents*markup/100),discount=conciergeDiscount(tier),netFee=Math.round(fee*(100-discount)/100);
  return {providerCents,markup,fee,netFee,discount,total:providerCents+netFee};
 }

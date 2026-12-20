@@ -3,6 +3,7 @@
  const endpoint='/api/push',settingsLink='#/admin/notifications';
  const passiveEvents=new Set(['passif_correspondance','passif_paiement']);
  const hrefFor=n=>{
+  if(String(n?.event_type).startsWith('prestige_'))return '/prestige.html';
   if(n?.event_type==='nouvelle_demande'&&/^Prestige · /.test(n.reference||''))return '/prestige.html';
   if(n?.event_type==='prospection_nouvelle'&&/^Touran ·/.test(n.reference||''))return '#/admin/prospection'+(n.dossier_id?'?touran='+encodeURIComponent(n.dossier_id):'');
   if(n?.event_type==='prospection_nouvelle')return '#/admin/prospection'+(n.dossier_id?'?prospect='+encodeURIComponent(n.dossier_id):'');
@@ -149,6 +150,11 @@
   interval=setInterval(()=>{if(document.querySelector('#meca-push-bell'))fetchCenter(panel,button);else clearInterval(interval)},45000);
  }
  const catalog=[
+  ['Mécascope Prestige','prestige_inscription','Nouvelle candidature au Cercle'],
+  ['Mécascope Prestige','prestige_concierge','Conciergerie et carte Privilège'],
+  ['Mécascope Prestige','prestige_message','Message et Radar'],
+  ['Mécascope Prestige','prestige_marche','Demande Marché Prestige'],
+  ['Mécascope Prestige','prestige_paiement','Paiement Prestige confirmé'],
   ['Demandes clients','nouvelle_demande','Nouvelle demande de pièce particulière'],
   ['Demandes clients','nouvelle_demande_vehicule','Nouvelle demande de recherche de véhicule'],
   ['Demandes clients','demande_urgente','Nouvelle demande signalée urgente'],
