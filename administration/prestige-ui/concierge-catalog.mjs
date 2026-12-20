@@ -69,7 +69,7 @@ export function commissionRate(tier,scope){
 export function commissionEstimate(price,tier,scope){
  const n=Number(price);return Number.isFinite(n)&&n>0&&n<=1e9?Math.round(n*commissionRate(tier,scope))/100:null;
 }
-export function quoteFor(id,d={},tier='classic'){
+export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
  const paid=tier!=='classic',gold=tier.startsWith('gold'),discount=paid?20:0;
  const lines=[]; let base=null,commission=null;const startingAt=id==='restoration';
  const fixed={acquisition:7900,history:4900,passport:2900,admin:6900,restoration:24900,storage:7900};
@@ -82,10 +82,10 @@ export function quoteFor(id,d={},tier='classic'){
  if(id==='restoration')lines.push('Tarif de départ pour la recherche et le pilotage. Travaux et prestations des spécialistes sur devis.');
  if(id==='storage')lines.push('Recherche du lieu de conservation : loyer et frais de stockage non compris.');
  if(id==='acquisition'||id==='sale'){
- const outside=commissionRate(tier,'outside'),network=commissionRate(tier,'network');
- commission={outside,network,scope:d.scope||'unknown'};
- lines.push('Commission à la réalisation, par partie : '+outside+' % hors réseau · '+network+' % entre membres validés.');
- const n=Number(d.amount);if(n>0&&n<=1e9&&['outside','network'].includes(d.scope)){commission.estimated=Math.round(commissionEstimate(n,tier,d.scope)*100);lines.push('Estimation de votre commission : '+euros(commission.estimated)+' (sous réserve du prix final et du statut des parties).');}
+ const exclusive=id==='sale'&&exclusiveSeller===true,outside=exclusive?1:commissionRate(tier,'outside'),network=exclusive?1:commissionRate(tier,'network');
+ commission={outside,network,scope:d.scope||'unknown',...(exclusive?{exclusiveSeller:true}:{})};
+ lines.push(exclusive?'Commission vendeur : 1 % si l’exclusivité Off Market reste valide à la vente.':'Commission à la réalisation, par partie : '+outside+' % hors réseau · '+network+' % entre membres validés.');
+ const n=Number(d.amount);if(n>0&&n<=1e9&&(exclusive||['outside','network'].includes(d.scope))){commission.estimated=Math.round(n*(exclusive?1:commission[d.scope]));lines.push('Estimation de votre commission : '+euros(commission.estimated)+' (sous réserve du prix final et du statut des parties).');}
  }
  if(id==='inspection'){const refs={local:'349 €',frday:'550 à 950 €',frnight:'850 à 1 250 €',europe:'1 200 à 1 800 €'};lines.push(d.zone&&refs[d.zone]?'Tarif indicatif : '+refs[d.zone]:'Tarif de référence : à partir de 349 € autour du Mans, autres déplacements sur devis.');if(d.mission==='recovery')lines.push('Inspection incluse dans la mission de récupération ; transport, itinéraire et frais de déplacement confirmés sur devis.');else if(!d.mission)lines.push('Récupération du véhicule avec inspection préalable : devis selon le trajet.');if(paid)lines.push('−20 % sur les honoraires Mécascope éligibles, hors frais externes.');}
  if(services.some(s=>s.id===id&&s.group==='home'))lines.push('Sur devis personnalisé'+(paid?' · −20 % sur les honoraires Mécascope éligibles.':'.'),'Un devis Mécascope pour l’organisation et la prestation externe, selon disponibilité locale.');

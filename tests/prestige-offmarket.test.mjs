@@ -16,3 +16,17 @@ test('off-market inquiry types are explicit for the administrator',()=>{
  assert.match(contactReason({kind:'information',reason:'historique'}),/^Demande de renseignements/);
  assert.match(contactReason({kind:'interest'}),/^Intérêt pour le véhicule/);
 });
+
+test('legacy published Porsche goes to Selection Prestige; unverified exclusivity is never shown or discounted',async()=>{
+ const {marketSection,distributionDetails,exclusivityVerified,sellerCommission}=await import('../vitrine/lib/prestige-offmarket.mjs');
+ const legacy={...offer('sale',200),details:{brand:'Porsche',model:'911',market_origin:'external'}};
+ assert.equal(marketSection(legacy),'selection');
+ const pending={...legacy,details:distributionDetails({...legacy.details,market_exclusive_verified_at:'2026-12-19'},'exclusive')};
+ assert.equal(marketSection(pending),null);assert.equal(offerVisible(pending,president,{},president.user_id,now),false);assert.equal(sellerCommission(pending,'classic','outside'),6);
+ const confirmed={...pending,details:{...pending.details,market_exclusive_verified_at:'2026-12-20'}};
+ assert.equal(exclusivityVerified(confirmed),true);assert.equal(marketSection(confirmed),'exclusive');assert.equal(sellerCommission(confirmed,'gold','network'),1);
+ assert.equal(offerVisible(confirmed,classic,{},'buyer',now),true);
+ assert.equal(marketSection({...confirmed,details:distributionDetails(confirmed.details,'selection',{preserve:true})}),'selection');
+ assert.equal(distributionDetails(confirmed.details,'selection').market_exclusive_verified_at,undefined);
+ assert.ok(distributionDetails(confirmed.details,'exclusive',{preserve:true}).market_exclusive_verified_at);
+});

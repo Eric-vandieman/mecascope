@@ -25,3 +25,11 @@ test('concierge quote matches current card rates',()=>{
   }
  }
 });
+test('verified seller exclusivity is a fixed 1 percent and cannot be requested via form details',()=>{
+ for(const tier of ['classic','black','gold']){
+  const q=quoteFor('sale',{amount:100000,scope:'outside'},tier,{exclusiveSeller:true});
+  assert.equal(q.commission.outside,1);assert.equal(q.commission.network,1);assert.equal(q.commission.estimated,100000);
+  assert.equal(quoteFor('acquisition',{amount:100000,scope:'outside'},tier,{exclusiveSeller:true}).commission.outside,commissionRate(tier,'outside'));
+  assert.equal(quoteFor('sale',{amount:100000,scope:'outside',exclusiveSeller:true},tier).commission.outside,commissionRate(tier,'outside'));
+ }
+});

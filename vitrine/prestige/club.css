@@ -41,3 +41,10 @@
 .market-detail-actions{display:grid;gap:6px;margin-top:10px}.market-detail-actions button{width:100%;white-space:normal}
 
 
+
+.market-section{margin-top:24px;padding:20px 0 25px;border-top:1px solid #6c5a3d66}
+.market-section>h2{font-family:Georgia,serif;font-weight:400;color:#ead8b8;margin:0 0 8px}
+.market-section>p{color:#c5c0b5;margin-bottom:12px}
+.market-exclusive-section>h2{color:#e8c986}
+.exclusive-seller-fee{display:block;color:#e8c986;font-size:13px;font-weight:700;margin:5px 0}
+.market-exclusive-section>.exclusive-seller-fee{font-size:15px}
