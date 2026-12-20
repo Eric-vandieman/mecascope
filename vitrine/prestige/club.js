@@ -1,6 +1,6 @@
 import {memberCardKind,cardLabels} from './card-display.mjs?v=26';
 import {encodeAvatar,avatarAccept} from './avatar-upload.mjs?v=22';
-import {services,activeTier,quoteFor,tiers,fieldApplies} from './concierge-catalog.mjs?v=7';
+import {services,activeTier,quoteFor,tiers,fieldApplies,commissionRate,commissionEstimate} from './concierge-catalog.mjs?v=8';
 const previewMode=['member','buyer'].includes(new URLSearchParams(location.search).get('preview'))?new URLSearchParams(location.search).get('preview'):null;let previewState={member:null,profile:null,user:{accountName:'Camille Dupont'},cars:[],files:[]};
 const root=document.querySelector('#club-content'),status=document.querySelector('#status'),adminMode=new URLSearchParams(location.search).get('admin')==='1',api='/api/particulier-auth?prestige='+(adminMode?'member-admin':'member');let state={},tab='home',salonAnchor='',conciergeCategory='';
 const el=(tag,txt,cls)=>{let x=document.createElement(tag);if(txt!==undefined)x.textContent=txt;if(cls)x.className=cls;return x};const btn=(txt,fn,primary=false)=>{let b=el('button',txt,'button '+(primary?'primary':'outline'));b.type='button';b.addEventListener('click',fn);return b};const link=(txt,href)=>{let a=el('a',txt,'button outline');a.href=href;return a};const note=t=>el('p',t,'notice');const panel=(title)=>{let p=el('section',undefined,'panel');p.append(el('h2',title));return p};
@@ -122,12 +122,30 @@ function dreamShowcase(initial){
 let marketTab='member';
 const marketPrice=c=>Number(c.details?.price)>0?Number(c.details.price).toLocaleString('fr-FR')+' €':'Prix à convenir avec Éric';
 const marketLocation=c=>c.details?.market_country?(/^france$/i.test(c.details.market_country)?'France':c.details.market_country):'Localisation à confirmer';
+function marketCommission(c){
+ const scope=c.market==='external'?'outside':'network',box=el('section',undefined,'market-commission'),heading=scope==='outside'?'Commission hors réseau':'Commission entre membres';
+ box.append(el('span',heading,'market-commission-heading'));
+ const rates=el('div',undefined,'market-commission-rates');
+ for(const [tier,label] of [['classic','Sans carte'],['black','Black'],['gold','Gold VIP']]){
+  const cell=el('div',undefined,'market-rate market-rate-'+tier),amount=commissionEstimate(c.details?.price,tier,scope);
+  cell.append(el('span',label),el('strong',commissionRate(tier,scope)+' %'));
+  if(amount!==null)cell.append(el('small',amount.toLocaleString('fr-FR',{style:'currency',currency:'EUR'})));
+  rates.append(cell)
+ }
+ box.append(rates,el('small',scope==='network'?'Par partie, si acheteur et vendeur sont membres validés. Acheteur hors club : 6 %.':'Honoraires de succès indicatifs sur le prix affiché.','market-commission-note'));
+ return box;
+}
+function marketFavorite(c,onChange){
+ const fav=(state.profile?.favorites||[]).includes(c.id);
+ return btn(fav?'♥ Retirer des favoris':'♡ Ajouter aux favoris',async()=>{try{await call('favorite',{id:c.id,remove:fav});const ids=state.profile?.favorites||[];state.profile={...state.profile,favorites:fav?ids.filter(x=>x!==c.id):[...ids,c.id]};onChange()}catch(e){status.textContent=e.message}});
+}
 function marketTile(c,group,draw){
- const t=el('article',undefined,'market-card'),media=el('button',undefined,'market-media'),src=carImages(c)[0];media.type='button';media.setAttribute('aria-label','Afficher '+carTitle(c));media.onclick=()=>vehicleShowcase(c,group,{market:true});
- if(src){const img=el('img');img.src=src;img.alt=carTitle(c);img.loading='lazy';media.append(img)}else media.append(el('span','Photographie à venir','market-no-photo'));media.append(el('span',c.market==='external'?'MARCHÉ EXTÉRIEUR':'MARCHÉ MÉCASCOPE','market-source'));t.append(media);
- const info=el('div',undefined,'market-info');info.append(saleBadge(c),el('h3',carTitle(c)),el('p',[c.details.year,c.details.mileage?Number(c.details.mileage).toLocaleString('fr-FR')+' km':'',c.details.engine,c.details.gearbox].filter(Boolean).join(' · '),'market-specs'),el('strong',marketPrice(c),'market-price'),el('p','Localisation : '+marketLocation(c),'market-location'));if(c.details.description)info.append(el('p',c.details.description,'market-description'));if(c.dream_match)info.append(note('Correspondance voiture de rêve · remise à vérifier par Éric.'));
- const pending=(state.interests||[]).some(x=>x.car_id===c.id&&x.status!=='closed'),buttons=el('div',undefined,'market-actions');buttons.append(btn('Voir la fiche immersive',()=>vehicleShowcase(c,group,{market:true}),true));for(const [kind,label] of [['information','Demander des renseignements'],['interest','Je suis intéressé'],['negotiation','Négocier le prix']]){const b=btn(label,()=>interestForm(c,()=>{draw()},kind),kind==='negotiation');b.disabled=!canNegotiate(c)||pending;buttons.append(b)}if(pending)info.append(el('small','Demande déjà transmise à Éric.','market-pending'));
- const fav=(state.profile?.favorites||[]).includes(c.id);const save=btn(fav?'♥ Retirer des favoris':'♡ Ajouter aux favoris',async()=>{try{await call('favorite',{id:c.id,remove:fav});const ids=state.profile?.favorites||[];state.profile={...state.profile,favorites:fav?ids.filter(x=>x!==c.id):[...ids,c.id]};draw()}catch(e){status.textContent=e.message}});save.classList.add('market-favorite');info.append(buttons,save);t.append(info);return t;
+ const t=el('article',undefined,'tile garage-list-row dream-list-row market-list-row'),info=el('div',undefined,'garage-list-info'),title=el('h3',carTitle(c));
+ info.append(saleBadge(c),title,el('p',[c.details.year,c.details.mileage?Number(c.details.mileage).toLocaleString('fr-FR')+' km':'',marketLocation(c)].filter(Boolean).join(' · ')),el('strong',marketPrice(c),'market-price'));
+ if(c.dream_match)info.append(el('small','Correspondance voiture de rêve · remise à vérifier par Éric.'));
+ if((state.interests||[]).some(x=>x.car_id===c.id&&x.status!=='closed'))info.append(el('small','Demande déjà transmise à Éric.','market-pending'));
+ const open=()=>vehicleShowcase(c,group,{market:true,onChange:draw});
+ t.append(info,marketCommission(c),btn('Découvrir le véhicule ›',open,true));t.addEventListener('click',e=>{if(!e.target.closest('button'))open()});return t;
 }
 async function showMarket(){
  const p=panel('Off Market');p.classList.add('off-market-page');root.append(p);const hero=el('div',undefined,'market-hero');hero.append(el('span','MÉCASCOPE PRESTIGE','eyebrow'),el('h2','Le marché automobile privé'),el('p','Des véhicules à vendre ou ouverts à une proposition sérieuse. Toutes les négociations passent par Éric, sans contact direct entre acheteurs et vendeurs.'));p.append(hero);
@@ -381,15 +399,17 @@ function vehicleShowcase(initial,collection=[initial],context={}){
   if(!context.market&&!c.demo&&state.member?.status==='approved'){const social=el('section',undefined,'vehicle-social');gallery.append(social);const fetchSocial=async()=>{try{const data=await call('vehicle-social',null,{id:c.id});if(!social.isConnected)return;social.replaceChildren(el('h3','Réactions et commentaires'));const row=el('div',undefined,'actions');for(const [k,l] of [['like','👍 J’aime'],['bravo','👏 Bravo'],['wow','✨ Waouh'],['heart','❤️ Cœur']]){let b=btn(l+' '+(data.counts?.[k]||0),async()=>{try{await call('vehicle-react',{id:c.id,reaction:k});await fetchSocial()}catch(e){status.textContent=e.message}});b.setAttribute('aria-pressed',String(data.own===k));row.append(b)}social.append(row);for(const x of data.comments||[]){const cmt=el('article',undefined,'vehicle-comment'+(x.president?' president-message':'')),who=el('div',undefined,'member-byline');who.append(memberAvatar(x),el('strong',x.pseudo));appendRole(who,x);if(x.id)who.append(btn('Profil',()=>{document.querySelector('.vehicle-showcase[open]')?.close();openGarage(x.id)}));cmt.append(who,el('p',x.text));social.append(cmt);}let input=el('textarea');input.placeholder='Votre commentaire';input.maxLength=800;let msg=el('small');social.append(input,btn('Publier',async()=>{try{await call('vehicle-comment',{id:c.id,comment:input.value});await fetchSocial()}catch(e){msg.textContent=e.message}},true),msg)}catch(e){social.replaceChildren(el('small','Réactions disponibles sur les présentations publiées du Cercle.'))}};fetchSocial();}
   sale.replaceChildren(el('span','POSSIBILITÉ DE VENTE','showroom-kicker'),saleBadge(c));
   if(saleIntent(c)!=='collection')sale.append(el('strong',marketPrice(c),'showroom-sale-price'),el('p',marketLocation(c),'showroom-sale-help'));
+  if(context.market)sale.append(marketCommission(c));
   const own=isOwnCar(c),pending=(state.interests||[]).some(x=>x.car_id===c.id&&x.status!=='closed');
   if(own&&c.market==='external'){sale.append(control('Gérer mes opportunités',()=>{dialog.close();manageExternal()}));}
   else if(own){sale.append(el('p',c.status==='pending'?'Dossier en cours de validation.':'Vous contrôlez la disponibilité de votre véhicule.','showroom-sale-help'));const change=control('Modifier la disponibilité',()=>{dialog.close();modifySaleIntent(c)});change.disabled=c.status==='pending';sale.append(change)}
+  else if(context.market){sale.append(el('p','Toutes vos demandes sont transmises à Éric.','showroom-sale-help'));const requestActions=el('div',undefined,'market-detail-actions');for(const [kind,label] of [['information','Demander des renseignements'],['interest','Je suis intéressé'],['negotiation','Négocier le prix']]){const b=control(label,()=>interestForm(c,()=>{for(const other of requestActions.querySelectorAll('button[data-request]'))other.disabled=true;context.onChange?.();sale.append(el('small','Demande transmise à Éric.'))},kind),kind==='negotiation'?'showroom-next':'');b.dataset.request=kind;b.disabled=!canNegotiate(c)||pending;requestActions.append(b)}requestActions.append(marketFavorite(c,()=>{context.onChange?.();draw()}));sale.append(requestActions);if(pending)sale.append(el('small','Demande déjà transmise à Éric.'))}
   else{sale.append(el('p',saleIntent(c)==='collection'?'Ce véhicule n’est pas à vendre.':'Négociation exclusivement par Éric.','showroom-sale-help'));const negotiate=control(pending?'Proposition déjà transmise':'Négocier avec le vendeur',()=>interestForm(c,()=>{negotiate.disabled=true;negotiate.textContent='Proposition transmise à Éric'}),'showroom-next');negotiate.disabled=!canNegotiate(c)||pending;sale.append(negotiate)}
   caption.replaceChildren(el('span',context.market?(carImages(c).length?'OFF MARKET · PHOTOGRAPHIE DU VÉHICULE':'OFF MARKET · PHOTOGRAPHIE À VENIR'):'SHOWROOM IA · RECONSTITUTION ILLUSTRATIVE','showroom-kicker'),el('h1',carTitle(c)));
   const prev=control('‹ '+(at>0||!context.browseGarages?'Véhicule précédent':'Garage précédent'),()=>step(-1));
   const next=control((at<group.length-1||!context.browseGarages?'Véhicule suivant':'Garage suivant')+' ›',()=>step(1),'showroom-next');
   const available=group.length>1||context.browseGarages;prev.disabled=next.disabled=!available;
-  let position=el('span',group.length>1?'Véhicule '+(at+1)+' / '+group.length:'1 véhicule dans ce garage','showroom-position');
+  let position=el('span',group.length>1?'Véhicule '+(at+1)+' / '+group.length:(context.market?'1 véhicule disponible':'1 véhicule dans ce garage'),'showroom-position');
   nav.replaceChildren(prev,position,next);renderScene(c);
  }
  scene.addEventListener('pointerdown',e=>{touchStart={x:e.clientX,y:e.clientY,id:e.pointerId}});

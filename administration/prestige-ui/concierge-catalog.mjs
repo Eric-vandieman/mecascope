@@ -56,6 +56,19 @@ item('detailing','Detailing et protection PPF','Sélection d’un professionnel 
 export const tiers={classic:'Membre classique',black_founder:'Prestige Black Fondateur',black:'Prestige Black',gold_founder:'Prestige Gold Fondateur',gold:'Prestige Gold'};
 export function activeTier(m,now=Date.now()){return m?.status==='approved'&&Object.hasOwn(tiers,m.privilege_tier)&&m.privilege_tier!=='classic'&&Date.parse(m.privilege_until)>now?m.privilege_tier:'classic'}
 export const euros=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100);
+// Success fee by the tier of the party paying it, independent of the other party's card.
+export const commissionRates=Object.freeze({
+ classic:Object.freeze({outside:6,network:5}),
+ black:Object.freeze({outside:5,network:4}),
+ gold:Object.freeze({outside:4,network:3})
+});
+export function commissionRate(tier,scope){
+ const key=String(tier||'').startsWith('gold')?'gold':String(tier||'').startsWith('black')?'black':'classic';
+ return commissionRates[key][scope==='network'?'network':'outside'];
+}
+export function commissionEstimate(price,tier,scope){
+ const n=Number(price);return Number.isFinite(n)&&n>0&&n<=1e9?Math.round(n*commissionRate(tier,scope))/100:null;
+}
 export function quoteFor(id,d={},tier='classic'){
  const paid=tier!=='classic',gold=tier.startsWith('gold'),discount=paid?20:0;
  const lines=[]; let base=null,commission=null;const startingAt=id==='restoration';
@@ -69,10 +82,10 @@ export function quoteFor(id,d={},tier='classic'){
  if(id==='restoration')lines.push('Tarif de départ pour la recherche et le pilotage. Travaux et prestations des spécialistes sur devis.');
  if(id==='storage')lines.push('Recherche du lieu de conservation : loyer et frais de stockage non compris.');
  if(id==='acquisition'||id==='sale'){
- const outside=gold?4:5,network=gold?3:4;
+ const outside=commissionRate(tier,'outside'),network=commissionRate(tier,'network');
  commission={outside,network,scope:d.scope||'unknown'};
  lines.push('Commission à la réalisation, par partie : '+outside+' % hors réseau · '+network+' % entre membres validés.');
- const n=Number(d.amount);if(n>0&&n<=1e9&&['outside','network'].includes(d.scope)){commission.estimated=Math.round(n*100*commission[d.scope]/100);lines.push('Estimation de votre commission : '+euros(commission.estimated)+' (sous réserve du prix final et du statut des parties).');}
+ const n=Number(d.amount);if(n>0&&n<=1e9&&['outside','network'].includes(d.scope)){commission.estimated=Math.round(commissionEstimate(n,tier,d.scope)*100);lines.push('Estimation de votre commission : '+euros(commission.estimated)+' (sous réserve du prix final et du statut des parties).');}
  }
  if(id==='inspection'){const refs={local:'349 €',frday:'550 à 950 €',frnight:'850 à 1 250 €',europe:'1 200 à 1 800 €'};lines.push(d.zone&&refs[d.zone]?'Tarif indicatif : '+refs[d.zone]:'Tarif de référence : à partir de 349 € autour du Mans, autres déplacements sur devis.');if(d.mission==='recovery')lines.push('Inspection incluse dans la mission de récupération ; transport, itinéraire et frais de déplacement confirmés sur devis.');else if(!d.mission)lines.push('Récupération du véhicule avec inspection préalable : devis selon le trajet.');if(paid)lines.push('−20 % sur les honoraires Mécascope éligibles, hors frais externes.');}
  if(services.some(s=>s.id===id&&s.group==='home'))lines.push('Sur devis personnalisé'+(paid?' · −20 % sur les honoraires Mécascope éligibles.':'.'),'Un devis Mécascope pour l’organisation et la prestation externe, selon disponibilité locale.');
