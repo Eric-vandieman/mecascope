@@ -85,11 +85,16 @@ function editDream(q){
  const f=form('Votre configuration',searchFields,async details=>{const saved=await call('search-save',{id:q?.id,details});dreamResults.delete(saved.id);startDream(saved.id);call('market-report',{id:saved.id,kind:'dream'}).catch(()=>{});await load()},q?.details||{priority:'dream',zone:'Europe'});
  f.classList.add('dream-form');f.querySelector('button[type=submit]').textContent=q?'Enregistrer mes modifications':'Enregistrer et créer ma concession IA';root.append(f);
 }
+// A single listing template for dream projects and market offers.
+function dreamStyleRow({label,title,detail,price,availability,middle,buttons}){
+ const row=el('article',undefined,'tile garage-list-row dream-list-row'),info=el('div',undefined,'garage-list-info');
+ info.append(el('span',label,'dream-priority'),el('h3',title),el('p',detail),el('p',price),el('small',availability,'dream-image-status'));
+ row.append(info);if(middle)row.append(middle);actions(row,buttons);return row;
+}
 function showSearch(){
  const p=panel('Mes voitures de rêve');let head=el('div',undefined,'dream-list-head');let copy=el('div');copy.append(el('span','VOTRE COLLECTION À VENIR','eyebrow'),el('h3',dreamList().length+' projet'+(dreamList().length>1?'s':'')+' automobile'+(dreamList().length>1?'s':'')),el('p','Imaginez votre prochaine automobile dans la concession de sa marque.'));head.append(copy,btn('Radar Prestige',()=>navigate('radar')),btn('Ajouter une voiture de rêve',()=>editDream(),true));p.append(head);
  let list=el('div',undefined,'garage-list dream-list');for(const q of dreamList()){
-  const d=q.details,t=el('article',undefined,'tile garage-list-row dream-list-row');t.dataset.dreamId=q.id;let info=el('div',undefined,'garage-list-info');info.append(el('span',dreamPriority(d),'dream-priority'),el('h3',carTitle(q)),el('p',[dreamYear(d),d.exterior,d.gearbox].filter(Boolean).join(' · ')),el('p','Budget maximum : '+dreamBudget(d)),el('small',q.showroom?.token?'Concession IA prête':q.showroom?.status==='failed'?'Visuel à réessayer':'Concession IA en préparation','dream-image-status'));
-  t.append(info);actions(t,[btn('Entrer dans la concession',()=>dreamShowcase(q),true),btn('Tendance du marché',()=>observatoryDetail({...q,dream:true})),btn('Modifier',()=>editDream(q)),btn('Retirer',()=>{if(confirm('Retirer ce projet de votre liste ?'))act('search-withdraw',{id:q.id})})]);list.append(t);if(dreamResults.has(q.id))queueMicrotask(()=>updateDreamCard(q.id));
+  const d=q.details,t=dreamStyleRow({label:dreamPriority(d),title:carTitle(q),detail:[dreamYear(d),d.exterior,d.gearbox].filter(Boolean).join(' · '),price:'Budget maximum : '+dreamBudget(d),availability:q.showroom?.token?'Concession IA prête':q.showroom?.status==='failed'?'Visuel à réessayer':'Concession IA en préparation',buttons:[btn('Entrer dans la concession',()=>dreamShowcase(q),true),btn('Tendance du marché',()=>observatoryDetail({...q,dream:true})),btn('Modifier',()=>editDream(q)),btn('Retirer',()=>{if(confirm('Retirer ce projet de votre liste ?'))act('search-withdraw',{id:q.id})})]});t.dataset.dreamId=q.id;list.append(t);if(dreamResults.has(q.id))queueMicrotask(()=>updateDreamCard(q.id));
  }
  if(!list.children.length)list.append(note('Vous n’avez pas encore de voiture de rêve. Ajoutez votre premier projet.'));
  p.append(list);root.append(p);
@@ -139,17 +144,25 @@ function marketFavorite(c,onChange){
  const fav=(state.profile?.favorites||[]).includes(c.id);
  return btn(fav?'♥ Retirer des favoris':'♡ Ajouter aux favoris',async()=>{try{await call('favorite',{id:c.id,remove:fav});const ids=state.profile?.favorites||[];state.profile={...state.profile,favorites:fav?ids.filter(x=>x!==c.id):[...ids,c.id]};onChange()}catch(e){status.textContent=e.message}});
 }
+function marketListCommission(c){
+ const scope=c.market==='external'?'outside':'network',block=el('div',undefined,'dream-list-commission');
+ block.append(el('span',scope==='outside'?'Commissions hors réseau':'Commissions entre membres','dream-image-status'));
+ const rates=el('div',undefined,'dream-list-commission-rates');
+ for(const [tier,label] of [['classic','Sans carte'],['black','Black'],['gold','Gold VIP']]){
+  const amount=commissionEstimate(c.details?.price,tier,scope),cell=el('div',undefined,'dream-list-commission-rate');
+  cell.append(el('span',label),el('strong',commissionRate(tier,scope)+' %'));
+  if(amount!==null)cell.append(el('small',amount.toLocaleString('fr-FR',{style:'currency',currency:'EUR'})));
+  rates.append(cell)
+ }
+ block.append(rates);if(scope==='network')block.append(el('small','Acheteur hors club : 6 %','dream-image-status'));return block;
+}
 function marketTile(c,group,draw){
- const t=el('article',undefined,'tile garage-list-row dream-list-row market-list-row'),info=el('div',undefined,'garage-list-info'),title=el('h3',carTitle(c));
- info.append(saleBadge(c),title,el('p',[c.details.year,c.details.mileage?Number(c.details.mileage).toLocaleString('fr-FR')+' km':'',marketLocation(c)].filter(Boolean).join(' · ')),el('strong',marketPrice(c),'market-price'));
- if(c.dream_match)info.append(el('small','Correspondance voiture de rêve · remise à vérifier par Éric.'));
- if((state.interests||[]).some(x=>x.car_id===c.id&&x.status!=='closed'))info.append(el('small','Demande déjà transmise à Éric.','market-pending'));
- const open=()=>vehicleShowcase(c,group,{market:true,onChange:draw});
- t.append(info,marketCommission(c),btn('Découvrir le véhicule ›',open,true));t.addEventListener('click',e=>{if(!e.target.closest('button'))open()});return t;
+ const d=c.details||{},pending=(state.interests||[]).some(x=>x.car_id===c.id&&x.status!=='closed'),open=()=>vehicleShowcase(c,group,{market:true,onChange:draw});
+ return dreamStyleRow({label:saleIntent(c)==='sale'?'Véhicule à vendre':'Ouvert à une proposition sérieuse',title:carTitle(c),detail:[d.year,d.mileage?Number(d.mileage).toLocaleString('fr-FR')+' km':'',marketLocation(c)].filter(Boolean).join(' · '),price:Number(d.price)>0?'Prix de vente : '+marketPrice(c):marketPrice(c),availability:pending?'Demande transmise à Éric':c.dream_match?'Correspondance voiture de rêve · à vérifier':'Fiche véhicule disponible',middle:marketListCommission(c),buttons:[btn('Découvrir le véhicule',open,true)]});
 }
 async function showMarket(){
  const p=panel('Off Market');p.classList.add('off-market-page');root.append(p);const hero=el('div',undefined,'market-hero');hero.append(el('span','MÉCASCOPE PRESTIGE','eyebrow'),el('h2','Le marché automobile privé'),el('p','Des véhicules à vendre ou ouverts à une proposition sérieuse. Toutes les négociations passent par Éric, sans contact direct entre acheteurs et vendeurs.'));p.append(hero);
- try{const data=await call('market');if(!p.isConnected)return;const approved=state.member?.status==='approved',president=state.member?.president===true;const tabs=el('div',undefined,'market-tabs'),filters=el('div',undefined,'market-filters'),search=el('input');search.type='search';search.placeholder='Marque, modèle, année, pays…';const fav=el('input');fav.type='checkbox';const label=el('label',' Mes favoris');label.prepend(fav);filters.append(search,label);const count=el('p',undefined,'market-count'),grid=el('div',undefined,'market-grid');p.append(tabs,filters,count,grid);
+ try{const data=await call('market');if(!p.isConnected)return;const approved=state.member?.status==='approved',president=state.member?.president===true;const tabs=el('div',undefined,'market-tabs'),filters=el('div',undefined,'market-filters'),search=el('input');search.type='search';search.placeholder='Marque, modèle, année, pays…';const fav=el('input');fav.type='checkbox';const label=el('label',' Mes favoris');label.prepend(fav);filters.append(search,label);const count=el('p',undefined,'market-count'),grid=el('div',undefined,'garage-list dream-list');p.append(tabs,filters,count,grid);
  const access=el('p',president?'Accès Président · gestion du marché extérieur':approved?'Accès '+tiers[activeTier(state.member)]+' · '+(activeTier(state.member)==='classic'?'48 h après publication':'accès dès publication'):'Accès acheteur · 96 h après publication','market-access');hero.append(access);
  if(president){hero.append(btn('Ajouter un véhicule extérieur',()=>editExternal(),true),btn('Gérer mes opportunités extérieures',()=>manageExternal()));}
  function draw(){tabs.replaceChildren();for(const [id,title,length] of [['member','Marché Mécascope',(data.cars||[]).length],['external','Marché extérieur',(data.external||[]).length]]){const b=btn(title+' · '+length,()=>{marketTab=id;draw()},marketTab===id);b.setAttribute('aria-pressed',String(marketTab===id));tabs.append(b)}const rows=marketTab==='member'?data.cars||[]:data.external||[],q=search.value.toLocaleLowerCase('fr');const filtered=rows.filter(c=>(!fav.checked||(state.profile?.favorites||[]).includes(c.id))&&[carTitle(c),c.details.year,c.details.market_country].join(' ').toLocaleLowerCase('fr').includes(q));grid.replaceChildren();count.textContent=filtered.length+' véhicule(s) · '+(marketTab==='member'?'Offres des membres du Cercle':'Opportunités sélectionnées par Éric');for(const c of filtered)grid.append(marketTile(c,filtered,draw));if(!filtered.length)grid.append(note(marketTab==='member'?'Aucune offre de membre disponible actuellement. Les véhicules ouverts à une proposition apparaîtront automatiquement après validation et délai d’accès.':'Aucune opportunité extérieure disponible actuellement. Seul Éric peut en publier.'))}search.oninput=draw;fav.onchange=draw;draw();
