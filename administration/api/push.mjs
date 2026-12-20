@@ -96,7 +96,7 @@ async function dispatch(id){
  const result=data.subscribers?.length===0?{success:0,expired:[],errors:[]}:await deliver(data.subscribers,{
   id:data.id,title:isUrgent?(prestige?'🚨 MÉCASCOPE PRESTIGE — DEMANDE URGENTE':'🚨🚨 MÉCASCOPE — DEMANDE URGENTE'):(notification?.[0]||'🔧 Mécascope — Nouvelle alerte'),
   urgent:isUrgent,
-  body:isUrgent?(prestige?'Demande urgente de conciergerie · supplément 50 €.':'Nouveau client en urgence : à examiner en priorité (Express non souscrit).'):(notification?.[1]||data.reference+' : nouvelle activité à consulter.'),
+  body:isUrgent?(prestige?'Demande urgente de conciergerie · vérifier le dossier et la couverture VIP.':'Nouveau client en urgence : à examiner en priorité (Express non souscrit).'):(notification?.[1]||data.reference+' : nouvelle activité à consulter.'),
   url,prestige,tag:'meca-'+data.id
  });
  const nobodyEnabled=Array.isArray(data.subscribers)&&data.subscribers.length===0;

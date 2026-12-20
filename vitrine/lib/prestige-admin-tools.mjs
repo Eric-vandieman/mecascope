@@ -31,7 +31,7 @@ export async function readPartner(s,id,docId,res){
 export function financeSummary(d,now=new Date()){
  const month=parisDay(now).slice(0,7);const paid=(d.concierge||[]).filter(x=>x.payment?.status==='paid'&&x.payment.paidAt&&parisDay(new Date(x.payment.paidAt)).startsWith(month));
  const sum=arr=>arr.reduce((n,x)=>n+Number(x.payment.amount||0),0);
- const prices={black_founder:4900,black:6900,gold_founder:9900,gold:11900};const rights=(d.members||[]).filter(m=>!isPresident(m));const monthly=rights.reduce((n,m)=>n+(prices[activeTier(m,+now)]||0),0);
+ const prices={black_founder:4900,black:6900,gold_founder:9900,gold:11900,vip_founder:39900,vip:49900};const rights=(d.members||[]).filter(m=>!isPresident(m));const monthly=rights.reduce((n,m)=>n+(prices[activeTier(m,+now)]||0),0);
  const work=new Map((d.work||[]).map(w=>[w.id,w]));
  const due=(d.concierge||[]).filter(x=>x.status!=='closed'&&(!x.payment||['pending','failed'].includes(x.payment.status))&&work.get(x.id)?.stage==='client_wait'&&work.get(x.id)?.quote?.payment_confirmed===true);
  const dueSum=x=>due.filter(x).reduce((n,r)=>n+Number(work.get(r.id).quote.payment_amount||0),0);

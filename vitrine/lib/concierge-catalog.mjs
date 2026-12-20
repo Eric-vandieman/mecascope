@@ -53,7 +53,7 @@ home('bespoke','Une demande sur mesure','Une envie, une contrainte ou une tâche
 ];
 export const archivedServices=[item('transport','Convoyage et récupération en Europe','Rapatriement ou organisation du transport, de porte à porte.',[...vehicle,f('pickup','Adresse ou ville de départ et pays',req),f('destination','Adresse ou ville de livraison et pays',req),select('mode','Mode de transport',['Convoyage par la route','Transport sur plateau / camion','Transport fermé','À conseiller']),select('condition','Véhicule roulant ?',['Oui','Non','À confirmer']),f('deadline','Dates souhaitées')]),
 item('detailing','Detailing et protection PPF','Sélection d’un professionnel et coordination des soins.',[...vehicle,select('type','Prestation',['Detailing intérieur et extérieur','Protection PPF','Traitement céramique','Correction de peinture','Conseil personnalisé']),f('location','Ville / zone souhaitée',req),f('condition','État de la carrosserie et résultat recherché',long)])];
-export const tiers={classic:'Membre classique',black_founder:'Prestige Black Fondateur',black:'Prestige Black',gold_founder:'Prestige Gold Fondateur',gold:'Prestige Gold'};
+export const tiers={classic:'Membre classique',black_founder:'Prestige Black Fondateur',black:'Prestige Black',gold_founder:'Prestige Gold Fondateur',gold:'Prestige Gold',vip_founder:'Prestige VIP Fondateur',vip:'Prestige VIP'};
 export function activeTier(m,now=Date.now()){return m?.status==='approved'&&Object.hasOwn(tiers,m.privilege_tier)&&m.privilege_tier!=='classic'&&Date.parse(m.privilege_until)>now?m.privilege_tier:'classic'}
 export const euros=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100);
 // Success fee by the tier of the party paying it, independent of the other party's card.
@@ -63,15 +63,18 @@ export const commissionRates=Object.freeze({
  gold:Object.freeze({outside:4,network:3})
 });
 export function commissionRate(tier,scope){
- const key=String(tier||'').startsWith('gold')?'gold':String(tier||'').startsWith('black')?'black':'classic';
+ const key=/^(gold|vip)/.test(String(tier||''))?'gold':String(tier||'').startsWith('black')?'black':'classic';
  return commissionRates[key][scope==='network'?'network':'outside'];
 }
 export function commissionEstimate(price,tier,scope){
  const n=Number(price);return Number.isFinite(n)&&n>0&&n<=1e9?Math.round(n*commissionRate(tier,scope))/100:null;
 }
-export const conciergeDiscount=tier=>String(tier).startsWith('gold')?20:String(tier).startsWith('black')?10:0;
+export const isVipTier=tier=>String(tier||'').startsWith('vip');
+// An active VIP receives Gold pricing for vehicles outside the identified coverage.
+export const coveredTier=(tier,vehicleId,ids=[])=>isVipTier(tier)&&!ids.includes(vehicleId)?'gold':tier;
+export const conciergeDiscount=tier=>isVipTier(tier)?100:String(tier).startsWith('gold')?20:String(tier).startsWith('black')?10:0;
 export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
- const paid=tier!=='classic',gold=tier.startsWith('gold'),discount=conciergeDiscount(tier),urgentFee=d.urgent==='yes'?5000:0;
+ const paid=tier!=='classic',gold=/^(gold|vip)/.test(tier),discount=conciergeDiscount(tier),urgentFee=d.urgent==='yes'&&!isVipTier(tier)?5000:0;
  const lines=[]; let base=null,commission=null;const startingAt=id==='restoration';
  const fixed={acquisition:7900,history:4900,passport:2900,admin:6900,restoration:24900,storage:7900};
  if(Object.hasOwn(fixed,id))base=fixed[id];
@@ -92,6 +95,7 @@ export function quoteFor(id,d={},tier='classic',{exclusiveSeller=false}={}){
  if(services.some(s=>s.id===id&&s.group==='home'))lines.push('Sur devis personnalisé'+(paid?' · −'+discount+' % sur les honoraires Mécascope éligibles.':'.'),'Un devis Mécascope pour l’organisation et la prestation externe, selon disponibilité locale.');
  if(['gps','valet','closed_transport','financing','authenticity','experiences'].includes(id))lines.push('Sur devis, sous réserve de disponibilité et des conditions du partenaire.');
  if(id==='exchange')lines.push('Sur devis personnalisé'+(paid?' · −'+discount+' % sur les honoraires Mécascope éligibles.':'.'),'Les commissions éventuelles sont précisées dans le devis en fonction de la transaction.');
+ if(isVipTier(tier))lines.push('VIP · honoraires Mécascope inclus pour ce véhicule couvert ; urgence sans supplément. Les commissions et les frais des prestataires restent dus.');
  if(urgentFee)lines.push('Traitement urgent 24 h/24 · supplément fixe de '+euros(urgentFee)+' non remisé, sous réserve de disponibilité.');
  lines.push('Frais externes, taxes, pièces, transport et débours non remisés. Aucun paiement à cette étape.');
  return {tier,tierLabel:tiers[tier]||tiers.classic,discount,base,net,urgentFee,total:net===null?null:net+urgentFee,startingAt,commission,lines};
@@ -115,7 +119,7 @@ export function normalizeDetails(service,raw){
 export function partnerQuote(providerCents,markup,tier='classic',urgent=false){
  if(!Number.isSafeInteger(providerCents)||providerCents<=0||providerCents>100000000||![20,25,30].includes(markup)||!Object.hasOwn(tiers,tier))throw Error('Coût ou majoration invalide.');
  const fee=Math.round(providerCents*markup/100),discount=conciergeDiscount(tier),netFee=Math.round(fee*(100-discount)/100);
- const urgentFee=urgent?5000:0;return {providerCents,markup,fee,netFee,discount,urgentFee,total:providerCents+netFee+urgentFee};
+ const urgentFee=urgent&&!isVipTier(tier)?5000:0;return {providerCents,markup,fee,netFee,discount,urgentFee,total:providerCents+netFee+urgentFee};
 }
 
-export function manualConciergeQuote(fee,tier='classic',urgent=false,external=0){if(!Number.isSafeInteger(fee)||fee<0||fee>99999999||!Number.isSafeInteger(external)||external<0||external>99999999)throw Error('Honoraires ou frais invalides.');const discount=conciergeDiscount(tier),netFee=Math.round(fee*(100-discount)/100),urgentFee=urgent?5000:0;return {providerCents:external,fee,netFee,discount,urgentFee,total:external+netFee+urgentFee};}
+export function manualConciergeQuote(fee,tier='classic',urgent=false,external=0){if(!Number.isSafeInteger(fee)||fee<0||fee>99999999||!Number.isSafeInteger(external)||external<0||external>99999999)throw Error('Honoraires ou frais invalides.');const discount=conciergeDiscount(tier),netFee=Math.round(fee*(100-discount)/100),urgentFee=urgent&&!isVipTier(tier)?5000:0;return {providerCents:external,fee,netFee,discount,urgentFee,total:external+netFee+urgentFee};}

@@ -29,7 +29,7 @@ const common=(cid,tab,admin)=>({customer:cid,success_url:dest(tab,'retour',admin
 export async function billingView(db,uid,requests){
  const [rows,works]=await Promise.all([db('payments',owner(uid)),requests.length?db('work','?id=in.('+requests.map(x=>x.id).join(',')+')'):[]]);
  const p=new Map(rows.map(x=>[x.id,x])),w=new Map(works.map(x=>[x.id,x]));
- return requests.map(q=>{const work=w.get(q.id),amount=confirmedAmount(q,work);return {...q,payment:paymentSummary(p.get(q.id)),payableAmount:amount,quoteDescription:amount&&typeof work?.quote?.client_description==='string'?work.quote.client_description:null}});
+ return requests.map(q=>{const work=w.get(q.id),amount=confirmedAmount(q,work);return {...q,payment:paymentSummary(p.get(q.id)),payableAmount:amount,included:work?.quote?.payment_confirmed===true&&work?.quote?.payment_amount===0&&String(work?.quote?.tier||'').startsWith('vip'),quoteDescription:(amount||work?.quote?.payment_amount===0)&&typeof work?.quote?.client_description==='string'?work.quote.client_description:null}});
 }
 export async function savedCards(db,uid){
  if(!stripeReady())return {cards:[]};
@@ -80,12 +80,12 @@ export function termEnd(anchor){
  const d=new Date(anchor*1000),month=d.getUTCMonth(),day=d.getUTCDate();d.setUTCDate(1);d.setUTCFullYear(d.getUTCFullYear()+1);d.setUTCMonth(month);const last=new Date(Date.UTC(d.getUTCFullYear(),month+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return Math.floor(d.getTime()/1000);
 }
 export function monthlyCheckoutFields(row,cid){
- const label=row.tier.startsWith('gold')?'Gold VIP':'Black';
+ const label=row.tier.startsWith('vip')?'VIP':row.tier.startsWith('gold')?'Gold':'Black';
  return {...common(cid,'privilege',false),mode:'subscription','line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(row.amount),'line_items[0][price_data][recurring][interval]':'month','line_items[0][price_data][product_data][name]':'Mécascope Prestige '+label+' · 12 mensualités','line_items[0][quantity]':'1','metadata[prestige_monthly]':row.id,'metadata[prestige_attempt]':row.attempt,'subscription_data[metadata][prestige_monthly]':row.id,'subscription_data[metadata][prestige_attempt]':row.attempt,'custom_text[submit][message]':'Engagement de 12 mensualités. Arrêt automatique à la fin des 12 mois, sans renouvellement tacite.'};
 }
 export async function checkoutMonthly(db,u,b){
- if(!stripeReady()||b.confirm!==true||![4900,6900,9900,11900].includes(b.amount)||!['black','gold'].includes(b.tier))throw err(400,'Choix ou paiement indisponible.');
- let offer;try{offer=await db('rpc/meca_prestige_monthly_quote','','POST',{p_uid:u.id,p_tier:b.tier,p_amount:b.amount})}catch{throw err(409,'Tarif ou abonnement à vérifier. Actualisez votre compte ou contactez Éric.');}
+ if(!stripeReady()||b.confirm!==true||![4900,6900,9900,11900,39900,49900].includes(b.amount)||!['black','gold','vip'].includes(b.tier))throw err(400,'Choix ou paiement indisponible.');
+ let offer;try{offer=b.tier==='vip'?await db('rpc/meca_prestige_vip_quote','','POST',{p_uid:u.id,p_amount:b.amount,p_vehicles:b.vehicleIds}):await db('rpc/meca_prestige_monthly_quote','','POST',{p_uid:u.id,p_tier:b.tier,p_amount:b.amount})}catch{throw err(409,'Tarif ou abonnement à vérifier. Actualisez votre compte ou contactez Éric.');}
  let [row]=await db('monthly',ref(offer.id)+'&owner_id=eq.'+encodeURIComponent(u.id));if(!row||row.status!=='pending'||row.amount!==b.amount||row.stripe_subscription)throw err(409,'Abonnement déjà en cours.');
  const cid=await customer(db,u);
  if(row.stripe_session){const session=await stripe('checkout/sessions/'+encodeURIComponent(row.stripe_session));if(session.status==='open')return {url:session.url};if(session.status!=='expired')throw err(409,'Paiement en cours de vérification.');const next=await db('monthly',ref(row.id)+'&attempt=eq.'+row.attempt+'&stripe_subscription=is.null','PATCH',{attempt:randomUUID(),attempted_at:new Date().toISOString(),stripe_session:null});[row]=next.length?next:await db('monthly',ref(row.id));}
@@ -114,7 +114,7 @@ export async function handleMonthly(event,db,key){
   const sub=await stripe('subscriptions/'+encodeURIComponent(sid),null,key);hint=sub.metadata?.prestige_monthly;if(hint)[row]=await db('monthly',ref(hint));
  }
  if(!row){if(hint)throw Error('Missing Prestige monthly reference');return false;}
- if(checkoutEvent&&kind==='checkout.session.expired'&&!sid)return true;
+ if(checkoutEvent&&kind==='checkout.session.expired'&&!sid){if(row.tier.startsWith('vip')&&meta.prestige_attempt===row.attempt&&row.stripe_session===o.id)await db('rpc/meca_prestige_vip_expire','','POST',{p_id:row.id,p_attempt:row.attempt,p_session:o.id});return true;}
  if(!sid||!/^sub_/.test(sid))throw Error('Missing Stripe subscription');
  const sub=await stripe('subscriptions/'+encodeURIComponent(sid),null,key),[c]=await db('billing_customers',owner(row.owner_id));
  const item=sub.items?.data?.[0],price=item?.price;
