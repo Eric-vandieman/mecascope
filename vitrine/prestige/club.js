@@ -14,7 +14,7 @@ function roleBadge(m){const label=memberRole(m);return label?el('span',label,'me
 function appendRole(parent,m){let badge=roleBadge(m);if(badge)parent.append(badge);}
 function cardVisual(kind,expand=false){
  const wrap=el('figure',undefined,'privilege-art privilege-art-'+kind),img=el('img');img.src='assets/cards/'+kind+'-front.webp';img.alt=kind==='president'?'Carte Président unique en or, Eric':kind==='vip'?'Carte VIP Diamant, couronne et platine':kind==='gold'?'Carte Gold noire et or':'Carte Black graphite et argent';img.loading='lazy';img.decoding='async';wrap.append(img);
- if(expand&&kind!=='president'){const a=el('a',kind==='black'?'Voir le recto et le verso':'Agrandir la carte','privilege-art-link');a.href='assets/cards/'+kind+(kind==='black'?'-preview.webp':'-front.webp');a.target='_blank';a.rel='noopener';wrap.append(a)}
+ if(expand){const a=el('a','Voir le recto et le verso','privilege-art-link');a.href='assets/cards/'+kind+'-preview.webp';a.target='_blank';a.rel='noopener';wrap.append(a)}
  return wrap;
 }
 function profileIdentity(m,own=false){
@@ -22,7 +22,7 @@ function profileIdentity(m,own=false){
  if(kind)info.append(el('p',cardLabels[kind],'profile-card-label'));
  if(kind==='president')info.append(el('p','Carte présidentielle unique · N° 0001','president-card-number'));
  else if(own&&kind&&state.founderNumber)info.append(el('p','Fondateur n° '+state.founderNumber));
- identity.append(info);header.append(identity);if(kind)header.append(cardVisual(kind));return header;
+ identity.append(info);header.append(identity);if(kind)header.append(cardVisual(kind,own));return header;
 }
 
 function field(name,label,options={}){let l=el('label',label);let f=el(options.long?'textarea':options.choices?'select':'input');f.name=name;f.required=!!options.required;if(options.type)f.type=options.type;if(options.choices)for(let [key,title] of options.choices){let o=el('option',title);o.value=key;f.append(o)}if(options.value!==undefined)f.value=options.value;l.append(f);return l}
