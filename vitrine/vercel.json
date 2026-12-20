@@ -55,6 +55,11 @@
   },
   "redirects": [
     {
+      "source": "/lib/prestige-signature.mjs",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
       "source": "/lib/prestige.mjs",
       "destination": "/404.html",
       "permanent": false

@@ -1,0 +1,14 @@
+.signature-metal-card{aspect-ratio:1.62;max-width:380px;width:100%;margin:0 auto 18px;position:relative;isolation:isolate;border-radius:13px;border:1px solid #c6d6e5;box-shadow:inset 0 0 3px #f4faff,inset 0 0 35px #061018,0 8px 24px #0007;background:repeating-linear-gradient(130deg,transparent 0 15px,#c7e4ff0b 16px 17px,transparent 18px 26px),linear-gradient(135deg,#0b1722 5%,#24394d 42%,#50667b 52%,#172532 74%,#0a1119);color:#e5effb;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12px;box-sizing:border-box;font-family:Georgia,serif;overflow:hidden}
+.signature-metal-card:after{content:"";position:absolute;inset:5px;border:1px solid #aebed74a;border-radius:10px;pointer-events:none;z-index:-1}
+.signature-crown{font-size:clamp(16px,2.4vw,25px);line-height:1;color:#e5effb}
+.signature-monogram{font-size:clamp(36px,5vw,62px);line-height:.95;font-weight:400;text-shadow:0 1px 3px #0008;letter-spacing:-.07em;margin-bottom:6px}
+.signature-brand{font-size:clamp(8px,1vw,12px);letter-spacing:.18em}
+.signature-name{font-size:clamp(16px,2.2vw,29px);letter-spacing:.20em;margin:8px 0 7px}
+.signature-sub{font-family:Arial,sans-serif;font-size:clamp(6px,.65vw,9px);letter-spacing:.13em;color:#d0dfed}
+.privilege-card.signature,.signature-public{border-color:#9bbbd4!important;background:linear-gradient(150deg,#233443,#121a20)!important}
+.signature-panel>.signature-metal-card{max-width:410px;margin:12px 0 24px}
+.signature-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin:22px 0}
+.signature-plans strong,.signature-total strong{font-size:1.45rem;color:#d5e6f4}
+.signature-details{margin-top:16px;line-height:1.55}.signature-details summary{cursor:pointer;color:#c4e0fa;font-weight:600}.signature-details li{margin-bottom:8px}
+.signature-configurator{margin-top:25px}.signature-vehicle{margin:18px 0;border:1px solid #7891a766;border-radius:12px;padding:18px;min-width:0}.signature-vehicle legend{padding:0 10px;color:#e0eaf4}.signature-vehicle [hidden]{display:none!important}.signature-classification{padding:10px;background:#1f3547;border-radius:6px;color:#e2eef8;font-weight:600}.signature-total{margin:20px 0;padding:20px;background:#20313e;border:1px solid #9ab6cd;border-radius:12px}.signature-configurator input[type=checkbox]{width:auto;margin:8px}.signature-configurator>label{margin-bottom:15px;display:block}
+@media(min-width:1250px){.privilege-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}.prestige-landing .lp-memberships .service-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

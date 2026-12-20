@@ -5,4 +5,4 @@ export function memberCardKind(member){
  if(['black','gold','vip'].includes(member.avatarTier))return member.avatarTier;
  return null;
 }
-export const cardLabels={black:'Détenteur de la carte Mécascope Black',gold:'Détenteur de la carte Privilège Mécascope Gold',vip:'Détenteur de la carte Mécascope VIP Diamant',president:'Président & Fondateur de Mécascope Prestige'};
+export const cardLabels={black:'Détenteur de la carte Mécascope Black',gold:'Détenteur de la carte Privilège Mécascope Gold',vip:'Détenteur de la carte Mécascope VIP',president:'Président & Fondateur de Mécascope Prestige'};
