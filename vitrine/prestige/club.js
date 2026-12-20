@@ -1,4 +1,4 @@
-import {renderCircleFeed} from './circle-feed.mjs?v=4';
+import {renderCircleFeed} from './circle-feed.mjs?v=5';
 import {readClubRoute,permittedClubTab,clubRouteUrl,validClubTab} from './club-route.mjs?v=1';
 import {openPrelaunchPreview,attachPrelaunchReturn} from './prelaunch-preview.mjs?v=1';
 import {renderSignature,signatureCard} from './signature-ui.mjs?v=3';
