@@ -150,7 +150,27 @@ function editor(root,call,own,refresh,encodeFile,api){
 }
 function companyLogo(row){if(row.official){const image=make('img',undefined,'business-company-logo');image.src='/logo-ms-officiel.webp?v=ms-20261125';image.alt='Mécascope';return image}return make('span',row.company.slice(0,2).toUpperCase(),'business-monogram')}
 function officialMark(){return make('span','Entreprise fondatrice','business-official-mark')}
+function classicDirectoryRow(row,open){
+ const card=make('article',undefined,'classic-directory-feature');
+ const logo=companyLogo(row);logo.classList.add('classic-directory-logo');
+ const info=make('div',undefined,'classic-directory-info');
+ const marks=make('div',undefined,'classic-directory-marks');
+ marks.append(make('span','Entreprise fondatrice','classic-directory-founder'),make('span','✓ Entreprise vérifiée','classic-directory-verified'));
+ const title=make('h3','Mécascope','classic-directory-name');
+ const location=make('p','Mulsanne (72) · Sarthe','classic-directory-location');
+ const tagline=make('p','Recherche automobile et expertise mécanique','classic-directory-tagline');
+ const services=make('ul',undefined,'classic-directory-services');
+ for(const service of ['Recherche de véhicules','Pièces automobiles rares et introuvables','Moteurs et boîtes de vitesses','Inspection préachat','Analyse d’annonces et conseils mécaniques','Accompagnement dans votre projet automobile'])services.append(make('li',service));
+ info.append(marks,title,location,tagline,services);
+ const bottom=make('div',undefined,'classic-directory-bottom');
+ const rating=make('span','★★★★★  5/5','classic-directory-stars');rating.title='Note déclarée par l’exploitant';rating.setAttribute('aria-label','Note déclarée : cinq étoiles sur cinq');
+ const button=action('Voir la fiche entreprise',()=>open(row),true);button.classList.add('classic-directory-open');
+ bottom.append(rating,button);info.append(bottom);card.append(logo,info);
+ card.addEventListener('click',e=>{if(!e.target.closest('button,a'))open(row)});
+ return card;
+}
 function companyRow(row,open,dreamStyleRow){
+ if(row.official)return classicDirectoryRow(row,open);
  const buttons=[action('Voir la fiche de l’entreprise',()=>open(row),true)];
  const website=row.website?privateLink(row.website,'Visiter le site internet'):null;if(website){website.className='button outline';buttons.push(website)}
  for(const [key,label] of [['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['linkedin','LinkedIn'],['google_reviews','Avis Google'],['trustpilot','Trustpilot']]){const a=privateLink(row.social?.[key],label);if(a){a.className='button outline';buttons.push(a)}}
@@ -183,7 +203,7 @@ export async function openDirectoryReview({call,api}){
 }
 export async function renderDirectory(root,{call,navigate,president,encodeFile,api,dreamStyleRow}){
  const intro=section('L’Annuaire du Cercle','business-hero business-directory-hero');const copy=make('div',undefined,'business-directory-intro');copy.append(make('p','Découvrez un réseau d’entreprises soigneusement sélectionnées pour leur sérieux, leur réputation et leur professionnalisme. Le référencement est proposé à 49 € HT par mois ou inclus dans les offres Essentiel, Prestige et Signature.'),action('Découvrir les offres Partenaire Prestige',()=>navigate('partenaires')));const header=make('div',undefined,'business-directory-intro-grid');const side=make('div',undefined,'business-directory-top-actions'),notice=selectionNotice();let own=null;
- const propose=action('Proposer mon entreprise',()=>editor(root,call,own,refresh,encodeFile,api),true);propose.disabled=true;const status=make('p','','business-directory-own-status');side.append(notice,propose,status);header.append(copy,side);intro.append(header);const body=section('Rechercher une entreprise');root.append(intro,selectionCriteria(),body);
+ const propose=action('Proposer mon entreprise',()=>editor(root,call,own,refresh,encodeFile,api),true);propose.disabled=true;const status=make('p','','business-directory-own-status');side.append(notice,propose,status);header.append(copy,side);intro.append(header);const body=section('Rechercher une entreprise','business-directory-search-panel');root.append(intro,selectionCriteria(),body);
  const search=make('input');search.type='search';search.placeholder='Ex. agent immobilier, architecte, Le Mans';search.setAttribute('aria-label','Rechercher un métier ou une entreprise');const filter=make('select');filter.setAttribute('aria-label','Secteur d’activité');for(const s of ['Tous les secteurs',...sectors]){const o=make('option',s);o.value=s==='Tous les secteurs'?'':s;filter.append(o)}const toolbar=make('div',undefined,'business-search');toolbar.append(search,filter);const result=make('p','Chargement…','business-member');result.setAttribute('role','status');const grid=make('div',undefined,'garage-list dream-list business-directory-list');let detail=null;
  const showList=()=>{if(detail){detail.remove();detail=null}body.hidden=false;body.scrollIntoView({block:'start',behavior:'smooth'})};function open(row){if(detail)detail.remove();body.hidden=true;detail=companyDetail(row,showList);root.append(detail);detail.scrollIntoView({block:'start',behavior:'smooth'})}body.append(toolbar,result,grid);
  async function refresh(){let data;try{data=await call('directory-list')}catch(e){result.textContent=e.message;return}if(!body.isConnected)return;
