@@ -25,7 +25,7 @@ function memberAvatar(m,cls='salon-avatar'){const tier=m?.president?'president':
 function roleBadge(m){const label=memberRole(m);return label?el('span',label,'member-role-badge'+(m.president?' president':m.avatarTier==='vip'?' vip':'')):null;}
 function appendRole(parent,m){let badge=roleBadge(m);if(badge)parent.append(badge);}
 function cardVisual(kind,expand=false){
- const wrap=el('figure',undefined,'privilege-art privilege-art-'+kind),img=el('img');img.src='assets/cards/'+kind+'-front.webp';img.alt=kind==='president'?'Carte Président unique en or, Eric':kind==='vip'?'Carte VIP, couronne et platine':kind==='gold'?'Carte Gold noire et or':'Carte Black graphite et argent';img.loading='lazy';img.decoding='async';wrap.append(img);
+ const wrap=el('figure',undefined,'privilege-art privilege-art-'+kind),img=el('img');img.src='assets/cards/'+kind+'-front.webp';img.alt=kind==='president'?'Carte Président unique en or, Eric':kind==='vip'?'Carte VIP, couronne et platine':kind==='gold'?'Carte Gold noire et or':'Carte Black graphite et argent';img.loading='lazy';img.decoding='async';if(['black','gold','vip'].includes(kind)){const face=el('div',undefined,'privilege-card-face privilege-card-face-'+kind);face.append(img);wrap.append(face)}else wrap.append(img);
  if(expand){const a=el('a','Voir le recto et le verso','privilege-art-link');a.href='assets/cards/'+kind+'-preview.webp';a.target='_blank';a.rel='noopener';wrap.append(a)}
  return wrap;
 }

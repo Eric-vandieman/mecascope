@@ -52,9 +52,6 @@
    autour du contour métallique, y compris les quatre coins. */
 .prestige-landing #privileges .privilege-public-art,.prestige-landing #privileges .privilege-public-caption{background:transparent!important;box-shadow:none!important;border:0}
 .prestige-landing #privileges .privilege-public-art img{object-fit:fill;transform-origin:center;border-radius:0}
-.prestige-landing #privileges img[src$="black-front.webp"]{clip-path:inset(4.1% 4.1% 4.7% 4.1% round 5.2% / 8.5%);transform:scale(1.089,1.096)}
-.prestige-landing #privileges img[src$="gold-front.webp"]{clip-path:inset(3.6% 2.8% 3.9% 3.3% round 5.1% / 8.3%);transform:scale(1.065,1.081)}
-.prestige-landing #privileges img[src$="vip-front.webp"]{clip-path:inset(3.6% 2.5% 3.6% 2.5% round 5% / 8.2%);transform:scale(1.053,1.078)}
 @media(min-width:681px) and (max-width:1023px){
  .prestige-landing #privileges .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
