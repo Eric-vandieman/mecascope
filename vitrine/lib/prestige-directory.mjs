@@ -22,18 +22,22 @@ export function normalizeDirectory(b){
  if(!dossier.professional_email||!/^\S+@\S+\.\S+$/.test(dossier.professional_email)||!dossier.professional_phone)throw fail(400,'Renseignez les coordonnées professionnelles.');
  for(const [key,label,hosts] of [['google_reviews','Avis Google',['google.com','google.fr','g.page','goo.gl']],['trustpilot','Trustpilot',['trustpilot.com','trustpilot.fr']],['facebook','Facebook',['facebook.com','fb.com']],['instagram','Instagram',['instagram.com']],['tiktok','TikTok',['tiktok.com']],['linkedin','LinkedIn',['linkedin.com']]])dossier[key]=url(v[key],label,hosts);
  if(!dossier.google_reviews&&!dossier.trustpilot)throw fail(400,'Ajoutez un lien direct vers les avis Google ou Trustpilot.');
- return {...result,dossier};
+ dossier.publish_social=v.publish_social===true;return {...result,dossier};
 }
-const publicRow=r=>Object.fromEntries(publicFields.map(k=>[k,r[k]]));
+const socialKeys=['google_reviews','trustpilot','facebook','instagram','tiktok','linkedin'];
+const publicRow=r=>({...Object.fromEntries(publicFields.map(k=>[k,r[k]])),social:r.status==='published'&&r.verified_at&&r.dossier?.publish_social===true?Object.fromEntries(socialKeys.filter(k=>r.dossier[k]).map(k=>[k,r.dossier[k]])):{},verification:r.status==='published'&&r.verified_at?{registration:'Validé',insurance:r.dossier?.insurance_status==='not_applicable'?'Situation examinée · non applicable':'Validée',identity:'Contrôlée',reputation:'Examinée',partnership:'Confirmé'}:null});
+const officialCompany=Object.freeze({
+ company:'Mécascope',profession:'Recherche de pièces et véhicules automobiles',sector:'Automobile',city:'Mulsanne · Le Mans (72)',description:'Mécascope accompagne les particuliers et professionnels dans la recherche de pièces automobiles, notamment rares ou difficiles à trouver, la recherche de véhicules et l’aide à la décision automobile. Un interlocuteur : Éric Van Dieman.',website:'https://xn--mcascope-b1a.fr/',keywords:'pièces détachées sourcing automobile mécanique véhicules achat conseil',status:'published',verified_at:null,official:true,pseudo:'Éric',social:{},contact:{email:'contact@xn--mcascope-b1a.fr',phone:'07 69 53 16 85'},verification:{registration:'Identité légale renseignée sur le site',insurance:'Justificatif à contrôler',identity:'Exploitant identifié',reputation:'Liens d’avis à renseigner',partnership:'Entreprise fondatrice du Cercle'}
+});
 const privateRow=r=>({...publicRow(r),dossier:r.dossier||{},documents:r.document_flags||{},updated_at:r.updated_at});
 const requiredDocs=r=>['registration',...(r.dossier?.insurance_status==='provided'?['insurance']:[]),...(r.dossier?.manager_relation==='other'?['identity']:[])];
 function complete(row){return !!row?.dossier?.registration_number&&recentDate(row.dossier.registration_date)&&requiredDocs(row).every(k=>row.document_flags?.[k]?.mime&&!row.document_flags[k].removed)}
 export async function handleDirectory({db,uid,m,a,b,req,res,identifyFile}){
  const own=owner(uid),president=isPresident(m);
  if(a==='directory-list'&&req.method==='GET'){
-  const [rows,members,ownRows]=await Promise.all([db('directory','?status=eq.published&order=company.asc&limit=1000&select=owner_id,'+publicFields.join(',')),db('members','?status=eq.approved&select=user_id,pseudo&limit=1000'),db('directory',own+'&select='+privateSelect)]);
+  const [rows,members,ownRows]=await Promise.all([db('directory','?status=eq.published&order=company.asc&limit=1000&select=owner_id,dossier,'+publicFields.join(',')),db('members','?status=eq.approved&select=user_id,pseudo&limit=1000'),db('directory',own+'&select='+privateSelect)]);
   const active=new Map(members.map(x=>[x.user_id,x.pseudo]));
-  const list=rows.filter(x=>active.has(x.owner_id)).map(x=>({...publicRow(x),pseudo:active.get(x.owner_id)}));
+  const entries=rows.filter(x=>active.has(x.owner_id)).map(x=>({...publicRow(x),pseudo:active.get(x.owner_id)}));const founder=entries.find(x=>x.pseudo==='Éric'&&x.company.toLowerCase().trim()==='mécascope'&&x.verified_at);const list=[founder?{...officialCompany,...founder,official:true}:officialCompany,...entries.filter(x=>x!==founder)];
   const pending=president?(await db('directory','?status=eq.pending&order=updated_at.desc&limit=1000&select='+privateSelect)).filter(x=>active.has(x.owner_id)).map(x=>({...privateRow(x),id:x.owner_id,pseudo:active.get(x.owner_id),complete:complete(x)})):[];
   return res.status(200).json({list,own:ownRows[0]?privateRow(ownRows[0]):null,pending});
  }
