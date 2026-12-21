@@ -314,3 +314,11 @@ dialog.prestige-sale-dialog::backdrop{background:#050706b9;backdrop-filter:blur(
 
 @media(max-width:850px){.is-approved .club-nav{display:none!important}.is-approved.prestige-mobile-menu-open .club-nav{display:grid!important;grid-template-columns:1fr;white-space:normal;overflow:visible}.prestige-nav-group .side-section-label{display:list-item!important}.prestige-nav-group .side-nav-item{width:100%;white-space:normal}.prestige-global-search{width:100%;box-sizing:border-box}.member-controls{flex-wrap:wrap;justify-content:flex-end}.club-topbar{flex-wrap:wrap}}
 @media(min-width:721px) and (max-width:850px){.prestige-mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:90;background:#171b20;color:#fff;justify-content:space-around;padding:6px;border-top:1px solid #aa905f}.prestige-mobile-nav button{flex:1;background:none;color:inherit;border:0;display:grid;place-items:center;gap:3px}.prestige-mobile-nav button.active{color:#e0c58a}body.is-approved{padding-bottom:70px}}
+
+/* Céleda : visible et discrète, jamais confondue avec l'administration. */
+.prestige-desktop .celeda-nav{border:1px solid #bba06a!important;background:linear-gradient(115deg,#312819,#242a2d)!important;color:#f1dba8!important;font-weight:650;margin:6px 0;white-space:normal}
+.prestige-desktop .celeda-feed-entry,.prestige-desktop .celeda-post-action{border-color:#b89a5c!important;color:inherit!important}.prestige-desktop .celeda-feed-entry{background:#9e793d!important;color:#fff!important}
+.celeda-starters{display:grid;gap:7px;margin:6px 0 12px}.celeda-starters button{white-space:normal;text-align:left;background:#302a22!important;border:1px solid #ad8b52!important;color:#f0d9a9!important;padding:9px!important;border-radius:10px!important}
+.celeda-context-label{color:#cdbb92;font-size:12px;margin:5px 0}.celeda-evidence{display:grid;gap:4px;color:#dacaa6;font-size:11px;padding:8px 10px}.celeda-evidence small{overflow-wrap:anywhere}
+.seleda-messages .seleda-bubble{white-space:pre-wrap;overflow-wrap:anywhere}.seleda-body .seleda-messages .button{white-space:normal}
+@media(max-width:600px){.celeda-post-action{font-size:11px!important}.circle-notice-actions{flex-wrap:wrap}.prestige-desktop .prestige-phone-trigger>span:nth-child(2){display:inline!important;font-size:11px}}

@@ -73,6 +73,7 @@ const visible=async(db,id)=>{
  if(p.parent_id){const [root]=await db('feed_entries',byId(p.parent_id)+'&status=eq.published&select=id,owner_id');if(!root)throw err(404,'Discussion indisponible.');const [author]=await db('members','?user_id=eq.'+root.owner_id+'&status=eq.approved&select=user_id');if(!author)throw err(404,'Discussion indisponible.');}
  return p;
 };
+export const visibleFeedEntry=visible;
 const projection='id,owner_id,parent_id,reply_to_id,category,body,vehicle_id,status,created_at';
 export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identifyFile,reviewText=reviewCommunityText}){
  if(m?.status!=='approved')throw err(403,'Adhésion validée requise.');
