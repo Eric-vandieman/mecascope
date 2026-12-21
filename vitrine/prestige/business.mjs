@@ -14,7 +14,7 @@ const packs=[
  {name:'Annuaire',price:49,items:['directory'],features:['Fiche professionnelle réservée aux entreprises sélectionnées','Vérification de l’identité, de la conformité et de la réputation','Métier, services et site internet dans les résultats de recherche des membres']},
  {name:'Essentiel',price:79,items:['directory','fil'],features:['Offre Annuaire incluse','Publication dans le Fil du Cercle','Statistiques mensuelles']},
  {name:'Prestige',price:199,items:['directory','fil','accueil','gazette'],features:['Tous les avantages Essentiel','Bandeau sur Accueil Prestige','2 éditions de la Gazette par mois','Visibilité renforcée']},
- {name:'Signature',price:349,items:['directory','fil','accueil','gazette','article'],features:['Tous les avantages Prestige','4 éditions de la Gazette par mois','1 article sponsorisé par mois','Exclusivité sectorielle sous réserve de disponibilité']}
+ {name:'Signature',price:349,items:['directory','fil','accueil','gazette','article'],features:['Tous les avantages Prestige','4 éditions de la Gazette par mois','1 article sponsorisé par mois','Exclusivité mensuelle dans les secteurs réservés, selon disponibilité et validation']}
 ];
 const make=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
 const action=(txt,fn,primary=false)=>{const b=make('button',txt,'button '+(primary?'primary':'outline'));b.type='button';b.onclick=fn;return b};
@@ -71,8 +71,22 @@ function pricingExplanation(){
  content.append(rateScroll,make('p','Exemple : à 300 membres, l’offre Essentiel coûte 49 € + (300 × 0,20 €), soit 109 € HT par mois. Le prix minimum de 79 € n’est plus applicable.'),make('p','Votre prix est confirmé à la signature pour un mois. Toute révision est communiquée avant renouvellement.'));
  wrap.append(button,content);return wrap;
 }
+function priorityPartners(){
+ const box=section('Nos partenaires privilégiés','business-priority-panel');
+ box.append(make('p','Dans un souci de cohérence et de qualité de service auprès de nos membres, Mécascope Prestige privilégie certaines catégories d’entreprises pour la mise en avant dans ses espaces publicitaires. Toutes les candidatures professionnelles peuvent néanmoins être étudiées, même en dehors de ces secteurs prioritaires.'));
+ const exclusive=make('div',undefined,'business-exclusive-sector-grid');
+ for(const [name,desc] of [
+  ['Agences immobilières de prestige','Immobilier haut de gamme et biens d’exception'],
+  ['Assureurs automobiles spécialisés','Protection des véhicules de prestige et de collection'],
+  ['Horlogers et bijoutiers','Montres, bijoux et pièces d’exception']
+ ]){const card=make('article',undefined,'business-exclusive-sector');card.append(make('span','Exclusivité mensuelle','business-exclusive-label'),make('h3',name),make('p',desc));exclusive.append(card)}
+ const guarantee=make('div',undefined,'business-exclusive-policy');guarantee.append(make('h3','Un seul annonceur par secteur réservé'),make('p','Pour chacune des trois catégories ci-dessus, une seule entreprise peut être mise en avant dans l’ensemble des espaces publicitaires de Mécascope Prestige durant une même période de souscription d’un mois. Aucun autre annonceur concurrent du même secteur ne sera diffusé pendant cette période, quelle que soit sa formule publicitaire.'),make('p','La réservation est soumise à disponibilité et à la sélection d’Éric, Président de Mécascope Prestige, qui décide des entreprises mises en avant et de leur ordre de priorité. Une candidature ne constitue pas une réservation. L’exclusivité prend fin au terme de la période confirmée, sauf renouvellement accepté.'),make('p','Cette exclusivité concerne la diffusion publicitaire et non les fiches professionnelles de l’Annuaire du Cercle.'));
+ const other=make('div',undefined,'business-priority-other');other.append(make('h3','Sept autres secteurs prioritaires'),make('p','Ces secteurs sont également privilégiés, mais plusieurs entreprises d’un même secteur peuvent faire l’objet de campagnes simultanées.'));
+ const ol=make('ol',undefined,'business-priority-list');ol.start=4;for(const label of ['Hôtels et voyages de luxe','Detailing et protection automobile','Gestionnaires de patrimoine','Nautisme de prestige','Architectes et habitat haut de gamme','Aviation privée','Restaurants gastronomiques'])ol.append(make('li',label));other.append(ol);
+ box.append(exclusive,guarantee,other);return box;
+}
 export async function renderPartners(root,{call,navigate}){
- const intro=section('Votre entreprise au cœur du Cercle','business-hero');intro.append(make('p','Présentez vos services aux membres vérifiés de Mécascope Prestige. Choisissez un partenariat ou un emplacement à la carte.'),action('Voir l’annuaire du Cercle',()=>navigate('annuaire')));root.append(intro);
+ const intro=section('Votre entreprise au cœur du Cercle','business-hero');intro.append(make('p','Présentez vos services aux membres vérifiés de Mécascope Prestige. Choisissez un partenariat ou un emplacement à la carte.'),action('Voir l’annuaire du Cercle',()=>navigate('annuaire')));root.append(intro,priorityPartners());
  const area=section('Les offres de partenariat'),audience=make('p','Calcul des tarifs selon les membres vérifiés…','business-audience'),grid=make('div',undefined,'business-pack-grid'),details=section('Aperçu de votre diffusion'),preview=make('div',undefined,'business-preview-grid'),detailTitle=make('p',''),cards=[];
  let quote=null,selected=packs[0];
  function priceLabel(pack){return quote?formatPartnerPrice(quote.prices[pack.name]):pack.name==='Annuaire'?'49 €':'Dès '+formatPartnerPrice(partnerPricing[pack.name].floor)}

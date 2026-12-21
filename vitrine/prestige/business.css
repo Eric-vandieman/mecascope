@@ -55,3 +55,21 @@ dialog.business-dialog input:focus,dialog.business-dialog textarea:focus,dialog.
 
 /* Nature du tarif : clairement visible à côté du montant. */
 .business-price-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;min-width:0}.business-price-kind{display:inline-block;font-size:12px;font-weight:650;line-height:1.35;border:1px solid #c5aa76;border-radius:20px;padding:4px 9px;background:#eee3cb;color:#694c1e;white-space:nowrap}.business-price-kind.fixed{background:#e8eee5;color:#36553c;border-color:#aabfa5}.business-pack .business-price-caption{font-size:13px;line-height:1.45;color:#51493c;margin:0 0 3px}
+
+/* Priority sectors and monthly advertising exclusivity. */
+.business-priority-panel{border-color:#b89a56!important}
+.business-priority-panel>p{line-height:1.55;max-width:100ch}
+.business-exclusive-sector-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.business-exclusive-sector{min-width:0;background:#f8f2e5;color:#28231b;border:1px solid #c8a562;border-radius:12px;padding:20px;box-shadow:0 6px 20px #0001}
+.business-exclusive-sector h3,.business-exclusive-sector p{color:#28231b!important;margin:10px 0;overflow-wrap:anywhere}
+.business-exclusive-sector h3{font-size:clamp(18px,1.65vw,24px)}
+.business-exclusive-sector p{line-height:1.5}
+.business-exclusive-label{display:inline-block;background:#eaddbd;color:#503b13;font-weight:650;font-size:13px;border-radius:20px;padding:6px 10px}
+.business-exclusive-policy{background:#f3e8cd;border:1px solid #b89a56;border-radius:10px;padding:18px 22px;margin:16px 0}
+.business-exclusive-policy h3,.business-exclusive-policy p{color:#28231b!important}
+.business-exclusive-policy p{line-height:1.55;margin:9px 0}
+.business-priority-other{margin-top:22px}
+.business-priority-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;padding-left:28px;line-height:1.5}
+.business-priority-list li{padding-left:4px}
+@media(max-width:850px){.business-exclusive-sector-grid{grid-template-columns:1fr}}
+@media(max-width:620px){.business-priority-list{grid-template-columns:1fr}.business-exclusive-policy{padding:14px}}
