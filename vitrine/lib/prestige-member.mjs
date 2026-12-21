@@ -15,9 +15,9 @@ export function memberLabel(m){return isPresident(m)?'Président Mécascope Pres
 export function avatarTier(m){const tier=activeTier(m);return isPresident(m)?'president':tier.startsWith('vip')?'vip':tier.startsWith('gold')?'gold':tier.startsWith('black')?'black':'classic';}
 export function publicMember(m){
  const pseudo=isPresident(m)?'Eric':validAlias(m.pseudo,m.full_name,m)?m.pseudo:'Membre '+String(m.user_id).slice(0,6).toUpperCase();
- return {id:m.user_id,pseudo,roleLabel:memberLabel(m),president:isPresident(m),avatarTier:avatarTier(m),avatarKey:m.avatar_key||null};
+ return {id:m.user_id,pseudo:m.name_visibility==='real'&&m.status==='approved'&&!isPresident(m)&&m.full_name?m.full_name:pseudo,roleLabel:memberLabel(m),president:isPresident(m),avatarTier:avatarTier(m),avatarKey:m.avatar_key||null};
 }
-export const memberColumns='user_id,status,pseudo,full_name,privilege_tier,privilege_until,avatar_key';
+export const memberColumns='user_id,status,pseudo,full_name,privilege_tier,privilege_until,avatar_key,name_visibility';
 // Browser JPEG encoders can add ICC/EXIF markers. Strip all application and
 // comment segments, verify the frame and scans, and store only image data.
 export function sanitizeAvatar(bytes){

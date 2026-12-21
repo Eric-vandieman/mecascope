@@ -253,3 +253,5 @@ export async function renderDirectory(root,{call,navigate,president,encodeFile,a
  }
  await refresh();
 }
+
+export async function openAdmissionDirectory(root,{call,encodeFile,api,refresh}){const data=await call('directory-list');editor(root,call,data.own,refresh,encodeFile,api);}

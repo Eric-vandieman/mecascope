@@ -35,10 +35,11 @@ function complete(row){return !!row?.dossier?.registration_number&&recentDate(ro
 export async function handleDirectory({db,uid,m,a,b,req,res,identifyFile}){
  const own=owner(uid),president=isPresident(m);
  if(a==='directory-list'&&req.method==='GET'){
-  const [rows,members,ownRows]=await Promise.all([db('directory','?status=eq.published&order=company.asc&limit=1000&select=owner_id,dossier,'+publicFields.join(',')),db('members','?status=eq.approved&select=user_id,pseudo&limit=1000'),db('directory',own+'&select='+privateSelect)]);
-  const active=new Map(members.map(x=>[x.user_id,x.pseudo]));
+  if(m?.status==='pending'){const [row]=await db('directory',own+'&select='+privateSelect);return res.status(200).json({list:[],own:row?privateRow(row):null,pending:[]});}
+  const [rows,members,ownRows]=await Promise.all([db('directory','?status=eq.published&order=company.asc&limit=1000&select=owner_id,dossier,'+publicFields.join(',')),db('members','?or=(status.eq.approved,and(status.eq.pending,admission_owner.eq.company))&select=user_id,pseudo,status&limit=1000'),db('directory',own+'&select='+privateSelect)]);
+  const active=new Map(members.filter(x=>x.status==='approved').map(x=>[x.user_id,x.pseudo]));const eligible=new Map(members.map(x=>[x.user_id,x.pseudo]));
   const entries=rows.filter(x=>active.has(x.owner_id)).map(x=>({...publicRow(x),pseudo:active.get(x.owner_id)}));const founder=entries.find(x=>x.pseudo==='Éric'&&x.company.toLowerCase().trim()==='mécascope'&&x.verified_at);const list=[founder?{...officialCompany,...founder,social:{...officialCompany.social,...founder.social},official:true}:officialCompany,...entries.filter(x=>x!==founder)];
-  const pending=president?(await db('directory','?status=eq.pending&order=updated_at.desc&limit=1000&select='+privateSelect)).filter(x=>active.has(x.owner_id)).map(x=>({...privateRow(x),id:x.owner_id,pseudo:active.get(x.owner_id),complete:complete(x)})):[];
+  const pending=president?(await db('directory','?status=eq.pending&order=updated_at.desc&limit=1000&select='+privateSelect)).filter(x=>eligible.has(x.owner_id)).map(x=>({...privateRow(x),id:x.owner_id,pseudo:eligible.get(x.owner_id),complete:complete(x)})):[];
   return res.status(200).json({list,own:ownRows[0]?privateRow(ownRows[0]):null,pending});
  }
  if(a==='directory-save'&&req.method==='POST'){
