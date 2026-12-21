@@ -1,4 +1,4 @@
-import {liveSponsorSlots} from './sponsor-banners.mjs?v=2';
+import {liveSponsorSlots,approvedCampaigns} from './sponsor-banners.mjs?v=3';
 import {partnerPricing,partnerPrice,formatPartnerPrice} from './business-pricing.mjs?v=1';
 const placements=[
  ['accueil','Accueil Prestige','149 € / mois','Bandeau sous la présentation du club.','clubhouse-desktop-day.webp'],
@@ -9,6 +9,7 @@ const placements=[
  ['outils','Outils du club','79 € / mois','Encart associé à un calculateur pertinent.','section-day-outils.webp'],
  ['article','Article sponsorisé','99 € / article','Présentation éditoriale identifiée dans la Gazette.','concierge-editorial.webp'],
  ['event','Événements Prestige','Dès 490 € / événement','Présence partenaire sur les supports de l’événement.','section-day-paddock.webp'],
+ ['directory-feature','Entreprise à la une dans l’annuaire','Sur devis','Emplacement publicitaire mis en évidence avant les secteurs, réservé à une entreprise déjà vérifiée et publiée. Une seule entreprise à la une à la fois, aux dates validées par Éric.','mecascope-classic-directory.webp'],
  ['directory','Annuaire du Cercle','49 € / mois ou inclus dans les autres offres','Fiche professionnelle consultable dans l’annuaire après vérification et validation par Éric.','section-day-account.webp']
 ];
 const packs=[
@@ -43,8 +44,8 @@ function selectionCriteria(){
 function contact(root,call,title,price,quote=null){
  const d=make('dialog',undefined,'business-dialog'),f=make('form'),close=action('Annuler',()=>d.close()),submit=make('button','Transmettre à Éric','button primary');submit.type='submit';const feedback=make('p','','formnote');feedback.setAttribute('role','status');
  const lbl=make('label','Votre projet (facultatif, sans coordonnées personnelles)');const field=make('textarea');field.maxLength=800;lbl.append(field);
- if(packs.some(p=>p.name===title)){f.append(selectionNotice());}f.append(make('h2','Demander '+title),make('p',price+' HT · '+(quote?'Tarif indicatif calculé sur '+quote.members+' membres vérifiés ; confirmé à la signature pour un mois. Révision communiquée avant renouvellement. ':'')+'Sous réserve de validation des disponibilités. Aucun paiement à cette étape.'),terms(),lbl,close,submit,feedback);d.append(f);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
- f.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{if(quote)await call('partner-offer-request',{plan:title,members:quote.members,price:quote.prices[title],project:field.value});else await call('phone-send',{body:'[Partenaire Prestige] Demande : '+title+' — '+price+' HT. '+field.value});feedback.textContent='Votre demande a été transmise à Éric.';close.textContent='Fermer';field.disabled=true}catch(e){feedback.textContent=e.message;submit.disabled=false}};
+ if(packs.some(p=>p.name===title)){f.append(selectionNotice());}f.append(make('h2','Demander '+title),make('p',(price==='Sur devis'?price:price+' HT')+' · '+(quote?'Tarif indicatif calculé sur '+quote.members+' membres vérifiés ; confirmé à la signature pour un mois. Révision communiquée avant renouvellement. ':'')+'Sous réserve de validation des disponibilités. Aucun paiement à cette étape.'),terms(),lbl,close,submit,feedback);d.append(f);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
+ f.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{if(quote)await call('partner-offer-request',{plan:title,members:quote.members,price:quote.prices[title],project:field.value});else await call('phone-send',{body:'[Partenaire Prestige] Demande : '+title+' — '+(price==='Sur devis'?price:price+' HT')+'. '+field.value});feedback.textContent='Votre demande a été transmise à Éric.';close.textContent='Fermer';field.disabled=true}catch(e){feedback.textContent=e.message;submit.disabled=false}};
 }
 function mock(p){
  const [id,title,price,desc,img]=p,card=make('article',undefined,'business-preview'),screen=make('div',undefined,'business-screen business-'+id),bar=make('div','MÉCASCOPE PRESTIGE','business-screenbar');
@@ -91,7 +92,7 @@ function placementCard(p,root,call){
  const photo=make('div',undefined,'business-placement-photo'),image=make('img');image.src='assets/'+img;image.alt='';image.loading='lazy';image.decoding='async';
  const mark=make('div',undefined,'business-placement-mark');mark.append(make('small',liveSponsorSlots.includes(id)?'PUBLICITÉ · EXEMPLE ACTUEL':'PARTENAIRE PRESTIGE · EXEMPLE'),make('strong',liveSponsorSlots.includes(id)?'Mécascope':'Votre entreprise'));
  photo.append(image,mark);const content=make('div',undefined,'business-placement-content');content.append(make('h3',title),make('p',desc));
- const footer=make('div',undefined,'business-placement-footer');footer.append(make('strong',price+' HT','business-placement-price'),action('Demander cet emplacement',()=>contact(root,call,title,price),true));
+ const footer=make('div',undefined,'business-placement-footer');footer.append(make('strong',price==='Sur devis'?price:price+' HT','business-placement-price'),action('Demander cet emplacement',()=>contact(root,call,title,price),true));
  card.append(photo,content,footer);return card;
 }
 export async function renderPartners(root,{call,navigate}){
@@ -156,28 +157,24 @@ function classicDirectoryRow(row,open){
  const info=make('div',undefined,'classic-directory-info');
  const marks=make('div',undefined,'classic-directory-marks');
  marks.append(make('span','Entreprise fondatrice','classic-directory-founder'),make('span','✓ Entreprise vérifiée','classic-directory-verified'));
- const title=make('h3','Mécascope','classic-directory-name');
- const location=make('p','Mulsanne (72) · Sarthe','classic-directory-location');
- const tagline=make('p','Recherche automobile et expertise mécanique','classic-directory-tagline');
+ info.append(marks,make('h3','Mécascope','classic-directory-name'),make('p','Mulsanne (72) · Sarthe','classic-directory-location'),make('p','Recherche automobile et expertise mécanique','classic-directory-tagline'));
  const services=make('ul',undefined,'classic-directory-services');
- for(const service of ['Recherche de véhicules','Pièces automobiles rares et introuvables','Moteurs et boîtes de vitesses','Inspection préachat','Analyse d’annonces et conseils mécaniques','Accompagnement dans votre projet automobile'])services.append(make('li',service));
- info.append(marks,title,location,tagline,services);
+ for(const service of ['Véhicules et pièces rares','Moteurs et boîtes de vitesses','Inspection préachat','Analyse d’annonces et conseils'])services.append(make('li',service));
+ info.append(services);
  const bottom=make('div',undefined,'classic-directory-bottom');
  const rating=make('span','★★★★★  5/5','classic-directory-stars');rating.title='Note déclarée par l’exploitant';rating.setAttribute('aria-label','Note déclarée : cinq étoiles sur cinq');
  const button=action('Voir la fiche entreprise',()=>open(row),true);button.classList.add('classic-directory-open');
- bottom.append(rating,button);info.append(bottom);card.append(logo,info);
+ bottom.append(rating,button);card.append(logo,info,bottom);
  card.addEventListener('click',e=>{if(!e.target.closest('button,a'))open(row)});
  return card;
 }
-function companyRow(row,open,dreamStyleRow){
+function companyRow(row,open){
  if(row.official)return classicDirectoryRow(row,open);
- const buttons=[action('Voir la fiche de l’entreprise',()=>open(row),true)];
- const website=row.website?privateLink(row.website,'Visiter le site internet'):null;if(website){website.className='button outline';buttons.push(website)}
- for(const [key,label] of [['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['linkedin','LinkedIn'],['google_reviews','Avis Google'],['trustpilot','Trustpilot']]){const a=privateLink(row.social?.[key],label);if(a){a.className='button outline';buttons.push(a)}}
- let site='Site internet non renseigné';if(row.website)try{site='Site internet : '+(row.official?'mécascope.fr':new URL(row.website).hostname.replace(/^www\./,''))}catch{}
- const card=dreamStyleRow({label:row.official?'Entreprise fondatrice':row.verified_at?'Entreprise vérifiée':row.sector,title:row.company,detail:[row.city,row.profession].filter(Boolean).join(' · '),price:site,availability:row.verified_at?'Dossier vérifié par Mécascope Prestige':'',buttons});
- card.classList.add('business-company-row');const info=card.querySelector('.garage-list-info');if(row.official){const logo=companyLogo(row);logo.classList.add('business-list-logo');logo.width=40;logo.height=40;logo.style.width='40px';logo.style.height='40px';info.append(logo)}if(row.verified_at){const badge=verifiedLabel(row);badge.classList.add('business-list-verified');info.append(badge)}
- card.addEventListener('click',e=>{if(!e.target.closest('a,button'))open(row)});return card;
+ const card=make('article',undefined,'directory-compact-row'),logo=companyLogo(row),info=make('div',undefined,'directory-compact-info');
+ info.append(make('h3',row.company),make('p',[row.profession,row.city].filter(Boolean).join(' · ')));
+ if(row.verified_at)info.append(make('span','✓ Entreprise vérifiée','directory-compact-check'));
+ const button=action('Voir la fiche entreprise',()=>open(row),true);
+ card.append(logo,info,button);card.addEventListener('click',e=>{if(!e.target.closest('button,a'))open(row)});return card;
 }
 function companyDetail(row,back){
  const panel=make('section',undefined,'panel business-panel business-company-detail company-showcase');
@@ -204,11 +201,54 @@ export async function openDirectoryReview({call,api}){
 export async function renderDirectory(root,{call,navigate,president,encodeFile,api,dreamStyleRow}){
  const intro=section('L’Annuaire du Cercle','business-hero business-directory-hero');const copy=make('div',undefined,'business-directory-intro');copy.append(make('p','Découvrez un réseau d’entreprises soigneusement sélectionnées pour leur sérieux, leur réputation et leur professionnalisme. Le référencement est proposé à 49 € HT par mois ou inclus dans les offres Essentiel, Prestige et Signature.'),action('Découvrir les offres Partenaire Prestige',()=>navigate('partenaires')));const header=make('div',undefined,'business-directory-intro-grid');const side=make('div',undefined,'business-directory-top-actions'),notice=selectionNotice();let own=null;
  const propose=action('Proposer mon entreprise',()=>editor(root,call,own,refresh,encodeFile,api),true);propose.disabled=true;const status=make('p','','business-directory-own-status');side.append(notice,propose,status);header.append(copy,side);intro.append(header);const body=section('Rechercher une entreprise','business-directory-search-panel');root.append(intro,selectionCriteria(),body);
- const search=make('input');search.type='search';search.placeholder='Ex. agent immobilier, architecte, Le Mans';search.setAttribute('aria-label','Rechercher un métier ou une entreprise');const filter=make('select');filter.setAttribute('aria-label','Secteur d’activité');for(const s of ['Tous les secteurs',...sectors]){const o=make('option',s);o.value=s==='Tous les secteurs'?'':s;filter.append(o)}const toolbar=make('div',undefined,'business-search');toolbar.append(search,filter);const result=make('p','Chargement…','business-member');result.setAttribute('role','status');const grid=make('div',undefined,'garage-list dream-list business-directory-list');let detail=null;
- const showList=()=>{if(detail){detail.remove();detail=null}body.hidden=false;body.scrollIntoView({block:'start',behavior:'smooth'})};function open(row){if(detail)detail.remove();body.hidden=true;detail=companyDetail(row,showList);root.append(detail);detail.scrollIntoView({block:'start',behavior:'smooth'})}body.append(toolbar,result,grid);
- async function refresh(){let data;try{data=await call('directory-list')}catch(e){result.textContent=e.message;return}if(!body.isConnected)return;
-  function paint(){const found=data.list.filter(x=>directoryMatches(x,search.value,filter.value));result.textContent=found.length+' entreprise'+(found.length===1?'':'s')+' trouvée'+(found.length===1?'':'s');grid.replaceChildren(...found.map(row=>companyRow(row,open,dreamStyleRow)));if(!found.length)grid.append(make('p',search.value||filter.value?'Aucune fiche ne correspond à cette recherche.':'Aucune entreprise publiée pour le moment.'))}
-  search.oninput=filter.onchange=paint;paint();
+ const search=make('input');search.type='search';search.placeholder='Ex. agent immobilier, architecte, Le Mans';search.setAttribute('aria-label','Rechercher un métier ou une entreprise');
+ const toolbar=make('div',undefined,'business-search directory-global-search');toolbar.append(search);
+ const feature=make('section',undefined,'directory-featured-section'),categories=make('section',undefined,'directory-category-section'),results=make('section',undefined,'directory-results-section');
+ const categoryGrid=make('div',undefined,'directory-category-grid'),categoryTitle=make('h3','Explorer les secteurs d’activité');
+ categories.append(categoryTitle,categoryGrid);
+ const nav=make('div',undefined,'directory-results-nav'),back=action('← Tous les secteurs',()=>{selected=null;search.value='';page=0;paint();body.scrollIntoView({block:'start',behavior:'smooth'})}),heading=make('h3','');
+ nav.append(back,heading);
+ const result=make('p','Chargement…','business-member');result.setAttribute('role','status');
+ const grid=make('div',undefined,'garage-list dream-list business-directory-list'),pagination=make('div',undefined,'directory-pagination');
+ results.append(nav,result,grid,pagination);results.hidden=true;
+ const error=make('p','Chargement de l’annuaire…','directory-load-status');error.setAttribute('role','status');
+ let detail=null,selected=null,page=0,all=[],loaded=false;const pageSize=12;
+ const showList=()=>{if(detail){detail.remove();detail=null}body.hidden=false;body.scrollIntoView({block:'start',behavior:'smooth'})};
+ function open(row){if(detail)detail.remove();body.hidden=true;detail=companyDetail(row,showList);root.append(detail);detail.scrollIntoView({block:'start',behavior:'smooth'})}
+ function featuredCompany(){
+  const c=approvedCampaigns['directory-feature'],now=Date.now();
+  if(c?.approved===true&&Date.parse(c.startsAt)<=now&&now<Date.parse(c.endsAt)&&c.company&&c.website){
+   const match=all.find(x=>x.verified_at&&x.company===c.company&&x.website===c.website);
+   if(match)return {row:match,sponsored:true};
+  }
+  const row=all.find(x=>x.official);return row?{row,sponsored:false}:null;
+ }
+ function renderOverview(){
+  feature.replaceChildren();const active=featuredCompany();feature.hidden=!active;
+  if(active){const title=make('div',undefined,'directory-feature-title');title.append(make('h3','Entreprise à la une'),make('span',active.sponsored?'Publicité · Partenaire Prestige':'Mécascope · Entreprise fondatrice','directory-feature-label'));feature.append(title,companyRow(active.row,open))}
+  categoryGrid.replaceChildren();
+  for(const name of sectors){
+   const count=all.filter(x=>x.sector===name).length;
+   const button=make('button',undefined,'directory-category-button');button.type='button';
+   const label=make('span',undefined,'directory-category-label');label.append(make('strong',name==='Autre'?'Autres secteurs':name),make('small',count+' entreprise'+(count===1?'':'s')));
+   button.append(label,make('span','→','directory-category-arrow'));button.onclick=()=>{selected=name;page=0;paint();results.scrollIntoView({block:'start',behavior:'smooth'})};categoryGrid.append(button)
+  }
+ }
+ function paint(){
+  if(!loaded)return;
+  const query=search.value.trim(),overview=selected===null&&!query;
+  feature.hidden=!overview||!featuredCompany();categories.hidden=!overview;results.hidden=overview;
+  if(overview){renderOverview();return}
+  const found=all.filter(x=>directoryMatches(x,query,selected||''));const pages=Math.max(1,Math.ceil(found.length/pageSize));page=Math.min(page,pages-1);
+  heading.textContent=selected||'Résultats de recherche';result.textContent=found.length+' entreprise'+(found.length===1?'':'s')+' trouvée'+(found.length===1?'':'s');
+  grid.replaceChildren(...found.slice(page*pageSize,(page+1)*pageSize).map(row=>companyRow(row,open)));
+  if(!found.length)grid.append(make('p',query?'Aucune fiche ne correspond à cette recherche.':'Aucune entreprise publiée dans ce secteur pour le moment.'));
+  pagination.replaceChildren();pagination.hidden=pages<=1;
+  if(pages>1){const move=n=>{page=n;paint();results.scrollIntoView({block:'start',behavior:'smooth'})};const prev=action('← Précédent',()=>move(page-1)),next=action('Suivant →',()=>move(page+1));prev.disabled=page===0;next.disabled=page===pages-1;pagination.append(prev,make('span','Page '+(page+1)+' / '+pages),next)}
+ }
+ search.oninput=()=>{page=0;paint()};body.append(toolbar,error,feature,categories,results);feature.hidden=true;categories.hidden=true;
+ async function refresh(){let data;try{data=await call('directory-list')}catch(e){error.hidden=false;error.textContent=e.message;return}if(!body.isConnected)return;
+  all=Array.isArray(data.list)?data.list:[];loaded=true;error.hidden=true;paint();
   own=data.own;const statusText={pending:'Dossier en cours de vérification',published:'Votre fiche est publiée',rejected:'Dossier à compléter après refus'};propose.disabled=false;propose.textContent=own?'Modifier ma fiche':'Proposer mon entreprise';status.replaceChildren();if(own){status.append(document.createTextNode(statusText[own.status]||''),document.createTextNode(' · '));const remove=make('button','Retirer ma fiche','business-inline-remove');remove.type='button';remove.onclick=async()=>{if(confirm('Retirer définitivement votre fiche de l’annuaire ?')){try{await call('directory-remove',{});await refresh()}catch(e){result.textContent=e.message}}};status.append(remove)}
  }
  await refresh();

@@ -179,7 +179,7 @@ dialog.business-dialog input:focus,dialog.business-dialog textarea:focus,dialog.
 .club .business-directory-search-panel .business-search input::placeholder{color:#776951!important;-webkit-text-fill-color:#776951!important;opacity:1!important}
 .club .business-directory-search-panel .business-search select option{background:#fffaf0!important;color:#302820!important;-webkit-text-fill-color:#302820!important}
 .club .business-directory-search-panel .business-search :is(input,select):focus-visible{outline:2px solid #98703d;outline-offset:2px}
-.club .business-directory-list>.classic-directory-feature{position:relative;display:grid;grid-template-columns:clamp(110px,17%,190px) minmax(0,1fr);align-items:center;gap:clamp(16px,3vw,34px);width:100%;min-width:0;min-height:300px;box-sizing:border-box;padding:clamp(20px,3vw,40px);border:1px solid #8295a3;border-radius:13px;overflow:hidden;isolation:isolate;cursor:pointer;color:#fff!important;background-color:#243744;background-image:linear-gradient(90deg,rgba(18,30,42,.96) 0%,rgba(24,38,51,.93) 30%,rgba(26,41,53,.81) 56%,rgba(28,45,56,.20) 100%),url('assets/mecascope-classic-directory.webp'),url('/fond-accueil-original.webp');background-repeat:no-repeat;background-size:cover;background-position:center;box-shadow:0 12px 30px #272c3033;writing-mode:horizontal-tb;word-break:normal;overflow-wrap:normal}
+.club .directory-featured-section>.classic-directory-feature,.club .business-directory-list>.classic-directory-feature{position:relative;display:grid;grid-template-columns:clamp(110px,17%,190px) minmax(0,1fr);align-items:center;gap:clamp(16px,3vw,34px);width:100%;min-width:0;min-height:300px;box-sizing:border-box;padding:clamp(20px,3vw,40px);border:1px solid #8295a3;border-radius:13px;overflow:hidden;isolation:isolate;cursor:pointer;color:#fff!important;background-color:#243744;background-image:linear-gradient(90deg,rgba(18,30,42,.96) 0%,rgba(24,38,51,.93) 30%,rgba(26,41,53,.81) 56%,rgba(28,45,56,.20) 100%),url('assets/mecascope-classic-directory.webp'),url('/fond-accueil-original.webp');background-repeat:no-repeat;background-size:cover;background-position:center;box-shadow:0 12px 30px #272c3033;writing-mode:horizontal-tb;word-break:normal;overflow-wrap:normal}
 .club .classic-directory-feature:hover{border-color:#d6a86e;box-shadow:0 12px 30px #272c3055}
 .club .classic-directory-feature>img.classic-directory-logo{display:block;width:100%!important;height:auto!important;max-width:190px!important;max-height:none!important;aspect-ratio:1;object-fit:contain;mix-blend-mode:screen;background:transparent!important;border:0!important;border-radius:0!important;padding:0!important;align-self:center}
 .club .classic-directory-info{min-width:0;width:100%;max-width:680px;display:flex;flex-direction:column;align-items:flex-start;gap:7px;writing-mode:horizontal-tb;word-break:normal;overflow-wrap:break-word}
@@ -197,5 +197,50 @@ dialog.business-dialog input:focus,dialog.business-dialog textarea:focus,dialog.
 .club .classic-directory-stars{color:#ffcf80!important;font-size:17px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
 .club .classic-directory-feature .classic-directory-open{background:linear-gradient(120deg,#fbdcac,#dca05a)!important;border:1px solid #efd0a0!important;color:#23282d!important;-webkit-text-fill-color:#23282d!important;border-radius:6px!important;padding:11px 20px!important;font-weight:750;min-height:44px;white-space:normal;box-shadow:0 4px 14px #0003!important}
 .club .classic-directory-feature .classic-directory-open:hover{background:#ffe5ba!important}
-@media(max-width:850px){.club .business-directory-list>.classic-directory-feature{grid-template-columns:100px minmax(0,1fr);gap:16px;background-image:linear-gradient(90deg,#172936f2,#1c303de0 55%,#1d303cb0),url('assets/mecascope-classic-directory.webp'),url('/fond-accueil-original.webp')}.club .classic-directory-services{grid-template-columns:1fr}}
-@media(max-width:540px){.club .business-directory-search-panel .business-search{grid-template-columns:1fr}.club .business-directory-list>.classic-directory-feature{grid-template-columns:minmax(0,1fr);padding:20px;gap:10px}.club .classic-directory-feature>img.classic-directory-logo{width:102px!important;margin:0 auto}.club .classic-directory-info{align-items:flex-start}.club .classic-directory-bottom{align-items:stretch;flex-direction:column}.club .classic-directory-open{width:100%}}
+@media(max-width:850px){.club .directory-featured-section>.classic-directory-feature,.club .business-directory-list>.classic-directory-feature{grid-template-columns:100px minmax(0,1fr);gap:16px;background-image:linear-gradient(90deg,#172936f2,#1c303de0 55%,#1d303cb0),url('assets/mecascope-classic-directory.webp'),url('/fond-accueil-original.webp')}.club .classic-directory-services{grid-template-columns:1fr}}
+@media(max-width:540px){.club .business-directory-search-panel .business-search{grid-template-columns:1fr}.club .directory-featured-section>.classic-directory-feature,.club .business-directory-list>.classic-directory-feature{grid-template-columns:minmax(0,1fr);padding:20px;gap:10px}.club .classic-directory-feature>img.classic-directory-logo{width:102px!important;margin:0 auto}.club .classic-directory-info{align-items:flex-start}.club .classic-directory-bottom{align-items:stretch;flex-direction:column}.club .classic-directory-open{width:100%}}
+
+/* Annuaire par secteur — aperçu, mise à la une et listes compactes */
+.club .business-directory-search-panel [hidden]{display:none!important}
+.club .business-directory-search-panel .directory-global-search{display:block;max-width:none;margin:12px 0 22px}
+.club .directory-global-search input{width:100%;box-sizing:border-box}
+.club .directory-featured-section,.club .directory-category-section,.club .directory-results-section{margin:0 0 22px;min-width:0}
+.club .directory-feature-title,.club .directory-results-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.club .directory-feature-title h3,.club .directory-category-section>h3,.club .directory-results-nav>h3{margin:0;color:#33281f!important;font-size:clamp(20px,2vw,26px);font-weight:680}
+.club .directory-feature-label{font-size:12px;font-weight:650;color:#62482e!important;border:1px solid #bf9c66;border-radius:4px;padding:5px 9px;background:#fff8e9}
+.club .directory-category-section>h3{margin:0 0 14px}
+.club .directory-category-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:100%}
+.club .directory-category-button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:9px;min-width:0;min-height:84px;padding:15px 13px;background:linear-gradient(145deg,#fffdfa,#f6ebd9)!important;border:1px solid #c8b18b!important;border-radius:8px;cursor:pointer;color:#322a22!important;box-shadow:0 3px 8px #513d1210}
+.club .directory-category-button:hover,.club .directory-category-button:focus-visible{background:#fffaf0!important;border-color:#967340!important;outline:2px solid #a68a60;outline-offset:1px}
+.club .directory-category-label{min-width:0;display:grid;gap:5px}
+.club .directory-category-label strong{font-size:clamp(13px,1.3vw,16px);line-height:1.2;color:#33281f!important;overflow-wrap:normal;word-break:normal;font-weight:700}
+.club .directory-category-label small{font-size:12px;color:#786344!important;line-height:1.2}
+.club .directory-category-arrow{color:#94713b!important;font-size:21px;flex:none}
+.club .directory-results-nav{justify-content:flex-start}
+.club .directory-results-nav .button{color:#60451d!important;background:#fffbf2!important;border-color:#b89a6b!important}
+.club .directory-results-section>.business-member,.club .directory-load-status,.club .directory-results-section .business-directory-list>p{color:#514331!important}
+.club .directory-pagination{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;color:#3b2e20!important}
+.club .directory-pagination .button{background:#fffaf0!important;color:#574021!important;border-color:#b99a69!important}
+.club .directory-pagination .button:disabled{opacity:.45!important;cursor:default}
+.club .directory-featured-section>.classic-directory-feature,.club .business-directory-list>.classic-directory-feature{grid-template-columns:100px minmax(0,1fr) minmax(145px,auto);gap:clamp(12px,2vw,25px);min-height:0;padding:16px 23px;border-radius:10px;background-position:center}
+.club .classic-directory-feature>img.classic-directory-logo{max-width:100px!important}
+.club .classic-directory-feature .classic-directory-info{gap:3px;max-width:unset}
+.club .classic-directory-feature h3.classic-directory-name{font-size:clamp(26px,3vw,35px)!important;margin:1px 0!important}
+.club .classic-directory-feature .classic-directory-location{font-size:16px;margin:0!important}
+.club .classic-directory-feature .classic-directory-tagline{font-size:15px;margin:1px 0!important}
+.club .classic-directory-feature .classic-directory-services{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:3px 0 0!important}
+.club .classic-directory-feature .classic-directory-services>li{font-size:13px;line-height:1.25}
+.club .classic-directory-feature .classic-directory-marks>span{font-size:11px;padding:3px 6px}
+.club .classic-directory-feature .classic-directory-bottom{display:flex;flex-direction:column;align-items:stretch;justify-content:center;width:auto;margin:0;gap:7px;text-align:center}
+.club .classic-directory-feature .classic-directory-stars{font-size:14px}
+.club .classic-directory-feature .classic-directory-open{font-size:13px;padding:9px 13px!important;min-height:38px;white-space:normal}
+.club .directory-compact-row{display:flex;align-items:center;gap:16px;padding:14px 18px;min-width:0;min-height:86px;background:linear-gradient(120deg,#fffdfa,#f2e7d5);border:1px solid #c8b18b;border-radius:9px;cursor:pointer}
+.club .directory-compact-row .business-monogram{width:48px;height:48px;display:grid;place-items:center;flex:none;font-size:18px;background:#e6d3b3;color:#4f3922;border-radius:7px}
+.club .directory-compact-info{flex:1;min-width:0}
+.club .directory-compact-info h3{margin:0;color:#302820!important;font-size:19px;overflow-wrap:break-word}
+.club .directory-compact-info p{margin:3px 0!important;color:#6b5941!important;font-size:14px;overflow-wrap:break-word}
+.club .directory-compact-check{color:#365d48!important;font-size:12px;font-weight:650}
+.club .directory-compact-row .button{flex:none;min-height:40px;padding:9px 13px!important;font-size:13px;white-space:normal;background:#59472e!important;color:#fff4de!important;border-color:#59472e!important}
+@media(max-width:1250px){.club .directory-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:980px){.club .directory-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.club .directory-featured-section>.classic-directory-feature,.club .business-directory-list>.classic-directory-feature{grid-template-columns:78px minmax(0,1fr);padding:14px;gap:10px}.club .classic-directory-feature .classic-directory-bottom{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between}.club .classic-directory-feature .classic-directory-services{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.club .directory-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.club .directory-category-button{padding:10px;min-height:70px}.club .directory-featured-section>.classic-directory-feature,.club .business-directory-list>.classic-directory-feature{grid-template-columns:58px minmax(0,1fr);gap:10px;padding:12px}.club .classic-directory-feature>img.classic-directory-logo{width:58px!important;max-width:58px!important}.club .classic-directory-feature .classic-directory-services{grid-template-columns:1fr}.club .classic-directory-feature .classic-directory-bottom{grid-column:1/-1;width:100%;flex-direction:row;align-items:center}.club .classic-directory-open{width:auto}.club .directory-compact-row{flex-wrap:wrap;gap:10px;padding:12px}.club .directory-compact-row .button{width:100%}}

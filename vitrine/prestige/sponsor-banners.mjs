@@ -8,9 +8,10 @@ const house={
  outils:{service:'Conseils et accompagnement mécanique',title:'Prenez les bonnes décisions avant de réparer.',description:'Un devis de garage difficile à comprendre ? Une motorisation à choisir ? Mécascope analyse vos informations à distance et vous aide à poser les bonnes questions.',benefits:[['Devis Clair · 49 €','Décryptage des travaux et pièces facturées.'],['Fiabilité Moteur · 49 €','Points faibles connus et entretien à vérifier.'],['Analyse écrite','Un avis expliqué, à distance et sans abonnement.']],cta:'Découvrir les conseils mécaniques',href:'/conseils-mecaniques.html',secondary:['Consulter les tarifs','/tarifs.html'],image:'/fond-qui-sommes-nous-mecascope.webp',photoPosition:'right center'},
  event:{service:'Inspection de préachat',title:'Avant de prendre le volant, faites examiner le véhicule.',description:'Mécascope se déplace chez le vendeur en France et en Europe pour observer le véhicule, comparer les documents et relever les écarts avec l’annonce.',benefits:[['Visite sur place','État visible, mécanique et documents disponibles.'],['Compte rendu','Constats, photos utiles et points non vérifiés.'],['Dès 349 €','Tarif de départ autour du Mans, devis selon distance.']],cta:'Demander un devis d’inspection',href:'/demande-inspection.html',secondary:['Découvrir les contrôles','/inspection-preachat.html'],image:'/prestige/assets/showroom-demo-vantage.webp',photoPosition:'center'}
 };
-export const liveSponsorSlots=Object.freeze(Object.keys(house));
+export const liveSponsorSlots=Object.freeze([...Object.keys(house),'directory-feature']);
 // Approved campaigns can be configured independently by placement. An empty or expired
 // campaign automatically gives way to the house creative. Dates use ISO 8601.
+// directory-feature uses {approved:true,company,website,startsAt,endsAt}; the directory resolves it only against a currently verified, published company.
 export const approvedCampaigns=Object.freeze({});
 function safeURL(value){if(typeof value!=='string'||!value.trim())return null;try{const u=new URL(value,location.origin);return ['https:','http:'].includes(u.protocol)?u.href:null}catch{return null}}
 export function sponsorCreative(slot,campaign=approvedCampaigns[slot],now=Date.now()){
