@@ -111,14 +111,14 @@ async function dispatchClient(id){
  const claimed=await rpc('meca_client_push_claim',{p_secret:secret(),p_id:id});
  if(!claimed?.claimed)return {ignored:true};
  const prestige=String(claimed.event_type).startsWith('prestige_');
- const labels={prestige_message:'Nouveau message',prestige_radar:'Radar Prestige',prestige_gazette:'Nouvelle gazette',prestige_offre:'Offre confidentielle',prestige_rappel:'Rappel automobile',prestige_devis:'Devis disponible',prestige_paiement:'Paiement confirmé',prestige_inscription:'Inscription validée'};
+ const labels={prestige_message:'Nouveau message',prestige_radar:'Radar Prestige',prestige_gazette:'Nouvelle gazette',prestige_offre:'Offre confidentielle',prestige_rappel:'Rappel automobile',prestige_devis:'Devis disponible',prestige_paiement:'Paiement confirmé',prestige_inscription:'Inscription validée',prestige_feed_comment:'Nouveau commentaire',prestige_feed_reply:'Réponse à votre commentaire',prestige_paddock:'Nouveaux jeux du Paddock'};
  const quote=claimed.event_type==='devis_disponible';
  const vehicleMessage=claimed.event_type==='message_vehicule';
  const payload={
   id:claimed.id,
   title:prestige?'Mécascope Prestige — '+(labels[claimed.event_type]||'Notification'):vehicleMessage?'Mécascope — Nouveau message':quote?'📋 Mécascope — Votre devis est disponible':'✅ Mécascope — Une pièce a été trouvée',
-  body:prestige?'Une nouvelle information vous attend dans votre espace privé.':vehicleMessage?'Un nouveau message est disponible. Consultez-le dans votre espace Mécascope.':quote?'Votre proposition de recherche est prête. Connectez-vous pour consulter votre devis et répondre.':'Une source de pièce a été identifiée pour votre dossier. Consultez le résultat dans votre espace Mécascope.',
-  url:prestige?'/prestige/espace.html?phone=1':'/mon-espace.html#demandes',prestige,
+  body:prestige?(claimed.event_type==='prestige_paddock'?'Les défis du jour sont disponibles. À vous de jouer !':claimed.event_type==='prestige_feed_comment'?'Un membre a commenté votre publication.':claimed.event_type==='prestige_feed_reply'?'Un membre a répondu à votre commentaire.':'Une nouvelle information vous attend dans votre espace privé.'):vehicleMessage?'Un nouveau message est disponible. Consultez-le dans votre espace Mécascope.':quote?'Votre proposition de recherche est prête. Connectez-vous pour consulter votre devis et répondre.':'Une source de pièce a été identifiée pour votre dossier. Consultez le résultat dans votre espace Mécascope.',
+  url:prestige?(claimed.event_type==='prestige_paddock'?'/prestige/espace.html?espace=paddock':claimed.event_type==='prestige_feed_comment'||claimed.event_type==='prestige_feed_reply'?'/prestige/espace.html?espace=feed&notifications=1':'/prestige/espace.html?phone=1'):'/mon-espace.html#demandes',prestige,
   tag:'meca-client-'+claimed.id
  };
  const noSubscribers=Array.isArray(claimed.subscribers)&&!claimed.subscribers.length;

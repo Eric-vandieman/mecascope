@@ -72,20 +72,31 @@ const visible=async(db,id)=>{
  if(p.parent_id){const [root]=await db('feed_entries',byId(p.parent_id)+'&status=eq.published&select=id,owner_id');if(!root)throw err(404,'Discussion indisponible.');const [author]=await db('members','?user_id=eq.'+root.owner_id+'&status=eq.approved&select=user_id');if(!author)throw err(404,'Discussion indisponible.');}
  return p;
 };
-const projection='id,owner_id,parent_id,category,body,vehicle_id,status,created_at';
+const projection='id,owner_id,parent_id,reply_to_id,category,body,vehicle_id,status,created_at';
 export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identifyFile,reviewText=reviewCommunityText}){
  if(m?.status!=='approved')throw err(403,'Adhésion validée requise.');
  const method=req.method;
+ if(a==='feed-notifications'&&method==='GET'){
+  const unread=await db('feed_notifications',own(uid)+'&read_at=is.null&select=id&limit=1000');
+  if(req.query.count==='1')return res.status(200).json({unread:unread.length});
+  const rows=await db('feed_notifications',own(uid)+'&select=id,actor_id,root_id,entry_id,category,created_at,read_at&order=created_at.desc&limit=40');
+  const ids=[...new Set(rows.map(r=>r.actor_id))];const people=ids.length?await db('members','?user_id=in.('+ids.join(',')+')&status=eq.approved&select='+memberColumns):[];const names=new Map(people.map(p=>[p.user_id,publicMember(p).pseudo]));
+  return res.status(200).json({unread:unread.length,notifications:rows.map(({actor_id,...r})=>({...r,pseudo:names.get(actor_id)||'Un membre'}))});
+ }
+ if(a==='feed-notification-read'&&method==='POST'){
+  if(!validId(b.id))throw err(400,'Notification invalide.');await db('feed_notifications',own(uid)+'&id=eq.'+b.id+'&read_at=is.null','PATCH',{read_at:new Date().toISOString()});return res.status(200).json({ok:true});
+ }
  if(a==='feed-list'&&method==='GET'){
   const offset=Math.min(10000,Math.max(0,Number.parseInt(req.query.offset)||0)),mine=req.query.mine==='1';
   const people=await db('members','?status=eq.approved&select='+memberColumns+'&limit=10000'),names=new Map(people.map(p=>[p.user_id,publicMember(p)]));
   const select=projection+',has_image';
-  const all=await db('feed_entries','?parent_id=is.null&status=eq.published'+(mine?'&owner_id=eq.'+uid:'')+'&select='+select+'&order=created_at.desc,id.desc&limit=31&offset='+offset);
+  const target=req.query.post;if(target&&!validId(target))throw err(400,'Publication invalide.');
+  const all=await db('feed_entries','?parent_id=is.null&status=eq.published'+(target?'&id=eq.'+target:'')+(mine?'&owner_id=eq.'+uid:'')+'&select='+select+'&order=created_at.desc,id.desc&limit=31&offset='+offset);
   const roots=all.slice(0,30).filter(p=>names.has(p.owner_id));
   if(!roots.length)return res.status(200).json({posts:[],more:all.length>30});
   const ids=roots.map(p=>p.id).join(',');
   const [comments,likes,cars]=await Promise.all([db('feed_entries','?parent_id=in.('+ids+')&status=eq.published&select='+projection+'&order=created_at.asc&limit=1000'),db('feed_reactions','?entry_id=in.('+ids+')&limit=10000'),roots.some(p=>p.vehicle_id)?db('cars','?id=in.('+roots.filter(p=>p.vehicle_id).map(p=>p.vehicle_id).join(',')+')&status=eq.published&intent=eq.collection&select=id,owner_id,public_details'):[]]);
-  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,vehicleId:cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
+  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,reply_to_id:p.reply_to_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,vehicleId:cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
   return res.status(200).json({posts:roots.map(p=>({...map(p),...summarizeReactions(likes.filter(l=>l.entry_id===p.id&&names.has(l.owner_id)),uid),comments:comments.filter(c=>c.parent_id===p.id&&names.has(c.owner_id)).map(map)})),more:all.length>30});
  }
  if(a==='feed-media'&&method==='GET'){
@@ -94,8 +105,9 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   res.setHeader('Content-Type','image/jpeg');return res.status(200).send(Buffer.from(row.image.split(',')[1],'base64'));
  }
  if(a==='feed-create'&&method==='POST'){
-  const body=typeof b.body==='string'?b.body.trim():'',parent=b.parent_id||null;let category=b.category,image=null,vehicle=null,context='';
+  const body=typeof b.body==='string'?b.body.trim():'',parent=b.parent_id||null,reply=b.reply_to_id||null;let category=b.category,image=null,vehicle=null,context='';
   if(parent){const p=await visible(db,parent);if(p.parent_id)throw err(400,'Répondez à la publication principale.');category=p.category;context=p.body;}
+  if(reply){if(!parent)throw err(400,'Réponse invalide.');const target=await visible(db,reply);if(target.parent_id!==parent)throw err(400,'Ce commentaire ne fait pas partie de cette publication.');context+='\nCommentaire auquel répondre : '+target.body;}
   if(!categories.includes(category)||body.length> (parent?800:3000)||(!body&&category!=='photo'&&category!=='vehicle')||parent&&!body)throw err(400,'Publication invalide.');
   if((await db('feed_entries',own(uid)+'&created_at=gte.'+encodeURIComponent(new Date(Date.now()-3600000).toISOString())+'&select=id&limit=20')).length>=20)throw err(429,'Limite horaire atteinte.');
   if(!parent&&category==='photo'){
@@ -111,7 +123,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   }
   const review=await reviewText(body,{maskContact,context,image,max:parent?800:3000});
   if(review.decision!=='allow')return res.status(200).json(moderationResult(review.decision));
-  await db('feed_entries','','POST',{owner_id:uid,parent_id:parent,category,body:review.corrected,image,vehicle_id:vehicle});
+  await db('feed_entries','','POST',{owner_id:uid,parent_id:parent,...(reply?{reply_to_id:reply}:{}),category,body:review.corrected,image,vehicle_id:vehicle});
   return res.status(201).json({ok:true,corrected:review.corrected!==body});
  }
  if(a==='feed-like'&&method==='POST'){

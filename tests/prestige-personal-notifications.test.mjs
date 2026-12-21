@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {handleCircleFeed} from '../vitrine/lib/prestige-circle-feed.mjs';
+import {prestigePush} from '../vitrine/lib/prestige-push.mjs';
+const root='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',reply='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',other='cccccccc-cccc-cccc-cccc-cccccccccccc';
+const res=()=>({status(n){this.code=n;return this},json(x){this.body=x;return x}});
+function mock(parent=root){const writes=[];const db=async(t,q,method,body)=>{if(method==='POST'||method==='PATCH'){writes.push({t,q,body});return []}if(t==='members')return [{user_id:'other',status:'approved',pseudo:'Membre'}];if(t==='feed_entries'&&q.includes('id=eq.'+reply))return [{id:reply,parent_id:parent,owner_id:'other',body:'Commentaire',category:'discussion'}];if(t==='feed_entries'&&q.includes('id=eq.'+root))return [{id:root,parent_id:null,owner_id:'other',body:'Publication',category:'discussion'}];return []};return {db,writes}}
+test('a direct reply must be attached to the same root',async()=>{const {db,writes}=mock();const r=res();await handleCircleFeed({db,uid:'author',m:{status:'approved'},a:'feed-create',b:{parent_id:root,reply_to_id:reply,body:'Merci !'},req:{method:'POST'},res:r,reviewText:async()=>({decision:'allow',corrected:'Merci !'})});assert.equal(r.code,201);assert.equal(writes[0].body.reply_to_id,reply);});
+test('a reply to another root cannot be published',async()=>{const {db,writes}=mock(other);await assert.rejects(handleCircleFeed({db,uid:'author',m:{status:'approved'},a:'feed-create',b:{parent_id:root,reply_to_id:reply,body:'Merci !'},req:{method:'POST'},res:res()}),e=>e.status===400||e.status===404);assert.equal(writes.length,0);});
+test('notification read is owner scoped',async()=>{const {db,writes}=mock();await handleCircleFeed({db,uid:'author',m:{status:'approved'},a:'feed-notification-read',b:{id:reply},req:{method:'POST'},res:res()});assert.match(writes[0].q,/owner_id=eq.author/);assert.match(writes[0].q,/read_at=is.null/);});
+test('new phone alerts default to off but previous preferences retain default',async()=>{const r=await prestigePush({db:async()=>[]},'author','push-preferences',{});assert.equal(r.preferences.message,true);assert.equal(r.preferences.feed_comment,false);assert.equal(r.preferences.feed_reply,false);assert.equal(r.preferences.paddock,false);});

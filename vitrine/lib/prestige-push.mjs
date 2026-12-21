@@ -1,9 +1,9 @@
-const categories=['message','radar','gazette','offre','rappel','devis','paiement','inscription'];
+const categories=['message','radar','gazette','offre','rappel','devis','paiement','inscription','feed_comment','feed_reply','paddock'];
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const endpointOk=s=>{try{const u=new URL(s);return s.length<1900&&u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&(/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com)$/.test(u.hostname)||/\.push\.apple\.com$/.test(u.hostname))}catch{return false}};
 export async function prestigePush(s,uid,a,b){
  const db=s.db,own='?owner_id=eq.'+encodeURIComponent(uid);
- if(a==='push-preferences'){const rows=await db('push_preferences',own);return {preferences:Object.fromEntries(categories.map(k=>[k,rows.find(r=>r.category===k)?.enabled!==false])),publicKey:process.env.MECA_CLIENT_VAPID_PUBLIC||null}}
+ if(a==='push-preferences'){const rows=await db('push_preferences',own);return {preferences:Object.fromEntries(categories.map(k=>[k,rows.find(r=>r.category===k)?.enabled??!['feed_comment','feed_reply','paddock'].includes(k)])),publicKey:process.env.MECA_CLIENT_VAPID_PUBLIC||null}}
  if(a==='push-preference'){if(!categories.includes(b.category)||typeof b.enabled!=='boolean')throw fail(400,'Préférence invalide');const existing=await db('push_preferences',own+'&category=eq.'+b.category);if(existing.length)await db('push_preferences',own+'&category=eq.'+b.category,'PATCH',{enabled:b.enabled});else await db('push_preferences','','POST',{owner_id:uid,category:b.category,enabled:b.enabled});return {ok:true}}
  const endpoint=b.subscription?.endpoint||b.endpoint;if(typeof endpoint!=='string'||!endpointOk(endpoint))throw fail(400,'Appareil invalide');
  const path='/rest/v1/meca_client_push_subscriptions',scope='?utilisateur=eq.'+encodeURIComponent(uid)+'&endpoint=eq.'+encodeURIComponent(endpoint)+'&prestige=eq.true';
