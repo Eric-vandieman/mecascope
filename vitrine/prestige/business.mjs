@@ -1,4 +1,4 @@
-import {partnerPricing,formatPartnerPrice} from './business-pricing.mjs?v=1';
+import {partnerPricing,partnerPrice,formatPartnerPrice} from './business-pricing.mjs?v=1';
 const placements=[
  ['accueil','Accueil Prestige','149 € / mois','Bandeau sous la présentation du club.','clubhouse-desktop-day.webp'],
  ['fil','Fil du Cercle','99 € / mois','Publication partenaire entre les publications des membres.','section-day-salon.webp'],
@@ -33,6 +33,26 @@ function mock(p){
  if(id==='fil'||id==='outils'||id==='radar'||id==='paddock'){screen.append(hero,make('div','Contenu du Cercle','business-mockrow'),ad,make('div','Contenu du Cercle','business-mockrow'))}else screen.append(hero,ad);
  card.append(screen,make('h3',title),make('p',desc));return card;
 }
+function pricingExplanation(){
+ const wrap=make('div',undefined,'business-pricing-explanation'),button=action('Comprendre la tarification des partenariats',toggle),content=make('div',undefined,'business-pricing-content');
+ content.id='partner-pricing-explanation';content.hidden=true;button.setAttribute('aria-controls',content.id);button.setAttribute('aria-expanded','false');
+ function toggle(){content.hidden=!content.hidden;button.setAttribute('aria-expanded',String(!content.hidden));}
+ content.append(make('h3','Évolution des tarifs selon le nombre de membres vérifiés'),make('p','L’Annuaire reste à 49 € HT par mois. Les trois autres offres évoluent avec l’audience vérifiée du Cercle, sans augmentation automatique du nombre de publicités. Un tarif minimum s’applique tant que le calcul progressif ne le dépasse pas.'));
+ const scroll=make('div',undefined,'business-pricing-scroll'),table=make('table',undefined,'business-pricing-table'),caption=make('caption','Exemples de tarifs mensuels HT'),thead=make('thead'),header=make('tr'),tbody=make('tbody');
+ for(const label of ['Membres vérifiés','Annuaire','Essentiel','Prestige','Signature']){const th=make('th',label);th.scope='col';header.append(th)}thead.append(header);
+ for(const count of [2,100,200,300,400,500,1000,2000,5000,10000]){
+  const row=make('tr',undefined,count===500?'business-pricing-reference':'');const heading=make('th',count.toLocaleString('fr-FR'));heading.scope='row';row.append(heading);
+  for(const name of ['Annuaire','Essentiel','Prestige','Signature'])row.append(make('td',formatPartnerPrice(partnerPrice(name,count))));
+  tbody.append(row);
+ }
+ table.append(caption,thead,tbody);scroll.append(table);content.append(scroll,make('h3','Comment le prix est calculé'),make('p','Le prix est égal au plus élevé des deux montants suivants : le tarif minimum de l’offre ou 49 € plus les coefficients par membre appliqués par tranches cumulatives.'));
+ const rateScroll=make('div',undefined,'business-pricing-scroll'),rateTable=make('table',undefined,'business-pricing-table'),rateHead=make('thead'),rateHeader=make('tr'),rateBody=make('tbody');
+ for(const label of ['Offre','Minimum','1 à 500','501 à 2 000','Dès 2 001']){const th=make('th',label);th.scope='col';rateHeader.append(th)}rateHead.append(rateHeader);
+ for(const name of ['Essentiel','Prestige','Signature']){const row=make('tr'),heading=make('th',name);heading.scope='row';row.append(heading,make('td',formatPartnerPrice(partnerPricing[name].floor)));for(const rate of partnerPricing[name].rates)row.append(make('td',formatPartnerPrice(rate)+' / membre'));rateBody.append(row)}
+ rateTable.append(make('caption','Coefficients HT par tranche'),rateHead,rateBody);rateScroll.append(rateTable);
+ content.append(rateScroll,make('p','Exemple : à 300 membres, l’offre Essentiel coûte 49 € + (300 × 0,20 €), soit 109 € HT par mois. Le prix minimum de 79 € n’est plus applicable.'),make('p','Votre prix est confirmé à la signature pour un mois. Toute révision est communiquée avant renouvellement.'));
+ wrap.append(button,content);return wrap;
+}
 export async function renderPartners(root,{call,navigate}){
  const intro=section('Votre entreprise au cœur du Cercle','business-hero');intro.append(make('p','Présentez vos services aux membres vérifiés de Mécascope Prestige. Choisissez un partenariat ou un emplacement à la carte.'),action('Voir l’annuaire du Cercle',()=>navigate('annuaire')));root.append(intro);
  const area=section('Les offres de partenariat'),audience=make('p','Calcul des tarifs selon les membres vérifiés…','business-audience'),grid=make('div',undefined,'business-pack-grid'),details=section('Aperçu de votre diffusion'),preview=make('div',undefined,'business-preview-grid'),detailTitle=make('p',''),cards=[];
@@ -41,7 +61,7 @@ export async function renderPartners(root,{call,navigate}){
  function select(pack){selected=pack;detailTitle.textContent=pack.name+' · '+priceLabel(pack)+' HT / mois — les emplacements inclus';preview.replaceChildren(...pack.items.map(id=>mock(placements.find(p=>p[0]===id))));for(const [card,p] of cards)card.classList.toggle('selected',p===pack)}
  for(const pack of packs){const card=make('article',undefined,'business-pack'),amount=make('strong',priceLabel(pack),'business-price'),button=action('Demander cette offre',()=>contact(root,call,pack.name,priceLabel(pack)+' / mois',pack.name==='Annuaire'?null:quote),true);button.disabled=pack.name!=='Annuaire';card.append(make('h3',pack.name),amount,make('p','HT / mois'),list(pack.features),action('Voir la diffusion',()=>select(pack)),button);cards.push([card,pack,amount,button]);grid.append(card)}
  const policy=make('p','Annuaire : 49 € HT/mois, tarif fixe. Autres offres : prix minimum de 79 €, 199 € et 349 € HT/mois, ajusté par tranches cumulatives de membres vérifiés. Engagement d’un mois, tarif confirmé à la signature et non modifié pendant le mois souscrit. Le prix du mois suivant est communiqué avant renouvellement, que le partenaire peut refuser.');
- area.append(audience,grid,policy,terms());details.append(detailTitle,make('p','Représentations illustratives : aucune campagne n’est activée avant validation.'),preview);root.append(area,details);select(packs[0]);
+ area.append(audience,grid,pricingExplanation(),policy,terms());details.append(detailTitle,make('p','Représentations illustratives : aucune campagne n’est activée avant validation.'),preview);root.append(area,details);select(packs[0]);
  const custom=section('Emplacements à la carte'),items=make('div',undefined,'business-preview-grid');for(const p of placements.filter(x=>x[0]!=='directory')){const card=mock(p);card.append(make('strong',p[2]+' HT'),action('Demander cet emplacement',()=>contact(root,call,p[1],p[2]),true));items.append(card)}custom.append(items);root.append(custom);
  try{const data=await call('partner-pricing');if(!Number.isSafeInteger(data.members)||data.members<0||packs.some(p=>!Number.isSafeInteger(data.prices?.[p.name])||data.prices[p.name]<partnerPricing[p.name].floor))throw Error('Tarifs indisponibles.');if(!area.isConnected)return;quote=data;audience.textContent=data.members.toLocaleString('fr-FR')+' membre'+(data.members===1?'':'s')+' vérifié'+(data.members===1?'':'s')+' · Tarifs actuels indicatifs';for(const [card,pack,amount,button] of cards){amount.textContent=priceLabel(pack);button.disabled=false}select(selected)}catch(e){if(area.isConnected)audience.textContent='Nombre de membres momentanément indisponible : tarifs planchers indiqués. Actualisez pour obtenir le prix exact.'}
 }

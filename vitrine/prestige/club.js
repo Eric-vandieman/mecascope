@@ -1,4 +1,4 @@
-import {renderPartners,renderDirectory} from './business.mjs?v=4';
+import {renderPartners,renderDirectory} from './business.mjs?v=5';
 import {renderMemberTools} from './member-tools.mjs?v=2';
 import {renderCircleFeed} from './circle-feed.mjs?v=6';
 import {readClubRoute,permittedClubTab,clubRouteUrl,validClubTab} from './club-route.mjs?v=3';

@@ -12,3 +12,21 @@ dialog.business-dialog input:focus,dialog.business-dialog textarea:focus,dialog.
 .business-tariff{padding:16px;border:1px solid #b89a56;border-radius:10px;background:#f3e8cd}
 .business-tariff strong{font-size:26px;line-height:1.2}
 .business-tariff p{margin:8px 0 0;line-height:1.5}
+
+/* Pricing explainer: accessible collapsible panel, readable across screen sizes. */
+.business-pricing-explanation{margin:18px 0}
+.business-pricing-explanation>.button{width:fit-content;max-width:100%;white-space:normal;text-align:center}
+.business-pricing-content{margin-top:16px;padding:clamp(14px,2vw,24px);background:#faf7ef;border:1px solid #c5aa76;border-radius:12px;color:#242321;min-width:0}
+.business-pricing-content[hidden]{display:none!important}
+.business-pricing-content h3,.business-pricing-content p{color:#242321!important}
+.business-pricing-content h3{margin:12px 0 8px;font-size:clamp(18px,2vw,23px)}
+.business-pricing-content p{line-height:1.55;margin:9px 0 16px}
+.business-pricing-scroll{max-width:100%;overflow-x:auto;margin:12px 0 20px}
+.business-pricing-table{width:100%;min-width:580px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;color:#242321;background:#fff}
+.business-pricing-table caption{caption-side:top;text-align:left;font-weight:650;padding:9px 0;color:#242321}
+.business-pricing-table th,.business-pricing-table td{padding:10px 12px;border-bottom:1px solid #e4d8c0;text-align:right;white-space:nowrap;color:#242321!important}
+.business-pricing-table th:first-child{text-align:left}
+.business-pricing-table thead th{background:#e8d9b8;font-weight:700}
+.business-pricing-table tbody tr:nth-child(even){background:#f8f4e9}
+.business-pricing-table tbody tr.business-pricing-reference{background:#eaddbd;font-weight:700}
+@media(max-width:620px){.business-pricing-table th,.business-pricing-table td{padding:9px}.business-pricing-content{padding:12px}}
