@@ -34,10 +34,10 @@
  }
 
  link.href=pro?'/compte.html#professionnel':'/connexion.html';
- link.textContent=pro?'Accéder à Mécascope Pro':'Accéder à mon compte';
+ link.textContent=pro?'Accéder à Mécascope Pro':'Accéder à mon compte';if(!pro){const support=document.createElement('p');support.append('Besoin d’aide ? Contactez Éric au ');const call=document.createElement('a');call.href='tel:+33769531685';call.textContent='07 69 53 16 85';const sms=document.createElement('a');sms.href='sms:+33769531685';sms.textContent='par SMS';support.append(call,' ou ',sms,'.');link.after(support);}
  if(!pro&&query.get('attente')==='1'){
   title.textContent='Vérifiez votre adresse e-mail';
-  msg.textContent='Votre inscription a été prise en compte. Si vous ne recevez pas le message de confirmation Mécascope, renseignez votre adresse ci-dessous et cliquez sur « Renvoyer le mail de validation ». Vous n’avez pas à recréer votre compte.';
+  msg.textContent='Votre inscription a été prise en compte. IMPORTANT : vérifiez votre boîte de réception ET vos courriers indésirables (spams). Si vous ne recevez pas le message de confirmation Mécascope, renseignez votre adresse ci-dessous et cliquez sur « Renvoyer le mail de validation ». Vous n’avez pas à recréer votre compte.';
  }else if(query.get('error')||hash.get('error')){
   title.textContent='La confirmation n’a pas abouti';
   msg.textContent='Le lien est invalide ou a expiré. Revenez sur la page de connexion pour demander un nouveau lien.';

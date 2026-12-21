@@ -5,7 +5,7 @@ if(retour.get('retour')==='prestige'){const project=retour.get('projet');session
 const prestigeReturn=sessionStorage.getItem('meca-retour-prestige');
 if(prestigeReturn){for(const a of document.querySelectorAll('a[href="/connexion.html"],a[href="/inscription.html"]')){a.href+= '?retour=prestige'+(prestigeReturn==='home'?'':'&projet='+encodeURIComponent(prestigeReturn));}}
 const form=document.getElementById('meca-auth-form');
-if(prestigeReturn&&form?.dataset.mode==='signup'){const notice=document.createElement('p');notice.className='meca-auth-helper';notice.textContent='Confidentialité Mécascope Prestige : votre identité réelle est réservée à la vérification de votre dossier. Seuls votre pseudonyme et votre éventuelle photo de profil seront visibles aux autres membres du Cercle Privé.';form.prepend(notice);}
+if(prestigeReturn&&form?.dataset.mode==='signup'){const notice=document.createElement('p');notice.className='meca-auth-helper';notice.textContent='Mécascope Prestige : votre portrait (visage uniquement) est obligatoire. Vous choisissez d’afficher votre vrai nom ou votre pseudonyme. Vos justificatifs et coordonnées restent privés. Après inscription, vérifiez impérativement vos courriers indésirables (spams) pour le lien de confirmation. Besoin d’aide ? Éric : 07 69 53 16 85 (appel ou SMS).';form.prepend(notice);}
 const status=document.querySelector('.meca-auth-status');
 const setStatus=(message,ok=false)=>{if(status){status.textContent=message;status.dataset.ok=ok?'true':'false'}};
 document.querySelectorAll('.meca-toggle-pass').forEach(button=>button.addEventListener('click',()=>{
