@@ -93,9 +93,13 @@ export async function sendInbox(db,uid,body,admin=false){
  const recent=await db('inbox',own(uid)+'&direction=eq.'+direction+'&kind=eq.message&created_at=gte.'+encodeURIComponent(new Date(Date.now()-3600000).toISOString())+'&select=id&limit=30');if(recent.length>=30)throw err(429,'Limite de messages atteinte. Réessayez plus tard.');
  await db('inbox','','POST',{owner_id:uid,direction,kind:'message',body});return {ok:true};
 }
+// Une aspiration passive n’est pas une notification opérationnelle. Les anciens messages restent consultables.
+export const operatorUnreadFilter='&or=(event_key.is.null,event_key.not.like.vdr:*)';
+export const isPassiveDreamNotice=m=>m.direction==='to_admin'&&String(m.event_key||'').startsWith('vdr:');
 export async function operatorInbox(db){
  const [messages,members,radar,market,buyers]=await Promise.all([db('inbox','?order=created_at.desc&limit=1000'),db('members','?status=eq.approved&select='+memberColumns+'&limit=1000'),db('radar_matches','?order=checked_at.desc&limit=250'),db('interests','?status=eq.pending&car_id=not.is.null&select=id&limit=1000'),db('buyer_requests','?status=eq.pending&select=id&limit=1000')]);
- return {members:members.map(publicMember),messages,radar,marketRequests:market.length+buyers.length,unread:messages.filter(x=>x.direction==='to_admin'&&!x.read_at).length,requests:radar.filter(x=>x.status==='requested').length};
+ const visibleMessages=messages.map(x=>isPassiveDreamNotice(x)&&!x.read_at?{...x,read_at:x.created_at||instant()}:x);
+ return {members:members.map(publicMember),messages:visibleMessages,radar,marketRequests:market.length+buyers.length,unread:visibleMessages.filter(x=>x.direction==='to_admin'&&!x.read_at).length,requests:radar.filter(x=>x.status==='requested').length};
 }
 export async function operatorRadar(db,b){
  if(!uuid(b.id)||!['contacted','dismissed'].includes(b.status))throw err(400,'Statut invalide.');

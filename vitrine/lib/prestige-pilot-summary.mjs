@@ -10,7 +10,7 @@ export async function pilotSummary(db,now=new Date()){
   rounds:()=>db('rounds','?week=eq.'+week.week+'&select=week,content'),
   watches:()=>db('radar_watch','?enabled=eq.true&select=last_scan&limit=1000'),
   matches:()=>db('radar_matches','?status=in.(detected,requested,contacted)&select=status&limit=1000'),
-  messages:()=>db('inbox','?direction=eq.to_admin&read_at=is.null&select=id&limit=1000'),
+  messages:()=>db('inbox','?direction=eq.to_admin&read_at=is.null&select=id&limit=1000&or=(event_key.is.null,event_key.not.like.vdr:*)'),
   editorial:()=>db('editorial','?select=kind,status,expires_at&limit=1000'),
  };
  const values=await Promise.allSettled(Object.values(requests).map(f=>Promise.resolve().then(f)));

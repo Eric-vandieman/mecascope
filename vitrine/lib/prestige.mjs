@@ -7,7 +7,7 @@ import {prestigePush} from './prestige-push.mjs';
 import {isExternal,offerVisible,marketVisible,publicOfferVisible,contactReason,externalDetails,validPrice,validCountry,distributionOf,distributionDetails,exclusivityVerified,marketSection} from './prestige-offmarket.mjs';
 import {uploadPartner,readPartner,financeSummary,gazettePrefill,previewGazette,saveGazette,serveGazette,serveGazetteImage,emailGazette,readableGazette,parseGazette} from './prestige-admin-tools.mjs';
 import {pilotSummary} from './prestige-pilot-summary.mjs';
-import {radarView,radarToggle,radarRequest,radarSweep,inbox,readInbox,sendInbox,operatorInbox,operatorRadar,editorialView,editorialSave,careSweep,gazetteSweep} from './prestige-engagement.mjs';
+import {radarView,radarToggle,radarRequest,radarSweep,inbox,readInbox,sendInbox,operatorInbox,operatorRadar,operatorUnreadFilter,editorialView,editorialSave,careSweep,gazetteSweep} from './prestige-engagement.mjs';
 import {billingView,checkoutRequest,checkoutMonthly,setupCard,stripeReady,paymentSummary,savedCards} from './prestige-billing.mjs';
 import {dreamMatch,dreamRate} from './prestige-matching.mjs';
 import {publicMember,memberColumns,validAlias,sanitizeAvatar,isPresident} from './prestige-member.mjs';
@@ -121,7 +121,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
   if(a==='gazette-email'&&req.method==='POST')return res.status(200).json(await emailGazette(s,b));
   if(a==='gazette-recipients'&&req.method==='GET'){const [edition]=await db('editorial',byId(req.query.id)+'&kind=eq.gazette&status=eq.published');if(!edition||!parseGazette(edition.body))throw E(404,'Édition indisponible.');const [subs,members]=await Promise.all([db('newsletter_subscribers','?subscribed=eq.true&select=owner_id&limit=1000'),db('members','?status=eq.approved&select=user_id&limit=1000')]);const ids=new Set(members.map(x=>x.user_id));return res.status(200).json({recipients:subs.map(x=>x.owner_id).filter(id=>ids.has(id))});}
 
-  if(a==='engagement-count'&&req.method==='GET'){const [rows,buyers]=await Promise.all([db('inbox','?direction=eq.to_admin&read_at=is.null&select=id&limit=1000'),db('buyer_requests','?status=eq.pending&select=id&limit=1000')]);return res.status(200).json({unread:rows.length+buyers.length});}
+  if(a==='engagement-count'&&req.method==='GET'){const [rows,buyers]=await Promise.all([db('inbox','?direction=eq.to_admin&read_at=is.null&select=id&limit=1000'+operatorUnreadFilter),db('buyer_requests','?status=eq.pending&select=id&limit=1000')]);return res.status(200).json({unread:rows.length+buyers.length});}
   if(a==='engagement-inbox'&&req.method==='GET')return res.status(200).json(await operatorInbox(db));
   if(a==='engagement-editorial'&&req.method==='GET')return res.status(200).json(await db('editorial','?order=created_at.desc&limit=100'));
   if(a==='engagement-send'&&req.method==='POST'){if(!uuid(b.owner_id))throw E(400,'Membre invalide.');const categories=['Devis','Conciergerie','Inscription','Véhicule / garage','Recherche VDR','Radar Prestige','Correspondance véhicule','Carte Privilège','Paiement','Événement','Autre'];const topic=categories.includes(b.category)?b.category:null;return res.status(200).json(await sendInbox(db,b.owner_id,topic?'['+topic+'] '+text(b.body,2900):b.body,true));}
@@ -317,7 +317,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
  if(a==='radar'&&req.method==='GET')return res.status(200).json(await radarView(db,uid));
  if(a==='radar-toggle'&&req.method==='POST')return res.status(200).json(await radarToggle(db,uid,b));
  if(a==='radar-request'&&req.method==='POST')return res.status(200).json(await radarRequest(db,uid,b));
- if(a==='phone-count'&&req.method==='GET'){const [mine,ops]=await Promise.all([db('inbox',owner(uid)+'&direction=eq.to_member&read_at=is.null&select=id&limit=1000'),isPresident(m)?db('inbox','?direction=eq.to_admin&read_at=is.null&select=id,related_id&limit=1000'):[]]);const [market,buyers]=isPresident(m)?await Promise.all([db('interests','?status=eq.pending&car_id=not.is.null&select=id&limit=1000'),db('buyer_requests','?status=eq.pending&select=id&limit=1000')]):[[],[]];return res.status(200).json({unread:mine.length,operator:ops.length+buyers.length+market.filter(x=>!ops.some(y=>y.related_id===x.id)).length,market:market.length+buyers.length});}
+ if(a==='phone-count'&&req.method==='GET'){const [mine,ops]=await Promise.all([db('inbox',owner(uid)+'&direction=eq.to_member&read_at=is.null&select=id&limit=1000'),isPresident(m)?db('inbox','?direction=eq.to_admin&read_at=is.null&select=id,related_id&limit=1000'+operatorUnreadFilter):[]]);const [market,buyers]=isPresident(m)?await Promise.all([db('interests','?status=eq.pending&car_id=not.is.null&select=id&limit=1000'),db('buyer_requests','?status=eq.pending&select=id&limit=1000')]):[[],[]];return res.status(200).json({unread:mine.length,operator:ops.length+buyers.length,market:market.length+buyers.length});}
  if(a==='phone-inbox'&&req.method==='GET')return res.status(200).json(await inbox(db,uid));
  if(a==='phone-send'&&req.method==='POST')return res.status(200).json(await sendInbox(db,uid,b.body));
  if(a==='phone-read'&&req.method==='POST')return res.status(200).json(await readInbox(db,uid,b.ids));
@@ -433,11 +433,11 @@ export function makeHandler(admin=false){return async function handler(req,res){
   let d=normalizeIdentity(clean(b.details,SEARCH));
   if(!d.brand||!d.model||!['active','future','dream'].includes(d.priority)||(!d.budget&&d.priority==='active')||(d.budget&&(!Number.isFinite(Number(d.budget))||Number(d.budget)<=0)))throw E(400,'Marque, modèle et budget positif (obligatoire en recherche active) requis.');
   if((d.yearFrom&&!/^\d{4}$/.test(d.yearFrom))||(d.yearTo&&!/^\d{4}$/.test(d.yearTo))||(d.yearFrom&&d.yearTo&&Number(d.yearFrom)>Number(d.yearTo)))throw E(400,'Vérifiez les années de recherche.');
-  let saved;
+  let saved,wasActive=false;
   d.match_eligible_since=new Date().toISOString();
-  if(b.id){const [old]=uuid(b.id)?await db('searches',byId(b.id)+'&owner_id=eq.'+uid+'&status=neq.withdrawn'):[];if(!old)throw E(404,'Projet introuvable.');[saved]=await db('searches',byId(old.id)+'&owner_id=eq.'+uid,'PATCH',{details:d,public_details:{},status:'pending'});}
+  if(b.id){const [old]=uuid(b.id)?await db('searches',byId(b.id)+'&owner_id=eq.'+uid+'&status=neq.withdrawn'):[];if(!old)throw E(404,'Projet introuvable.');wasActive=old.details?.priority==='active';[saved]=await db('searches',byId(old.id)+'&owner_id=eq.'+uid,'PATCH',{details:d,public_details:{},status:'pending'});}
   else{if((await db('searches',owner(uid)+'&status=neq.withdrawn&select=id&limit=20')).length>=20)throw E(400,'Limite de 20 projets actifs. Retirez un projet avant d’en créer un autre.');[saved]=await db('searches','','POST',{owner_id:uid,details:d});}
-  if(d.priority!=='active'&&!b.id)await db('inbox','','POST',{owner_id:uid,direction:'to_admin',kind:'message',body:'Nouveau projet VDR : '+d.brand+' '+d.model+'. Consultez Recherche VDR dans l’administration.',related_id:saved.id,event_key:'vdr:'+saved.id}).catch(()=>{});
+  if(d.priority==='active'&&!wasActive)await db('inbox','','POST',{owner_id:uid,direction:'to_admin',kind:'message',body:'Recherche automobile active : '+maskContact(d.brand+' '+d.model)+'. Consultez le projet dans l’administration Prestige.',related_id:saved.id,event_key:'active-search:'+saved.id}).catch(()=>{});
   await enqueueMarket(db,dreamVehicle(d)).catch(()=>{});if(b.id)await db('radar_watch','?search_id=eq.'+saved.id+'&owner_id=eq.'+uid,'PATCH',{enabled:false,last_scan:null}).catch(()=>{});return res.status(200).json({ok:true,id:saved.id});
  }
  else if(a==='search-withdraw'){if(!uuid(b.id))throw E(400,'Référence invalide.');await db('searches',byId(b.id)+'&owner_id=eq.'+uid,'PATCH',{status:'withdrawn',public_details:{}})}
