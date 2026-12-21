@@ -64,9 +64,9 @@ export function openPrelaunchPreview({member, adminMode = false} = {}) {
 }
 export function attachPrelaunchReturn(banner) {
   const params=new URLSearchParams(location.search);
-  if(params.get('prelaunch')!=='1')return;
+  if(params.get('prelaunch')!=='1'&&params.get('preview')!=='approved')return;
   const style=document.createElement('style');style.textContent=css;document.head.append(style);
-  banner.textContent='AVANT LANCEMENT · Simulation d’une candidature · aucune donnée envoyée';
+  banner.textContent=params.get('preview')==='approved'?'AVANT LANCEMENT · DOSSIER VALIDÉ · Simulation uniquement':'AVANT LANCEMENT · Simulation d’une candidature · aucune donnée envoyée';
   const a=document.createElement('a');a.textContent='Quitter l’aperçu';a.className='prelaunch-preview-return';
   a.href='espace.html'+(params.get('returnAdmin')==='1'?'?admin=1':'');
   banner.append(a);
