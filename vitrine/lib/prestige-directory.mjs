@@ -26,6 +26,7 @@ export async function handleDirectory({db,uid,m,a,b,req,res}){
  if(a==='directory-remove'&&req.method==='POST'){await db('directory',own,'DELETE');return res.status(200).json({ok:true})}
  if(a==='directory-review'&&req.method==='POST'){
   if(!president)throw fail(403,'Réservé au président.');
+  if(b.status==='published'&&b.billingConfirmed!==true)throw fail(400,'Confirmez le règlement ou le partenariat incluant l’annuaire avant publication.');
   if(!/^[a-f0-9-]{36}$/i.test(b.id||'')||!['published','rejected'].includes(b.status)||typeof b.updated_at!=='string')throw fail(400,'Décision invalide.');
   const q='?owner_id=eq.'+encodeURIComponent(b.id)+'&status=eq.pending&updated_at=eq.'+encodeURIComponent(b.updated_at);
   if(!(await db('directory',q,'PATCH',{status:b.status})).length)throw fail(409,'Fiche modifiée ou déjà examinée. Actualisez.');
