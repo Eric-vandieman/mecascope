@@ -30,3 +30,25 @@ dialog.business-dialog input:focus,dialog.business-dialog textarea:focus,dialog.
 .business-pricing-table tbody tr:nth-child(even){background:#f8f4e9}
 .business-pricing-table tbody tr.business-pricing-reference{background:#eaddbd;font-weight:700}
 @media(max-width:620px){.business-pricing-table th,.business-pricing-table td{padding:9px}.business-pricing-content{padding:12px}}
+
+/* Sélection Prestige : délai et critères visibles avant toute candidature. */
+.business-directory-intro-grid,.business-partner-selection{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,.75fr);gap:clamp(16px,3vw,32px);align-items:center}
+.business-directory-intro .button{margin-top:8px;white-space:normal;text-align:center}
+.business-verification-notice{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;background:#f8f2e4;color:#302719;border:1px solid #bba06c;border-radius:12px;padding:clamp(15px,2vw,24px);box-shadow:0 6px 24px #19140b14}
+.business-verification-notice .business-verification-kicker{font-size:11px;font-weight:700;letter-spacing:.13em;color:#795d2d!important}
+.business-verification-notice .business-verification-time{font-family:Georgia,serif;font-size:clamp(29px,3vw,40px);font-weight:500;line-height:1.05;color:#674c20!important}
+.business-verification-notice p{font-size:14px;line-height:1.5;margin:0!important;color:#302719!important}
+.business-partner-selection{margin:16px 0 22px;background:#fbf7ee;color:#2c271f;border:1px solid #c5aa76;border-radius:12px;padding:clamp(15px,2vw,24px)}
+.business-partner-selection h3,.business-partner-selection p{color:#322a1b!important;margin:0 0 8px;line-height:1.5}
+.business-partner-selection h3,.business-selection-panel h3{font-family:Georgia,serif;font-weight:500;font-size:clamp(21px,2vw,26px)}
+.business-selection-panel{margin-bottom:24px;padding:clamp(18px,2.4vw,36px);background:#fbf7ee;color:#2c271f;border:1px solid #c5aa76;border-radius:12px}
+.business-selection-panel h3,.business-selection-panel p{color:#302719!important}
+.business-selection-panel h3{margin:0 0 12px}
+.business-selection-panel>p{line-height:1.65}
+.business-selection-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.business-selection-criterion{min-width:0;padding:16px;background:#fffdf8;border:1px solid #e1d4bb;border-radius:9px}
+.business-selection-criterion strong{display:block;color:#664b20;font-size:15px;line-height:1.4;margin-bottom:8px}
+.business-selection-criterion p{font-size:14px;line-height:1.55;margin:0;overflow-wrap:anywhere}
+.business-selection-panel .business-selection-note{font-size:13px;border-top:1px solid #e1d4bb;padding-top:12px;margin:16px 0 0}
+@media(max-width:1100px){.business-selection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.business-directory-intro-grid,.business-partner-selection,.business-selection-grid{grid-template-columns:1fr}.business-verification-notice{padding:16px}}
