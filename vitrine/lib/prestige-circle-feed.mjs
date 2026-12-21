@@ -85,7 +85,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   if(!roots.length)return res.status(200).json({posts:[],more:all.length>30});
   const ids=roots.map(p=>p.id).join(',');
   const [comments,likes,cars]=await Promise.all([db('feed_entries','?parent_id=in.('+ids+')&status=eq.published&select='+projection+'&order=created_at.asc&limit=1000'),db('feed_reactions','?entry_id=in.('+ids+')&limit=10000'),roots.some(p=>p.vehicle_id)?db('cars','?id=in.('+roots.filter(p=>p.vehicle_id).map(p=>p.vehicle_id).join(',')+')&status=eq.published&intent=eq.collection&select=id,owner_id,public_details'):[]]);
-  const map=p=>({...names.get(p.owner_id),id:p.id,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,vehicleId:cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
+  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,vehicleId:cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
   return res.status(200).json({posts:roots.map(p=>({...map(p),...summarizeReactions(likes.filter(l=>l.entry_id===p.id&&names.has(l.owner_id)),uid),comments:comments.filter(c=>c.parent_id===p.id&&names.has(c.owner_id)).map(map)})),more:all.length>30});
  }
  if(a==='feed-media'&&method==='GET'){
@@ -127,6 +127,22 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   if(!(await db('feed_reports',q)).length)await db('feed_reports','','POST',{entry_id:p.id,owner_id:uid,reason:b.reason});
   return res.status(200).json({ok:true});
  }
+ if(['feed-moderate','feed-hidden','feed-reports','feed-dismiss'].includes(a)&&!isPresident(m))throw err(403,'Modération réservée au président.');
+ if(a==='feed-hidden'&&method==='GET'){
+  const entries=await db('feed_entries','?status=eq.hidden&select='+projection+'&order=created_at.desc&limit=100');
+  return res.status(200).json({entries});
+ }
+ if(a==='feed-moderate'&&method==='POST'){
+  if(!validId(b.id)||!['hide','restore','delete'].includes(b.decision))throw err(400,'Décision invalide.');
+  const [entry]=await db('feed_entries',byId(b.id)+'&select=id,status,parent_id');
+  if(!entry)throw err(404,'Contenu introuvable.');
+  if(b.decision==='delete'){await db('feed_entries',byId(entry.id),'DELETE');return res.status(200).json({ok:true});}
+  const expected=b.decision==='hide'?'published':'hidden',next=b.decision==='hide'?'hidden':'published';
+  if(entry.status!==expected)throw err(409,'Le statut a changé. Actualisez.');
+  const changed=await db('feed_entries',byId(entry.id)+'&status=eq.'+expected,'PATCH',{status:next});
+  if(!changed.length)throw err(409,'Le statut a changé. Actualisez.');
+  return res.status(200).json({ok:true});
+ }
  if(a==='feed-remove'&&method==='POST'){
   if(!validId(b.id))throw err(400,'Publication invalide.');
   const [p]=await db('feed_entries',byId(b.id)+'&select=id,owner_id');
@@ -137,7 +153,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   const reports=await db('feed_reports','?select=entry_id,reason,created_at&order=created_at.desc&limit=100');
   const ids=[...new Set(reports.map(r=>r.entry_id))];
   const entries=ids.length?await db('feed_entries','?id=in.('+ids.join(',')+')&select='+projection):[];
-  return res.status(200).json({reports:entries.map(p=>({id:p.id,body:p.body,category:p.category,status:p.status,reasons:reports.filter(r=>r.entry_id===p.id).map(r=>r.reason)}))});
+  return res.status(200).json({reports:entries.map(p=>({id:p.id,parent_id:p.parent_id,body:p.body,category:p.category,status:p.status,reasons:reports.filter(r=>r.entry_id===p.id).map(r=>r.reason)}))});
  }
  if(a==='feed-dismiss'&&method==='POST'&&isPresident(m)){
   if(!validId(b.id))throw err(400,'Publication invalide.');
