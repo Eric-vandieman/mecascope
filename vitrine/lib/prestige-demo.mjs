@@ -6,7 +6,8 @@ const compact=s=>typeof s==='string'?s.trim().slice(0,600):'';
 const qs=s=>encodeURIComponent(s);
 const allowedAssets=new Set(['gt3','458','190sl','etype','f355','993','demo-vantage','demo-m3','demo-gallardo','demo-alpine']);
 const name=p=>p.name+' · Profil IA';
-export const demoProfiles=(db,onlyActive=true)=>db('demo_profiles','?order=slug.asc'+(onlyActive?'&active=eq.true':''));
+// Production launch: synthetic profiles are permanently excluded.
+export const demoProfiles=async()=>[];
 export function demoCar(p){return {id:p.id,member:p.id,pseudo:name(p),intent:'collection',demo:true,details:p.details,photos:[],asset:allowedAssets.has(p.asset)?p.asset:null}}
 export async function demoGarage(db,id){const people=(await demoProfiles(db)).filter(p=>!id||p.id===id);return {members:people.map(p=>({id:p.id,pseudo:name(p),demo:true,bio:p.bio})),cars:people.map(demoCar)}}
 export async function demoFeed(db){

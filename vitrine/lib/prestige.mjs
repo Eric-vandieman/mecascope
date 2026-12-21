@@ -109,6 +109,32 @@ function privateMembershipPrices(){
 }
 export function makeHandler(admin=false){return async function handler(req,res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');try{if(!['GET','POST'].includes(req.method))throw E(405,'Méthode non autorisée.');if(req.method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw E(403,'Origine non autorisée.');await restoreOwnerRequest(req,res,admin||req.query?.prestige==='member-admin'?'__Host-admin':'__Host-mecascope-particulier');let s=setup(),u=await auth(req,s,admin||req.query?.prestige==='member-admin'),db=s.db,uid=u.id,a=req.method==='GET'?req.query?.action||'home':req.body?.action,b=req.body||{};
  if(admin){
+  if(a==='admin-workspace'&&req.method==='GET'){
+   const [documents,directory,feed,reports,invoices]=await Promise.all([
+    db('admin_documents','?order=updated_at.desc&limit=1000'),
+    db('directory','?select=company,profession,sector,city,status,verified_at,updated_at&order=updated_at.desc&limit=1000'),
+    db('feed_entries','?select=id,owner_id,parent_id,category,body,status,created_at&order=created_at.desc&limit=1000'),
+    db('feed_reports','?select=entry_id,reason,created_at&limit=1000'),
+    db('monthly_invoices','?select=id,owner_id,amount,status,paid_at,period_end&order=period_end.desc&limit=1000')
+   ]);
+   return res.status(200).json({documents,directory,feed,reports,invoices});
+  }
+  if(a==='admin-document-save'&&req.method==='POST'){
+   const kinds=['form','quote','invoice','deposit','balance','credit','proforma','receipt'];
+   if(!kinds.includes(b.kind)||!text(b.title,200)||!b.payload||typeof b.payload!=='object'||Array.isArray(b.payload)||JSON.stringify(b.payload).length>60000)throw E(400,'Document invalide.');
+   const payload=b.payload,kind=b.kind;
+   if(!Array.isArray(payload.lines)||payload.lines.length>50||payload.lines.some(l=>!l||typeof l.label!=='string'||l.label.length>500||!Number.isSafeInteger(l.qty)||l.qty<1||l.qty>100000||!Number.isSafeInteger(l.cents)||l.cents<0||l.cents>100000000||!Number.isInteger(l.vat)||l.vat<0||l.vat>10000))throw E(400,'Lignes de document invalides.');
+   const doc={title:text(b.title,200),kind,payload,updated_at:new Date().toISOString()};
+   if(b.id){if(!uuid(b.id))throw E(400,'Référence invalide.');const rows=await db('admin_documents',byId(b.id),'PATCH',doc);if(!rows.length)throw E(404,'Brouillon introuvable.');return res.status(200).json(rows[0]);}
+   return res.status(201).json((await db('admin_documents','','POST',doc))[0]);
+  }
+  if(a==='admin-document-delete'&&req.method==='POST'){if(!uuid(b.id))throw E(400,'Référence invalide.');await db('admin_documents',byId(b.id),'DELETE');return res.status(200).json({ok:true});}
+  if(['directory-list','directory-review','directory-document','feed-moderate','feed-reports','feed-dismiss','feed-hidden'].includes(a)){
+   const [operator]=await db('members','?user_id=eq.'+uid);
+   if(!isPresident(operator))throw E(403,'Réservé au président du Cercle.');
+   if(a.startsWith('directory-'))return await handleDirectory({db,uid,m:operator,a,b,req,res,identifyFile});
+   return await handleCircleFeed({db,uid,m:operator,a,b,req,res,maskContact,identifyFile});
+  }
   if(a==='pilot-summary'&&req.method==='GET')return res.status(200).json(await pilotSummary(db));
   if(a==='partner-document-upload'&&req.method==='POST')return res.status(200).json(await uploadPartner(s,b,identifyFile));
   if(a==='partner-document'&&req.method==='GET')return await readPartner(s,req.query.id,req.query.doc,res);

@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const src=root+'vitrine/prestige/',dst=root+'administration/prestige-ui/';
 mkdirSync(dst,{recursive:true});
-for(const f of ['admin.js','admin-gazette.mjs','admin-pilot.mjs','pilot-model.mjs','concierge-catalog.mjs','prestige-matching.mjs','admin-pilot.css'])copyFileSync(src+f,dst+f);
+for(const f of ['admin.js','admin-workspace.mjs','admin-gazette.mjs','admin-pilot.mjs','pilot-model.mjs','concierge-catalog.mjs','prestige-matching.mjs','admin-pilot.css'])copyFileSync(src+f,dst+f);
 const official='https://xn--mcascope-b1a.fr';
 const html=readFileSync(src+'administration.html','utf8').replace('<body>','<body data-prestige-api="/api/admin?prestige=manage" data-session-api="/api/admin" data-login-url="/">')
  .replace('href="admin-pilot.css','href="/prestige-ui/admin-pilot.css').replace('src="admin.js','src="/prestige-ui/admin.js')
