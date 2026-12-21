@@ -1,12 +1,12 @@
 // Mécascope classic: house ads occupy only the publication slots offered by the club.
 const brandLogo='/logo-horizontal-metallic.webp';
 const house={
- accueil:{title:'La pièce mécanique introuvable ?',description:'Mécascope la recherche pour vous. Pièces rares, épuisées ou difficiles à trouver.',cta:'Découvrir Mécascope',href:'/',image:'/fond-accueil-original.webp'},
- fil:{title:'Une pièce rare à retrouver ?',description:'Confiez votre recherche de pièces automobiles à Mécascope.',cta:'Rechercher une pièce',href:'/rechercher-une-piece.html',image:'/historique-pieces-rares-fond-original.png'},
- paddock:{title:'La passion automobile, jusque dans les détails.',description:'Préservez votre automobile : Mécascope recherche les pièces dont vous avez besoin.',cta:'Découvrir nos recherches',href:'/rechercher-une-piece.html',image:'/historique-pieces-rares-fond-original.png'},
- radar:{title:'À la recherche de votre prochaine automobile ?',description:'Mécascope vous accompagne dans votre recherche de véhicule.',cta:'Lancer une recherche',href:'/rechercher-un-vehicule.html',image:'/fond-accueil-original.webp'},
- outils:{title:'Acheter une automobile en toute connaissance de cause.',description:'Découvrez le service d’inspection avant achat de Mécascope.',cta:'Inspection préachat',href:'/inspection-preachat.html',image:'/fond-tarifs-client.webp'},
- event:{title:'Prenez soin de votre passion automobile.',description:'Découvrez les services de recherche de pièces et de véhicules de Mécascope.',cta:'Découvrir Mécascope',href:'/',image:'/fond-qui-sommes-nous-mecascope.webp'}
+ accueil:{service:'Recherche de pièces automobiles',title:'La pièce que vous cherchez existe peut-être encore.',description:'Mécascope recherche pour vous les références rares, épuisées ou difficiles à trouver, pour votre automobile de prestige ou de collection.',benefits:[['Pièces introuvables','Origine, anciens stocks et pistes de remplacement.'],['Moteurs et transmissions','Recherche par code moteur, boîte ou référence.'],['Recherche personnalisée','Un interlocuteur pour étudier votre besoin.']],cta:'Rechercher une pièce',href:'/rechercher-une-piece.html',secondary:['Voir les services Mécascope','/'],image:'/fond-accueil-original.webp',photoPosition:'right center'},
+ fil:{service:'Recherche de véhicules',title:'Vous rêvez d’une automobile précise ?',description:'Confiez-nous votre projet : modèle, motorisation, options, budget et historique souhaités. Mécascope recherche et sélectionne les véhicules correspondant à vos critères.',benefits:[['Recherche ciblée','France et international selon votre projet.'],['Annonces et historiques','Analyse des annonces, échanges vendeurs et justificatifs disponibles.'],['Accompagnement','Sélection et aide à la négociation selon devis.']],cta:'Rechercher un véhicule',href:'/rechercher-un-vehicule.html',secondary:['Découvrir l’inspection préachat','/inspection-preachat.html'],image:'/prestige/assets/showroom-gt3.webp',photoPosition:'center'},
+ paddock:{service:'Répertoire des pièces rares',title:'Les secrets mécaniques de vos automobiles préférées.',description:'Explorez les 1 000 fiches documentaires Mécascope pour identifier une pièce, découvrir son histoire et préparer une recherche de référence rare.',benefits:[['1 000 fiches','Documentation et difficulté estimée de recherche.'],['Moteurs et boîtes','Codes, références et familles mécaniques.'],['Automobiles de collection','Composants de modèles anciens et spécialisés.']],cta:'Explorer les pièces rares',href:'/historique-pieces-rares.html',secondary:['Rechercher une pièce','/rechercher-une-piece.html'],image:'/fond-tarifs-client.webp',photoPosition:'left center'},
+ radar:{service:'Mécascope Verdict',title:'Une annonce vous intéresse ? Faites-la analyser.',description:'Avant de vous déplacer ou de vous engager, obtenez un second regard argumenté sur le véhicule que vous avez repéré.',benefits:[['Analyse de l’annonce','Cohérence des caractéristiques et informations.'],['Points de vigilance','Faiblesses mécaniques connues et historique fourni.'],['59 € par annonce','Tarif standard, demande initiale sans paiement.']],cta:'Demander mon Verdict',href:'/conseils-mecaniques.html',secondary:['Rechercher un véhicule','/rechercher-un-vehicule.html'],image:'/prestige/assets/showroom-993.webp',photoPosition:'center'},
+ outils:{service:'Conseils et accompagnement mécanique',title:'Prenez les bonnes décisions avant de réparer.',description:'Un devis de garage difficile à comprendre ? Une motorisation à choisir ? Mécascope analyse vos informations à distance et vous aide à poser les bonnes questions.',benefits:[['Devis Clair · 49 €','Décryptage des travaux et pièces facturées.'],['Fiabilité Moteur · 49 €','Points faibles connus et entretien à vérifier.'],['Analyse écrite','Un avis expliqué, à distance et sans abonnement.']],cta:'Découvrir les conseils mécaniques',href:'/conseils-mecaniques.html',secondary:['Consulter les tarifs','/tarifs.html'],image:'/fond-qui-sommes-nous-mecascope.webp',photoPosition:'right center'},
+ event:{service:'Inspection de préachat',title:'Avant de prendre le volant, faites examiner le véhicule.',description:'Mécascope se déplace chez le vendeur en France et en Europe pour observer le véhicule, comparer les documents et relever les écarts avec l’annonce.',benefits:[['Visite sur place','État visible, mécanique et documents disponibles.'],['Compte rendu','Constats, photos utiles et points non vérifiés.'],['Dès 349 €','Tarif de départ autour du Mans, devis selon distance.']],cta:'Demander un devis d’inspection',href:'/demande-inspection.html',secondary:['Découvrir les contrôles','/inspection-preachat.html'],image:'/prestige/assets/showroom-demo-vantage.webp',photoPosition:'center'}
 };
 export const liveSponsorSlots=Object.freeze(Object.keys(house));
 // Approved campaigns can be configured independently by placement. An empty or expired
@@ -20,13 +20,23 @@ export function sponsorCreative(slot,campaign=approvedCampaigns[slot],now=Date.n
  return {...house[slot],advertiser:'Mécascope',logo:brandLogo,house:true};
 }
 const node=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt)a.textContent=txt;return a};
+function adLink(label,href,advertiser,secondary=false){
+ const url=safeURL(href);if(!label||!url)return null;
+ const a=node('a','meca-sponsor-cta'+(secondary?' meca-sponsor-secondary':''));a.append(node('span','',label),node('span','meca-sponsor-arrow','→'));
+ a.href=url;a.target='_blank';a.rel='noopener noreferrer sponsored';a.setAttribute('aria-label',label+' – '+advertiser+' (nouvel onglet)');return a;
+}
 export function sponsorBanner(slot){
  const ad=sponsorCreative(slot);if(!ad)return null;
  const section=node('aside','meca-sponsor meca-sponsor-'+slot+(ad.house?' meca-sponsor-house':' meca-sponsor-partner'));section.dataset.sponsorSlot=slot;section.setAttribute('aria-label','Publicité – '+ad.advertiser);
- const picture=node('div','meca-sponsor-picture');const photo=safeURL(ad.image);if(photo){const img=node('img');img.src=photo;img.alt='';img.loading='lazy';img.decoding='async';picture.append(img)}
- const copy=node('div','meca-sponsor-copy');const brand=node('div','meca-sponsor-brand');brand.append(node('span','meca-sponsor-label','PUBLICITÉ · '+ad.advertiser));
- const logo=safeURL(ad.logo);if(logo){const img=node('img','meca-sponsor-logo');img.src=logo;img.alt=ad.advertiser;img.loading='lazy';brand.append(img)}
- copy.append(brand,node('strong','meca-sponsor-title',ad.title));if(ad.description)copy.append(node('p','meca-sponsor-description',ad.description));
- const link=node('a','meca-sponsor-cta',ad.cta+' →');link.href=safeURL(ad.href);link.target='_blank';link.rel='noopener noreferrer sponsored';link.setAttribute('aria-label',ad.cta+' – '+ad.advertiser+' (nouvel onglet)');copy.append(link);
- section.append(picture,copy);return section;
+ const header=node('div','meca-sponsor-header');const brand=node('div','meca-sponsor-brand');
+ const logo=safeURL(ad.logo);if(logo){const img=node('img','meca-sponsor-logo');img.src=logo;img.alt=ad.advertiser;img.loading='lazy';brand.append(img)}else brand.append(node('strong','meca-sponsor-advertiser',ad.advertiser));
+ header.append(brand,node('span','meca-sponsor-label','PUBLICITÉ · '+ad.advertiser));
+ const main=node('div','meca-sponsor-main'),copy=node('div','meca-sponsor-copy');
+ if(ad.service)copy.append(node('span','meca-sponsor-service',ad.service));
+ copy.append(node('h3','meca-sponsor-title',ad.title));if(ad.description)copy.append(node('p','meca-sponsor-description',ad.description));
+ const picture=node('div','meca-sponsor-picture');const photo=safeURL(ad.image);if(photo){const img=node('img');img.src=photo;img.alt='';img.loading='lazy';img.decoding='async';if(ad.photoPosition)img.style.objectPosition=ad.photoPosition;picture.append(img)}
+ main.append(copy,picture);
+ if(Array.isArray(ad.benefits)&&ad.benefits.length){const benefits=node('ul','meca-sponsor-benefits');for(const [title,detail] of ad.benefits.slice(0,3)){const li=node('li','meca-sponsor-benefit');const marker=node('span','meca-sponsor-check','✓');marker.setAttribute('aria-hidden','true');const txt=node('div','');txt.append(node('strong','',title),node('span','',detail));li.append(marker,txt);benefits.append(li)}main.append(benefits)}
+ const footer=node('div','meca-sponsor-actions');const primary=adLink(ad.cta,ad.href,ad.advertiser);if(primary)footer.append(primary);if(Array.isArray(ad.secondary)){const second=adLink(ad.secondary[0],ad.secondary[1],ad.advertiser,true);if(second)footer.append(second)}
+ section.append(header,main,footer);return section;
 }
