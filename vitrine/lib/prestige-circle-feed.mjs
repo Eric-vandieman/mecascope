@@ -1,3 +1,4 @@
+import {recordConduct} from './prestige-conduct.mjs';
 import {services} from './concierge-catalog.mjs';
 import {publicMember,memberColumns,isPresident,sanitizeAvatar} from './prestige-member.mjs';
 import {aiJSON} from './prestige-social.mjs';
@@ -131,11 +132,11 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
    if(!validId(b.vehicle_id))throw err(400,'Choisissez un véhicule de votre garage.');
    const [car]=await db('cars',byId(b.vehicle_id)+'&owner_id=eq.'+uid+'&status=eq.published&select=id,details,intent');
    if(!car)throw err(400,'Seul un véhicule déjà publié dans votre garage peut être partagé.');
-   if(car.intent!=='collection')return res.status(200).json(moderationResult('market'));
+   if(car.intent!=='collection'){await recordConduct(db,uid,'feed',category,'market',body,maskContact,parent);return res.status(200).json(moderationResult('market'));}
    vehicle=car.id;context=[car.details?.brand,car.details?.model].filter(Boolean).join(' ');
   }
   const review=await reviewText(body,{maskContact,context,image,max:parent?800:3000});
-  if(review.decision!=='allow')return res.status(200).json(moderationResult(review.decision));
+  if(review.decision!=='allow'){await recordConduct(db,uid,'feed',category,review.decision,body,maskContact,parent);return res.status(200).json(moderationResult(review.decision));}
   await db('feed_entries','','POST',{owner_id:uid,parent_id:parent,...(reply?{reply_to_id:reply}:{}),category,body:review.corrected,image,vehicle_id:vehicle});
   return res.status(201).json({ok:true,corrected:review.corrected!==body});
  }
