@@ -1,3 +1,4 @@
+import {partnerPricing,formatPartnerPrice} from './business-pricing.mjs?v=1';
 const placements=[
  ['accueil','Accueil Prestige','149 € / mois','Bandeau sous la présentation du club.','clubhouse-desktop-day.webp'],
  ['fil','Fil du Cercle','99 € / mois','Publication partenaire entre les publications des membres.','section-day-salon.webp'],
@@ -11,20 +12,20 @@ const placements=[
 ];
 const packs=[
  {name:'Annuaire',price:49,items:['directory'],features:['Fiche entreprise dans l’Annuaire du Cercle','Métier, services et site internet','Visible dans les résultats de recherche des membres']},
- {name:'Essentiel',price:149,items:['directory','fil'],features:['Offre Annuaire incluse','Publication dans le Fil du Cercle','Statistiques mensuelles']},
- {name:'Prestige',price:349,items:['directory','fil','accueil','gazette'],features:['Tous les avantages Essentiel','Bandeau sur Accueil Prestige','2 éditions de la Gazette par mois','Visibilité renforcée']},
- {name:'Signature',price:599,items:['directory','fil','accueil','gazette','article'],features:['Tous les avantages Prestige','4 éditions de la Gazette par mois','1 article sponsorisé par mois','Exclusivité sectorielle sous réserve de disponibilité']}
+ {name:'Essentiel',price:79,items:['directory','fil'],features:['Offre Annuaire incluse','Publication dans le Fil du Cercle','Statistiques mensuelles']},
+ {name:'Prestige',price:199,items:['directory','fil','accueil','gazette'],features:['Tous les avantages Essentiel','Bandeau sur Accueil Prestige','2 éditions de la Gazette par mois','Visibilité renforcée']},
+ {name:'Signature',price:349,items:['directory','fil','accueil','gazette','article'],features:['Tous les avantages Prestige','4 éditions de la Gazette par mois','1 article sponsorisé par mois','Exclusivité sectorielle sous réserve de disponibilité']}
 ];
 const make=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
 const action=(txt,fn,primary=false)=>{const b=make('button',txt,'button '+(primary?'primary':'outline'));b.type='button';b.onclick=fn;return b};
 const terms=()=>{const a=make('a','Conditions générales · Partenaires Prestige');a.href='cgv.html#annuaire';a.target='_blank';a.rel='noopener';return a};
 const list=items=>{const ul=make('ul');for(const t of items)ul.append(make('li',t));return ul};
 function section(title,cls=''){const p=make('section',undefined,'panel business-panel '+cls);p.append(make('h2',title));return p}
-function contact(root,call,title,price){
+function contact(root,call,title,price,quote=null){
  const d=make('dialog',undefined,'business-dialog'),f=make('form'),close=action('Annuler',()=>d.close()),submit=make('button','Transmettre à Éric','button primary');submit.type='submit';const feedback=make('p','','formnote');feedback.setAttribute('role','status');
  const lbl=make('label','Votre projet (facultatif, sans coordonnées personnelles)');const field=make('textarea');field.maxLength=800;lbl.append(field);
- f.append(make('h2','Demander '+title),make('p',price+' HT · Sous réserve de validation des disponibilités. Aucun paiement à cette étape.'),terms(),lbl,close,submit,feedback);d.append(f);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
- f.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await call('phone-send',{body:'[Partenaire Prestige] Demande : '+title+' — '+price+' HT. '+field.value});feedback.textContent='Votre demande a été transmise à Éric.';close.textContent='Fermer';field.disabled=true}catch(e){feedback.textContent=e.message;submit.disabled=false}};
+ f.append(make('h2','Demander '+title),make('p',price+' HT · '+(quote?'Tarif indicatif calculé sur '+quote.members+' membres vérifiés ; confirmé à la signature pour un mois. Révision communiquée avant renouvellement. ':'')+'Sous réserve de validation des disponibilités. Aucun paiement à cette étape.'),terms(),lbl,close,submit,feedback);d.append(f);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();
+ f.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{if(quote)await call('partner-offer-request',{plan:title,members:quote.members,price:quote.prices[title],project:field.value});else await call('phone-send',{body:'[Partenaire Prestige] Demande : '+title+' — '+price+' HT. '+field.value});feedback.textContent='Votre demande a été transmise à Éric.';close.textContent='Fermer';field.disabled=true}catch(e){feedback.textContent=e.message;submit.disabled=false}};
 }
 function mock(p){
  const [id,title,price,desc,img]=p,card=make('article',undefined,'business-preview'),screen=make('div',undefined,'business-screen business-'+id),bar=make('div','MÉCASCOPE PRESTIGE','business-screenbar');
@@ -32,14 +33,19 @@ function mock(p){
  if(id==='fil'||id==='outils'||id==='radar'||id==='paddock'){screen.append(hero,make('div','Contenu du Cercle','business-mockrow'),ad,make('div','Contenu du Cercle','business-mockrow'))}else screen.append(hero,ad);
  card.append(screen,make('h3',title),make('p',desc));return card;
 }
-export function renderPartners(root,{call,navigate}){
+export async function renderPartners(root,{call,navigate}){
  const intro=section('Votre entreprise au cœur du Cercle','business-hero');intro.append(make('p','Présentez vos services aux membres vérifiés de Mécascope Prestige. Choisissez un partenariat ou un emplacement à la carte.'),action('Voir l’annuaire du Cercle',()=>navigate('annuaire')));root.append(intro);
- const area=section('Les offres de partenariat'),grid=make('div',undefined,'business-pack-grid'),details=section('Aperçu de votre diffusion'),preview=make('div',undefined,'business-preview-grid'),detailTitle=make('p',''),cards=[];
- function select(pack){detailTitle.textContent=pack.name+' · '+pack.price+' € HT / mois — les emplacements inclus';preview.replaceChildren(...pack.items.map(id=>mock(placements.find(p=>p[0]===id))));for(const [card,p] of cards)card.classList.toggle('selected',p===pack)}
- for(const pack of packs){const card=make('article',undefined,'business-pack');card.append(make('h3',pack.name),make('strong',pack.price+' €','business-price'),make('p','HT / mois'),list(pack.features),action('Voir la diffusion',()=>select(pack)),action('Demander cette offre',()=>contact(root,call,pack.name,pack.price+' € / mois'),true));cards.push([card,pack]);grid.append(card)}
- area.append(grid);details.append(detailTitle,make('p','Représentations illustratives : aucune campagne n’est activée avant validation.'),preview);root.append(area,details);select(packs[0]);
+ const area=section('Les offres de partenariat'),audience=make('p','Calcul des tarifs selon les membres vérifiés…','business-audience'),grid=make('div',undefined,'business-pack-grid'),details=section('Aperçu de votre diffusion'),preview=make('div',undefined,'business-preview-grid'),detailTitle=make('p',''),cards=[];
+ let quote=null,selected=packs[0];
+ function priceLabel(pack){return quote?formatPartnerPrice(quote.prices[pack.name]):pack.name==='Annuaire'?'49 €':'Dès '+formatPartnerPrice(partnerPricing[pack.name].floor)}
+ function select(pack){selected=pack;detailTitle.textContent=pack.name+' · '+priceLabel(pack)+' HT / mois — les emplacements inclus';preview.replaceChildren(...pack.items.map(id=>mock(placements.find(p=>p[0]===id))));for(const [card,p] of cards)card.classList.toggle('selected',p===pack)}
+ for(const pack of packs){const card=make('article',undefined,'business-pack'),amount=make('strong',priceLabel(pack),'business-price'),button=action('Demander cette offre',()=>contact(root,call,pack.name,priceLabel(pack)+' / mois',pack.name==='Annuaire'?null:quote),true);button.disabled=pack.name!=='Annuaire';card.append(make('h3',pack.name),amount,make('p','HT / mois'),list(pack.features),action('Voir la diffusion',()=>select(pack)),button);cards.push([card,pack,amount,button]);grid.append(card)}
+ const policy=make('p','Annuaire : 49 € HT/mois, tarif fixe. Autres offres : prix minimum de 79 €, 199 € et 349 € HT/mois, ajusté par tranches cumulatives de membres vérifiés. Engagement d’un mois, tarif confirmé à la signature et non modifié pendant le mois souscrit. Le prix du mois suivant est communiqué avant renouvellement, que le partenaire peut refuser.');
+ area.append(audience,grid,policy,terms());details.append(detailTitle,make('p','Représentations illustratives : aucune campagne n’est activée avant validation.'),preview);root.append(area,details);select(packs[0]);
  const custom=section('Emplacements à la carte'),items=make('div',undefined,'business-preview-grid');for(const p of placements.filter(x=>x[0]!=='directory')){const card=mock(p);card.append(make('strong',p[2]+' HT'),action('Demander cet emplacement',()=>contact(root,call,p[1],p[2]),true));items.append(card)}custom.append(items);root.append(custom);
+ try{const data=await call('partner-pricing');if(!Number.isSafeInteger(data.members)||data.members<0||packs.some(p=>!Number.isSafeInteger(data.prices?.[p.name])||data.prices[p.name]<partnerPricing[p.name].floor))throw Error('Tarifs indisponibles.');if(!area.isConnected)return;quote=data;audience.textContent=data.members.toLocaleString('fr-FR')+' membre'+(data.members===1?'':'s')+' vérifié'+(data.members===1?'':'s')+' · Tarifs actuels indicatifs';for(const [card,pack,amount,button] of cards){amount.textContent=priceLabel(pack);button.disabled=false}select(selected)}catch(e){if(area.isConnected)audience.textContent='Nombre de membres momentanément indisponible : tarifs planchers indiqués. Actualisez pour obtenir le prix exact.'}
 }
+
 const sectors=['Automobile','Immobilier','Finance et assurances','Artisanat et bâtiment','Commerce','Conseil et services','Hôtellerie et restauration','Santé et bien-être','Technologie','Voyages et loisirs','Autre'];
 export const normalizeSearch=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bagent(?:e)?s?\b|\bagences?\b/g,'agenc').replace(/\bimmobili\w*/g,'immobili').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 export const directoryMatches=(row,q,sector='')=>(!sector||row.sector===sector)&&normalizeSearch(q).split(' ').filter(Boolean).every(w=>normalizeSearch([row.company,row.profession,row.sector,row.city,row.description,row.keywords,row.pseudo].join(' ')).includes(w));

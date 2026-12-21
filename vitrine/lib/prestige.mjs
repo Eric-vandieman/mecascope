@@ -1,3 +1,4 @@
+import {partnerQuote as advertisingQuote,partnerPricing,formatPartnerPrice} from '../prestige/business-pricing.mjs';
 import {handleDirectory} from './prestige-directory.mjs';
 import {handleCircleFeed,reviewCommunityText,correctForManualReview,moderationResult} from './prestige-circle-feed.mjs';
 import {signatureCatalog,signaturePlans,signatureTerms,signatureQuote} from './prestige-signature.mjs';
@@ -273,6 +274,22 @@ export function makeHandler(admin=false){return async function handler(req,res){
  if(a==='upload'&&req.method==='POST'){if((await db('files',owner(uid)+'&select=id&limit=100')).length>=100)throw E(400,'Limite de 100 justificatifs et photos par membre atteinte. Contactez Mécascope.');let kind=text(b.kind,30),carId=b.car_id||null;let max=kind==='photo'?30:kind==='video'?3:10;if(kind==='identity'){if(carId||m.status!=='pending')throw E(400,'Identité : candidature en attente uniquement.');max=2}else{const admissionUpload=m.status==='pending'&&carId===m.admission_car_id&&kind==='registration';if(!admissionUpload&&(m.status!=='approved'||!['photo','video','registration','history','maintenance','other'].includes(kind)))throw E(403,'Accès non autorisé.');let car=await getCar(db,carId,uid);if(!admissionUpload&&!['photo','video'].includes(kind)&&activeTier(m)==='classic'&&car.intent!=='sale'&&!(kind==='registration'&&car.id===m.admission_car_id))throw E(403,'Coffre-fort réservé aux cartes Black et Gold.');if(kind!=='video'&&(car.status==='published'||car.status==='pending'))throw E(400,'Dossier verrouillé pendant publication ou revue.');if(admissionUpload)max=2}
  if((await db('files',owner(uid)+'&kind=eq.'+kind+(carId?'&car_id=eq.'+carId:'&car_id=is.null'))).length>=max)throw E(400,'Nombre maximal de fichiers atteint.');if(typeof b.data!=='string'||b.data.length>Math.ceil(MAX*4/3)+4||!/^[A-Za-z0-9+/]+={0,2}$/.test(b.data))throw E(400,'Fichier invalide ou trop volumineux (2,5 Mio).');let buffer=Buffer.from(b.data,'base64'),mime=kind==='video'?(buffer.length>=16&&buffer.subarray(4,8).toString()==='ftyp'&&['isom','iso2','mp41','mp42','avc1','M4V '].includes(buffer.subarray(8,12).toString())?'video/mp4':null):identifyFile(buffer);if(!mime||buffer.length>MAX||(kind==='photo'&&mime==='application/pdf'))throw E(400,kind==='video'?'Vidéo MP4 compatible requise (2,5 Mio maximum).':'Formats acceptés : JPG, PNG, WebP ou PDF pour les justificatifs.');let path=uid+'/'+randomUUID();let r=await s.request('/storage/v1/object/'+BUCKET+'/'+path,{method:'POST',headers:{'Content-Type':mime,'x-upsert':'false'},body:buffer});if(!r.ok)throw E(503,'Dépôt privé indisponible.');try{await db('files','','POST',{owner_id:uid,car_id:carId,kind,object_path:path,mime})}catch(err){await s.request('/storage/v1/object/'+BUCKET,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[path]})}).catch(()=>{});throw err}return res.status(201).json({ok:true})}
  if(m.status!=='approved')throw E(403,'Adhésion en attente de validation.');
+  if(a==='partner-pricing'&&req.method==='GET'){
+   const response=await s.request('/rest/v1/meca_prestige_members?status=eq.approved&select=user_id&limit=1',{headers:{Prefer:'count=exact'}});
+   const count=response.headers.get('content-range')?.match(/\/(\d+)$/);
+   const members=count?Number(count[1]):NaN;
+   if(!response.ok||!Number.isSafeInteger(members)||members<0)throw E(503,'Le nombre de membres vérifiés est momentanément indisponible.');
+   return res.status(200).json(advertisingQuote(members));
+  }
+  if(a==='partner-offer-request'&&req.method==='POST'){
+   if(!Object.hasOwn(partnerPricing,b.plan))throw E(400,'Offre partenaire invalide.');
+   const response=await s.request('/rest/v1/meca_prestige_members?status=eq.approved&select=user_id&limit=1',{headers:{Prefer:'count=exact'}});
+   const count=response.headers.get('content-range')?.match(/\/(\d+)$/),members=count?Number(count[1]):NaN;
+   if(!response.ok||!Number.isSafeInteger(members)||members<0)throw E(503,'Le nombre de membres vérifiés est momentanément indisponible.');
+   const price=advertisingQuote(members).prices[b.plan];
+   if(price!==b.price||members!==b.members)throw E(409,'L’audience a évolué. Actualisez les offres avant de transmettre une nouvelle demande.');
+   return res.status(200).json(await sendInbox(db,uid,'[Partenaire Prestige] Demande : '+b.plan+' — '+formatPartnerPrice(price)+' HT / mois · '+members+' membres vérifiés au moment de la demande. Tarif indicatif à confirmer au contrat. '+text(b.project,800)));
+  }
   if(typeof a==='string'&&a.startsWith('directory-'))return await handleDirectory({db,uid,m,a,b,req,res});
   if(typeof a==='string'&&a.startsWith('feed-'))return await handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identifyFile});
  if(a==='signature-catalog'&&req.method==='GET')return res.status(200).json({catalog:signatureCatalog,plans:signaturePlans,terms:signatureTerms});
