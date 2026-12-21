@@ -290,7 +290,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
    if(price!==b.price||members!==b.members)throw E(409,'L’audience a évolué. Actualisez les offres avant de transmettre une nouvelle demande.');
    return res.status(200).json(await sendInbox(db,uid,'[Partenaire Prestige] Demande : '+b.plan+' — '+formatPartnerPrice(price)+' HT / mois · '+members+' membres vérifiés au moment de la demande. Tarif indicatif à confirmer au contrat. '+text(b.project,800)));
   }
-  if(typeof a==='string'&&a.startsWith('directory-'))return await handleDirectory({db,uid,m,a,b,req,res});
+  if(typeof a==='string'&&a.startsWith('directory-'))return await handleDirectory({db,uid,m,a,b,req,res,identifyFile});
   if(typeof a==='string'&&a.startsWith('feed-'))return await handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identifyFile});
  if(a==='signature-catalog'&&req.method==='GET')return res.status(200).json({catalog:signatureCatalog,plans:signaturePlans,terms:signatureTerms});
  if(a==='signature-request'&&req.method==='POST'){
