@@ -1,4 +1,4 @@
-import {sample as approvedSample,authorize as authorizeApproved,localCall as approvedCall,locked as prelaunchLocked,previewURL as approvedURL,welcome as approvedWelcome,lockScreen as approvedLockedScreen,installStyle as approvedStyle,appendLockedDetails as approvedLockedDetails} from './approved-preview.mjs?v=2';
+import {sample as approvedSample,authorize as authorizeApproved,localCall as approvedCall,locked as prelaunchLocked,previewURL as approvedURL,welcome as approvedWelcome,lockScreen as approvedLockedScreen,installStyle as approvedStyle,appendLockedDetails as approvedLockedDetails} from './approved-preview.mjs?v=3';
 import {matchesVehicle,normalizeIdentity} from '../vehicle-identity.mjs?v=1';
 import {attachVehicleIdentity} from './vehicle-form.mjs?v=1';
 import {createPrestigeGuides} from './prestige-guides.mjs?v=1';
