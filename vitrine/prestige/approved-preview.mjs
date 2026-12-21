@@ -19,6 +19,8 @@ export function localCall(s,prices,action='home',data){
  case 'member-profile-save':Object.assign(s.member,{pseudo:data.pseudo,city:data.city,interests:data.interests});return ok;
  case 'car-save':{const carId=data.id||id();put(s.cars,{id:carId,status:'draft',intent:data.intent,details:data.details});return {ok:true,carId}}
  case 'car-intent':{const c=s.cars.find(c=>c.id===data.id);if(c){c.intent=data.intent;Object.assign(c.details,data.details||{})}return ok}
+ case 'ownership-end':s.cars=s.cars.filter(c=>c.id!==data.id);if(!s.cars.length&&!s.member.president)s.member.ownership_grace_until=new Date(Date.now()+30*86400000).toISOString();return ok;
+ case 'ownership-confirm':{const c=s.cars.find(c=>c.id===data.id);if(c)c.ownership_confirmed_at=new Date().toISOString();return ok;}
  case 'car-withdraw':s.cars=s.cars.filter(c=>c.id!==data.id);return ok;
  case 'search-save':{const key=data.id||id();put(s.searches,{id:key,status:'draft',details:data.details});return {ok:true,id:key}}
  case 'search-withdraw':s.searches=s.searches.filter(c=>c.id!==data.id);return ok;
