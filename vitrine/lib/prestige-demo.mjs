@@ -10,7 +10,7 @@ export const demoProfiles=(db,onlyActive=true)=>db('demo_profiles','?order=slug.
 export function demoCar(p){return {id:p.id,member:p.id,pseudo:name(p),intent:'collection',demo:true,details:p.details,photos:[],asset:allowedAssets.has(p.asset)?p.asset:null}}
 export async function demoGarage(db,id){const people=(await demoProfiles(db)).filter(p=>!id||p.id===id);return {members:people.map(p=>({id:p.id,pseudo:name(p),demo:true,bio:p.bio})),cars:people.map(demoCar)}}
 export async function demoFeed(db){
- const [profiles,posts]=await Promise.all([demoProfiles(db),db('demo_posts','?order=created_at.desc&limit=300')]);
+ const [profiles,posts]=await Promise.all([demoProfiles(db),db('demo_posts','?moderation_status=eq.published&order=created_at.desc&limit=300')]);
  const map=new Map(profiles.map(p=>[p.id,p]));
  return posts.filter(p=>map.has(p.profile_id)).map(p=>({id:p.id,parent_id:p.parent_ref,category:p.category,text:p.text.replace(/dans mon garage (?:fictif|de démonstration)/gi,'dans mon garage').replace(/dans ma collection fictive/gi,'dans ma collection'),pseudo:name(map.get(p.profile_id)),garage_id:p.profile_id,created_at:p.created_at,demo:true}));
 }
@@ -38,7 +38,7 @@ export async function dailyDemo(db,now=new Date()){
   const q=compact(ai?.question),ans=compact(ai?.answer);
   root=await insertUnique(db,{profile_id:a.id,category,text:safePlain(q)&&q.includes('?')?q:question,event_key:'daily-'+day});
   if(b.id!==a.id)await insertUnique(db,{profile_id:b.id,parent_ref:root.id,category,text:safePlain(ans)?ans:'Pour comparer sereinement, je privilégierais des informations documentées, les détails de présentation et l’avis d’un spécialiste si nécessaire. Et vous ?',event_key:'daily-reply-'+day});
- }else if(b.id!==a.id&&!(await db('demo_posts','?event_key=eq.'+qs('daily-reply-'+day))).length){await insertUnique(db,{profile_id:b.id,parent_ref:root.id,category:root.category,text:'Je serais curieux de lire les avis des membres sur cette question. Les historiques et les configurations font partie du plaisir de découvrir une automobile.',event_key:'daily-reply-'+day})}
+ }else if(root.moderation_status==='published'&&b.id!==a.id&&!(await db('demo_posts','?event_key=eq.'+qs('daily-reply-'+day))).length){await insertUnique(db,{profile_id:b.id,parent_ref:root.id,category:root.category,text:'Je serais curieux de lire les avis des membres sur cette question. Les historiques et les configurations font partie du plaisir de découvrir une automobile.',event_key:'daily-reply-'+day})}
  const c=cycle(now);if(c.phase==='voting'){const existing=await db('demo_ballots','?week=eq.'+qs(c.week)+'&profile_id=eq.'+a.id);const kindSet=new Set(existing.map(x=>x.kind));const choices=[['duel',String(n%2)],['quiz',String(n%3)]];if(a.id!==b.id)choices.push(['collection',b.id]);for(const [kind,choice] of choices){if(!kindSet.has(kind))try{await db('demo_ballots','','POST',{week:c.week,profile_id:a.id,kind,choice})}catch{} }}
  // Answer a published human question once, at most three per day; no personal data beyond moderated message.
  const [real,members]=await Promise.all([db('posts','?status=eq.published&order=created_at.desc&limit=20'),db('members','?status=eq.approved&select=user_id')]);const approved=new Set(members.map(m=>m.user_id));for(const p of real.filter(p=>approved.has(p.owner_id)&&p.published_text?.includes('?')).slice(0,2))await maybeAnswer(db,p,now).catch(()=>{});
