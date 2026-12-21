@@ -52,3 +52,6 @@ dialog.business-dialog input:focus,dialog.business-dialog textarea:focus,dialog.
 .business-selection-panel .business-selection-note{font-size:13px;border-top:1px solid #e1d4bb;padding-top:12px;margin:16px 0 0}
 @media(max-width:1100px){.business-selection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.business-directory-intro-grid,.business-partner-selection,.business-selection-grid{grid-template-columns:1fr}.business-verification-notice{padding:16px}}
+
+/* Nature du tarif : clairement visible à côté du montant. */
+.business-price-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;min-width:0}.business-price-kind{display:inline-block;font-size:12px;font-weight:650;line-height:1.35;border:1px solid #c5aa76;border-radius:20px;padding:4px 9px;background:#eee3cb;color:#694c1e;white-space:nowrap}.business-price-kind.fixed{background:#e8eee5;color:#36553c;border-color:#aabfa5}.business-pack .business-price-caption{font-size:13px;line-height:1.45;color:#51493c;margin:0 0 3px}
