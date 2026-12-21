@@ -76,6 +76,19 @@ const projection='id,owner_id,parent_id,reply_to_id,category,body,vehicle_id,sta
 export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identifyFile,reviewText=reviewCommunityText}){
  if(m?.status!=='approved')throw err(403,'Adhésion validée requise.');
  const method=req.method;
+ if(a==='feed-community-preferences'&&method==='GET'){
+  const [prefs,seen]=await Promise.all([db('community_preferences',own(uid)+'&select=show_reactions,guides_enabled'),db('guide_seen',own(uid)+'&select=guide_key&limit=100')]);return res.status(200).json({showReactions:prefs[0]?.show_reactions!==false,guidesEnabled:prefs[0]?.guides_enabled!==false,seen:seen.map(r=>r.guide_key)});
+ }
+ if(a==='feed-community-save'&&method==='POST'){
+  if((b.showReactions!==undefined&&typeof b.showReactions!=='boolean')||(b.guidesEnabled!==undefined&&typeof b.guidesEnabled!=='boolean')||(b.showReactions===undefined&&b.guidesEnabled===undefined))throw err(400,'Préférence invalide.');
+  await db('rpc/meca_prestige_save_community_preferences','','POST',{p_owner:uid,p_show_reactions:b.showReactions??null,p_guides_enabled:b.guidesEnabled??null});return res.status(200).json({ok:true});
+ }
+ if(a==='feed-guide-seen'&&method==='POST'){
+  const permitted=['home','concierge','privilege','feed','salon','collection','recherches','radar','marche','observatoire','garages','paddock','outils','account','actualites','experts','annuaire','partenaires','reaction-privacy','first-post','first-comment'];if(!permitted.includes(b.key))throw err(400,'Conseil inconnu.');await db('rpc/meca_prestige_mark_guide_seen','','POST',{p_owner:uid,p_guide:b.key});return res.status(200).json({ok:true});
+ }
+ if(a==='feed-reaction-people'&&method==='GET'){
+  const p=await visible(db,req.query.id);if(p.parent_id||!positiveReactionKeys.includes(req.query.reaction))throw err(400,'Réaction invalide.');return res.status(200).json(await db('rpc/meca_prestige_reaction_names','','POST',{p_entry:p.id,p_reaction:req.query.reaction}));
+ }
  if(a==='feed-notifications'&&method==='GET'){
   const unread=await db('feed_notifications',own(uid)+'&read_at=is.null&select=id&limit=1000');
   if(req.query.count==='1')return res.status(200).json({unread:unread.length});

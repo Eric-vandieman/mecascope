@@ -1,0 +1,17 @@
+/* A quiet, compact guide in Prestige's warm ivory and champagne palette. */
+.prestige-guide-tip,.prestige-guide-dialog{box-sizing:border-box;font-family:inherit;color:#332c22;background:linear-gradient(145deg,#fffdfa,#f3e8d4);border:1px solid #b69b6b;border-radius:16px;box-shadow:0 12px 40px #19120d45;padding:20px;max-width:min(440px,calc(100vw - 28px));width:440px;line-height:1.45;text-align:left;}
+.prestige-guide-tip{position:fixed;right:22px;bottom:22px;z-index:80;}
+.prestige-guide-dialog{position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 28px);overflow:auto;}
+.prestige-guide-dialog::backdrop{background:#12100c99;}
+.prestige-guide-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.prestige-guide-kicker{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#785b2e;}
+.prestige-guide-head .prestige-guide-button{font-size:22px;line-height:1;padding:2px 9px;min-height:32px;}
+.prestige-guide-title{font-family:Georgia,serif;font-size:24px;line-height:1.18;font-weight:400;color:#392a18;margin:10px 0;}
+.prestige-guide-text{font-size:14px;color:#41392d;line-height:1.55;margin:6px 0 15px;}
+.prestige-guide-status{color:#8f2f28;font-size:13px;margin:0;}
+.prestige-guide-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;}
+.prestige-guide-button{font:600 13px/1.35 inherit;font-family:inherit;font-weight:650;font-size:13px;min-height:39px;border:1px solid #b69b6b;border-radius:7px;background:#fcf8f0;color:#43331d;padding:9px 13px;cursor:pointer;}
+.prestige-guide-button.primary{background:#40301d;color:#fff4df;border-color:#40301d;}
+.prestige-guide-button:focus-visible{outline:2px solid #835d24;outline-offset:3px;}
+.prestige-guide-button:disabled{opacity:.6;cursor:wait;}
+@media(max-width:600px){.prestige-guide-tip{right:14px;bottom:14px;padding:15px;}.prestige-guide-title{font-size:21px;}}

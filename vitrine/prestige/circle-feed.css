@@ -82,3 +82,14 @@
 
 /* Personal Circle notifications and replies. */
 .circle-notice-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.circle-notice-actions .button{display:inline-flex;align-items:center;gap:8px}.circle-notification-badge{display:inline-flex;align-items:center;justify-content:center;min-width:24px;padding:2px 6px;border-radius:20px;background:#a52733;color:white;font-size:12px;font-weight:800;line-height:20px}.circle-notification-badge[hidden],.circle-notification-panel[hidden],.circle-reply-label[hidden]{display:none!important}.circle-notification-panel{margin:12px 0}.circle-notification-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px;border-bottom:1px solid #aa95604f}.circle-notification-row.unread{border-left:3px solid #a52733;background:#aa956012}.circle-notification-row strong{flex:1 1 210px}.circle-notification-row small{font-size:.8rem}.circle-reply-label{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:5px 0;padding:7px;border:1px solid #b7a16b75;border-radius:7px}.circle-reply-reference{display:block;color:inherit;opacity:.8;margin:4px 0;font-style:italic}.side-nav-item .circle-notification-badge{margin-left:auto}
+
+/* Emoji controls: react with the emoji; open public pseudonyms with its counter. */
+.circle-reaction-group{display:inline-flex;align-items:stretch;gap:0;min-width:0;}
+.prestige-desktop .club .circle-reaction-group>.button:first-child{border-top-right-radius:0;border-bottom-right-radius:0;}
+.prestige-desktop .club .circle-reaction-group>.circle-reaction-details{border-top-left-radius:0;border-bottom-left-radius:0;border-left:0;min-width:34px;padding:7px 9px;color:#60420d;font-weight:750;font-size:12px;justify-content:center;}
+.prestige-desktop .club .circle-reaction-group>.circle-reaction-details:hover{background:#e8d8ba;color:#32230e;}
+.circle-reaction-dialog .circle-reaction-people{max-height:50vh;overflow:auto;color:#41392d;}
+.circle-reaction-names{list-style:none;padding:0;margin:6px 0;}
+.circle-reaction-names li{padding:9px 5px;border-bottom:1px solid #d5c5a8;font-weight:650;}
+.circle-reaction-anonymous{font-style:italic;color:#6b5b40;font-size:13px;}
+.community-pref-detail{display:block;font-size:12px;font-weight:400;line-height:1.45;margin-top:3px;}
