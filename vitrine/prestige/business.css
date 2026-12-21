@@ -126,3 +126,15 @@ dialog.business-dialog input:focus,dialog.business-dialog textarea:focus,dialog.
 .business-placement-footer .button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;margin:0;padding:9px 8px;line-height:1.25;font-size:13px}
 @media(max-width:1099px){.business-placement-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}}
 @media(max-width:570px){.business-placement-grid{grid-template-columns:minmax(0,1fr);gap:14px}.business-placement-photo{aspect-ratio:16/10;max-height:300px}.business-placement-price{min-height:0}.business-partner-hero{min-height:220px}}
+
+/* Private verification dossier and verified company seal */
+.business-verified-label{display:flex;align-items:center;gap:10px;padding:9px 13px;border:1px solid #bca16b;border-radius:8px;background:linear-gradient(115deg,#fcf7e9,#e9d9b0);color:#40301b;max-width:100%;width:fit-content}
+.business-verified-symbol{display:grid;place-items:center;flex:none;width:33px;height:36px;background:#80612b;color:#fff4d1;clip-path:polygon(50% 0,95% 18%,92% 70%,50% 100%,8% 70%,5% 18%);font-size:20px;font-weight:700}
+.business-verified-label strong,.business-verified-label small{display:block;color:#55401b;line-height:1.35}.business-verified-label strong{font-family:Georgia,serif;font-size:16px}.business-verified-label small{font-size:9px;letter-spacing:1.4px;font-weight:700;margin-top:3px}
+.business-dossier-dialog{max-width:min(1000px,94vw);max-height:90vh}.business-dossier-dialog h3{margin:8px 0 0;padding-top:12px;border-top:1px solid #d9c8a9;font-family:Georgia,serif;color:#342918;font-size:22px}
+.business-private-fields label:last-child{grid-column:auto}.business-private-fields textarea{min-height:75px}
+.business-doc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.business-doc-fields label{padding:14px;min-width:0;background:#f4ead5;border:1px solid #c8b38b;border-radius:9px}.business-doc-fields input[type=file]{font-size:13px;overflow:hidden;padding:7px;min-width:0}.business-doc-fields a{font-size:13px;overflow-wrap:anywhere;color:#71501f}
+.business-proof-review{width:100%;min-width:0;background:#f5edda;padding:15px;border:1px solid #ceb98b;border-radius:9px;color:#332b20}.business-proof-review h4{margin:10px 0;color:#332b20}.business-proof-review .button{margin:6px 0;white-space:normal;overflow-wrap:anywhere}
+.business-private-details{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px;margin:12px 0;font-size:13px}.business-private-details dt{font-weight:650;color:#5c4727}.business-private-details dd{margin:0;min-width:0;overflow-wrap:anywhere}.business-private-link{color:#5d4218}
+@media(max-width:620px){.business-doc-fields,.business-private-details{grid-template-columns:1fr}.business-private-details dd{margin-bottom:7px}}
