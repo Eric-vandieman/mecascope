@@ -1,5 +1,5 @@
 import {sponsorBanner} from './sponsor-banners.mjs?v=2';
-import {renderPartners,renderDirectory,openDirectoryReview} from './business.mjs?v=14';
+import {renderPartners,renderDirectory,openDirectoryReview} from './business.mjs?v=15';
 import {renderMemberTools} from './member-tools.mjs?v=4';
 import {renderCircleFeed} from './circle-feed.mjs?v=9';
 import {readClubRoute,permittedClubTab,clubRouteUrl,validClubTab} from './club-route.mjs?v=3';
