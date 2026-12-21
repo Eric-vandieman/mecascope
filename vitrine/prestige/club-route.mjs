@@ -1,5 +1,5 @@
 // Only navigation state is serialized; credentials and drafts never enter the URL.
-export const clubTabs=Object.freeze(['home','concierge','privilege','feed','salon','collection','recherches','radar','marche','observatoire','garages','paddock','outils','account','actualites','experts','annuaire','partenaires']);
+export const clubTabs=Object.freeze(['home','concierge','privilege','feed','salon','collection','recherches','radar','marche','observatoire','garages','paddock','outils','account','actualites','experts','annuaire','partenaires','demandes']);
 export function validClubTab(tab){return clubTabs.includes(tab)?tab:'home'}
 export function readClubRoute(search){const params=new URLSearchParams(search);const explicit=params.get('espace');const project=params.get('projet');let tab='home';
  if(clubTabs.includes(explicit))tab=explicit;
