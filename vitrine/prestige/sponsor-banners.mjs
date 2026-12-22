@@ -28,9 +28,10 @@ function adLink(label,href,advertiser,secondary=false){
  const a=node('a','meca-sponsor-cta'+(secondary?' meca-sponsor-secondary':''));a.append(node('span','',label),node('span','meca-sponsor-arrow','→'));
  a.href=url;a.target='_blank';a.rel='noopener noreferrer sponsored';a.setAttribute('aria-label',label+' – '+advertiser+' (nouvel onglet)');return a;
 }
-export function sponsorBanner(slot){
- const ad=sponsorCreative(slot);if(!ad)return null;
- const section=node('aside','meca-sponsor meca-sponsor-'+slot+(ad.house?' meca-sponsor-house':' meca-sponsor-partner'));section.dataset.sponsorSlot=slot;section.setAttribute('aria-label','Publicité – '+ad.advertiser);
+function actionLink(label,action,secondary=false){const button=node('button','meca-sponsor-cta'+(secondary?' meca-sponsor-secondary':''));button.type='button';button.append(node('span','',label),node('span','meca-sponsor-arrow','→'));button.addEventListener('click',action);return button;}
+export function sponsorBanner(slot,{creative=null,primaryAction=null,secondaryAction=null}={}){
+ const ad=creative||sponsorCreative(slot);if(!ad)return null;
+ const section=node('aside','meca-sponsor meca-sponsor-'+slot+(ad.house?' meca-sponsor-house':' meca-sponsor-partner')+(ad.invitation?' meca-sponsor-invitation':''));section.dataset.sponsorSlot=slot;section.setAttribute('aria-label','Publicité – '+ad.advertiser);
  const header=node('div','meca-sponsor-header');const brand=node('div','meca-sponsor-brand');
  const logo=safeURL(ad.logo);if(logo){const img=node('img','meca-sponsor-logo');img.src=logo;img.alt=ad.advertiser;img.loading='lazy';brand.append(img)}else brand.append(node('strong','meca-sponsor-advertiser',ad.advertiser));
  header.append(brand,node('span','meca-sponsor-label','PUBLICITÉ · '+ad.advertiser));
@@ -40,6 +41,35 @@ export function sponsorBanner(slot){
  const picture=node('div','meca-sponsor-picture');const photo=safeURL(ad.image);if(photo){const img=node('img');img.src=photo;img.alt='';img.loading='lazy';img.decoding='async';if(ad.photoPosition)img.style.objectPosition=ad.photoPosition;picture.append(img)}
  main.append(copy,picture);
  if(Array.isArray(ad.benefits)&&ad.benefits.length){const benefits=node('ul','meca-sponsor-benefits');for(const [title,detail] of ad.benefits.slice(0,3)){const li=node('li','meca-sponsor-benefit');const marker=node('span','meca-sponsor-check','✓');marker.setAttribute('aria-hidden','true');const txt=node('div','');txt.append(node('strong','',title),node('span','',detail));li.append(marker,txt);benefits.append(li)}main.append(benefits)}
- const footer=node('div','meca-sponsor-actions');const primary=adLink(ad.cta,ad.href,ad.advertiser);if(primary)footer.append(primary);if(Array.isArray(ad.secondary)){const second=adLink(ad.secondary[0],ad.secondary[1],ad.advertiser,true);if(second)footer.append(second)}
+ const footer=node('div','meca-sponsor-actions');const primary=primaryAction?actionLink(ad.cta,primaryAction):adLink(ad.cta,ad.href,ad.advertiser);if(primary)footer.append(primary);if(Array.isArray(ad.secondary)){const second=secondaryAction?actionLink(ad.secondary[0],secondaryAction,true):adLink(ad.secondary[0],ad.secondary[1],ad.advertiser,true);if(second)footer.append(second)}
  section.append(header,main,footer);return section;
+}
+
+const partnerInvitation=Object.freeze({
+ house:true,invitation:true,advertiser:'Mécascope Prestige',service:'Exclusivement réservé aux professionnels membres',
+ title:'Votre entreprise a sa place ici.',
+ description:'Faites découvrir votre savoir-faire aux membres vérifiés du Cercle. Une visibilité sélective et prestigieuse, dans un environnement automobile privé.',
+ benefits:[['Une audience ciblée','Des membres vérifiés, réunis par la passion automobile.'],['Un emplacement privilégié','Une présence en haut du Fil, selon la période réservée.'],['Un partenariat sur validation','Offres adaptées et diffusion contrôlée par Éric.']],
+ cta:'Faire une demande de Partenaire Prestige',secondary:['Découvrir les offres',''],image:'/prestige/assets/section-day-salon.webp',photoPosition:'center'
+});
+export function feedSponsorCarousel({requestPartner,viewOffers}){
+ const creative=sponsorCreative('fil');
+ // A contracted, currently active advertiser takes over the placement for its period.
+ if(!creative?.house)return sponsorBanner('fil');
+ const wrap=node('section','meca-sponsor-carousel');wrap.setAttribute('aria-label','Publicités du Fil du Cercle');wrap.setAttribute('aria-roledescription','carrousel');wrap.dataset.sponsorSlot='fil';
+ const deck=node('div','meca-sponsor-deck');
+ const slides=[sponsorBanner('fil'),sponsorBanner('fil',{creative:partnerInvitation,primaryAction:requestPartner,secondaryAction:viewOffers})];
+ deck.append(...slides);wrap.append(deck);
+ const controls=node('div','meca-sponsor-carousel-controls'),dots=slides.map((slide,i)=>{const dot=node('button','meca-sponsor-dot');dot.type='button';dot.setAttribute('aria-label',i===0?'Afficher la publicité Mécascope':'Afficher l’invitation Partenaire Prestige');dot.addEventListener('click',()=>select(i));controls.append(dot);return dot});
+ const pause=node('button','meca-sponsor-pause','Pause');pause.type='button';pause.setAttribute('aria-label','Mettre en pause le carrousel publicitaire');controls.append(pause);wrap.append(controls);
+ const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let current=0,paused=reduce,hover=false,focus=false,interval=null;
+ function select(index){current=index;slides.forEach((slide,i)=>{const visible=i===current;slide.classList.toggle('is-current',visible);slide.inert=!visible;slide.setAttribute('aria-hidden',String(!visible));dots[i].setAttribute('aria-pressed',String(visible));});}
+ function syncPause(){pause.textContent=paused?'Reprendre':'Pause';pause.setAttribute('aria-label',paused?'Reprendre le carrousel publicitaire':'Mettre en pause le carrousel publicitaire');}
+ function restart(){if(interval!==null)clearInterval(interval);interval=setInterval(()=>{if(!wrap.isConnected){clearInterval(interval);interval=null;return}if(!paused&&!hover&&!focus&&!document.hidden&&!wrap.hidden)select((current+1)%slides.length);},5000)}
+ pause.addEventListener('click',()=>{paused=!paused;syncPause();restart()});
+ dots.forEach(dot=>dot.addEventListener('click',restart));
+ wrap.addEventListener('mouseenter',()=>{hover=true});wrap.addEventListener('mouseleave',()=>{hover=false});
+ wrap.addEventListener('focusin',()=>{focus=true});wrap.addEventListener('focusout',e=>{focus=wrap.contains(e.relatedTarget)});
+ select(0);syncPause();restart();return wrap;
 }
