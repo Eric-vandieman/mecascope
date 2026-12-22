@@ -1,4 +1,4 @@
-import {liveSponsorSlots,approvedCampaigns,campaignCurrent} from './sponsor-banners.mjs?v=feed-carousel-3';
+import {liveSponsorSlots,approvedCampaigns,campaignCurrent} from './sponsor-banners.mjs?v=feed-carousel-4';
 import {partnerPricing,partnerPrice,formatPartnerPrice} from './business-pricing.mjs?v=1';
 const placements=[
  ['accueil','Accueil Prestige','149 € / mois','Bandeau sous la présentation du club.','clubhouse-desktop-day.webp'],

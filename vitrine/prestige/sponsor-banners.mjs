@@ -49,7 +49,10 @@ function partnerInvitationBanner(requestPartner,viewOffers){
  const slide=node('aside','meca-sponsor-invitation-editorial');slide.setAttribute('aria-label','Publicité – Partenaire Prestige');
  const photo=node('div','meca-invitation-photo'),image=node('img');image.src='/prestige/assets/section-day-salon.webp';image.alt='';image.decoding='async';photo.append(image);slide.append(photo);
  const copy=node('div','meca-invitation-editorial-copy');
- copy.append(node('span','meca-invitation-kicker','MÉCASCOPE PRESTIGE · PARTENAIRES'),node('h3','meca-invitation-title','Votre entreprise mérite cette place.'),node('p','meca-invitation-description','Professionnels membres du Cercle : présentez votre savoir-faire à une communauté vérifiée, dans un espace publicitaire rare et sélectionné.'));
+ const brand=node('div','brand meca-invitation-brand');brand.setAttribute('aria-label','Mécascope Prestige');
+ const mark=node('span','mark','M');mark.append(node('span','','◆'));mark.setAttribute('aria-hidden','true');
+ const wordmark=node('span','wordmark','MÉCASCOPE');wordmark.append(node('small','','PRESTIGE'));brand.append(mark,wordmark);
+ copy.append(brand,node('h3','meca-invitation-title','Votre entreprise mérite cette place.'),node('p','meca-invitation-description','Professionnels membres du Cercle : présentez votre savoir-faire à une communauté vérifiée, dans un espace publicitaire rare et sélectionné.'));
  const actions=node('div','meca-invitation-actions');actions.append(actionLink('Faire une demande de Partenaire Prestige',requestPartner),actionLink('Découvrir les offres',viewOffers,true));copy.append(actions);slide.append(copy);
  const label=node('span','meca-invitation-label','PUBLICITÉ · EXCLUSIVEMENT RÉSERVÉ AUX MEMBRES PROFESSIONNELS');slide.append(label);return slide;
 }
