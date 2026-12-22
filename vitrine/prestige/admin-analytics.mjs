@@ -30,11 +30,27 @@ export function createAnalytics({el,btn,body,detail,call,getData,navigate,contac
  async function show(){
   const token=++renderToken;body.replaceChildren();const a=card('Statistiques & vie du Cercle','Comprendre les rubriques les plus utilisées, identifier les contributions réelles et examiner les événements de modération.');const select=el('select');for(const n of [7,30,90]){const o=el('option',n+' derniers jours');o.value=n;select.append(o)}select.value=period;select.onchange=()=>{period=Number(select.value);show()};a.append(select);body.append(a);
   const area=el('section');area.append(el('p','Chargement…'));body.append(area);let d;try{d=await call('admin-analytics',undefined,true,{days:period})}catch(e){if(token===renderToken&&area.isConnected)area.replaceChildren(el('p',e.message));return}if(token!==renderToken||!area.isConnected)return;area.replaceChildren();
-  let publicCard=publicAudience(d);area.append(publicCard);
-  const refresh=async()=>{if(!area.isConnected){clearInterval(timer);return}try{const next=await call('admin-analytics',undefined,true,{days:period});if(area.isConnected){const fresh=publicAudience(next);publicCard.replaceWith(fresh);publicCard=fresh}}catch{}};
+  function audienceCard(data){
+   const audience=card('Fréquentation des rubriques','Vitrine publique et espace membre : consultations mesurées avec accord. Les visites du président sont exclues lorsqu’elles sont reconnues. Les vues ne sont pas des visiteurs uniques.');
+   const p=data.public_audience,views=new Map((data.pages||[]).map(x=>[x.page,Number(x.views)]));
+   const entries=Object.entries(pages).map(([key,title])=>({key,title,n:views.get(key)||0}));
+   const all=[{key:'public',title:'Vitrine publique MS Prestige',n:p?Number(p.period_views):null},entries.find(x=>x.key==='home'),...entries.filter(x=>x.key!=='home').sort((a,b)=>b.n-a.n)];
+   const total=all.reduce((n,x)=>n+(x.n??0),0),max=Math.max(1,...all.map(x=>x.n??0));
+   audience.append(el('p',fr(total)+' vues mesurées · '+fr(data.opted_in)+' autorisations membres actives'));
+   for(const x of all){
+    const line=el('div',undefined,'analytics-bar-row'),bar=el('div',undefined,'analytics-bar'),fill=el('div',undefined,'analytics-bar-fill');
+    fill.style.width=(100*(x.n??0)/max)+'%';bar.append(fill);
+    const label=el(x.key==='public'?'strong':'span',x.title);
+    line.append(label,bar,el('strong',x.n===null?'Indisponible':fr(x.n)+' · '+(total?(100*x.n/total).toFixed(1):'0')+' %'));
+    audience.append(line);
+   }
+   const detail=el('p',p?'Vitrine publique : '+fr(p.hour_visitors)+' visiteurs / '+fr(p.hour_views)+' vues sur la dernière heure · '+fr(p.today_visitors)+' visiteurs aujourd’hui · '+fr(p.active)+' présents récemment · '+fr(p.period_visitors)+' navigateurs distincts sur la période.':'Vitrine publique : données momentanément indisponibles.','muted');
+   audience.append(detail);
+   return audience;
+  }
+  let audience=audienceCard(d);area.append(audience);
+  const refresh=async()=>{if(!area.isConnected){clearInterval(timer);return}try{const next=await call('admin-analytics',undefined,true,{days:period});if(area.isConnected){const fresh=audienceCard(next);audience.replaceWith(fresh);audience=fresh}}catch{}};
   const timer=setInterval(()=>{if(!area.isConnected){clearInterval(timer);return}if(document.visibilityState==='visible')void refresh()},60000);
-  const audience=card('Fréquentation des rubriques','Compteurs agrégés, uniquement après accord des membres. Les visites du président ne sont pas comptées. Le nombre de vues n’est pas le nombre de visiteurs uniques.');const views=new Map((d.pages||[]).map(x=>[x.page,Number(x.views)]));const all=Object.entries(pages).map(([key,title])=>({key,title,n:views.get(key)||0})).sort((a,b)=>b.n-a.n),total=all.reduce((n,x)=>n+x.n,0),max=Math.max(1,...all.map(x=>x.n));audience.append(el('p',fr(total)+' vues · '+fr(d.opted_in)+' choix d’autorisation actifs'));
-  for(const x of all){const line=el('div',undefined,'analytics-bar-row'),bar=el('div',undefined,'analytics-bar'),fill=el('div',undefined,'analytics-bar-fill');fill.style.width=(100*x.n/max)+'%';bar.append(fill);line.append(el('span',x.title),bar,el('strong',fr(x.n)+' · '+(total?(100*x.n/total).toFixed(1):'0')+' %'));audience.append(line)}area.append(audience);
   const routes=card('Parcours les plus fréquents','Transitions agrégées entre deux rubriques successives. Aucun historique de navigation par membre.');if(!d.transitions?.length)routes.append(el('p','Pas encore de données de parcours.'));else routes.append(table(['Rubrique de départ','Rubrique suivante','Passages'],d.transitions.slice(0,25).map(x=>[pages[x.previous_page]||x.previous_page,pages[x.page]||x.page,fr(x.views)])));area.append(routes);
   const participation=card('Contributions des membres','Tri par publications puis commentaires, sans note de comportement. Les réactions reçues concernent les publications de la période ; les auteurs des réactions ne sont pas dévoilés.');
   const members=validMembers(d.members);
