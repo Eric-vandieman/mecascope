@@ -93,3 +93,12 @@
 .circle-reaction-names li{padding:9px 5px;border-bottom:1px solid #d5c5a8;font-weight:650;}
 .circle-reaction-anonymous{font-style:italic;color:#6b5b40;font-size:13px;}
 .community-pref-detail{display:block;font-size:12px;font-weight:400;line-height:1.45;margin-top:3px;}
+
+/* Keep every feed tile on the same constrained grid track with compact spacing. */
+.circle-feed{box-sizing:border-box;grid-template-columns:minmax(0,1fr);min-width:0;gap:10px}
+.circle-feed>*{box-sizing:border-box;min-width:0;max-width:100%}
+.circle-feed-list{grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.circle-feed-list>*{min-width:0;max-width:100%}
+.circle-feed>.meca-sponsor-fil{margin:0}
+.circle-feed .circle-privacy{margin:0}
+@media(max-width:680px){.circle-feed,.circle-feed-list{gap:8px}}
