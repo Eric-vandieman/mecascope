@@ -272,3 +272,21 @@
 @media(max-width:620px){
  .prestige-desktop.feed-active .club .circle-feed{--circle-card-gap:6px}
 }
+
+/* Private reaction directory: small hover preview and a bounded searchable dialog. */
+.circle-reaction-preview{position:fixed;z-index:60;pointer-events:none;box-sizing:border-box;min-width:180px;width:max-content;max-width:min(270px,calc(100vw - 16px));padding:12px 14px;border:1px solid #c9b48c;border-radius:12px;background:#fffcf5;color:#443724;box-shadow:0 12px 30px #49372138;font-family:inherit;font-size:12px;line-height:1.45}
+.circle-reaction-preview>strong{display:block;color:#62471c;font-size:13px;border-bottom:1px solid #e8dbc4;padding-bottom:7px;margin-bottom:6px}
+.circle-reaction-preview-body{display:grid;gap:4px;overflow-wrap:anywhere}
+.circle-reaction-preview-body>span{display:block;font-weight:600}
+.circle-reaction-preview-body>small{font-size:11px;color:#75634b}
+.circle-reaction-preview-help{border-top:1px solid #e8dbc4;margin-top:3px;padding-top:6px;font-weight:600}
+.circle-reaction-dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box}
+.circle-reaction-dialog .circle-reaction-summary{margin:4px 0 10px;color:#62471c;font-weight:650;font-size:13px}
+.circle-reaction-dialog input[type=search]{box-sizing:border-box;width:100%;margin:0 0 8px;padding:11px 12px;border:1px solid #d5c5a8;background:#fffdf8;color:#403322;border-radius:9px;font:inherit;font-size:13px;outline-offset:3px}
+.circle-reaction-dialog .circle-reaction-people{max-height:min(38vh,330px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #e4d7bf;border-radius:9px;padding:3px 11px;background:#fffdf8}
+.circle-reaction-dialog .circle-reaction-names{margin:0}
+.circle-reaction-dialog .circle-reaction-names li{overflow-wrap:anywhere;border-bottom:1px solid #e7dcc9;color:#433725}
+.circle-reaction-dialog .circle-reaction-status{font-size:11px;margin:9px 0;color:#75634b}
+.circle-reaction-dialog>.button{width:100%;margin-top:8px;color:#61461e;background:#f4ead6;border:1px solid #c9b48c;border-radius:9px}
+.circle-reaction-dialog [hidden]{display:none!important}
+.circle-reaction-dialog .circle-reaction-anonymous{margin:10px 0 0;padding:8px 10px;background:#f1e7d6;border-radius:8px;font-size:12px;color:#68553b}
