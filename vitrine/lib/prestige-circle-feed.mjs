@@ -106,12 +106,13 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   const [target]=await db('members','?user_id=eq.'+id+'&status=eq.approved&select='+memberColumns+',public_bio,admission_verified_at,reviewed_at,created_at');
   if(!target)throw err(404,'Profil indisponible.');
   const now=new Date().toISOString(),since=new Date(Date.now()-30*86400000).toISOString();
-  const [signature,founders,rows]=await Promise.all([
+  const [signature,founders,rows,awards]=await Promise.all([
    db('signature_contracts',own(id)+'&status=eq.active&started_at=lte.'+encodeURIComponent(now)+'&ends_at=gt.'+encodeURIComponent(now)+'&select=owner_id&limit=1'),
    db('founders',own(id)+'&select=owner_id&limit=1'),
-   db('feed_entries',own(id)+'&parent_id=is.null&status=eq.published&created_at=gte.'+encodeURIComponent(since)+'&select=id,body,category,created_at,has_image&order=created_at.desc,id.desc&limit=10')
+   db('feed_entries',own(id)+'&parent_id=is.null&status=eq.published&created_at=gte.'+encodeURIComponent(since)+'&select=id,body,category,created_at,has_image,photo_count&order=created_at.desc,id.desc&limit=10'),
+   db('game_awards',own(id)+'&select=month,points&order=month.desc&limit=120')
   ]);
-  return res.status(200).json({member:{...publicMember(target,{signature:signature.length>0}),verified:true,memberSince:target.admission_verified_at||target.reviewed_at||target.created_at,founder:founders.length>0,bio:maskContact(target.public_bio||'')},posts:rows.map(p=>({id:p.id,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image})),periodDays:30});
+  return res.status(200).json({member:{...publicMember(target,{signature:signature.length>0}),verified:true,memberSince:target.admission_verified_at||target.reviewed_at||target.created_at,founder:founders.length>0,bio:maskContact(target.public_bio||'')},awards:awards.map(x=>({month:x.month,points:x.points})),posts:rows.map(p=>({id:p.id,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,photoCount:Number(p.photo_count)||Number(!!p.has_image)})),periodDays:30});
  }
  if(a==='feed-list'&&method==='GET'){
   const offset=Math.min(10000,Math.max(0,Number.parseInt(req.query.offset)||0)),mine=req.query.mine==='1';
