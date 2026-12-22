@@ -103,7 +103,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
  }
  if(a==='feed-list'&&method==='GET'){
   const offset=Math.min(10000,Math.max(0,Number.parseInt(req.query.offset)||0)),mine=req.query.mine==='1';
-  const people=await db('members','?status=eq.approved&select='+memberColumns+'&limit=10000'),names=new Map(people.map(p=>[p.user_id,publicMember(p)]));
+  const now=new Date().toISOString();const [people,signatureContracts]=await Promise.all([db('members','?status=eq.approved&select='+memberColumns+'&limit=10000'),db('signature_contracts','?status=eq.active&started_at=lte.'+encodeURIComponent(now)+'&ends_at=gt.'+encodeURIComponent(now)+'&select=owner_id&limit=1000')]);const signatureOwners=new Set(signatureContracts.map(x=>x.owner_id)),names=new Map(people.map(p=>[p.user_id,publicMember(p,{signature:signatureOwners.has(p.user_id)})]));
   const select=projection+',has_image';
   const target=req.query.post;if(target&&!validId(target))throw err(400,'Publication invalide.');
   const all=await db('feed_entries','?parent_id=is.null&status=eq.published'+(target?'&id=eq.'+target:'')+(mine?'&owner_id=eq.'+uid:'')+'&select='+select+'&order=created_at.desc,id.desc&limit=31&offset='+offset);
