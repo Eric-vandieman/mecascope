@@ -218,3 +218,54 @@
 @media(max-width:1250px){.prestige-desktop.feed-active .club .circle-feed-header .circle-hero-copy{gap:10px;flex-wrap:wrap}.prestige-desktop.feed-active .club .circle-feed-header .circle-hero-tagline{font-size:11px;max-width:165px}}
 @media(max-width:850px){.circle-feed .circle-post,.circle-feed .circle-comment,.circle-feed .circle-composer,.circle-feed .circle-ussegl-dialog{scroll-margin-top:calc(var(--circle-fixed-height,330px) + 8px)}.prestige-desktop.feed-active .club .circle-feed-header{min-height:82px;padding-block:10px}.prestige-desktop.feed-active .club .circle-feed-header .circle-hero-copy{max-width:none}.circle-feed .circle-positive-reactions{max-width:none}.prestige-desktop.feed-active .club .circle-feed-header .circle-hero-tagline{max-width:150px}}
 @media(max-width:620px){.circle-feed .circle-positive-reactions{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex-basis:100%}.circle-feed .circle-post-meta{gap:5px}.circle-feed .circle-ussegl-form{grid-template-columns:1fr}.circle-feed .circle-ussegl-dialog{padding:10px}.prestige-desktop.feed-active .club .circle-feed-header .circle-hero-copy{flex-wrap:nowrap}.prestige-desktop.feed-active .club .circle-feed-header .circle-hero-tagline{font-size:10px;line-height:1.2;padding-left:7px}.prestige-desktop.feed-active .club .circle-feed-header{min-height:0;padding-block:10px}.prestige-desktop.feed-active .club .circle-feed-fixed{gap:4px;padding-block:2px}}
+
+/* Keep the header, navigation and sponsor as separate cards. The sticky
+   region paints the SAME viewport backdrop as the Circle, not a beige tile.
+   This masks scrolling posts at its lower edge while exposing the decor
+   in every gap (including the gap immediately below the sponsor). */
+.prestige-desktop.feed-active .club .circle-feed{
+ --circle-card-gap:8px;
+ gap:var(--circle-card-gap);
+}
+.prestige-desktop.feed-active .club .circle-feed-fixed{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:var(--circle-card-gap);
+ padding:2px 0 var(--circle-card-gap);
+ margin-bottom:calc(-1 * var(--circle-card-gap));
+ border:0;
+ border-radius:0;
+ box-shadow:none;
+ background-color:#e8dfce;
+ background-image:linear-gradient(180deg,rgba(250,246,236,.08),rgba(250,246,236,.21)),linear-gradient(90deg,rgba(251,247,237,.25),rgba(251,247,237,.08) 60%,rgba(251,247,237,.10)),url('assets/circle-grand-lounge.webp');
+ background-size:cover,cover,cover;
+ background-position:center center,center center,center center;
+ background-repeat:no-repeat;
+ background-attachment:fixed,fixed,fixed;
+}
+.prestige-desktop.feed-active .club .circle-feed-header{
+ border-radius:14px;
+}
+.prestige-desktop.feed-active .club .circle-feed-tabs{
+ border:1px solid #d9cdb8;
+ border-radius:11px;
+}
+.prestige-desktop.feed-active .club .circle-feed-fixed > .meca-sponsor-carousel,
+.prestige-desktop.feed-active .club .circle-feed-fixed > .meca-sponsor-fil{
+ margin:0;
+ border-radius:0;
+ background:transparent;
+ box-shadow:none;
+ min-width:0;
+}
+.prestige-desktop.feed-active .club .circle-feed-list{
+ gap:var(--circle-card-gap);
+}
+@media(max-width:850px){
+ .prestige-desktop.feed-active .club .circle-feed-fixed{
+  background-position:center center,center center,63% center;
+ }
+}
+@media(max-width:620px){
+ .prestige-desktop.feed-active .club .circle-feed{--circle-card-gap:6px}
+}
