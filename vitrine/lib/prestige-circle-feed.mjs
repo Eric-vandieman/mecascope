@@ -104,31 +104,38 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
  if(a==='feed-list'&&method==='GET'){
   const offset=Math.min(10000,Math.max(0,Number.parseInt(req.query.offset)||0)),mine=req.query.mine==='1';
   const now=new Date().toISOString();const [people,signatureContracts]=await Promise.all([db('members','?status=eq.approved&select='+memberColumns+'&limit=10000'),db('signature_contracts','?status=eq.active&started_at=lte.'+encodeURIComponent(now)+'&ends_at=gt.'+encodeURIComponent(now)+'&select=owner_id&limit=1000')]);const signatureOwners=new Set(signatureContracts.map(x=>x.owner_id)),names=new Map(people.map(p=>[p.user_id,publicMember(p,{signature:signatureOwners.has(p.user_id)})]));
-  const select=projection+',has_image';
+  const select=projection+',has_image,photo_count';
   const target=req.query.post;if(target&&!validId(target))throw err(400,'Publication invalide.');
   const all=await db('feed_entries','?parent_id=is.null&status=eq.published'+(target?'&id=eq.'+target:'')+(mine?'&owner_id=eq.'+uid:'')+'&select='+select+'&order=created_at.desc,id.desc&limit=31&offset='+offset);
   const roots=all.slice(0,30).filter(p=>names.has(p.owner_id));
   if(!roots.length)return res.status(200).json({posts:[],more:all.length>30});
   const ids=roots.map(p=>p.id).join(',');
   const [comments,likes,cars]=await Promise.all([db('feed_entries','?parent_id=in.('+ids+')&status=eq.published&select='+projection+'&order=created_at.asc&limit=1000'),db('feed_reactions','?entry_id=in.('+ids+')&limit=10000'),roots.some(p=>p.vehicle_id)?db('cars','?id=in.('+roots.filter(p=>p.vehicle_id).map(p=>p.vehicle_id).join(',')+')&status=eq.published&intent=eq.collection&select=id,owner_id,public_details'):[]]);
-  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,reply_to_id:p.reply_to_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,vehicleId:cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
+  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,reply_to_id:p.reply_to_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,photoCount:p.photo_count??(p.has_image?1:0),vehicleId:cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
   return res.status(200).json({posts:roots.map(p=>({...map(p),...summarizeReactions(likes.filter(l=>l.entry_id===p.id&&names.has(l.owner_id)),uid),comments:comments.filter(c=>c.parent_id===p.id&&names.has(c.owner_id)).map(map)})),more:all.length>30});
  }
  if(a==='feed-media'&&method==='GET'){
-  const p=await visible(db,req.query.id);const [row]=await db('feed_entries',byId(p.id)+'&select=image');
-  if(!row?.image)throw err(404,'Image indisponible.');
-  res.setHeader('Content-Type','image/jpeg');return res.status(200).send(Buffer.from(row.image.split(',')[1],'base64'));
+  const p=await visible(db,req.query.id);const raw=req.query.index??'0';if(typeof raw!=='string'||! /^[0-3]$/.test(raw)||p.parent_id)throw err(400,'Photo invalide.');const index=Number(raw);let data;
+  if(index===0){const [row]=await db('feed_entries',byId(p.id)+'&select=image');data=row?.image;}else data=await db('rpc/meca_prestige_feed_extra_photo','','POST',{p_entry:p.id,p_index:index});
+  if(typeof data!=='string'||!data.startsWith('data:image/jpeg;base64,'))throw err(404,'Image indisponible.');
+  res.setHeader('Content-Type','image/jpeg');res.setHeader('Cache-Control','private, no-store');return res.status(200).send(Buffer.from(data.split(',')[1],'base64'));
  }
  if(a==='feed-create'&&method==='POST'){
-  const body=typeof b.body==='string'?b.body.trim():'',parent=b.parent_id||null,reply=b.reply_to_id||null;let category=b.category,image=null,vehicle=null,context='';
+  const body=typeof b.body==='string'?b.body.trim():'',parent=b.parent_id||null,reply=b.reply_to_id||null;let category=b.category,image=null,extraImages=[],vehicle=null,context='';
   if(parent){const p=await visible(db,parent);if(p.parent_id)throw err(400,'Répondez à la publication principale.');category=p.category;context=p.body;}
   if(reply){if(!parent)throw err(400,'Réponse invalide.');const target=await visible(db,reply);if(target.parent_id!==parent)throw err(400,'Ce commentaire ne fait pas partie de cette publication.');context+='\nCommentaire auquel répondre : '+target.body;}
   if(!categories.includes(category)||body.length> (parent?800:3000)||(!body&&category!=='photo'&&category!=='vehicle')||parent&&!body)throw err(400,'Publication invalide.');
   if((await db('feed_entries',own(uid)+'&created_at=gte.'+encodeURIComponent(new Date(Date.now()-3600000).toISOString())+'&select=id&limit=20')).length>=20)throw err(429,'Limite horaire atteinte.');
   if(!parent&&category==='photo'){
-   if(typeof b.image!=='string'||b.image.length>700000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.image)||identifyFile(Buffer.from(b.image.split(',')[1],'base64'))!=='image/jpeg')throw err(400,'Photo JPEG valide requise (maximum 500 Ko).');
-   const clean=sanitizeAvatar(Buffer.from(b.image.split(',')[1],'base64'));if(!clean)throw err(400,'Photo JPEG invalide.');image='data:image/jpeg;base64,'+clean.toString('base64');
-  }
+   const supplied=b.images===undefined?[b.image]:b.images;
+   if(!Array.isArray(supplied)||supplied.length<1||supplied.length>4)throw err(400,'Choisissez entre 1 et 4 photos.');
+   const cleanImages=supplied.map(value=>{
+    if(typeof value!=='string'||value.length>700000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))throw err(400,'Photo JPEG valide requise (maximum 500 Ko).');
+    const buffer=Buffer.from(value.split(',')[1],'base64');if(buffer.length>512000||identifyFile(buffer)!=='image/jpeg')throw err(400,'Photo JPEG valide requise (maximum 500 Ko).');
+    const clean=sanitizeAvatar(buffer);if(!clean)throw err(400,'Photo JPEG invalide.');return 'data:image/jpeg;base64,'+clean.toString('base64');
+   });
+   [image,...extraImages]=cleanImages;
+  }else if(b.images!==undefined||b.image!==undefined)throw err(400,'Les photos sont réservées aux publications Photo.');
   if(!parent&&category==='vehicle'){
    if(!validId(b.vehicle_id))throw err(400,'Choisissez un véhicule de votre garage.');
    const [car]=await db('cars',byId(b.vehicle_id)+'&owner_id=eq.'+uid+'&status=eq.published&select=id,details,intent');
@@ -136,9 +143,10 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
    if(car.intent!=='collection'){await recordConduct(db,uid,'feed',category,'market',body,maskContact,parent);return res.status(200).json(moderationResult('market'));}
    vehicle=car.id;context=[car.details?.brand,car.details?.model].filter(Boolean).join(' ');
   }
-  const review=await reviewText(body,{maskContact,context,image,max:parent?800:3000});
-  if(review.decision!=='allow'){await recordConduct(db,uid,'feed',category,review.decision,body,maskContact,parent);return res.status(200).json(moderationResult(review.decision));}
-  await db('feed_entries','','POST',{owner_id:uid,parent_id:parent,...(reply?{reply_to_id:reply}:{}),category,body:review.corrected,image,vehicle_id:vehicle});
+  const reviews=await Promise.all([image,...extraImages].map(photo=>reviewText(body,{maskContact,context,image:photo,max:parent?800:3000})));
+  const review=reviews[0],blocked=reviews.find(r=>r.decision==='reject')||reviews.find(r=>r.decision==='concierge'||r.decision==='market')||reviews.find(r=>r.decision!=='allow');
+  if(blocked){await recordConduct(db,uid,'feed',category,blocked.decision,body,maskContact,parent);return res.status(200).json(moderationResult(blocked.decision));}
+  await db('feed_entries','','POST',{owner_id:uid,parent_id:parent,...(reply?{reply_to_id:reply}:{}),category,body:review.corrected,image,...(extraImages.length?{extra_images:extraImages}:{}),vehicle_id:vehicle});
   return res.status(201).json({ok:true,corrected:review.corrected!==body});
  }
  if(a==='feed-like'&&method==='POST'){
