@@ -1,4 +1,4 @@
-import {sponsorBanner} from './sponsor-banners.mjs?v=feed-carousel-2';
+import {sponsorBanner} from './sponsor-banners.mjs?v=feed-carousel-3';
 import {feeEstimate,registrationEstimate,importEstimate,tripEstimate,amount} from './member-tools-core.mjs?v=1';
 const make=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;if(cls)a.className=cls;return a};
 const euro=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n);

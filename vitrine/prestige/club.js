@@ -2,10 +2,10 @@ import {sample as approvedSample,authorize as authorizeApproved,localCall as app
 import {matchesVehicle,normalizeIdentity} from '../vehicle-identity.mjs?v=1';
 import {attachVehicleIdentity} from './vehicle-form.mjs?v=1';
 import {createPrestigeGuides} from './prestige-guides.mjs?v=1';
-import {sponsorBanner,configureCampaigns} from './sponsor-banners.mjs?v=feed-carousel-2';
-import {renderPartners,renderDirectory,openDirectoryReview,openAdmissionDirectory} from './business.mjs?v=feed-carousel-2';
-import {renderMemberTools} from './member-tools.mjs?v=feed-carousel-2';
-import {renderCircleFeed} from './circle-feed.mjs?v=feed-carousel-2';
+import {sponsorBanner,configureCampaigns} from './sponsor-banners.mjs?v=feed-carousel-3';
+import {renderPartners,renderDirectory,openDirectoryReview,openAdmissionDirectory} from './business.mjs?v=feed-carousel-3';
+import {renderMemberTools} from './member-tools.mjs?v=feed-carousel-3';
+import {renderCircleFeed} from './circle-feed.mjs?v=feed-carousel-3';
 import {readClubRoute,permittedClubTab,clubRouteUrl,validClubTab} from './club-route.mjs?v=4';
 import {openPrelaunchPreview,attachPrelaunchReturn} from './prelaunch-preview.mjs?v=2';
 import {renderSignature,signatureCard} from './signature-ui.mjs?v=4';

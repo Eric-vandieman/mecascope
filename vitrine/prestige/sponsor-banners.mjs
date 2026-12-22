@@ -67,7 +67,7 @@ export function feedSponsorCarousel({requestPartner,viewOffers}){
  let current=0,paused=reduce,interval=null;
  function select(index){current=index;slides.forEach((slide,i)=>{const visible=i===current;slide.classList.toggle('is-current',visible);slide.inert=!visible;slide.setAttribute('aria-hidden',String(!visible));dots[i].setAttribute('aria-pressed',String(visible));});}
  function syncPause(){pause.textContent=paused?'Reprendre':'Pause';pause.setAttribute('aria-label',paused?'Reprendre le carrousel publicitaire':'Mettre en pause le carrousel publicitaire');}
- function restart(){if(interval!==null)clearInterval(interval);interval=setInterval(()=>{if(!wrap.isConnected){clearInterval(interval);interval=null;return}if(!paused&&!document.hidden&&!wrap.hidden&&!slides[current].contains(document.activeElement))select((current+1)%slides.length);},5000)}
+ function restart(){if(interval!==null)clearInterval(interval);interval=setInterval(()=>{if(!wrap.isConnected){clearInterval(interval);interval=null;return}if(!paused&&!document.hidden&&!wrap.hidden&&!slides[current].contains(document.activeElement))select((current+1)%slides.length);},7000)}
  pause.addEventListener('click',()=>{paused=!paused;syncPause();restart()});
  dots.forEach(dot=>dot.addEventListener('click',restart));
 
