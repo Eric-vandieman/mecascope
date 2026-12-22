@@ -11,7 +11,7 @@ export function validAlias(pseudo,fullName,member){
  if(name&&(compact(alias)===compact(name)||words.some(w=>alias.split(' ').includes(w))))return false;
  return true;
 }
-export function memberLabel(m){return isPresident(m)?'Président Mécascope Prestige':tiers[activeTier(m)]||tiers.classic;}
+export function memberLabel(m){return isPresident(m)?'Président MS Prestige':tiers[activeTier(m)]||tiers.classic;}
 export function avatarTier(m){const tier=activeTier(m);return isPresident(m)?'president':tier.startsWith('vip')?'vip':tier.startsWith('gold')?'gold':tier.startsWith('black')?'black':'classic';}
 export function publicMember(m,options={}){
  const signature=options?.signature===true&&m.status==='approved'&&!isPresident(m);

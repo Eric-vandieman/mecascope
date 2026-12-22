@@ -37,13 +37,13 @@ export function createPrestigeGuides({call,navigate}){
   const current=++token;dismissTip();const item=tips[section];if(!item||!member)return;
   try{const cfg=await settings();if(current!==token||!cfg.guidesEnabled||cfg.seen.has(section)||activeDialog?.open)return;
    const box=make('aside','prestige-guide-tip');box.setAttribute('role','region');box.setAttribute('aria-label','Conseil de découverte');const close=()=>{markQuietly(section);dismissTip()};
-   const header=make('div','prestige-guide-head');header.append(make('span','prestige-guide-kicker','MÉCASCOPE PRESTIGE · VOTRE GUIDE'),button('×',close));header.lastChild.setAttribute('aria-label','Fermer le conseil');box.append(header,make('h3','prestige-guide-title',item[0]),make('p','prestige-guide-text',item[1]));
+   const header=make('div','prestige-guide-head');header.append(make('span','prestige-guide-kicker','MS PRESTIGE · VOTRE GUIDE'),button('×',close));header.lastChild.setAttribute('aria-label','Fermer le conseil');box.append(header,make('h3','prestige-guide-title',item[0]),make('p','prestige-guide-text',item[1]));
    const footer=make('div','prestige-guide-actions');if(item[2])footer.append(button(item[3],()=>{close();navigate(item[2])}));footer.append(button('Compris',close,true));box.append(footer);document.body.append(box);tip=box;
   }catch{}
  }
  function modal(title,description,choices){
   dismissTip();if(activeDialog?.open)return Promise.resolve(false);
-  return new Promise(resolve=>{const d=make('dialog','prestige-guide-dialog'),head=make('div','prestige-guide-head'),close=button('×',()=>d.close());close.setAttribute('aria-label','Annuler');head.append(make('span','prestige-guide-kicker','MÉCASCOPE PRESTIGE · VOTRE GUIDE'),close);const heading=make('h3','prestige-guide-title',title);heading.id='prestige-guide-dialog-title';d.setAttribute('aria-labelledby',heading.id);const status=make('p','prestige-guide-status');status.setAttribute('role','status');const footer=make('div','prestige-guide-actions');let result=false;
+  return new Promise(resolve=>{const d=make('dialog','prestige-guide-dialog'),head=make('div','prestige-guide-head'),close=button('×',()=>d.close());close.setAttribute('aria-label','Annuler');head.append(make('span','prestige-guide-kicker','MS PRESTIGE · VOTRE GUIDE'),close);const heading=make('h3','prestige-guide-title',title);heading.id='prestige-guide-dialog-title';d.setAttribute('aria-labelledby',heading.id);const status=make('p','prestige-guide-status');status.setAttribute('role','status');const footer=make('div','prestige-guide-actions');let result=false;
    for(const option of choices)footer.append(button(option.label,async()=>{const all=[...d.querySelectorAll('button')];all.forEach(a=>a.disabled=true);try{await option.run();result=true;d.close()}catch(e){status.textContent=e.message||'Impossible d’enregistrer ce choix. Réessayez.';all.forEach(a=>a.disabled=false)}},option.primary));
    d.append(head,heading,make('p','prestige-guide-text',description),status,footer);d.addEventListener('close',()=>{d.remove();activeDialog=null;resolve(result)},{once:true});document.body.append(d);activeDialog=d;d.showModal();
   });

@@ -1,4 +1,4 @@
-import {sponsorBanner} from './sponsor-banners.mjs?v=feed-carousel-4';
+import {sponsorBanner} from './sponsor-banners.mjs?v=ms-prestige-1';
 import {feeEstimate,registrationEstimate,importEstimate,tripEstimate,amount} from './member-tools-core.mjs?v=1';
 const make=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;if(cls)a.className=cls;return a};
 const euro=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n);
@@ -18,7 +18,7 @@ function num(i){return i.value.trim()===''||!i.checkValidity()?null:amount(i.val
 function watch(f,fn){f.addEventListener('input',fn);f.addEventListener('change',fn);fn()}
 function note(c,text){c.append(make('p',text,'tools-note'))}
 export function renderMemberTools(root,{tier='classic',onContact=()=>{},onPrivilege=()=>{}}={}){
- const shell=make('section',null,'member-tools'),hero=make('div',null,'tools-hero');hero.append(make('span','MÉCASCOPE PRESTIGE','tools-eyebrow'),make('h2','Vos outils automobiles'),make('p','Anticipez vos coûts, comparez vos scénarios et préparez vos projets en toute confidentialité.'));shell.append(hero,sponsorBanner('outils'));
+ const shell=make('section',null,'member-tools'),hero=make('div',null,'tools-hero');hero.append(make('span','MS PRESTIGE','tools-eyebrow'),make('h2','Vos outils automobiles'),make('p','Anticipez vos coûts, comparez vos scénarios et préparez vos projets en toute confidentialité.'));shell.append(hero,sponsorBanner('outils'));
  const grid=make('div',null,'tools-grid');shell.append(grid);root.append(shell);
  {
   const {c,f,out}=card(grid,'Honoraires de transaction','Simulez les commissions selon votre carte et le type de projet.','%');

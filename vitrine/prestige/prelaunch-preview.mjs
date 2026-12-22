@@ -25,12 +25,12 @@ export function openPrelaunchPreview({member, adminMode = false} = {}) {
   if (document.querySelector('.prestige-prelaunch')) return;
   const dialog = document.createElement('dialog');
   dialog.className='prestige-prelaunch';
-  dialog.setAttribute('aria-label','Aperçu de Mécascope Prestige avant lancement');
+  dialog.setAttribute('aria-label','Aperçu de MS Prestige avant lancement');
   const style = document.createElement('style'); style.textContent=css;
   dialog.innerHTML = `
     <div class="prelaunch-debug"><span>MODE DEBUG · AVANT LANCEMENT · Visible uniquement dans votre aperçu</span><button type="button" class="prelaunch-exit">Quitter l’aperçu</button></div>
     <section class="prelaunch-cover"><div class="prelaunch-inner">
-      <div class="prelaunch-brand">MÉCASCOPE PRESTIGE</div>
+      <div class="prelaunch-brand">MS PRESTIGE</div>
       <h1>Votre passion.<br>Votre cercle.</h1>
       <p>Un nouveau cercle automobile privé, exclusivement réservé aux propriétaires de véhicules de prestige vérifiés et sélectionnés.</p>
       <p class="prelaunch-date">Ouverture officielle le ${OPENING_LABEL} (heure de Paris)</p>
@@ -39,7 +39,7 @@ export function openPrelaunchPreview({member, adminMode = false} = {}) {
       <button class="prelaunch-action prelaunch-secondary" type="button" data-discover>Découvrir le club</button>
       <p>Adhésion classique gratuite · Admission sur dossier · Véhicule d’une valeur d’au moins 50 000 €</p>
     </div></section>
-    <section class="prelaunch-section" id="prelaunch-video"><h2>Découvrez Mécascope Prestige</h2><div class="prelaunch-video"><div><b>Vidéo de présentation</b><p>La vidéo du président sera disponible ici avant l’ouverture.</p></div></div></section>
+    <section class="prelaunch-section" id="prelaunch-video"><h2>Découvrez MS Prestige</h2><div class="prelaunch-video"><div><b>Vidéo de présentation</b><p>La vidéo du président sera disponible ici avant l’ouverture.</p></div></div></section>
     <section class="prelaunch-section"><h2>Un univers réservé aux passionnés</h2><div class="prelaunch-grid">
       <article><h3>Cercle privé</h3><p>Des échanges entre propriétaires vérifiés, des rencontres et des événements automobiles.</p></article>
       <article><h3>Garage virtuel</h3><p>Préparez votre profil et votre collection pour l’ouverture du Cercle.</p></article>
@@ -48,7 +48,7 @@ export function openPrelaunchPreview({member, adminMode = false} = {}) {
       <article><h3>Paddock des passionnés</h3><p>Jeux, défis, concours photo et classements dès l’ouverture.</p></article>
       <article><h3>Cartes Privilège</h3><p>Découvrez les avantages Black, Gold, VIP et Signature.</p></article>
     </div><h2>Devenez l’un des premiers membres</h2><p>Créez votre compte, déposez votre candidature puis attendez sa validation. Le Cercle et les interactions entre membres ouvriront le ${OPENING_SHORT}.</p><a class="prelaunch-action prelaunch-join" href="#">Déposer ma candidature</a></section>
-    <footer class="prelaunch-foot">Mécascope Prestige · Le Mans · France</footer>`;
+    <footer class="prelaunch-foot">MS Prestige · Le Mans · France</footer>`;
   dialog.prepend(style);document.body.append(dialog);
   const links=dialog.querySelectorAll('.prelaunch-join');
   for(const a of links) a.href='espace.html?preview=member&prelaunch=1'+(adminMode?'&returnAdmin=1':'');

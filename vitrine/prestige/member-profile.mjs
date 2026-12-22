@@ -10,7 +10,7 @@ export async function renderPublicMemberProfile({root,state,id,call,el,btn,note,
   page.dataset.rank=m.president?'president':['classic','black','gold','vip','signature'].includes(m.avatarTier)?m.avatarTier:'classic';
   const heading=document.getElementById('club-title');if(heading)heading.textContent='Profil de '+m.pseudo;
   const hero=el('section',undefined,'mp-hero'),who=el('div',undefined,'mp-who'),photo=memberAvatar(m,'mp-avatar account-avatar'),identity=el('div',undefined,'mp-identity'),rank=el('div',undefined,'mp-rank');appendRole(rank,m);
-  const name=el('h2',m.pseudo),since=date(m.memberSince);identity.append(el('span','MÉCASCOPE PRESTIGE','mp-eyebrow'),name,rank);if(since)identity.append(el('p','Membre depuis '+since,'mp-since'));who.append(photo,identity);
+  const name=el('h2',m.pseudo),since=date(m.memberSince);identity.append(el('span','MS PRESTIGE','mp-eyebrow'),name,rank);if(since)identity.append(el('p','Membre depuis '+since,'mp-since'));who.append(photo,identity);
   const summary=el('div',undefined,'mp-hero-summary'),stat=(value,label)=>{const a=el('div',undefined,'mp-stat');a.append(el('strong',value),el('span',label));return a};
   summary.append(stat(garage.unavailable?'—':String(cars.length),'Véhicules présentés'),stat(String(posts.length),'Publications récentes'),stat(String(awards.length),'Titres du Paddock'));
   hero.append(who,summary);

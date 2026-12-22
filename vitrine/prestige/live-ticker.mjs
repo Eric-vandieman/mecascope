@@ -14,7 +14,7 @@ export class Rotation {
 }
 export function mountTicker(host,call){
  const rotation=new Rotation();let stopped=false;let current=null;let raf=0,timer=0,previous=0,x=0,paused=false;const viewport=host.querySelector('.ticker-window'),rail=host.querySelector('.ticker-rail'),pause=host.querySelector('button');const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const fallback={id:0,kind:'',text:'Mécascope Prestige · L’actualité du cercle vous accompagne.'};
+ const fallback={id:0,kind:'',text:'MS Prestige · L’actualité du cercle vous accompagne.'};
  function add(e){const n=document.createElement('span');n.className='ticker-item ticker-'+(families[e.kind]||'gold');n.textContent='◆ '+e.text;return n;}
  function fill(){while(rail.children.length<2||rail.scrollWidth<viewport.clientWidth+100){const e=rotation.next()||fallback;const n=add(e);n.dataset.id=String(e.id);rail.append(n);if(rail.children.length>50)break;}}
  function reset(){rail.replaceChildren();x=0;fill();rail.style.transform='translateX(0px)';}
