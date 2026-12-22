@@ -7,10 +7,10 @@ import {sample as approvedSample,authorize as authorizeApproved,localCall as app
 import {matchesVehicle,normalizeIdentity} from '../vehicle-identity.mjs?v=1';
 import {attachVehicleIdentity} from './vehicle-form.mjs?v=1';
 import {createPrestigeGuides} from './prestige-guides.mjs?v=ms-prestige-1';
-import {sponsorBanner,configureCampaigns} from './sponsor-banners.mjs?v=official-brand-2';
-import {renderPartners,renderDirectory,openDirectoryReview,openAdmissionDirectory} from './business.mjs?v=official-brand-2';
-import {renderMemberTools} from './member-tools.mjs?v=official-brand-2';
-import {renderCircleFeed} from './circle-feed.mjs?v=official-brand-2';
+import {sponsorBanner,configureCampaigns} from './sponsor-banners.mjs?v=ad-identities-3';
+import {renderPartners,renderDirectory,openDirectoryReview,openAdmissionDirectory} from './business.mjs?v=ad-identities-3';
+import {renderMemberTools} from './member-tools.mjs?v=ad-identities-3';
+import {renderCircleFeed} from './circle-feed.mjs?v=ad-identities-3';
 import {readClubRoute,permittedClubTab,clubRouteUrl,validClubTab} from './club-route.mjs?v=member-page-1';
 import {openPrelaunchPreview,attachPrelaunchReturn} from './prelaunch-preview.mjs?v=ms-prestige-1';
 import {renderSignature,signatureCard} from './signature-ui.mjs?v=ms-prestige-1';

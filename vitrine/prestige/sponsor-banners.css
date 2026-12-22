@@ -136,7 +136,7 @@
 /* Preserve a usable scroll area on short mobile or landscape screens. */
 @media(max-height:560px){.circle-feed .meca-sponsor-fil .meca-sponsor-main,.circle-feed .meca-sponsor-fil .meca-sponsor-picture{min-height:82px}.circle-feed .meca-sponsor-fil .meca-sponsor-copy,.circle-feed .meca-invitation-editorial-copy{padding-block:5px}.circle-feed .meca-sponsor-invitation-editorial{min-height:0}.circle-feed .meca-sponsor-fil .meca-sponsor-description,.circle-feed .meca-sponsor-invitation-editorial .meca-invitation-description{font-size:11px}}
 
-/* Official house advertising wordmark: identical geometry and colors to the club sidebar. */
+/* Prestige partner invitation wordmark: identical geometry and colors to the club sidebar. */
 .meca-official-brand{display:inline-flex;align-items:center;gap:12px;flex-shrink:0;color:#f4f1ea;max-width:100%}
 .meca-official-brand .mark{width:44px;height:44px;font-size:30px;color:#e4ca92;border-color:#c9a868;flex-shrink:0}
 .meca-official-brand .wordmark{font-size:15px;letter-spacing:1.9px;white-space:nowrap;line-height:1.2}
@@ -144,11 +144,9 @@
 .circle-feed .meca-official-brand .mark{width:44px;height:44px;font-size:30px}
 .circle-feed .meca-official-brand .wordmark{font-size:15px;letter-spacing:1.9px}
 .circle-feed .meca-official-brand{gap:12px}
-.meca-sponsor-house .meca-sponsor-label{max-width:48%;white-space:normal;text-align:right}
 @media(max-width:620px){
  .meca-official-brand .mark,.circle-feed .meca-official-brand .mark{width:35px;height:35px;font-size:26px}
  .meca-official-brand .wordmark,.circle-feed .meca-official-brand .wordmark{font-size:13px;letter-spacing:1px}
  .meca-official-brand,.circle-feed .meca-official-brand{gap:8px}
  .meca-official-brand .wordmark small{font-size:9px;letter-spacing:4.5px;margin-top:4px}
- .meca-sponsor-house .meca-sponsor-label{max-width:42%;font-size:8px}
 }

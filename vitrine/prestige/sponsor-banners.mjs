@@ -1,5 +1,6 @@
-// House creatives use the official Mécascope Prestige identity; partner creatives keep their own identity.
+// Classic Mécascope service ads keep their original logo; only the Prestige partner invitation uses the club wordmark.
 const officialAdvertiser='Mécascope Prestige';
+const classicLogo='/logo-horizontal-metallic.webp';
 const house={
  accueil:{service:'Recherche de pièces automobiles',title:'La pièce que vous cherchez existe peut-être encore.',description:'Mécascope recherche pour vous les références rares, épuisées ou difficiles à trouver, pour votre automobile de prestige ou de collection.',benefits:[['Pièces introuvables','Origine, anciens stocks et pistes de remplacement.'],['Moteurs et transmissions','Recherche par code moteur, boîte ou référence.'],['Recherche personnalisée','Un interlocuteur pour étudier votre besoin.']],cta:'Rechercher une pièce',href:'/rechercher-une-piece.html',secondary:['Voir les services Mécascope','/'],image:'/fond-accueil-original.webp',photoPosition:'right center'},
  fil:{service:'Recherche de véhicules',title:'Vous rêvez d’une automobile précise ?',description:'Confiez-nous votre projet : modèle, motorisation, options, budget et historique souhaités. Mécascope recherche et sélectionne les véhicules correspondant à vos critères.',benefits:[['Recherche ciblée','France et international selon votre projet.'],['Annonces et historiques','Analyse des annonces, échanges vendeurs et justificatifs disponibles.'],['Accompagnement','Sélection et aide à la négociation selon devis.']],cta:'Rechercher un véhicule',href:'/rechercher-un-vehicule.html',secondary:['Découvrir l’inspection préachat','/inspection-preachat.html'],image:'/prestige/assets/showroom-gt3.webp',photoPosition:'center'},
@@ -20,7 +21,7 @@ export function sponsorCreative(slot,campaign=approvedCampaigns[slot],now=Date.n
  if(!Object.hasOwn(house,slot))return null;
  const start=Date.parse(campaign?.startsAt),end=Date.parse(campaign?.endsAt);
  if(campaignCurrent(campaign,now)&&campaign.advertiser&&campaign.title&&campaign.cta&&safeURL(campaign.href))return {...campaign,house:false};
- return {...house[slot],advertiser:officialAdvertiser,house:true};
+ return {...house[slot],advertiser:'Mécascope',logo:classicLogo,house:true};
 }
 const node=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt)a.textContent=txt;return a};
 // The same monogram and stacked wordmark as the member sidebar.
@@ -39,7 +40,7 @@ export function sponsorBanner(slot,{creative=null,primaryAction=null,secondaryAc
  const ad=creative||sponsorCreative(slot);if(!ad)return null;
  const section=node('aside','meca-sponsor meca-sponsor-'+slot+(ad.house?' meca-sponsor-house':' meca-sponsor-partner')+(ad.invitation?' meca-sponsor-invitation':''));section.dataset.sponsorSlot=slot;section.setAttribute('aria-label','Publicité – '+ad.advertiser);
  const header=node('div','meca-sponsor-header');const brand=node('div','meca-sponsor-brand');
- const logo=safeURL(ad.logo);if(ad.house){brand.append(officialBrand())}else if(logo){const img=node('img','meca-sponsor-logo');img.src=logo;img.alt=ad.advertiser;img.loading='lazy';brand.append(img)}else brand.append(node('strong','meca-sponsor-advertiser',ad.advertiser));
+ const logo=safeURL(ad.logo);if(logo){const img=node('img','meca-sponsor-logo');img.src=logo;img.alt=ad.advertiser;img.loading='lazy';brand.append(img)}else brand.append(node('strong','meca-sponsor-advertiser',ad.advertiser));
  header.append(brand,node('span','meca-sponsor-label','PUBLICITÉ · '+ad.advertiser));
  const main=node('div','meca-sponsor-main'),copy=node('div','meca-sponsor-copy');
  if(ad.service)copy.append(node('span','meca-sponsor-service',ad.service));
@@ -68,7 +69,7 @@ export function feedSponsorCarousel({requestPartner,viewOffers}){
  const deck=node('div','meca-sponsor-deck');
  const slides=[sponsorBanner('fil'),partnerInvitationBanner(requestPartner,viewOffers)];
  deck.append(...slides);wrap.append(deck);
- const controls=node('div','meca-sponsor-carousel-controls'),dots=slides.map((slide,i)=>{const dot=node('button','meca-sponsor-dot');dot.type='button';dot.setAttribute('aria-label',i===0?'Afficher la publicité Mécascope Prestige':'Afficher l’invitation Partenaire Prestige');dot.addEventListener('click',()=>select(i));controls.append(dot);return dot});
+ const controls=node('div','meca-sponsor-carousel-controls'),dots=slides.map((slide,i)=>{const dot=node('button','meca-sponsor-dot');dot.type='button';dot.setAttribute('aria-label',i===0?'Afficher la publicité Mécascope':'Afficher l’invitation Partenaire Prestige');dot.addEventListener('click',()=>select(i));controls.append(dot);return dot});
  const pause=node('button','meca-sponsor-pause','Pause');pause.type='button';pause.setAttribute('aria-label','Mettre en pause le carrousel publicitaire');controls.append(pause);wrap.append(controls);
  const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  let current=0,paused=reduce,interval=null;
