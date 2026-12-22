@@ -132,6 +132,7 @@ function privateMembershipPrices(){
 }
 export function makeHandler(admin=false){return async function handler(req,res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');try{if(!['GET','POST'].includes(req.method))throw E(405,'Méthode non autorisée.');if(req.method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw E(403,'Origine non autorisée.');await restoreOwnerRequest(req,res,admin||req.query?.prestige==='member-admin'?'__Host-admin':'__Host-mecascope-particulier');let s=setup(),u=await auth(req,s,admin||req.query?.prestige==='member-admin'),db=s.db,uid=u.id,a=req.method==='GET'?req.query?.action||'home':req.body?.action,b=req.body||{};
  if(admin){
+  const [presidentialOperator]=await db('members','?user_id=eq.'+uid);if(!isPresident(presidentialOperator))throw E(403,'Administration Prestige réservée au président.');
   if(['admin-analytics','admin-conduct-review'].includes(a)){
    const [operator]=await db('members','?user_id=eq.'+uid);if(!isPresident(operator))throw E(403,'Réservé au président du Cercle.');
    if(a==='admin-analytics'&&req.method==='GET'){
@@ -249,7 +250,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
   else throw E(400,'Action inconnue.');return res.status(200).json({ok:true});
  }
  let [m]=await db('members','?user_id=eq.'+uid);
- let [profile]=await db('profiles',owner(uid));const approved=m?.status==='approved';const prelaunch=Date.now()<opening&&!isPresident(m);if(prelaunch&&m?.status==='approved'&&(/^(feed-|directory-|partner-|radar|daily|game-|salon|vehicle-react|vehicle-comment)/.test(a)||['garages','activities','ballot','post','editorial','events','stats','newsletter-preference'].includes(a)))throw E(403,'Cette fonctionnalité ouvre le 1er janvier 2027.');const canBuy=m?.status!=='suspended'&&(approved||profile?.buyer===true);const launchVisible=c=>!!c&&(!prelaunch||c.owner_id===uid||marketSection(c)==='selection');const launchMarket=(c,...args)=>launchVisible(c)&&marketVisible(c,...args);const launchOffer=(c,...args)=>launchVisible(c)&&offerVisible(c,...args);
+ let [profile]=await db('profiles',owner(uid));const approved=m?.status==='approved';const prelaunch=Date.now()<opening&&!isPresident(m);if(prelaunch&&m?.status==='approved'&&(/^(feed-|directory-|partner-|radar|daily|game-|salon|vehicle-react|vehicle-comment)/.test(a)||['garages','activities','ballot','post','editorial','events','stats','newsletter-preference'].includes(a)))throw E(403,'Cette fonctionnalité ouvre le 1er janvier 2027.');const canBuy=m?.status!=='suspended'&&(approved||profile?.buyer===true);const launchVisible=c=>!!c&&(!prelaunch||c.owner_id===uid||(['sale','considering'].includes(c.intent)&&marketSection(c)==='selection'));const launchMarket=(c,...args)=>launchVisible(c)&&marketVisible(c,...args);const launchOffer=(c,...args)=>launchVisible(c)&&offerVisible(c,...args);
  if(a==='membership-prices'&&req.method==='GET'){
   if(!approved)throw E(403,'Tarifs réservés aux membres admis.');
   const prices=privateMembershipPrices();
