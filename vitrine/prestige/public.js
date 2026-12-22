@@ -1,3 +1,4 @@
+import {opening,OPENING_LABEL} from './opening.mjs?v=20270106';
 import {simulatedCommissionRate} from './member-tools-core.mjs?v=1';
 const money=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n);
 const budget=document.querySelector('#budget'),transaction=document.querySelector('#transaction'),tier=document.querySelector('#fee-tier');
@@ -14,3 +15,6 @@ const menu=document.querySelector('.menu'),nav=document.querySelector('#lp-nav')
 menu.addEventListener('click',()=>{let open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))});
 nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}});
+
+const inauguration=document.querySelector('#prestige-inauguration');
+if(inauguration){const update=()=>{inauguration.hidden=Date.now()>=opening;inauguration.textContent='Ouverture officielle le '+OPENING_LABEL+' (heure de Paris) · Préinscriptions ouvertes.'};update();if(!inauguration.hidden)setTimeout(update,Math.max(0,opening-Date.now())+100);}

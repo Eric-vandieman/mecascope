@@ -1,3 +1,4 @@
+import {isBeforeOpening,OPENING_LABEL} from '../prestige/opening.mjs';
 import {tickerMember,tickerAdmin} from './prestige-ticker.mjs';
 import {handleDossiers} from './prestige-dossiers.mjs';
 import {validateLogo,serveLogo} from './prestige-logo.mjs';
@@ -40,7 +41,7 @@ const E=(status,message)=>Object.assign(new Error(message),{status});
 export function paymentRate(mode){return mode==='network'?4:5}
 export function identifyFile(buffer){if(buffer[0]===255&&buffer[1]===216&&buffer[2]===255)return'image/jpeg';if(buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return'image/png';if(buffer.subarray(0,4).toString()==='RIFF'&&buffer.subarray(8,12).toString()==='WEBP')return'image/webp';if(buffer.subarray(0,5).toString()==='%PDF-')return'application/pdf';return null}
 function setup(){let base=String(process.env.SUPABASE_URL||'').replace(/\/$/,'');let key=process.env.SUPABASE_SERVICE_ROLE_KEY,pub=process.env.SUPABASE_PUBLISHABLE_KEY;if(process.env.PRESTIGE_ENABLED!=='true'||!base||!key||!pub)throw E(503,'Le Cercle est en préparation. Le dépôt de documents est désactivé.');let headers={apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})};async function db(t,q='',method='GET',body){let r=await fetch(base+'/rest/v1/'+(t.startsWith('rpc/')?t:TABLE+t)+q,{method,headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(12000)});if(!r.ok)throw E(503,'Service Prestige momentanément indisponible.');/* PostgREST RPCs returning void reply 204 without JSON; the database operation succeeded. */if(r.status===204||r.status===205)return [];return r.json()}async function request(path,opts={}){return fetch(base+path,{...opts,headers:{...headers,...opts.headers},signal:AbortSignal.timeout(15000)})}return{base,pub,db,request}}
-const opening=Date.parse('2027-01-01T00:00:00+01:00');
+
 const checks=['identity','portrait','registration','ownership','value','charter'];
 const support='https://xn--mcascope-b1a.fr/prestige/espace.html';
 async function admissionMail(to,subject,body,key,attachments){
@@ -263,7 +264,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
   else throw E(400,'Action inconnue.');return res.status(200).json({ok:true});
  }
  let [m]=await db('members','?user_id=eq.'+uid);
- let [profile]=await db('profiles',owner(uid));const approved=m?.status==='approved';const prelaunch=Date.now()<opening&&!isPresident(m);if(prelaunch&&m?.status==='approved'&&(/^(feed-|directory-|partner-|radar|daily|game-|salon|vehicle-react|vehicle-comment)/.test(a)||['garages','activities','ballot','post','editorial','events','stats','newsletter-preference'].includes(a)))throw E(403,'Cette fonctionnalité ouvre le 1er janvier 2027.');if(a==='ads-live'&&req.method==='GET'){if(!approved||prelaunch)throw E(403,'Réservé aux membres après le lancement.');return res.status(200).json({campaigns:await liveAds(db,undefined,req.query?.prestige==='member-admin'?'member-admin':'member')});}
+ let [profile]=await db('profiles',owner(uid));const approved=m?.status==='approved';const prelaunch=isBeforeOpening()&&!isPresident(m);if(prelaunch&&m?.status==='approved'&&(/^(feed-|directory-|partner-|radar|daily|game-|salon|vehicle-react|vehicle-comment)/.test(a)||['garages','activities','ballot','post','editorial','events','stats','newsletter-preference'].includes(a)))throw E(403,'Cette fonctionnalité ouvre le '+OPENING_LABEL+' (heure de Paris).');if(a==='ads-live'&&req.method==='GET'){if(!approved||prelaunch)throw E(403,'Réservé aux membres après le lancement.');return res.status(200).json({campaigns:await liveAds(db,undefined,req.query?.prestige==='member-admin'?'member-admin':'member')});}
  const canBuy=m?.status!=='suspended'&&(approved||profile?.buyer===true);const launchVisible=c=>!!c&&(!prelaunch||c.owner_id===uid||(['sale','considering'].includes(c.intent)&&marketSection(c)==='selection'));const launchMarket=(c,...args)=>launchVisible(c)&&marketVisible(c,...args);const launchOffer=(c,...args)=>launchVisible(c)&&offerVisible(c,...args);
  if(a==='membership-prices'&&req.method==='GET'){
   if(!approved)throw E(403,'Tarifs réservés aux membres admis.');

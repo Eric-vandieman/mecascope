@@ -1,9 +1,6 @@
 // President-only, non-persistent prelaunch preview. No network mutations.
-const opening = Date.parse('2027-01-01T00:00:00+01:00');
-export function countdown(now = Date.now()) {
-  const total = Math.max(0, Math.floor((opening - now) / 1000));
-  return [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
-}
+import {countdown,OPENING_LABEL,OPENING_SHORT} from './opening.mjs?v=20270106';
+export {countdown};
 const css = `
 .prestige-prelaunch{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#101114;color:#f5f2ea;overflow:auto;box-sizing:border-box;font-family:inherit}
 .prestige-prelaunch::backdrop{background:#101114}
@@ -36,7 +33,7 @@ export function openPrelaunchPreview({member, adminMode = false} = {}) {
       <div class="prelaunch-brand">MÉCASCOPE PRESTIGE</div>
       <h1>Votre passion.<br>Votre cercle.</h1>
       <p>Un nouveau cercle automobile privé, exclusivement réservé aux propriétaires de véhicules de prestige vérifiés et sélectionnés.</p>
-      <p class="prelaunch-date">Ouverture officielle le 1er janvier 2027 à minuit (heure de Paris)</p>
+      <p class="prelaunch-date">Ouverture officielle le ${OPENING_LABEL} (heure de Paris)</p>
       <div class="prelaunch-clock" aria-label="Compte à rebours avant l’ouverture">${['Jours','Heures','Minutes','Secondes'].map(label=>'<div><strong>00</strong><small>'+label+'</small></div>').join('')}</div>
       <a class="prelaunch-action prelaunch-join" href="#">Devenir membre fondateur</a>
       <button class="prelaunch-action prelaunch-secondary" type="button" data-discover>Découvrir le club</button>
@@ -50,7 +47,7 @@ export function openPrelaunchPreview({member, adminMode = false} = {}) {
       <article><h3>Marché Prestige</h3><p>Sélection de véhicules et opportunités exclusives Off Market.</p></article>
       <article><h3>Paddock des passionnés</h3><p>Jeux, défis, concours photo et classements dès l’ouverture.</p></article>
       <article><h3>Cartes Privilège</h3><p>Découvrez les avantages Black, Gold, VIP et Signature.</p></article>
-    </div><h2>Devenez l’un des premiers membres</h2><p>Créez votre compte, déposez votre candidature puis attendez sa validation. Le Cercle et les interactions entre membres ouvriront le 1er janvier.</p><a class="prelaunch-action prelaunch-join" href="#">Déposer ma candidature</a></section>
+    </div><h2>Devenez l’un des premiers membres</h2><p>Créez votre compte, déposez votre candidature puis attendez sa validation. Le Cercle et les interactions entre membres ouvriront le ${OPENING_SHORT}.</p><a class="prelaunch-action prelaunch-join" href="#">Déposer ma candidature</a></section>
     <footer class="prelaunch-foot">Mécascope Prestige · Le Mans · France</footer>`;
   dialog.prepend(style);document.body.append(dialog);
   const links=dialog.querySelectorAll('.prelaunch-join');
