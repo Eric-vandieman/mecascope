@@ -12,12 +12,14 @@ export const liveSponsorSlots=Object.freeze([...Object.keys(house),'directory-fe
 // Approved campaigns can be configured independently by placement. An empty or expired
 // campaign automatically gives way to the house creative. Dates use ISO 8601.
 // directory-feature uses {approved:true,company,website,startsAt,endsAt}; the directory resolves it only against a currently verified, published company.
-export const approvedCampaigns=Object.freeze({});
+export const approvedCampaigns={};
+export function configureCampaigns(data={}){for(const key of Object.keys(approvedCampaigns))delete approvedCampaigns[key];for(const [key,v] of Object.entries(data))if(liveSponsorSlots.includes(key))approvedCampaigns[key]=v;}
+export function campaignCurrent(c,now=Date.now()){if(c?.approved!==true)return false;if(c.start_on&&c.end_on){const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));return c.start_on<=day&&c.end_on>=day;}return Date.parse(c.startsAt)<=now&&now<Date.parse(c.endsAt);}
 function safeURL(value){if(typeof value!=='string'||!value.trim())return null;try{const u=new URL(value,location.origin);return ['https:','http:'].includes(u.protocol)?u.href:null}catch{return null}}
 export function sponsorCreative(slot,campaign=approvedCampaigns[slot],now=Date.now()){
  if(!Object.hasOwn(house,slot))return null;
  const start=Date.parse(campaign?.startsAt),end=Date.parse(campaign?.endsAt);
- if(campaign?.approved===true&&Number.isFinite(start)&&Number.isFinite(end)&&start<=now&&now<end&&campaign.advertiser&&campaign.title&&campaign.cta&&safeURL(campaign.href))return {...campaign,house:false};
+ if(campaignCurrent(campaign,now)&&campaign.advertiser&&campaign.title&&campaign.cta&&safeURL(campaign.href))return {...campaign,house:false};
  return {...house[slot],advertiser:'Mécascope',logo:brandLogo,house:true};
 }
 const node=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt)a.textContent=txt;return a};
