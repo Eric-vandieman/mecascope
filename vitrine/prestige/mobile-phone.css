@@ -1,0 +1,101 @@
+/* Phone-only layout corrections. Keep the existing desktop/tablet cascade intact. */
+@media screen and (max-width: 600px) {
+  body.prestige-desktop { --phone-nav-height: 64px; --phone-bottom: calc(var(--phone-nav-height) + env(safe-area-inset-bottom, 0px)); }
+  body.prestige-desktop.is-approved { padding-bottom: var(--phone-bottom); }
+  body.prestige-desktop .prestige-mobile-nav {
+    box-sizing: border-box; height: var(--phone-bottom);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    align-items: stretch;
+  }
+  .prestige-desktop .prestige-mobile-nav button {
+    min-width: 0; min-height: 44px; padding: 4px 1px; gap: 2px;
+    grid-template-rows: auto auto; align-content: center;
+  }
+  .prestige-mobile-nav small { white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.15; }
+  body.prestige-desktop.feed-active #circle-ticker { bottom: calc(var(--phone-bottom) + 3px); }
+  body.prestige-desktop.feed-active .club { padding-bottom: 58px; }
+  body.prestige-desktop.is-approved .prestige-guide-tip,
+  body.prestige-desktop.is-approved .audience-consent-banner {
+    bottom: calc(var(--phone-bottom) + 8px); max-height: calc(100dvh - var(--phone-bottom) - 24px);
+    overflow: auto;
+  }
+  body.prestige-desktop.is-approved.feed-active .prestige-guide-tip,
+  body.prestige-desktop.is-approved.feed-active .audience-consent-banner {
+    bottom: calc(var(--phone-bottom) + 53px); max-height: calc(100dvh - var(--phone-bottom) - 69px);
+  }
+  .prestige-desktop.feed-active .club .circle-feed { --circle-card-gap: 8px; }
+  .prestige-desktop.feed-active .club .circle-feed-fixed { margin-bottom: 0; }
+  .prestige-desktop.feed-active .club .circle-feed-header .circle-hero-copy { min-width: 0; flex-wrap: wrap; gap: 4px 8px; }
+  .prestige-desktop.feed-active .club .circle-feed-header .circle-hero-tagline { max-width: 100%; padding-left: 0; overflow-wrap: anywhere; }
+  .prestige-desktop.feed-active .club .circle-notice-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .prestige-desktop.feed-active .club .circle-notice-actions > .button { min-width: 0; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+  .circle-feed .circle-positive-reactions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .prestige-desktop .club .circle-feed .circle-reaction-group .circle-reaction-tile { min-width: 0; min-height: 44px; gap: 4px; padding: 5px 3px 5px 5px; }
+  .circle-feed .circle-reaction-label { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; text-align: start; }
+  .circle-feed .circle-reaction-emoji { width: 23px; height: 23px; font-size: 16px; }
+  .prestige-desktop .club .circle-feed .circle-reaction-group .circle-reaction-details { min-width: 34px; min-height: 44px; margin-right: 2px; padding-inline: 5px; }
+  .circle-feed .circle-post-meta, .circle-feed .circle-post-actions { flex-wrap: wrap; min-width: 0; }
+  .circle-feed .circle-post, .circle-feed .circle-comment, .circle-feed .circle-composer { min-width: 0; overflow-wrap: anywhere; }
+  .circle-feed .meca-sponsor-main > *, .circle-feed .meca-sponsor-fil { min-width: 0; }
+  .circle-feed .meca-sponsor-fil .button, .circle-feed .meca-sponsor-fil button { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .club :is(.fields, .request-fields, .request-slot .request-fields) { grid-template-columns: minmax(0,1fr); }
+  .club :is(.fields, .request-fields, .request-slot) :is(label, input, select, textarea) { min-width: 0; max-width: 100%; }
+  .club input[type="file"] { width: 100%; max-width: 100%; }
+  .club .actions { flex-wrap: wrap; min-width: 0; }
+  .club .actions > .button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 44px; }
+  .club :is(.garage-list-row, .garage-list-info, .dream-list-head, .market-observatory-head) { min-width: 0; overflow-wrap: anywhere; }
+  .club .garage-list-row > .actions { width: 100%; }
+  .club .garage-list-row > .actions > :is(.button,details) { width: 100%; }
+  .club .market-observatory-head { flex-direction: column; align-items: stretch; }
+  .club .classic-directory-feature .classic-directory-bottom { flex-direction: column; align-items: stretch; width: 100%; }
+  .club .classic-directory-feature .classic-directory-open { width: 100%; min-height: 44px; white-space: normal; }
+  .club .business-pricing-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
+  .club :is(.classic-directory-feature,.classic-directory-row,.business-card) { min-width: 0; overflow-wrap: anywhere; }
+  .club :is(.tools-fields,.tools-form-grid) { grid-template-columns: minmax(0,1fr); }
+  .club :is(.tools-fields,.tools-form-grid) > * { min-width: 0; }
+  .prestige-desktop .paddock-champion { flex-direction: column; align-items: stretch; }
+  .paddock-champion-identity > * { min-width: 0; overflow-wrap: anywhere; }
+  .paddock-champion-score { border-left: 0; border-top: 1px solid #ad8b50; padding: 12px 0 0; text-align: left; white-space: normal; }
+
+  /* Immersive garage: one scrollable column, with image and controls in flow. */
+  dialog.prestige-showroom[open]:not(.photo-only) {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto minmax(180px,40dvh) auto auto auto auto;
+    align-content: start; gap: 8px; overflow-y: auto!important;
+    padding: 0 12px calc(12px + env(safe-area-inset-bottom,0px))!important;
+  }
+  .prestige-showroom:not(.photo-only) .showroom-top { position: sticky; top: 0; z-index: 4; background: #08090a; padding-block: 8px; }
+  .prestige-showroom .showroom-top { min-width: 0; }
+  .prestige-showroom .showroom-top > span { min-width: 0; }
+  .prestige-showroom .showroom-control { min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
+  .prestige-showroom:not(.photo-only) .showroom-scene { position: relative; inset: auto; z-index: 0; grid-column: 1; grid-row: 2; height: 100%; min-height: 180px; }
+  .prestige-showroom:not(.photo-only) .showroom-caption { grid-column: 1; grid-row: 3; padding: 0 5px 8px; }
+  .prestige-showroom:not(.photo-only) .showroom-technical { grid-column: 1; grid-row: 4; }
+  .prestige-showroom:not(.photo-only) :is(.showroom-right, .dream-project-panel) { grid-column: 1; grid-row: 5; max-height: none; overflow: visible; }
+  .prestige-showroom:not(.photo-only) .showroom-panel { max-height: none; overflow: visible; }
+  .prestige-showroom:not(.photo-only) .showroom-right > .showroom-gallery { overflow: visible; }
+  .prestige-showroom:not(.photo-only) .showroom-navigation { grid-column: 1; grid-row: 6; padding-top: 8px; flex-wrap: wrap; }
+  .prestige-showroom .showroom-navigation > * { min-width: 0; }
+  .prestige-showroom .showroom-lightbox { position: fixed; inset: 0; padding-bottom: calc(8px + env(safe-area-inset-bottom,0px)); }
+  .prestige-showroom .showroom-lightbox-nav { flex-wrap: wrap; }
+  .prestige-showroom .showroom-lightbox-title { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Public pages and market. */
+  .prestige-landing .hero-actions { flex-wrap: wrap; }
+  .prestige-landing .hero-actions > .button { min-width: 0; max-width: 100%; white-space: normal; }
+  .prestige-landing .lp-header:not(:has(nav)) { flex-wrap: wrap; gap: 8px; }
+  .prestige-landing .lp-header:not(:has(nav)) .header-contact { display: inline-flex; min-height: 44px; white-space: normal; }
+  .prestige-landing .lp-inline-cta { flex-direction: column; align-items: stretch; }
+  .pm-filter, .pm-filter > * { min-width: 0; max-width: 100%; }
+}
+@media screen and (max-width: 600px) and (max-height: 700px) {
+  /* Do not let a large pinned header consume the entire usable phone screen. */
+  .prestige-desktop.feed-active .club .circle-feed-fixed { position: relative; top: auto; }
+  .circle-feed :is(.circle-post,.circle-comment,.circle-composer,.circle-ussegl-dialog) { scroll-margin-top: 12px; }
+}
+@media screen and (max-width: 360px) {
+  .circle-feed .circle-positive-reactions { grid-template-columns: minmax(0,1fr); }
+  .prestige-desktop.feed-active .club .circle-notice-actions { grid-template-columns: minmax(0,1fr); }
+  .prestige-showroom .showroom-top { gap: 4px; }
+  .prestige-showroom .showroom-control { padding-inline: 6px; }
+}

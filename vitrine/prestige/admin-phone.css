@@ -1,0 +1,18 @@
+/* President administration: phone only, no tablet or desktop changes. */
+@media screen and (max-width: 600px) {
+  body:has(.admin-sidebar) main { min-width: 0; }
+  .admin-header, .admin-header-actions { min-width: 0; width: 100%; }
+  .admin-header-actions > :is(button,a) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; min-height: 44px; }
+  .workspace-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .workspace-kpi-grid > *, .workspace-card { min-width: 0; overflow-wrap: anywhere; }
+  .workspace-line { grid-template-columns: minmax(0,1fr); }
+  .workspace-line > *, .workspace-form-grid > * { min-width: 0; max-width: 100%; }
+  .workspace-line :is(input,select,textarea), .workspace-form-grid :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+  .queue-row { flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
+  .queue-row > *, .pilot-form > * { min-width: 0; max-width: 100%; }
+  main :is(button,a.button) { white-space: normal; overflow-wrap: anywhere; }
+  .analytics-table-scroll { max-width: 100%; min-width: 0; overflow-x: auto; }
+}
+@media screen and (max-width: 360px) {
+  .workspace-kpi-grid { grid-template-columns: minmax(0,1fr); }
+}
