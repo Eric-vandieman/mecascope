@@ -89,7 +89,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   const permitted=['home','concierge','privilege','feed','salon','collection','recherches','radar','marche','observatoire','garages','paddock','outils','account','actualites','experts','annuaire','partenaires','reaction-privacy','first-post','first-comment'];if(!permitted.includes(b.key))throw err(400,'Conseil inconnu.');await db('rpc/meca_prestige_mark_guide_seen','','POST',{p_owner:uid,p_guide:b.key});return res.status(200).json({ok:true});
  }
  if(a==='feed-reaction-people'&&method==='GET'){
-  const p=await visible(db,req.query.id);if(p.parent_id||!positiveReactionKeys.includes(req.query.reaction))throw err(400,'Réaction invalide.');return res.status(200).json(await db('rpc/meca_prestige_reaction_names','','POST',{p_entry:p.id,p_reaction:req.query.reaction}));
+  const p=await visible(db,req.query.id);if(p.parent_id||!positiveReactionKeys.includes(req.query.reaction))throw err(400,'Réaction invalide.');const q=req.query;const search=typeof q.search==='string'?q.search.trim().slice(0,100):'';const offset=Math.max(0,Math.min(1000000,Number.parseInt(q.offset,10)||0));const limit=Math.max(1,Math.min(50,Number.parseInt(q.limit,10)||30));if(q.limit===undefined&&q.offset===undefined&&q.search===undefined)return res.status(200).json(await db('rpc/meca_prestige_reaction_names','','POST',{p_entry:p.id,p_reaction:q.reaction}));return res.status(200).json(await db('rpc/meca_prestige_reaction_names_page','','POST',{p_entry:p.id,p_reaction:q.reaction,p_search:search,p_offset:offset,p_limit:limit}));
  }
  if(a==='feed-notifications'&&method==='GET'){
   const unread=await db('feed_notifications',own(uid)+'&read_at=is.null&select=id&limit=1000');
