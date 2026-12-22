@@ -72,6 +72,7 @@ export async function checkoutRequest(db,u,b,admin){
  if(amount!==row.amount||row.status!=='pending'||Date.now()-Date.parse(row.attempted_at)>23*3600000)throw err(409,'Règlement à vérifier auprès d’Éric.');
  // Same idempotency key and same request parameters for concurrent/retried calls.
  const fields={...common(cid,'concierge',false),mode:'payment','invoice_creation[enabled]':'true','line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(row.amount),'line_items[0][price_data][product_data][name]':'Mécascope Prestige · '+row.label,'line_items[0][quantity]':'1','saved_payment_method_options[payment_method_save]':'enabled','saved_payment_method_options[payment_method_remove]':'enabled','metadata[prestige_payment]':row.id,'metadata[prestige_attempt]':row.attempt,'payment_intent_data[metadata][prestige_payment]':row.id,'payment_intent_data[metadata][prestige_attempt]':row.attempt};
+ if(request.service_key==='signature'&&await db('rpc/meca_prestige_signature_reserve','','POST',{p_id:request.id,p_owner:u.id,p_amount:row.amount})!==true)throw err(409,'Réservation Signature à vérifier.');
  const session=await stripe('checkout/sessions',fields,undefined,'prestige-payment-'+row.attempt);
  await db('payments',ref(row.id)+'&attempt=eq.'+row.attempt,'PATCH',{stripe_session:session.id});
  return {url:session.url};
@@ -179,4 +180,13 @@ export async function stopMemberRenewals(db,uid){
   if(row.stripe_session){const session=await stripe('checkout/sessions/'+encodeURIComponent(row.stripe_session));if(safeId(session.customer)!==c.stripe_customer||session.metadata?.prestige_monthly!==row.id)throw err(409,'Session Stripe à vérifier.');if(session.status==='open')await stripe('checkout/sessions/'+encodeURIComponent(session.id)+'/expire',{},undefined,'prestige-stop-session-'+session.id);}
   if(row.stripe_subscription){const sub=await stripe('subscriptions/'+encodeURIComponent(row.stripe_subscription));if(safeId(sub.customer)!==c.stripe_customer||sub.metadata?.prestige_monthly!==row.id)throw err(409,'Abonnement Stripe à vérifier.');if(!['canceled','incomplete_expired'].includes(sub.status)&&!sub.cancel_at_period_end){const result=await stripe('subscriptions/'+encodeURIComponent(sub.id),{cancel_at_period_end:'true',proration_behavior:'none'},undefined,'prestige-stop-'+sub.id);if(!result.cancel_at_period_end)throw err(503,'Arrêt Stripe non confirmé.');}stopped++;}
  }return {stopped};
+}
+
+export async function releaseSignatureReservation(db,id){
+ const [contract]=await db('signature_contracts','?request_id=eq.'+encodeURIComponent(id));const [request]=await db('concierge',ref(id));const [payment]=await db('payments',ref(id));
+ if(!contract||contract.status!=='reserved'||request?.status!=='closed'||!payment||!['pending','failed'].includes(payment.status))throw err(409,'Clôturez la demande et vérifiez son règlement avant de libérer la place.');
+ if(!stripeReady())throw err(503,'Stripe indisponible : la réservation reste protégée.');
+ if(!payment.stripe_session||!/^(cs_)/.test(payment.stripe_session))throw err(409,'Aucune session Stripe enregistrée : intervention technique nécessaire pour éviter un paiement tardif.');
+ const session=await stripe('checkout/sessions/'+encodeURIComponent(payment.stripe_session));if(session.status!=='expired'||session.payment_status==='paid'||session.metadata?.prestige_payment!==id||session.metadata?.prestige_attempt!==payment.attempt)throw err(409,'La session de paiement doit être expirée et non réglée.');
+ const released=await db('rpc/meca_prestige_signature_release','','POST',{p_id:id,p_session:payment.stripe_session,p_attempt:payment.attempt});if(released!==true)throw err(409,'Réservation modifiée. Actualisez.');return {ok:true};
 }
