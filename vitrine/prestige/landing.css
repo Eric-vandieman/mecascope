@@ -99,3 +99,10 @@
 
 .prestige-landing.lp-market-page .lp-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;min-height:84px}.prestige-landing.lp-market-page .lp-header .header-identity{flex:1}.prestige-landing.lp-market-page .pm-hero{scroll-margin:0}
 @media(max-width:600px){.prestige-landing.lp-market-page .lp-header .header-contact{display:none}.prestige-landing.lp-market-page .lp-header .header-identity{flex:0 1 auto}.prestige-landing.lp-market-page .lp-header .button{min-height:40px}}
+
+/* Le texte d'ouverture peut ajouter une ligne : le hero doit grandir avec son contenu. */
+.prestige-landing .lp-hero{height:auto;min-height:clamp(560px,78vh,660px)}
+.prestige-landing .lp-hero .hero-copy{min-width:0;max-width:min(780px,100%)}
+.prestige-landing .lp-hero .hero-foot{position:static;display:flex;flex-wrap:wrap;gap:10px 24px;margin-top:24px;padding-bottom:0;line-height:1.55}
+.prestige-landing .lp-trust>span{min-width:0;overflow-wrap:break-word}
+@media(max-width:760px){.prestige-landing .lp-hero{min-height:620px}.prestige-landing .lp-hero .hero-foot{gap:8px 18px}}
