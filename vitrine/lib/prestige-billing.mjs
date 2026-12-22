@@ -11,6 +11,9 @@ export function confirmedAmount(request,work){
  const n=work.quote?.payment_amount;
  return validCents(n)?n:null;
 }
+export function documentTotal(doc){const lines=doc?.payload?.lines;if(!Array.isArray(lines)||!lines.length)return null;const t=lines.reduce((sum,l)=>{if(!Number.isSafeInteger(l.qty)||l.qty<1||!Number.isSafeInteger(l.cents)||l.cents<0||!Number.isSafeInteger(l.vat)||l.vat<0||l.vat>10000)return NaN;const ht=l.qty*l.cents;return sum+ht+Math.round(ht*l.vat/10000)},0);return Number.isSafeInteger(t)&&t>=0&&t<=99999999?t:null}
+export async function latestPaymentQuote(db,uid,id){const [quote]=await db('admin_documents','?owner_id=eq.'+encodeURIComponent(uid)+'&dossier_id=eq.'+encodeURIComponent(id)+'&kind=eq.quote&published_at=not.is.null&order=published_at.desc,id.desc&limit=1');return quote||null}
+export function assertAcceptedQuote(quote,amount){if(!quote||quote.member_decision!=='accepted'||documentTotal(quote)!==amount)throw err(409,'Acceptez le dernier devis PDF correspondant au montant confirmé avant de régler.');return true}
 export function paymentSummary(row){return row?{id:row.id,status:row.status,amount:row.amount,paidAt:row.paid_at}:null}
 async function stripe(path,fields,key=process.env.STRIPE_SECRET_KEY,idem){
  const r=await fetch('https://api.stripe.com/v1/'+path,{method:fields?'POST':'GET',headers:{Authorization:'Bearer '+key,'Stripe-Version':'2026-11-18.endive',...(fields?{'Content-Type':'application/x-www-form-urlencoded'}:{}),...(idem?{'Idempotency-Key':idem}:{})},body:fields?new URLSearchParams(fields):undefined,signal:AbortSignal.timeout(15000)});
@@ -27,9 +30,9 @@ async function customer(db,u){
 const dest=(tab,flag,admin)=>domain+'/prestige/espace.html?projet='+tab+'&paiement='+flag+(admin?'&admin=1':'');
 const common=(cid,tab,admin)=>({customer:cid,success_url:dest(tab,'retour',admin),cancel_url:dest(tab,'annule',admin),integration_identifier:'mecascope_prestige_akapbqnd',locale:'fr'});
 export async function billingView(db,uid,requests){
- const [rows,works]=await Promise.all([db('payments',owner(uid)),requests.length?db('work','?id=in.('+requests.map(x=>x.id).join(',')+')'):[]]);
+ const [rows,works,documents]=await Promise.all([db('payments',owner(uid)),requests.length?db('work','?id=in.('+requests.map(x=>x.id).join(',')+')'):[],requests.length?db('admin_documents',owner(uid)+'&kind=eq.quote&published_at=not.is.null&select=id,dossier_id,member_decision,payload,published_at&order=published_at.desc,id.desc&limit=500'):[]]);
  const p=new Map(rows.map(x=>[x.id,x])),w=new Map(works.map(x=>[x.id,x]));
- return requests.map(q=>{const work=w.get(q.id),amount=confirmedAmount(q,work);return {...q,payment:paymentSummary(p.get(q.id)),payableAmount:amount,included:work?.quote?.payment_confirmed===true&&work?.quote?.payment_amount===0&&String(work?.quote?.tier||'').startsWith('vip'),quoteDescription:(amount||work?.quote?.payment_amount===0)&&typeof work?.quote?.client_description==='string'?work.quote.client_description:null}});
+ return requests.map(q=>{const work=w.get(q.id),amount=confirmedAmount(q,work);const document=documents.find(d=>d.dossier_id===q.id);return {...q,quoteDocument:document?{id:document.id,decision:document.member_decision,amount:documentTotal(document)}:null,payment:paymentSummary(p.get(q.id)),payableAmount:amount,included:work?.quote?.payment_confirmed===true&&work?.quote?.payment_amount===0&&(String(work?.quote?.tier||'').startsWith('vip')||q.service_key==='passport'),quoteDescription:(amount||work?.quote?.payment_amount===0)&&typeof work?.quote?.client_description==='string'?work.quote.client_description:null}});
 }
 export async function savedCards(db,uid){
  if(!stripeReady())return {cards:[]};
@@ -50,6 +53,7 @@ export async function checkoutRequest(db,u,b,admin){
  if(!request)throw err(404,'Demande introuvable.');
  let [row]=await db('payments',ref(request.id));const [work]=await db('work',ref(request.id));
  const amount=confirmedAmount(request,work);
+ if(request.service_key!=='membership')assertAcceptedQuote(await latestPaymentQuote(db,u.id,request.id),amount);
  if(row&&['paid','refunded','review'].includes(row.status))throw err(409,'Ce règlement est déjà traité ou en vérification.');
  if(!row){
   if(amount!==b.amount)throw err(409,'Le devis doit être confirmé ou a changé. Actualisez.');
