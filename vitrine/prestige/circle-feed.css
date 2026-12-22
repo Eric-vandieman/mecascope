@@ -250,12 +250,15 @@
  border:1px solid #d9cdb8;
  border-radius:11px;
 }
-.prestige-desktop.feed-active .club .circle-feed-fixed > .meca-sponsor-carousel,
-.prestige-desktop.feed-active .club .circle-feed-fixed > .meca-sponsor-fil{
+.prestige-desktop.feed-active .club .circle-feed-fixed > .meca-sponsor-carousel{
  margin:0;
  border-radius:0;
  background:transparent;
  box-shadow:none;
+ min-width:0;
+}
+.prestige-desktop.feed-active .club .circle-feed-fixed > .meca-sponsor-fil{
+ margin:0;
  min-width:0;
 }
 .prestige-desktop.feed-active .club .circle-feed-list{
