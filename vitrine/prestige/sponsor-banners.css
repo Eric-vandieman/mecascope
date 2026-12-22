@@ -70,3 +70,55 @@
 .meca-sponsor-carousel-controls button:focus-visible{outline:2px solid #c9a868}
 @media(max-width:850px){.meca-sponsor-invitation-editorial{grid-template-columns:minmax(0,1.45fr) minmax(0,.55fr)}.meca-invitation-editorial-copy{gap:9px}.meca-invitation-label{font-size:8px;top:10px;right:10px;max-width:36%}}
 @media(max-width:620px){.meca-sponsor-invitation-editorial{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-content:stretch}.meca-invitation-photo:after{background:linear-gradient(0deg,#101311 0%,#101311f5 35%,#10131199 65%,#10131120 100%)}.meca-invitation-editorial-copy{grid-row:2;align-self:end;padding:18px 16px 21px;gap:9px}.meca-invitation-label{max-width:75%;text-align:right}.meca-invitation-title{font-size:clamp(26px,7vw,36px)}.meca-invitation-actions .meca-sponsor-cta{width:100%;min-height:41px}}
+
+/* Compact feed placement only. Both carousel slides share a grid track so their content stays readable and the height stays stable. */
+.circle-feed .meca-sponsor-carousel,.circle-feed>.meca-sponsor-fil{margin:0}
+.circle-feed .meca-sponsor-deck{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"creative";border-radius:11px}
+.circle-feed .meca-sponsor-deck>.meca-sponsor,.circle-feed .meca-sponsor-deck>.meca-sponsor-invitation-editorial{grid-area:creative;align-self:stretch}
+.circle-feed .meca-sponsor-fil{border-radius:11px;box-shadow:0 5px 14px #0002}
+.circle-feed .meca-sponsor-fil .meca-sponsor-header{padding:5px 14px;gap:7px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-logo{width:clamp(105px,12vw,155px);max-height:27px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-advertiser{font-size:15px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-label{font-size:9px;padding:3px 6px;letter-spacing:.7px;white-space:normal;text-align:right}
+.circle-feed .meca-sponsor-fil .meca-sponsor-main{grid-template-columns:minmax(0,1.55fr) minmax(0,.85fr);min-height:100px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-copy{padding:9px 12px 9px 14px;gap:5px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-service{font-size:9px;letter-spacing:1px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-title{font-size:clamp(20px,2vw,27px);line-height:1.12;letter-spacing:-.4px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-description{font-size:12px;line-height:1.35}
+.circle-feed .meca-sponsor-fil .meca-sponsor-picture{min-height:100px;grid-row:auto}
+.circle-feed .meca-sponsor-fil .meca-sponsor-picture:after{background:linear-gradient(90deg,#101922,transparent 30%)}
+.circle-feed .meca-sponsor-fil .meca-sponsor-benefits{display:none}
+.circle-feed .meca-sponsor-fil .meca-sponsor-actions{padding:5px 14px 7px;gap:7px;grid-template-columns:1.1fr 1fr}
+.circle-feed .meca-sponsor-fil .meca-sponsor-actions:has(>a:only-child){grid-template-columns:1fr}
+.circle-feed .meca-sponsor-fil .meca-sponsor-cta{min-height:32px;padding:5px 10px;font-size:11.5px}
+.circle-feed .meca-sponsor-arrow{font-size:16px}
+.circle-feed .meca-sponsor-invitation-editorial{position:relative;inset:auto;height:auto;min-height:0;border-radius:11px;grid-template-columns:minmax(0,1.7fr) minmax(0,.5fr);grid-template-rows:auto}
+.circle-feed .meca-invitation-editorial-copy{padding:10px 14px;gap:5px;align-self:center;grid-row:1;grid-column:1}
+.circle-feed .meca-invitation-brand .mark{width:27px;height:27px;font-size:20px}
+.circle-feed .meca-invitation-brand .wordmark{font-size:10px;letter-spacing:1px}
+.circle-feed .meca-invitation-brand{gap:6px}
+.circle-feed .meca-sponsor-invitation-editorial .meca-invitation-title{font-size:clamp(21px,2.1vw,30px);line-height:1.08;letter-spacing:-.3px}
+.circle-feed .meca-sponsor-invitation-editorial .meca-invitation-description{font-size:12px;line-height:1.35}
+.circle-feed .meca-invitation-actions{gap:6px;margin-top:1px}
+.circle-feed .meca-invitation-actions .meca-sponsor-cta{min-height:32px;padding:5px 9px;font-size:11.5px}
+.circle-feed .meca-invitation-label{font-size:8px;line-height:1.25;top:7px;right:7px;padding:3px 5px;max-width:21%}
+.circle-feed .meca-sponsor-carousel-controls{min-height:13px;padding:0;gap:5px}
+.circle-feed .meca-sponsor-carousel-controls .meca-sponsor-pause{font-size:9px}
+@media(max-width:620px){
+ .circle-feed .meca-sponsor-fil .meca-sponsor-header{padding:4px 8px}
+ .circle-feed .meca-sponsor-fil .meca-sponsor-main{grid-template-columns:minmax(0,1.8fr) minmax(0,.65fr);min-height:92px}
+ .circle-feed .meca-sponsor-fil .meca-sponsor-copy{padding:7px 8px;gap:4px}
+ .circle-feed .meca-sponsor-fil .meca-sponsor-title{font-size:17px}
+ .circle-feed .meca-sponsor-fil .meca-sponsor-description{font-size:10.5px;line-height:1.35}
+ .circle-feed .meca-sponsor-fil .meca-sponsor-picture{min-height:92px}
+ .circle-feed .meca-sponsor-fil .meca-sponsor-actions{padding:5px 8px 6px;gap:5px;grid-template-columns:1fr 1fr}
+ .circle-feed .meca-sponsor-fil .meca-sponsor-cta{font-size:10px;min-height:32px;padding:5px 6px}
+ .circle-feed .meca-sponsor-invitation-editorial{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+ .circle-feed .meca-invitation-label{position:relative;top:auto;right:auto;grid-area:1/1;justify-self:end;margin:5px 8px 0;max-width:90%;font-size:7px}
+ .circle-feed .meca-invitation-editorial-copy{grid-area:2/1;padding:5px 9px 9px;gap:4px;align-self:start}
+ .circle-feed .meca-sponsor-invitation-editorial .meca-invitation-title{font-size:20px}
+ .circle-feed .meca-sponsor-invitation-editorial .meca-invitation-description{font-size:10.5px;line-height:1.35}
+ .circle-feed .meca-invitation-actions{display:grid;grid-template-columns:1.25fr 1fr;gap:5px}
+ .circle-feed .meca-invitation-actions .meca-sponsor-cta{width:100%;font-size:10px;min-height:32px;padding:5px 6px}
+ .circle-feed .meca-invitation-photo:after{background:linear-gradient(90deg,#101311f7 0%,#101311db 65%,#13161266 100%)}
+}
