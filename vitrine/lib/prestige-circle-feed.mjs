@@ -101,6 +101,18 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
  if(a==='feed-notification-read'&&method==='POST'){
   if(!validId(b.id))throw err(400,'Notification invalide.');await db('feed_notifications',own(uid)+'&id=eq.'+b.id+'&read_at=is.null','PATCH',{read_at:new Date().toISOString()});return res.status(200).json({ok:true});
  }
+ if(a==='feed-member-profile'&&method==='GET'){
+  const id=req.query.id;if(!validId(id))throw err(400,'Profil invalide.');
+  const [target]=await db('members','?user_id=eq.'+id+'&status=eq.approved&select='+memberColumns+',public_bio,admission_verified_at,reviewed_at,created_at');
+  if(!target)throw err(404,'Profil indisponible.');
+  const now=new Date().toISOString(),since=new Date(Date.now()-30*86400000).toISOString();
+  const [signature,founders,rows]=await Promise.all([
+   db('signature_contracts',own(id)+'&status=eq.active&started_at=lte.'+encodeURIComponent(now)+'&ends_at=gt.'+encodeURIComponent(now)+'&select=owner_id&limit=1'),
+   db('founders',own(id)+'&select=owner_id&limit=1'),
+   db('feed_entries',own(id)+'&parent_id=is.null&status=eq.published&created_at=gte.'+encodeURIComponent(since)+'&select=id,body,category,created_at,has_image&order=created_at.desc,id.desc&limit=10')
+  ]);
+  return res.status(200).json({member:{...publicMember(target,{signature:signature.length>0}),verified:true,memberSince:target.admission_verified_at||target.reviewed_at||target.created_at,founder:founders.length>0,bio:maskContact(target.public_bio||'')},posts:rows.map(p=>({id:p.id,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image})),periodDays:30});
+ }
  if(a==='feed-list'&&method==='GET'){
   const offset=Math.min(10000,Math.max(0,Number.parseInt(req.query.offset)||0)),mine=req.query.mine==='1';
   const now=new Date().toISOString();const [people,signatureContracts]=await Promise.all([db('members','?status=eq.approved&select='+memberColumns+'&limit=10000'),db('signature_contracts','?status=eq.active&started_at=lte.'+encodeURIComponent(now)+'&ends_at=gt.'+encodeURIComponent(now)+'&select=owner_id&limit=1000')]);const signatureOwners=new Set(signatureContracts.map(x=>x.owner_id)),names=new Map(people.map(p=>[p.user_id,publicMember(p,{signature:signatureOwners.has(p.user_id)})]));

@@ -16,6 +16,7 @@ export function localCall(s,prices,action='home',data){
  switch(action){
  case 'home':return s;
  case 'profile-save':s.profile={...s.profile,address:data.address,buyer:!!data.buyer};return ok;
+ case 'member-profile-bio':s.member.public_bio=data.bio;return ok;
  case 'member-profile-save':Object.assign(s.member,{pseudo:data.pseudo,city:data.city,interests:data.interests});return ok;
  case 'car-save':{const carId=data.id||id();put(s.cars,{id:carId,status:'draft',intent:data.intent,details:data.details});return {ok:true,carId}}
  case 'car-intent':{const c=s.cars.find(c=>c.id===data.id);if(c){c.intent=data.intent;Object.assign(c.details,data.details||{})}return ok}
