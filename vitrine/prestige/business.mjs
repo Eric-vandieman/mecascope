@@ -1,4 +1,4 @@
-import {liveSponsorSlots,approvedCampaigns} from './sponsor-banners.mjs?v=3';
+import {liveSponsorSlots,approvedCampaigns,campaignCurrent} from './sponsor-banners.mjs?v=campaigns-1';
 import {partnerPricing,partnerPrice,formatPartnerPrice} from './business-pricing.mjs?v=1';
 const placements=[
  ['accueil','Accueil Prestige','149 € / mois','Bandeau sous la présentation du club.','clubhouse-desktop-day.webp'],
@@ -217,8 +217,8 @@ export async function renderDirectory(root,{call,navigate,president,encodeFile,a
  function open(row){if(detail)detail.remove();body.hidden=true;detail=companyDetail(row,showList);root.append(detail);detail.scrollIntoView({block:'start',behavior:'smooth'})}
  function featuredCompany(){
   const c=approvedCampaigns['directory-feature'],now=Date.now();
-  if(c?.approved===true&&Date.parse(c.startsAt)<=now&&now<Date.parse(c.endsAt)&&c.company&&c.website){
-   const match=all.find(x=>x.verified_at&&x.company===c.company&&x.website===c.website);
+  if(campaignCurrent(c,now)&&c.company&&c.website){
+   const match=all.find(x=>x.verified_at&&x.company===c.company&&(x.website===c.website||x.website+'/'===c.website));
    if(match)return {row:match,sponsored:true};
   }
   const row=all.find(x=>x.official);return row?{row,sponsored:false}:null;
