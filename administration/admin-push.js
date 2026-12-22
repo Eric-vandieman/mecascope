@@ -150,12 +150,12 @@
   interval=setInterval(()=>{if(document.querySelector('#meca-push-bell'))fetchCenter(panel,button);else clearInterval(interval)},45000);
  }
  const catalog=[
-  ['Mécascope Prestige','prestige_inscription','Nouvelle candidature au Cercle'],
-  ['Mécascope Prestige','prestige_urgence','Demande urgente Prestige · signal sonore'],
-  ['Mécascope Prestige','prestige_concierge','Conciergerie et carte Privilège'],
-  ['Mécascope Prestige','prestige_message','Message et Radar'],
-  ['Mécascope Prestige','prestige_marche','Demande Marché Prestige'],
-  ['Mécascope Prestige','prestige_paiement','Paiement Prestige confirmé'],
+  ['MS Prestige','prestige_inscription','Nouvelle candidature au Cercle'],
+  ['MS Prestige','prestige_urgence','Demande urgente Prestige · signal sonore'],
+  ['MS Prestige','prestige_concierge','Conciergerie et carte Privilège'],
+  ['MS Prestige','prestige_message','Message et Radar'],
+  ['MS Prestige','prestige_marche','Demande Marché Prestige'],
+  ['MS Prestige','prestige_paiement','Paiement Prestige confirmé'],
   ['Demandes clients','nouvelle_demande','Nouvelle demande de pièce particulière'],
   ['Demandes clients','nouvelle_demande_vehicule','Nouvelle demande de recherche de véhicule'],
   ['Demandes clients','demande_urgente','Nouvelle demande signalée urgente'],
