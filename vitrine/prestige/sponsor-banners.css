@@ -122,3 +122,16 @@
  .circle-feed .meca-invitation-actions .meca-sponsor-cta{width:100%;font-size:10px;min-height:32px;padding:5px 6px}
  .circle-feed .meca-invitation-photo:after{background:linear-gradient(90deg,#101311f7 0%,#101311db 65%,#13161266 100%)}
 }
+
+/* The prime circle placement remains visible with the tabs, with a little more room for the creative. */
+.circle-feed-fixed .meca-sponsor-carousel,.circle-feed-fixed>.meca-sponsor-fil{margin:0;min-width:0}
+.circle-feed .meca-sponsor-fil .meca-sponsor-main{min-height:125px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-picture{min-height:125px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-copy{padding-block:13px}
+.circle-feed .meca-sponsor-invitation-editorial{min-height:162px}
+.circle-feed .meca-invitation-editorial-copy{padding-block:15px;gap:7px}
+.circle-feed .meca-sponsor-fil .meca-sponsor-title{font-size:clamp(21px,2.2vw,29px)}
+.circle-feed .meca-sponsor-fil .meca-sponsor-description,.circle-feed .meca-sponsor-invitation-editorial .meca-invitation-description{font-size:13px}
+@media(max-width:620px){.circle-feed .meca-sponsor-fil .meca-sponsor-main,.circle-feed .meca-sponsor-fil .meca-sponsor-picture{min-height:102px}.circle-feed .meca-sponsor-fil .meca-sponsor-copy{padding-block:8px}.circle-feed .meca-sponsor-invitation-editorial{min-height:0}.circle-feed .meca-invitation-editorial-copy{padding-block:7px 10px;gap:5px}.circle-feed .meca-sponsor-fil .meca-sponsor-title{font-size:18px}.circle-feed .meca-sponsor-fil .meca-sponsor-description,.circle-feed .meca-sponsor-invitation-editorial .meca-invitation-description{font-size:11px}}
+/* Preserve a usable scroll area on short mobile or landscape screens. */
+@media(max-height:560px){.circle-feed .meca-sponsor-fil .meca-sponsor-main,.circle-feed .meca-sponsor-fil .meca-sponsor-picture{min-height:82px}.circle-feed .meca-sponsor-fil .meca-sponsor-copy,.circle-feed .meca-invitation-editorial-copy{padding-block:5px}.circle-feed .meca-sponsor-invitation-editorial{min-height:0}.circle-feed .meca-sponsor-fil .meca-sponsor-description,.circle-feed .meca-sponsor-invitation-editorial .meca-invitation-description{font-size:11px}}
