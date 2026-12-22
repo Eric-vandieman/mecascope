@@ -9,6 +9,7 @@
  const query=new URLSearchParams(location.search);
  const hash=new URLSearchParams(location.hash.replace(/^#/,''));
  const pro=query.get('espace')==='pro';
+ const destination=data=>{const p=data?.prestigeProject||query.get('projet')||sessionStorage.getItem('meca-retour-prestige');sessionStorage.removeItem('meca-retour-prestige');return ['home','achat','vente','privilege','concierge','recherche','offmarket'].includes(p)?'/prestige/espace.html'+(p==='home'?'':'?projet='+encodeURIComponent(p)):'/mon-espace.html';};
  const title=document.getElementById('confirmation-title');
  const msg=document.getElementById('confirmation-message');
  const link=document.getElementById('confirmation-action');
@@ -71,7 +72,7 @@
    if(!response.ok)throw Error(data.message||'Lien de confirmation invalide');
    sessionStorage.removeItem('meca-particulier-email-pending');
    msg.textContent='Votre adresse est confirmée. Ouverture de votre tableau de bord…';
-   location.replace('/mon-espace.html');return;
+   location.replace(destination(data));return;
   }catch(error){
    title.textContent='La confirmation n’a pas abouti';
    msg.textContent=error.message||'Demandez un nouveau lien de validation ci-dessous.';
@@ -86,7 +87,7 @@
    const data=await response.json();
    if(!response.ok)throw Error(data.message||'Impossible de valider la session.');
    msg.textContent='Votre compte particulier est confirmé. Redirection vers votre tableau de bord…';
-   location.replace('/mon-espace.html');return;
+   location.replace(destination(data));return;
   }catch(error){
    title.textContent='Confirmation reçue — connexion à terminer';
    msg.textContent=error.message||'Votre adresse a été confirmée, mais vous devez ouvrir votre compte.';

@@ -56,6 +56,7 @@ export async function checkoutRequest(db,u,b,admin){
   try{[row]=await db('payments','','POST',{id:request.id,owner_id:u.id,amount,label:request.service});}catch(e){[row]=await db('payments',ref(request.id));if(!row)throw e;}
  }
  if(row.owner_id!==u.id||row.amount!==b.amount)throw err(409,'Montant différent. Actualisez.');
+ if(request.service_key==='signature'){const held=await db('rpc/meca_prestige_signature_reserve','','POST',{p_id:request.id,p_owner:u.id,p_amount:row.amount});if(held!==true)throw err(409,'Signature : les trois places sont occupées, un contrat existe déjà ou les véhicules doivent être vérifiés par Éric. Aucun règlement lancé.');}
  const cid=await customer(db,u);
  if(row.stripe_session){
   const session=await stripe('checkout/sessions/'+encodeURIComponent(row.stripe_session));
@@ -120,11 +121,12 @@ export async function handleMonthly(event,db,key){
  const item=sub.items?.data?.[0],price=item?.price;
  if(!c||safeId(sub.customer)!==c.stripe_customer||sub.metadata?.prestige_monthly!==row.id||sub.metadata?.prestige_attempt!==row.attempt||row.stripe_subscription&&row.stripe_subscription!==sid||sub.items?.data?.length!==1||item.quantity!==1||price?.unit_amount!==row.amount||price?.currency!=='eur'||price?.recurring?.interval!=='month'||price?.recurring?.interval_count!==1)throw Error('Subscription ownership/price mismatch');
  if(checkoutEvent&&(safeId(o.customer)!==c.stripe_customer||o.mode!=='subscription'||(row.stripe_session&&row.stripe_session!==o.id)))throw Error('Checkout ownership mismatch');
+ const [member]=await db('members','?user_id=eq.'+encodeURIComponent(row.owner_id));if(member?.status!=='approved'&&!['canceled','incomplete_expired'].includes(sub.status)&&!sub.cancel_at_period_end)await stripe('subscriptions/'+encodeURIComponent(sid),{cancel_at_period_end:'true',proration_behavior:'none'},key,'prestige-stop-'+sid);
  const cap=row.term_end?Math.floor(Date.parse(row.term_end)/1000):termEnd(sub.billing_cycle_anchor);
  if(!Number.isFinite(cap))throw Error('Invalid term');
  await db('monthly',ref(row.id)+'&attempt=eq.'+row.attempt,'PATCH',{stripe_subscription:sid,term_end:new Date(cap*1000).toISOString()});
  // Never renew beyond agreed term. Respect an earlier manual cancellation.
- if(['active','trialing','past_due','unpaid'].includes(sub.status)&&(!sub.cancel_at||sub.cancel_at>cap)&&!sub.cancel_at_period_end){
+ if(member?.status==='approved'&&['active','trialing','past_due','unpaid'].includes(sub.status)&&(!sub.cancel_at||sub.cancel_at>cap)&&!sub.cancel_at_period_end){
   await stripe('subscriptions/'+encodeURIComponent(sid),{cancel_at:String(cap),proration_behavior:'none'},key,'prestige-term-'+sid+'-'+cap);
  }
  if(risk){await db('rpc/meca_prestige_monthly_risk','','POST',{p_id:row.id,p_invoice:invoice.id});return true;}
@@ -167,4 +169,14 @@ export async function handlePrestigeBilling(event,res,{key,url,admin}){
   }
   res.status(200).json({ok:true});return true;
  }catch{res.status(503).json({message:'Vérification Prestige à réessayer'});return true;}
+}
+
+export async function stopMemberRenewals(db,uid){
+ if(!stripeReady())throw err(503,'Stripe indisponible : arrêt des renouvellements non confirmé.');
+ const [member]=await db('members','?user_id=eq.'+encodeURIComponent(uid));if(!member||!['suspended','rejected'].includes(member.status))throw err(409,'Le membre doit être suspendu ou refusé.');
+ const [c]=await db('billing_customers',owner(uid));const rows=await db('monthly',owner(uid));let stopped=0;
+ for(const row of rows){if(!row.stripe_subscription&&!row.stripe_session)continue;if(!c)throw err(409,'Client Stripe à vérifier.');
+  if(row.stripe_session){const session=await stripe('checkout/sessions/'+encodeURIComponent(row.stripe_session));if(safeId(session.customer)!==c.stripe_customer||session.metadata?.prestige_monthly!==row.id)throw err(409,'Session Stripe à vérifier.');if(session.status==='open')await stripe('checkout/sessions/'+encodeURIComponent(session.id)+'/expire',{},undefined,'prestige-stop-session-'+session.id);}
+  if(row.stripe_subscription){const sub=await stripe('subscriptions/'+encodeURIComponent(row.stripe_subscription));if(safeId(sub.customer)!==c.stripe_customer||sub.metadata?.prestige_monthly!==row.id)throw err(409,'Abonnement Stripe à vérifier.');if(!['canceled','incomplete_expired'].includes(sub.status)&&!sub.cancel_at_period_end){const result=await stripe('subscriptions/'+encodeURIComponent(sub.id),{cancel_at_period_end:'true',proration_behavior:'none'},undefined,'prestige-stop-'+sub.id);if(!result.cancel_at_period_end)throw err(503,'Arrêt Stripe non confirmé.');}stopped++;}
+ }return {stopped};
 }

@@ -323,7 +323,7 @@ export default async function handler(req,res){
       if(!isParticular(user)||!user.email_confirmed_at)
         return res.status(403).json({message:'Cette confirmation ne concerne pas un compte particulier.'});
       res.setHeader('Set-Cookie',[cookie(data.access_token,Math.max(1,Math.min(Number(data.expires_in)||3600,3600))),vehicleRefreshCookie(data.refresh_token||'',data.refresh_token?2592000:0)]);
-      return res.status(200).json({authenticated:true,message:'Adresse confirmée. Votre tableau de bord s’ouvre.'});
+      return res.status(200).json({authenticated:true,prestigeProject:user.user_metadata?.prestige_project||null,message:'Adresse confirmée. Votre tableau de bord s’ouvre.'});
     }
     if(action==='resume-confirmed'){
       const token=typeof req.body.access_token==='string'&&req.body.access_token.length<4096?req.body.access_token:'';
@@ -335,7 +335,7 @@ export default async function handler(req,res){
         return res.status(403).json({message:'Ce lien ne correspond pas à un compte particulier confirmé.'});
       const age=Math.max(1,Math.min(Number(req.body.expires_in)||3600,3600));
       res.setHeader('Set-Cookie',cookie(token,age));
-      return res.status(200).json({authenticated:true,message:'Adresse confirmée et compte particulier connecté.'});
+      return res.status(200).json({authenticated:true,prestigeProject:user.user_metadata?.prestige_project||null,message:'Adresse confirmée et compte particulier connecté.'});
     }
     if(action==='resend'){
       const address=norm(req.body.email,254)?.toLowerCase();
@@ -360,7 +360,7 @@ export default async function handler(req,res){
       const prenom=norm(req.body.prenom,80),nom=norm(req.body.nom,80),telephone=norm(req.body.telephone,22);
       if(!prenom||!nom||!telephone||!/^[+0-9 ()-]{8,22}$/.test(telephone)||telephone.replace(/\D/g,'').length<9||req.body.legalAccepted!==true||req.body.legalVersion!=='2026-11-24')
         return res.status(400).json({message:'Complétez vos informations et acceptez les conditions applicables.'});
-      const payload={email,password,data:{prenom,nom,telephone,profil:'particulier',mecascope_legal_version:'2026-11-24',mecascope_legal_accepted_at:new Date().toISOString(),mecascope_marketing_opt_in:req.body.marketingOptIn===true,mecascope_push_opt_in:req.body.pushOptIn===true}};
+      const payload={email,password,data:{prenom,nom,telephone,profil:'particulier',prestige_project:['home','achat','vente','privilege','concierge','recherche','offmarket'].includes(req.body.prestigeProject)?req.body.prestigeProject:null,mecascope_legal_version:'2026-11-24',mecascope_legal_accepted_at:new Date().toISOString(),mecascope_marketing_opt_in:req.body.marketingOptIn===true,mecascope_push_opt_in:req.body.pushOptIn===true}};
       const response=await fetch(base+'signup?redirect_to='+encodeURIComponent('https://xn--mcascope-b1a.fr/confirmation.html?espace=particulier'),{method:'POST',headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
       if(!response.ok){
         const error=await response.json().catch(()=>({}));

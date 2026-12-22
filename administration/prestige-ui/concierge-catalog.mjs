@@ -61,10 +61,10 @@ export const commissionRates=Object.freeze({
  classic:Object.freeze({outside:6,network:5}),
  black:Object.freeze({outside:5,network:4}),
  gold:Object.freeze({outside:4,network:3}),
- vip:Object.freeze({outside:2,network:2})
+ vip:Object.freeze({outside:2,network:2}),signature:Object.freeze({outside:2,network:1})
 });
 export function commissionRate(tier,scope){
- const key=String(tier||'').startsWith('vip')?'vip':String(tier||'').startsWith('gold')?'gold':String(tier||'').startsWith('black')?'black':'classic';
+ const key=tier==='signature'?'signature':String(tier||'').startsWith('vip')?'vip':String(tier||'').startsWith('gold')?'gold':String(tier||'').startsWith('black')?'black':'classic';
  return commissionRates[key][scope==='network'?'network':'outside'];
 }
 export function commissionEstimate(price,tier,scope){

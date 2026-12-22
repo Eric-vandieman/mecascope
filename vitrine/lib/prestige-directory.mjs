@@ -3,7 +3,7 @@ const fail=(status,message)=>Object.assign(new Error(message),{status});
 const clean=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
 export const sectors=['Automobile','Immobilier','Finance et assurances','Artisanat et bâtiment','Commerce','Conseil et services','Hôtellerie et restauration','Santé et bien-être','Technologie','Voyages et loisirs','Autre'];
 const kinds=['registration','insurance','identity','authority'];
-const publicFields=['company','profession','sector','city','description','website','keywords','status','verified_at'];
+const publicFields=['company','profession','sector','city','description','website','keywords','status','verified_at','paid_until'];
 const privateSelect='owner_id,'+publicFields.join(',')+',updated_at,dossier,document_flags';
 const uidValid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 const owner=v=>'?owner_id=eq.'+encodeURIComponent(v);
@@ -27,20 +27,21 @@ export function normalizeDirectory(b){
 const socialKeys=['google_reviews','trustpilot','facebook','instagram','tiktok','linkedin'];
 const publicRow=r=>({...Object.fromEntries(publicFields.map(k=>[k,r[k]])),social:r.status==='published'&&r.verified_at&&r.dossier?.publish_social===true?Object.fromEntries(socialKeys.filter(k=>r.dossier[k]).map(k=>[k,r.dossier[k]])):{},verification:r.status==='published'&&r.verified_at?{registration:'Validé',insurance:r.dossier?.insurance_status==='not_applicable'?'Situation examinée · non applicable':'Validée',identity:'Contrôlée',reputation:'Examinée',partnership:'Confirmé'}:null});
 const officialCompany=Object.freeze({
- company:'Mécascope',profession:'Recherche de pièces et véhicules automobiles',sector:'Automobile',city:'Mulsanne · Le Mans (72)',description:'Mécascope accompagne les particuliers et professionnels dans la recherche de pièces automobiles, notamment rares ou difficiles à trouver, la recherche de véhicules et l’aide à la décision automobile. Un interlocuteur : Éric Van Dieman.',website:'https://xn--mcascope-b1a.fr/',keywords:'pièces détachées sourcing automobile mécanique véhicules achat conseil',status:'published',verified_at:null,official:true,pseudo:'Éric',social:{facebook:'https://www.facebook.com/profile.php?id=61597049507723'},contact:{email:'contact@xn--mcascope-b1a.fr',phone:'07 69 53 16 85'},verification:{registration:'Identité légale renseignée sur le site',insurance:'Justificatif à contrôler',identity:'Exploitant identifié',reputation:'Liens d’avis à renseigner',partnership:'Entreprise fondatrice du Cercle'}
+ company:'Mécascope',profession:'Recherche de pièces et véhicules automobiles',sector:'Automobile',city:'Mulsanne · Le Mans (72)',description:'Mécascope accompagne les particuliers et professionnels dans la recherche de pièces automobiles, notamment rares ou difficiles à trouver, la recherche de véhicules et l’aide à la décision automobile. Un interlocuteur : Éric Van Dieman.',website:'https://xn--mcascope-b1a.fr/',keywords:'pièces détachées sourcing automobile mécanique véhicules achat conseil',status:'published',verified_at:null,official:true,pseudo:'Éric',social:{facebook:'https://www.facebook.com/profile.php?id=61597049507723'},contact:{email:'contact@xn--mcascope-b1a.fr',phone:'07 69 53 16 85'},verification:{registration:'Identité légale renseignée sur le site',insurance:'Confirmée par le responsable de l’entreprise',identity:'Exploitant identifié',reputation:'Contrôlée par Éric · avis consultables sur les plateformes',partnership:'Entreprise fondatrice du Cercle'}
 });
 const privateRow=r=>({...publicRow(r),dossier:r.dossier||{},documents:r.document_flags||{},updated_at:r.updated_at});
 const requiredDocs=r=>['registration',...(r.dossier?.insurance_status==='provided'?['insurance']:[]),...(r.dossier?.manager_relation==='other'?['identity']:[])];
 function complete(row){return !!row?.dossier?.registration_number&&recentDate(row.dossier.registration_date)&&requiredDocs(row).every(k=>row.document_flags?.[k]?.mime&&!row.document_flags[k].removed)}
+function paidDate(value){const d=new Date(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value))||!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==value||d.getTime()<=Date.now())throw fail(400,'Indiquez une date future de fin de validité du règlement ou partenariat.');return d.toISOString();}
 export async function handleDirectory({db,uid,m,a,b,req,res,identifyFile}){
  const own=owner(uid),president=isPresident(m);
  if(a==='directory-list'&&req.method==='GET'){
   if(m?.status==='pending'){const [row]=await db('directory',own+'&select='+privateSelect);return res.status(200).json({list:[],own:row?privateRow(row):null,pending:[]});}
-  const [rows,members,ownRows]=await Promise.all([db('directory','?status=eq.published&order=company.asc&limit=1000&select=owner_id,dossier,'+publicFields.join(',')),db('members','?or=(status.eq.approved,and(status.eq.pending,admission_owner.eq.company))&select=user_id,pseudo,status&limit=1000'),db('directory',own+'&select='+privateSelect)]);
+  const [rows,members,ownRows]=await Promise.all([db('directory','?status=eq.published&verified_at=not.is.null&paid_until=gt.'+encodeURIComponent(new Date().toISOString())+'&order=company.asc&limit=1000&select=owner_id,dossier,'+publicFields.join(',')),db('members','?or=(status.eq.approved,and(status.eq.pending,admission_owner.eq.company))&select=user_id,pseudo,status&limit=1000'),db('directory',own+'&select='+privateSelect)]);
   const active=new Map(members.filter(x=>x.status==='approved').map(x=>[x.user_id,x.pseudo]));const eligible=new Map(members.map(x=>[x.user_id,x.pseudo]));
   const entries=rows.filter(x=>active.has(x.owner_id)).map(x=>({...publicRow(x),pseudo:active.get(x.owner_id)}));const founder=entries.find(x=>x.pseudo==='Éric'&&x.company.toLowerCase().trim()==='mécascope'&&x.verified_at);const list=[founder?{...officialCompany,...founder,social:{...officialCompany.social,...founder.social},official:true}:officialCompany,...entries.filter(x=>x!==founder)];
   const pending=president?(await db('directory','?status=eq.pending&order=updated_at.desc&limit=1000&select='+privateSelect)).filter(x=>eligible.has(x.owner_id)).map(x=>({...privateRow(x),id:x.owner_id,pseudo:eligible.get(x.owner_id),complete:complete(x)})):[];
-  return res.status(200).json({list,own:ownRows[0]?privateRow(ownRows[0]):null,pending});
+  const renewals=president?(await db('directory','?status=eq.published&order=paid_until.asc&limit=1000&select=owner_id,company,paid_until,verified_at')).map(r=>({id:r.owner_id,company:r.company,paid_until:r.paid_until,verified_at:r.verified_at})):[];return res.status(200).json({list,own:ownRows[0]?privateRow(ownRows[0]):null,pending,renewals});
  }
  if(a==='directory-save'&&req.method==='POST'){
   const data={...normalizeDirectory(b),status:'pending',verified_at:null,updated_at:new Date().toISOString()};
@@ -63,7 +64,8 @@ export async function handleDirectory({db,uid,m,a,b,req,res,identifyFile}){
   const [row]=await db('directory',owner(target)+'&select=doc_'+kind);const file=row?.['doc_'+kind];if(!file?.data)throw fail(404,'Document indisponible.');
   res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Type',file.mime);res.setHeader('Content-Disposition','attachment; filename="prestige-'+kind+'.'+({'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.mime]||'bin')+'"');return res.status(200).send(Buffer.from(file.data,'base64'));
  }
- if(a==='directory-remove'&&req.method==='POST'){await db('directory',own+'&select=owner_id','DELETE');return res.status(200).json({ok:true})}
+ if(a==='directory-remove'&&req.method==='POST'){if(m?.admission_owner==='company')throw fail(409,'L’annuaire est lié à votre admission. Contactez Éric pour modifier votre situation.');await db('directory',own+'&select=owner_id','DELETE');return res.status(200).json({ok:true})}
+ if(a==='directory-renew'&&req.method==='POST'){if(!president||!uidValid(b.id)||b.billingConfirmed!==true)throw fail(403,'Confirmation présidentielle requise.');const date=paidDate(b.paidUntil);if(!(await db('directory',owner(b.id)+'&status=eq.published&verified_at=not.is.null&select=owner_id','PATCH',{paid_until:date})).length)throw fail(404,'Fiche vérifiée introuvable.');return res.status(200).json({ok:true});}
  if(a==='directory-review'&&req.method==='POST'){
   if(!president)throw fail(403,'Réservé au président.');
   if(b.status==='published'&&(b.billingConfirmed!==true||b.checksConfirmed!==true))throw fail(400,'Confirmez les vérifications et le règlement ou partenariat avant publication.');
@@ -72,7 +74,7 @@ export async function handleDirectory({db,uid,m,a,b,req,res,identifyFile}){
   const [row]=await db('directory',q+'&select='+privateSelect);if(!row)throw fail(409,'Fiche modifiée ou déjà examinée. Actualisez.');
   if(b.status==='published'&&!complete(row))throw fail(400,'Dossier incomplet ou justificatif d’immatriculation à actualiser.');
   const flags={...row.document_flags};if(flags.identity)flags.identity={...flags.identity,removed:true};
-  const patch={status:b.status,verified_at:b.status==='published'?new Date().toISOString():null,updated_at:new Date().toISOString(),doc_identity:null,document_flags:flags};
+  const patch={status:b.status,verified_at:b.status==='published'?new Date().toISOString():null,paid_until:b.status==='published'?paidDate(b.paidUntil):null,updated_at:new Date().toISOString(),doc_identity:null,document_flags:flags};
   if(!(await db('directory',q+'&select=owner_id','PATCH',patch)).length)throw fail(409,'Fiche modifiée ou déjà examinée. Actualisez.');
   return res.status(200).json({ok:true});
  }
