@@ -51,13 +51,13 @@ export function createPrestigeGuides({call,navigate}){
  async function firstReaction(){
   const cfg=await settings();if(cfg.seen.has('reaction-privacy'))return true;
   return modal('Vos réactions, votre confidentialité','Par défaut, votre pseudonyme public apparaît lorsque les membres consultent les réactions à une publication. Votre identité réelle n’est jamais affichée. Vous pouvez rester anonyme et modifier ce choix à tout moment dans Mon compte.',[
-   {label:'Rester anonyme',primary:!cfg.showReactions,run:async()=>{await save({showReactions:false});await seen('reaction-privacy')}},
-   {label:'Afficher mon pseudonyme',primary:cfg.showReactions,run:async()=>{await save({showReactions:true});await seen('reaction-privacy')}}
+   {label:'Rester anonyme',primary:!cfg.showReactions,run:async()=>{await save({showReactions:false});markQuietly('reaction-privacy')}},
+   {label:'Afficher mon pseudonyme',primary:cfg.showReactions,run:async()=>{await save({showReactions:true});markQuietly('reaction-privacy')}}
   ]);
  }
  async function firstAction(key){
   const cfg=await settings();if(!cfg.guidesEnabled||cfg.seen.has(key)||!actions[key])return true;
-  return modal(actions[key][0],actions[key][1],[{label:'Compris, continuer',primary:true,run:()=>seen(key)}]);
+  return modal(actions[key][0],actions[key][1],[{label:'Compris, continuer',primary:true,run:()=>markQuietly(key)}]);
  }
  return {setMember,settings,save,showSection,firstReaction,firstAction,dismissTip};
 }
