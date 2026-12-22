@@ -1,4 +1,4 @@
-import {isOwner,isParticular,isProfessional} from '../lib/owner-session.mjs';
+import {isOwner,isParticular,isProfessional,hasOwnerSession} from '../lib/owner-session.mjs';
 import {readVehicleOptions,chooseVehicleOptions,acceptedVehicleOptions,vehicleOptionCatalog,vehicleOptionsDisclosure,vehicleOptionsTotal} from '../lib/vehicle-quote-options.mjs';
 import {telephoneDecision,registerTelephoneDecision} from '../lib/devis-telephone.mjs';
 import {confirmerRetrait,retraitApplicable,retraitDate} from '../lib/retractation-vehicule.mjs';
@@ -342,6 +342,8 @@ export default async function handler(req,res){
     const vid=String(req.body?.visitor||'').toLowerCase(),route=String(req.body?.path||'').normalize('NFC');
     if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(vid)||
        !/^\/[\p{L}\p{N}._%/-]{0,200}$/u.test(route))return res.status(400).end();
+    // La session propriétaire est créée côté serveur : exclusion aussi sur la vitrine Prestige.
+    if(['/prestige','/prestige/','/prestige/index.html'].includes(route)&&hasOwnerSession(req))return res.status(204).end();
     if(extra==='visit'){
      const visitorHash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update('visite-v2:'+vid).digest('hex');
      await query('meca_visites_site',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({visiteur_hash:visitorHash,chemin:route,revision_mesure:2})});

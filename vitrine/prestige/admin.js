@@ -1,5 +1,5 @@
 import {renderDossierList,attachDossierDetail,dossierURL} from './dossier-ui.mjs?v=quote-acceptance-1';
-import {createAnalytics} from './admin-analytics.mjs?v=1';
+import {createAnalytics} from './admin-analytics.mjs?v=public-audience-20261222';
 import {createWorkspace} from './admin-workspace.mjs?v=ms-prestige-1';
 import {gazetteEditor} from './admin-gazette.mjs?v=ms-prestige-1';
 import {dreamMatch} from './prestige-matching.mjs';

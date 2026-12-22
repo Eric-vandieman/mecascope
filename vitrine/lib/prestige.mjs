@@ -152,7 +152,8 @@ export function makeHandler(admin=false){return async function handler(req,res){
    if(a==='admin-analytics'&&req.method==='GET'){
     const days=Number(req.query.days||30);if(![7,30,90].includes(days))throw E(400,'Période invalide.');
     await db('rpc/meca_prestige_analytics_cleanup','','POST',{}).catch(()=>{});
-    return res.status(200).json(await db('rpc/meca_prestige_analytics_summary','','POST',{p_days:days}));
+    const [summary,audience]=await Promise.all([db('rpc/meca_prestige_analytics_summary','','POST',{p_days:days}),db('rpc/meca_prestige_public_audience','','POST',{p_days:days}).catch(()=>null)]);
+    return res.status(200).json({...summary,public_audience:audience});
    }
    if(a==='admin-conduct-review'&&req.method==='POST'){
     if(!uuid(b.id)||!['pending','confirmed','dismissed','contacted'].includes(b.status))throw E(400,'Décision invalide.');
