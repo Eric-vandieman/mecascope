@@ -1,3 +1,4 @@
+import {tickerMember,tickerAdmin} from './prestige-ticker.mjs';
 import {validateLogo,serveLogo} from './prestige-logo.mjs';
 import {saveAd,closeAd,liveAds,sweepAds,activeCampaign} from './prestige-ads.mjs';
 import {answerSeleda,advertisingAnswer,isAdvertisingPrice,safeAssistantText,technicalLookup} from './prestige-seleda.mjs';
@@ -135,6 +136,7 @@ function privateMembershipPrices(){
 export function makeHandler(admin=false){return async function handler(req,res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');try{if(!['GET','POST'].includes(req.method))throw E(405,'Méthode non autorisée.');if(req.method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw E(403,'Origine non autorisée.');await restoreOwnerRequest(req,res,admin||req.query?.prestige==='member-admin'?'__Host-admin':'__Host-mecascope-particulier');let s=setup(),u=await auth(req,s,admin||req.query?.prestige==='member-admin'),db=s.db,uid=u.id,a=req.method==='GET'?req.query?.action||'home':req.body?.action,b=req.body||{};
  if(admin){
   const [presidentialOperator]=await db('members','?user_id=eq.'+uid);if(!isPresident(presidentialOperator))throw E(403,'Administration Prestige réservée au président.');
+  if(['ticker-admin','ticker-category','ticker-hide','ticker-outcome'].includes(a))return res.status(200).json(await tickerAdmin(db,a,req.method,b));
   if(a==='signature-release'&&req.method==='POST'){if(!uuid(b.id)||b.confirm!==true)throw E(400,'Confirmation requise.');return res.status(200).json(await releaseSignatureReservation(db,b.id));}
   if(a==='admin-security'&&req.method==='GET'){const [privacy,journal,campaigns,directory]=await Promise.all([db('privacy_requests','?order=created_at.desc&limit=1000'),db('security_journal','?order=event_at.desc&limit=200'),db('ad_campaigns','?order=created_at.desc&limit=1000'),db('directory','?select=owner_id,company,status,paid_until,document_flags&limit=1000')]);return res.status(200).json({privacy,journal,campaigns:campaigns.map(({logo,...r})=>r),directory});}
   if(a==='admin-partner-requests'&&req.method==='GET'){const rows=await db('partner_requests','?select=id,owner_id,company,offer,project,created_at,logo_mime:logo->>mime&order=created_at.desc&limit=300');return res.status(200).json({requests:rows.map(({logo_mime,...r})=>({...r,hasLogo:!!logo_mime}))});}
@@ -260,6 +262,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
  }
  let [m]=await db('members','?user_id=eq.'+uid);
  let [profile]=await db('profiles',owner(uid));const approved=m?.status==='approved';const prelaunch=Date.now()<opening&&!isPresident(m);if(prelaunch&&m?.status==='approved'&&(/^(feed-|directory-|partner-|radar|daily|game-|salon|vehicle-react|vehicle-comment)/.test(a)||['garages','activities','ballot','post','editorial','events','stats','newsletter-preference'].includes(a)))throw E(403,'Cette fonctionnalité ouvre le 1er janvier 2027.');if(a==='ads-live'&&req.method==='GET'){if(!approved||prelaunch)throw E(403,'Réservé aux membres après le lancement.');return res.status(200).json({campaigns:await liveAds(db,undefined,req.query?.prestige==='member-admin'?'member-admin':'member')});}
+ if(['ticker-live','ticker-preference'].includes(a))return res.status(200).json(await tickerMember(db,uid,approved,prelaunch,a,req.method,b,maskContact));
  const canBuy=m?.status!=='suspended'&&(approved||profile?.buyer===true);const launchVisible=c=>!!c&&(!prelaunch||c.owner_id===uid||(['sale','considering'].includes(c.intent)&&marketSection(c)==='selection'));const launchMarket=(c,...args)=>launchVisible(c)&&marketVisible(c,...args);const launchOffer=(c,...args)=>launchVisible(c)&&offerVisible(c,...args);
  if(a==='membership-prices'&&req.method==='GET'){
   if(!approved)throw E(403,'Tarifs réservés aux membres admis.');
@@ -564,3 +567,4 @@ export default makeHandler(false);
 
 
 export async function prestigeDemoCron(req,res){if(req.method!=='GET'||!process.env.CRON_SECRET||req.headers.authorization!=='Bearer '+process.env.CRON_SECRET)return res.status(403).json({message:'Accès interdit.'});try{const s=setup(),{db}=s;const [daily,market,dreams,awards,radar,care,gazette,analytics,ads]=await Promise.allSettled([dailyDemo(db),refreshMarketQueue(db),refreshDreams(s),db('rpc/meca_prestige_game_close','','POST',{}),radarSweep(db),careSweep(db),gazetteSweep(db),db('rpc/meca_prestige_analytics_cleanup','','POST',{}),sweepAds(db,admissionMail)]);return res.status(daily.status==='fulfilled'?200:503).json({ok:daily.status==='fulfilled',...(daily.value||{}),market:market.value||{error:true},dreams:dreams.value||{error:true},radar:radar.value||{error:true},care:care.value||{error:true},gazette:gazette.value||{error:true},ads:ads.value||{error:true}})}catch{return res.status(503).json({message:'Animation indisponible.'})}}
+
