@@ -1,4 +1,5 @@
-import {saveAd,closeAd,liveAds,sweepAds} from './prestige-ads.mjs';
+import {validateLogo,serveLogo} from './prestige-logo.mjs';
+import {saveAd,closeAd,liveAds,sweepAds,activeCampaign} from './prestige-ads.mjs';
 import {answerSeleda,advertisingAnswer,isAdvertisingPrice,safeAssistantText,technicalLookup} from './prestige-seleda.mjs';
 import {recordConduct} from './prestige-conduct.mjs';
 import {normalizeIdentity,vehicleIdentity} from '../vehicle-identity.mjs';
@@ -135,7 +136,9 @@ export function makeHandler(admin=false){return async function handler(req,res){
  if(admin){
   const [presidentialOperator]=await db('members','?user_id=eq.'+uid);if(!isPresident(presidentialOperator))throw E(403,'Administration Prestige réservée au président.');
   if(a==='signature-release'&&req.method==='POST'){if(!uuid(b.id)||b.confirm!==true)throw E(400,'Confirmation requise.');return res.status(200).json(await releaseSignatureReservation(db,b.id));}
-  if(a==='admin-security'&&req.method==='GET'){const [privacy,journal,campaigns,directory]=await Promise.all([db('privacy_requests','?order=created_at.desc&limit=1000'),db('security_journal','?order=event_at.desc&limit=200'),db('ad_campaigns','?order=created_at.desc&limit=1000'),db('directory','?select=owner_id,company,status,paid_until&limit=1000')]);return res.status(200).json({privacy,journal,campaigns,directory});}
+  if(a==='admin-security'&&req.method==='GET'){const [privacy,journal,campaigns,directory]=await Promise.all([db('privacy_requests','?order=created_at.desc&limit=1000'),db('security_journal','?order=event_at.desc&limit=200'),db('ad_campaigns','?order=created_at.desc&limit=1000'),db('directory','?select=owner_id,company,status,paid_until,document_flags&limit=1000')]);return res.status(200).json({privacy,journal,campaigns:campaigns.map(({logo,...r})=>r),directory});}
+  if(a==='admin-partner-requests'&&req.method==='GET'){const rows=await db('partner_requests','?select=id,owner_id,company,offer,project,created_at,logo_mime:logo->>mime&order=created_at.desc&limit=300');return res.status(200).json({requests:rows.map(({logo_mime,...r})=>({...r,hasLogo:!!logo_mime}))});}
+  if(a==='admin-partner-logo'&&req.method==='GET'){if(!uuid(req.query.id))throw E(400,'Logo invalide.');const [row]=await db('partner_requests',byId(req.query.id)+'&select=logo');return serveLogo(res,row?.logo);}
   if(a==='admin-ad-save'&&req.method==='POST')return res.status(200).json(await saveAd(db,b,partnerPricing));
   if(a==='admin-ad-close'&&req.method==='POST')return res.status(200).json(await closeAd(db,b));
   if(a==='admin-privacy-review'&&req.method==='POST'){if(!uuid(b.id)||!['in_progress','completed','rejected'].includes(b.status)||!text(b.response,2000))throw E(400,'Décision et réponse nécessaires.');const [row]=await db('privacy_requests',byId(b.id));if(!row||!['pending','in_progress'].includes(row.status))throw E(409,'Demande non ouverte.');const patch={status:b.status,response:text(b.response,2000),reviewed_at:new Date().toISOString()};if(!(await db('privacy_requests',byId(b.id)+'&status=in.(pending,in_progress)','PATCH',patch)).length)throw E(409,'Demande déjà traitée.');await db('security_journal','','POST',{actor_id:uid,target_id:row.owner_id,event_type:'privacy_review',details:{request_id:row.id,status:b.status}});return res.status(200).json({ok:true});}
@@ -174,7 +177,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
    return res.status(201).json((await db('admin_documents','','POST',doc))[0]);
   }
   if(a==='admin-document-delete'&&req.method==='POST'){if(!uuid(b.id))throw E(400,'Référence invalide.');await db('admin_documents',byId(b.id),'DELETE');return res.status(200).json({ok:true});}
-  if(['directory-list','directory-review','directory-renew','directory-document','feed-moderate','feed-reports','feed-dismiss','feed-hidden'].includes(a)){
+  if(['directory-list','directory-review','directory-renew','directory-document','directory-logo','feed-moderate','feed-reports','feed-dismiss','feed-hidden'].includes(a)){
    const [operator]=await db('members','?user_id=eq.'+uid);
    if(!isPresident(operator))throw E(403,'Réservé au président du Cercle.');
    if(a.startsWith('directory-'))return await handleDirectory({db,uid,m:operator,a,b,req,res,identifyFile});
@@ -256,7 +259,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
   else throw E(400,'Action inconnue.');return res.status(200).json({ok:true});
  }
  let [m]=await db('members','?user_id=eq.'+uid);
- let [profile]=await db('profiles',owner(uid));const approved=m?.status==='approved';const prelaunch=Date.now()<opening&&!isPresident(m);if(prelaunch&&m?.status==='approved'&&(/^(feed-|directory-|partner-|radar|daily|game-|salon|vehicle-react|vehicle-comment)/.test(a)||['garages','activities','ballot','post','editorial','events','stats','newsletter-preference'].includes(a)))throw E(403,'Cette fonctionnalité ouvre le 1er janvier 2027.');if(a==='ads-live'&&req.method==='GET'){if(!approved||prelaunch)throw E(403,'Réservé aux membres après le lancement.');return res.status(200).json({campaigns:await liveAds(db)});}
+ let [profile]=await db('profiles',owner(uid));const approved=m?.status==='approved';const prelaunch=Date.now()<opening&&!isPresident(m);if(prelaunch&&m?.status==='approved'&&(/^(feed-|directory-|partner-|radar|daily|game-|salon|vehicle-react|vehicle-comment)/.test(a)||['garages','activities','ballot','post','editorial','events','stats','newsletter-preference'].includes(a)))throw E(403,'Cette fonctionnalité ouvre le 1er janvier 2027.');if(a==='ads-live'&&req.method==='GET'){if(!approved||prelaunch)throw E(403,'Réservé aux membres après le lancement.');return res.status(200).json({campaigns:await liveAds(db,undefined,req.query?.prestige==='member-admin'?'member-admin':'member')});}
  const canBuy=m?.status!=='suspended'&&(approved||profile?.buyer===true);const launchVisible=c=>!!c&&(!prelaunch||c.owner_id===uid||(['sale','considering'].includes(c.intent)&&marketSection(c)==='selection'));const launchMarket=(c,...args)=>launchVisible(c)&&marketVisible(c,...args);const launchOffer=(c,...args)=>launchVisible(c)&&offerVisible(c,...args);
  if(a==='membership-prices'&&req.method==='GET'){
   if(!approved)throw E(403,'Tarifs réservés aux membres admis.');
@@ -371,7 +374,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
  if(a==='admission-file-remove'&&req.method==='POST'){if(m.status!=='pending'||!uuid(b.id))throw E(403,'Candidature en attente requise.');const [file]=await db('files',byId(b.id)+'&owner_id=eq.'+uid);if(!file||!['identity','registration','other'].includes(file.kind)||file.kind!=='identity'&&file.car_id!==m.admission_car_id)throw E(404,'Justificatif introuvable.');await db('files',byId(file.id)+'&owner_id=eq.'+uid,'DELETE');await s.request('/storage/v1/object/'+BUCKET,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[file.object_path]})}).catch(()=>{});if(m.admission_review?.state==='ready')await db('members','?user_id=eq.'+uid+'&status=eq.pending','PATCH',{admission_review:{...m.admission_review,state:'incomplete',ready_mail:false}});return res.status(200).json({ok:true});}
  if(a==='upload'&&req.method==='POST'){if((await db('files',owner(uid)+'&select=id&limit=100')).length>=100)throw E(400,'Limite de 100 justificatifs et photos par membre atteinte. Contactez Mécascope.');let kind=text(b.kind,30),carId=b.car_id||null;let max=kind==='photo'?30:kind==='video'?3:10;if(kind==='identity'){if(carId||m.status!=='pending')throw E(400,'Identité : candidature en attente uniquement.');max=2}else{const admissionUpload=m.status==='pending'&&carId===m.admission_car_id&&(kind==='registration'||(kind==='other'&&m.admission_review?.state==='complement'));if(!admissionUpload&&(m.status!=='approved'||!['photo','video','registration','history','maintenance','other'].includes(kind)))throw E(403,'Accès non autorisé.');let car=await getCar(db,carId,uid);if(!admissionUpload&&!['photo','video'].includes(kind)&&activeTier(m)==='classic'&&car.intent!=='sale'&&kind!=='registration')throw E(403,'Coffre-fort réservé aux cartes Black et Gold.');if(kind!=='video'&&(car.status==='published'||car.status==='pending'))throw E(400,'Dossier verrouillé pendant publication ou revue.');if(admissionUpload)max=kind==='other'?10:2}
  if((await db('files',owner(uid)+'&kind=eq.'+kind+(carId?'&car_id=eq.'+carId:'&car_id=is.null'))).length>=max)throw E(400,'Nombre maximal de fichiers atteint.');if(typeof b.data!=='string'||b.data.length>Math.ceil(MAX*4/3)+4||!/^[A-Za-z0-9+/]+={0,2}$/.test(b.data))throw E(400,'Fichier invalide ou trop volumineux (2,5 Mio).');let buffer=Buffer.from(b.data,'base64'),mime=kind==='video'?(buffer.length>=16&&buffer.subarray(4,8).toString()==='ftyp'&&['isom','iso2','mp41','mp42','avc1','M4V '].includes(buffer.subarray(8,12).toString())?'video/mp4':null):identifyFile(buffer);if(!mime||buffer.length>MAX||(kind==='photo'&&mime==='application/pdf'))throw E(400,kind==='video'?'Vidéo MP4 compatible requise (2,5 Mio maximum).':'Formats acceptés : JPG, PNG, WebP ou PDF pour les justificatifs.');let path=uid+'/'+randomUUID();let r=await s.request('/storage/v1/object/'+BUCKET+'/'+path,{method:'POST',headers:{'Content-Type':mime,'x-upsert':'false'},body:buffer});if(!r.ok)throw E(503,'Dépôt privé indisponible.');try{await db('files','','POST',{owner_id:uid,car_id:carId,kind,object_path:path,mime})}catch(err){await s.request('/storage/v1/object/'+BUCKET,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[path]})}).catch(()=>{});throw err}if(m.status==='pending')await readyAdmission(db,m,await db('files',owner(uid)),await db('cars',owner(uid)));return res.status(201).json({ok:true})}
- if(m.status==='pending'&&m.admission_owner==='company'&&['directory-list','directory-save','directory-upload','directory-document'].includes(a))return await handleDirectory({db,uid,m,a,b,req,res,identifyFile});
+ if(m.status==='pending'&&m.admission_owner==='company'&&['directory-list','directory-save','directory-upload','directory-document','directory-logo'].includes(a))return await handleDirectory({db,uid,m,a,b,req,res,identifyFile});
  if(m.status!=='approved')throw E(403,'Adhésion en attente de validation.');
   if(a==='assistant-question'&&req.method==='POST'){
    const question=text(b.question,1400);if(!question)throw E(400,'Écrivez votre question.');
@@ -390,14 +393,23 @@ export function makeHandler(admin=false){return async function handler(req,res){
    if(!response.ok||!Number.isSafeInteger(members)||members<0)throw E(503,'Le nombre de membres vérifiés est momentanément indisponible.');
    return res.status(200).json(advertisingQuote(members));
   }
+  if(a==='ads-logo'&&req.method==='GET'){if(prelaunch)throw E(403,'Réservé aux membres après le lancement.');if(!uuid(req.query.id))throw E(400,'Logo invalide.');const [row]=await db('ad_campaigns',byId(req.query.id));if(!row||!activeCampaign(row))throw E(404,'Logo indisponible.');return serveLogo(res,row.logo);}
   if(a==='partner-offer-request'&&req.method==='POST'){
-   if(!Object.hasOwn(partnerPricing,b.plan))throw E(400,'Offre partenaire invalide.');
+   const company=text(b.company,150),offer=text(b.plan,150),project=text(b.project,800);if(company.length<2||!offer)throw E(400,'Renseignez le nom de votre entreprise et l’offre souhaitée.');
+   const logo=b.logo?validateLogo(b.logo,identifyFile):null;
+   if((await db('partner_requests',owner(uid)+'&created_at=gte.'+encodeURIComponent(new Date(Date.now()-86400000).toISOString())+'&select=id&limit=10')).length>=10)throw E(429,'Limite de demandes atteinte. Contactez Éric.');
+   let summary=offer;
+   if(Object.hasOwn(partnerPricing,offer)&&b.members!==undefined){
    const response=await s.request('/rest/v1/meca_prestige_members?status=eq.approved&select=user_id&limit=1',{headers:{Prefer:'count=exact'}});
    const count=response.headers.get('content-range')?.match(/\/(\d+)$/),members=count?Number(count[1]):NaN;
    if(!response.ok||!Number.isSafeInteger(members)||members<0)throw E(503,'Le nombre de membres vérifiés est momentanément indisponible.');
    const price=advertisingQuote(members).prices[b.plan];
    if(price!==b.price||members!==b.members)throw E(409,'L’audience a évolué. Actualisez les offres avant de transmettre une nouvelle demande.');
-   return res.status(200).json(await sendInbox(db,uid,'[Partenaire Prestige] Demande : '+b.plan+' — '+formatPartnerPrice(price)+' HT / mois · '+members+' membres vérifiés au moment de la demande. Tarif indicatif à confirmer au contrat. '+text(b.project,800)));
+   summary=offer+' — '+formatPartnerPrice(price)+' HT / mois · '+members+' membres vérifiés au moment de la demande.';
+   }
+   const [request]=await db('partner_requests','','POST',{owner_id:uid,company,offer:summary,project,logo});
+   await sendInbox(db,uid,'[Partenaire Prestige] Nouvelle demande '+(logo?'avec logo officiel ':'')+'à consulter dans les campagnes publicitaires de votre administration.').catch(()=>{});
+   return res.status(200).json({ok:true,id:request.id});
   }
   if(typeof a==='string'&&a.startsWith('directory-'))return await handleDirectory({db,uid,m,a,b,req,res,identifyFile});
   if(typeof a==='string'&&a.startsWith('feed-'))return await handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identifyFile});

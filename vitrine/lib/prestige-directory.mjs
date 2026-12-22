@@ -1,8 +1,9 @@
+import {validateLogo,serveLogo} from './prestige-logo.mjs';
 import {isPresident} from './prestige-member.mjs';
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const clean=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
 export const sectors=['Automobile','Immobilier','Finance et assurances','Artisanat et bâtiment','Commerce','Conseil et services','Hôtellerie et restauration','Santé et bien-être','Technologie','Voyages et loisirs','Autre'];
-const kinds=['registration','insurance','identity','authority'];
+const kinds=['registration','insurance','identity','authority','logo'];
 const publicFields=['company','profession','sector','city','description','website','keywords','status','verified_at','paid_until'];
 const privateSelect='owner_id,'+publicFields.join(',')+',updated_at,dossier,document_flags';
 const uidValid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
@@ -37,9 +38,9 @@ export async function handleDirectory({db,uid,m,a,b,req,res,identifyFile}){
  const own=owner(uid),president=isPresident(m);
  if(a==='directory-list'&&req.method==='GET'){
   if(m?.status==='pending'){const [row]=await db('directory',own+'&select='+privateSelect);return res.status(200).json({list:[],own:row?privateRow(row):null,pending:[]});}
-  const [rows,members,ownRows]=await Promise.all([db('directory','?status=eq.published&verified_at=not.is.null&paid_until=gt.'+encodeURIComponent(new Date().toISOString())+'&order=company.asc&limit=1000&select=owner_id,dossier,'+publicFields.join(',')),db('members','?or=(status.eq.approved,and(status.eq.pending,admission_owner.eq.company))&select=user_id,pseudo,status&limit=1000'),db('directory',own+'&select='+privateSelect)]);
+  const [rows,members,ownRows]=await Promise.all([db('directory','?status=eq.published&verified_at=not.is.null&paid_until=gt.'+encodeURIComponent(new Date().toISOString())+'&order=company.asc&limit=1000&select=owner_id,dossier,document_flags,'+publicFields.join(',')),db('members','?or=(status.eq.approved,and(status.eq.pending,admission_owner.eq.company))&select=user_id,pseudo,status&limit=1000'),db('directory',own+'&select='+privateSelect)]);
   const active=new Map(members.filter(x=>x.status==='approved').map(x=>[x.user_id,x.pseudo]));const eligible=new Map(members.map(x=>[x.user_id,x.pseudo]));
-  const entries=rows.filter(x=>active.has(x.owner_id)).map(x=>({...publicRow(x),pseudo:active.get(x.owner_id)}));const founder=entries.find(x=>x.pseudo==='Éric'&&x.company.toLowerCase().trim()==='mécascope'&&x.verified_at);const list=[founder?{...officialCompany,...founder,social:{...officialCompany.social,...founder.social},official:true}:officialCompany,...entries.filter(x=>x!==founder)];
+  const entries=rows.filter(x=>active.has(x.owner_id)).map(x=>({...publicRow(x),pseudo:active.get(x.owner_id),logo_owner:x.document_flags?.logo?.mime?x.owner_id:null}));const founder=entries.find(x=>x.pseudo==='Éric'&&x.company.toLowerCase().trim()==='mécascope'&&x.verified_at);const list=[founder?{...officialCompany,...founder,social:{...officialCompany.social,...founder.social},official:true}:officialCompany,...entries.filter(x=>x!==founder)];
   const pending=president?(await db('directory','?status=eq.pending&order=updated_at.desc&limit=1000&select='+privateSelect)).filter(x=>eligible.has(x.owner_id)).map(x=>({...privateRow(x),id:x.owner_id,pseudo:eligible.get(x.owner_id),complete:complete(x)})):[];
   const renewals=president?(await db('directory','?status=eq.published&order=paid_until.asc&limit=1000&select=owner_id,company,paid_until,verified_at')).map(r=>({id:r.owner_id,company:r.company,paid_until:r.paid_until,verified_at:r.verified_at})):[];return res.status(200).json({list,own:ownRows[0]?privateRow(ownRows[0]):null,pending,renewals});
  }
@@ -52,11 +53,17 @@ export async function handleDirectory({db,uid,m,a,b,req,res,identifyFile}){
   const kind=b.kind;if(!kinds.includes(kind))throw fail(400,'Type de document invalide.');
   const [row]=await db('directory',own+'&status=eq.pending&select=updated_at,document_flags');if(!row)throw fail(409,'Enregistrez d’abord votre candidature.');
   const max=2621440;if(typeof b.data!=='string'||b.data.length>Math.ceil(max*4/3)+4||!/^[A-Za-z0-9+/]+={0,2}$/.test(b.data))throw fail(400,'Fichier invalide ou trop volumineux (2,5 Mio).');
-  const bytes=Buffer.from(b.data,'base64'),mime=identifyFile(bytes);if(!mime||!['application/pdf','image/jpeg','image/png','image/webp'].includes(mime)||bytes.length>max)throw fail(400,'Formats autorisés : PDF, JPG, PNG ou WebP, 2,5 Mio maximum.');
+  const bytes=Buffer.from(b.data,'base64'),mime=kind==='logo'?validateLogo(b.data,identifyFile).mime:identifyFile(bytes);if(!mime||!['application/pdf','image/jpeg','image/png','image/webp'].includes(mime)||bytes.length>max)throw fail(400,'Formats autorisés : PDF, JPG, PNG ou WebP, 2,5 Mio maximum.');
   const at=new Date().toISOString(),flags={...row.document_flags,[kind]:{mime,received_at:at}};
   const q=own+'&status=eq.pending&updated_at=eq.'+encodeURIComponent(row.updated_at)+'&select=owner_id';
   if(!(await db('directory',q,'PATCH',{['doc_'+kind]:{mime,data:b.data},document_flags:flags,updated_at:at})).length)throw fail(409,'Dossier modifié. Actualisez et réessayez.');
   return res.status(200).json({ok:true});
+ }
+ if(a==='directory-logo'&&req.method==='GET'){
+  const target=req.query.owner||uid;if(!uidValid(target))throw fail(400,'Logo invalide.');
+  const [row]=await db('directory',owner(target)+'&select=doc_logo,status,verified_at,paid_until');
+  if(target!==uid&&!president){if(m?.status!=='approved'||row?.status!=='published'||!row.verified_at||!(Date.parse(row.paid_until)>Date.now())||!(await db('members','?user_id=eq.'+target+'&status=eq.approved&select=user_id')).length)throw fail(404,'Logo indisponible.');}
+  return serveLogo(res,row?.doc_logo);
  }
  if(a==='directory-document'&&req.method==='GET'){
   const kind=req.query.kind,target=req.query.owner||uid;if(!kinds.includes(kind)||!uidValid(target))throw fail(400,'Document invalide.');
