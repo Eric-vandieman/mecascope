@@ -37,7 +37,7 @@ export function openPrelaunchPreview({member, adminMode = false} = {}) {
       <div class="prelaunch-clock" aria-label="Compte à rebours avant l’ouverture">${['Jours','Heures','Minutes','Secondes'].map(label=>'<div><strong>00</strong><small>'+label+'</small></div>').join('')}</div>
       <a class="prelaunch-action prelaunch-join" href="#">Devenir membre fondateur</a>
       <button class="prelaunch-action prelaunch-secondary" type="button" data-discover>Découvrir le club</button>
-      <p>Adhésion classique gratuite · Admission sur dossier · Véhicule d’une valeur d’au moins 50 000 €</p>
+      <p>Adhésion classique gratuite · Accès découverte automatique · Véhicule déclaré</p>
     </div></section>
     <section class="prelaunch-section" id="prelaunch-video"><h2>Découvrez MS Prestige</h2><div class="prelaunch-video"><div><b>Vidéo de présentation</b><p>La vidéo du président sera disponible ici avant l’ouverture.</p></div></div></section>
     <section class="prelaunch-section"><h2>Un univers réservé aux passionnés</h2><div class="prelaunch-grid">
