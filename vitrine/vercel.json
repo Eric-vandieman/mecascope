@@ -35,6 +35,10 @@
     {
       "path": "/api/particulier-auth?prestige=demo-cron",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/particulier-auth?prestige=discovery-cron",
+      "schedule": "0 10 * * *"
     }
   ],
   "functions": {
