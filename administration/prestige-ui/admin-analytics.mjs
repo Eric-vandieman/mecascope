@@ -10,12 +10,20 @@ export function createAnalytics({el,btn,body,detail,call,getData,navigate,contac
  const cell=(tr,t,head=false)=>tr.append(el(head?'th':'td',String(t)));
  const table=(headers,rows)=>{const w=el('div',undefined,'analytics-table-scroll'),t=el('table',undefined,'analytics-table'),head=el('tr');headers.forEach(h=>cell(head,h,true));t.append(head);for(const arr of rows){const tr=el('tr');arr.forEach(v=>{if(typeof v==='object'){const td=el('td');td.append(v);tr.append(td)}else cell(tr,v)});t.append(tr)}w.append(t);return w};
  const linkMember=(id,topic='Autre')=>{const a=el('div',undefined,'analytics-member-actions');a.append(btn('Contacter',()=>contact(id,topic,'Bonjour, je souhaite échanger avec vous au sujet de la vie du Cercle.'),true),btn('Dossier membre',()=>navigate('members',id),true));return a};
+ function publicBreakdown(p){
+  const wrap=el('div',undefined,'analytics-table-scroll');
+  const sources={facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn',tiktok:'TikTok',google:'Google',mecascope:'Mécascope',direct:'Direct / origine inconnue',other:'Autres sources'};
+  const devices={mobile:'Téléphone',tablet:'Tablette',desktop:'Ordinateur',unknown:'Non identifié'};
+  if(p.sources?.length){wrap.append(el('h3','Provenance des consultations'),table(['Source','Vues'],p.sources.map(x=>[sources[x.source]||x.source,fr(x.views)])))}
+  if(p.devices?.length){wrap.append(el('h3','Appareils'),table(['Appareil','Vues'],p.devices.map(x=>[devices[x.device]||x.device,fr(x.views)])))}
+  return wrap;
+ }
  function publicAudience(d){
-  const a=card('Vitrine publique MS Prestige','Page accessible depuis Mécascope classique, avant connexion. Mesure des navigateurs ayant accepté le suivi, hors navigateur exclu et session propriétaire reconnue.');
+  const a=card('Vitrine publique MS Prestige','Ouvertures de page mesurées automatiquement, sans identifiant individuel. Les sessions propriétaire reconnues et navigateurs exclus ne sont pas comptés.');
   const p=d?.public_audience;if(!p){a.append(el('p','Données de la vitrine momentanément indisponibles.'));return a}
   const grid=el('div',undefined,'workspace-kpi-grid');
-  for(const [label,value,extra,color] of [['Visiteurs · dernière heure',p.hour_visitors,fr(p.hour_views)+' vues','blue'],['Visiteurs · aujourd’hui',p.today_visitors,fr(p.today_views)+' vues','teal'],['Présence récente',p.active,'Signal reçu dans les 75 dernières secondes','amber'],['Visiteurs · période',p.period_visitors,fr(p.period_views)+' vues','blue']]){const k=el('div',undefined,'workspace-kpi '+color);k.append(el('span',label),el('strong',fr(value)),el('small',extra));grid.append(k)}
-  a.append(grid,el('p','Actualisé à '+new Date(p.as_of).toLocaleTimeString('fr-FR')+' · Un navigateur distinct ne correspond pas nécessairement à une personne.','muted'));return a;
+  for(const [label,value,extra,color] of [['Vues · dernière heure',p.hour_views,'Consultations','blue'],['Vues · aujourd’hui',p.today_views,'Consultations','teal'],['Vues · 5 dernières minutes',p.recent_views,'Activité récente','amber'],['Vues · période',p.period_views,'Dont '+fr(p.automatic_views)+' automatiques','blue']]){const k=el('div',undefined,'workspace-kpi '+color);k.append(el('span',label),el('strong',value==null?'—':fr(value)),el('small',extra));grid.append(k)}
+  a.append(grid,el('p','Actualisé à '+new Date(p.as_of).toLocaleTimeString('fr-FR')+' · Les vues ne sont pas des personnes uniques.','muted'),publicBreakdown(p));return a;
  }
  function overview(){
   const d=getData().analytics;if(!d)return;
@@ -31,7 +39,7 @@ export function createAnalytics({el,btn,body,detail,call,getData,navigate,contac
   const token=++renderToken;body.replaceChildren();const a=card('Statistiques & vie du Cercle','Comprendre les rubriques les plus utilisées, identifier les contributions réelles et examiner les événements de modération.');const select=el('select');for(const n of [7,30,90]){const o=el('option',n+' derniers jours');o.value=n;select.append(o)}select.value=period;select.onchange=()=>{period=Number(select.value);show()};a.append(select);body.append(a);
   const area=el('section');area.append(el('p','Chargement…'));body.append(area);let d;try{d=await call('admin-analytics',undefined,true,{days:period})}catch(e){if(token===renderToken&&area.isConnected)area.replaceChildren(el('p',e.message));return}if(token!==renderToken||!area.isConnected)return;area.replaceChildren();
   function audienceCard(data){
-   const audience=card('Fréquentation des rubriques','Vitrine publique et espace membre : consultations mesurées avec accord. Les visites du président sont exclues lorsqu’elles sont reconnues. Les vues ne sont pas des visiteurs uniques.');
+   const audience=card('Fréquentation des rubriques','Vitrine publique : comptage automatique des ouvertures. Espace membre : consultations mesurées avec accord. Les visites du président sont exclues lorsqu’elles sont reconnues. Les vues ne sont pas des visiteurs uniques.');
    const p=data.public_audience,views=new Map((data.pages||[]).map(x=>[x.page,Number(x.views)]));
    const entries=Object.entries(pages).map(([key,title])=>({key,title,n:views.get(key)||0}));
    const all=[{key:'public',title:'Vitrine publique MS Prestige',n:p?Number(p.period_views):null},entries.find(x=>x.key==='home'),...entries.filter(x=>x.key!=='home').sort((a,b)=>b.n-a.n)];
@@ -44,8 +52,8 @@ export function createAnalytics({el,btn,body,detail,call,getData,navigate,contac
     line.append(label,bar,el('strong',x.n===null?'Indisponible':fr(x.n)+' · '+(total?(100*x.n/total).toFixed(1):'0')+' %'));
     audience.append(line);
    }
-   const detail=el('p',p?'Vitrine publique : '+fr(p.hour_visitors)+' visiteurs / '+fr(p.hour_views)+' vues sur la dernière heure · '+fr(p.today_visitors)+' visiteurs aujourd’hui · '+fr(p.active)+' présents récemment · '+fr(p.period_visitors)+' navigateurs distincts sur la période.':'Vitrine publique : données momentanément indisponibles.','muted');
-   audience.append(detail);
+   const detail=el('p',p?'Vitrine publique : '+fr(p.hour_views)+' vues sur la dernière heure · '+fr(p.today_views)+' vues aujourd’hui · '+fr(p.recent_views)+' vues sur les 5 dernières minutes · '+fr(p.automatic_views)+' vues automatiques sur la période.':'Vitrine publique : données momentanément indisponibles.','muted');
+   audience.append(detail);if(p)audience.append(publicBreakdown(p));
    return audience;
   }
   let audience=audienceCard(d);area.append(audience);

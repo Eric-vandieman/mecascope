@@ -1,23 +1,18 @@
 'use strict';
 (function(){
- const key='meca-prestige-public-audience-v1', setting=document.getElementById('prestige-audience-settings');
- const read=()=>{try{return localStorage.getItem(key)}catch{return null}};
- const load=()=>{if(document.querySelector('script[data-prestige-audience]'))return;const s=document.createElement('script');s.dataset.prestigeAudience='1';s.src='/presence-live.js?v=20261222-prestige';document.head.append(s)};
- const excluded=()=>{try{return localStorage.getItem('meca-proprietaire-sans-stats')==='1'||document.cookie.split(';').some(c=>c.trim()==='__Host-meca-sans-stats=1')}catch{return false}};
- if(new URL(location.href).searchParams.get('meca_exclure_mes_visites')==='1'){load();return}
- let panel;
- function open(){
-  if(panel?.isConnected)return;
-  panel=document.createElement('aside');panel.setAttribute('aria-label','Mesure d’audience facultative');
-  panel.style.cssText='position:fixed;bottom:12px;left:12px;right:12px;max-width:480px;z-index:5000;background:#fff;color:#26221e;border:1px solid #c5b28a;border-radius:10px;padding:14px;box-shadow:0 6px 24px #0002;font:14px system-ui';
-  const p=document.createElement('p');p.style.margin='0 0 10px';p.textContent='Autorisez-vous la mesure de fréquentation de cette page, sans publicité ciblée ? Vous pouvez modifier votre choix à tout moment.';
-  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
-  for(const [value,label] of [['no','Refuser'],['yes','Accepter']]){
-   const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='font:inherit;padding:8px 14px;border:1px solid #8a795e;border-radius:6px;background:#fff;color:#29241d;cursor:pointer';
-   b.onclick=()=>{const before=read();try{localStorage.setItem(key,value)}catch{}panel.remove();if(value==='yes'&&!excluded())load();else if(before==='yes')location.reload()};actions.append(b);
-  }panel.append(p,actions);document.body.append(panel);
+ if(window.__mecaPrestigePublicCount)return;window.__mecaPrestigePublicCount=true;
+ const url=new URL(location.href);
+ if(url.searchParams.get('meca_exclure_mes_visites')==='1'){
+  document.cookie='__Host-meca-sans-stats=1; Path=/; Max-Age=34560000; SameSite=Lax; Secure';
+  url.searchParams.delete('meca_exclure_mes_visites');history.replaceState(history.state,'',url.pathname+url.search+url.hash);return;
  }
- setting?.addEventListener('click',open);
- if(excluded()||navigator.webdriver===true)return;
- if(read()==='yes')load();else if(read()!=='no')open();
+ if(navigator.webdriver===true)return;
+ // Respecter les préférences antérieures, sans créer ni réutiliser un identifiant visiteur.
+ try{if(localStorage.getItem('meca-proprietaire-sans-stats')==='1'||localStorage.getItem('meca-prestige-public-audience-v1')==='no')return}catch{}
+ const category=(v)=>{v=String(v||'').toLowerCase();if(/^(facebook|fb|meta)$/.test(v))return 'facebook';if(/^(instagram|ig)$/.test(v))return 'instagram';if(/^(linkedin|tiktok|google)$/.test(v))return v;return null};
+ let source=category(url.searchParams.get('utm_source'))||'direct';
+ if(source==='direct'&&document.referrer){try{const host=new URL(document.referrer).hostname.toLowerCase();const is=d=>host===d||host.endsWith('.'+d);source=is('facebook.com')||is('fb.com')||is('fb.me')?'facebook':is('instagram.com')?'instagram':is('linkedin.com')||is('lnkd.in')?'linkedin':is('tiktok.com')?'tiktok':is('google.com')||is('google.fr')?'google':is('xn--mcascope-b1a.fr')||is('mecascope-site.vercel.app')?'mecascope':'other'}catch{source='other'}}
+ let sent=false;
+ function count(){if(sent||document.visibilityState!=='visible')return;sent=true;fetch('/api/unitaire',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'prestige-public-view',source}),keepalive:true}).catch(()=>{})}
+ count();document.addEventListener('visibilitychange',count);
 })();

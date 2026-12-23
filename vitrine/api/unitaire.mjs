@@ -329,6 +329,14 @@ export default async function handler(req,res){
    return res.status(200).json({ok:true,message:'Votre réponse a bien été transmise à Mécascope. Merci !'});
   }catch{return res.status(503).json({message:'Impossible d’enregistrer votre réponse pour le moment.'})}
  }
+ if(extra==='prestige-public-view'){
+  if(req.method!=='POST'||!origin(req))return res.status(403).end();
+  const h=req.headers,ua=String(h['user-agent']||'');
+  if(hasOwnerSession(req)||/(?:^|;\s*)__Host-meca-sans-stats=1(?:;|$)/.test(h.cookie||'')||/bot\b|crawler|spider|slurp|headless|lighthouse|uptimerobot|vercel-screenshot|facebookexternalhit|preview/i.test(ua))return res.status(204).end();
+  const source=['facebook','instagram','linkedin','tiktok','google','mecascope','direct','other'].includes(req.body?.source)?req.body.source:'other';
+  const device=/ipad|tablet|android(?!.*mobile)/i.test(ua)?'tablet':/mobile|iphone|ipod/i.test(ua)?'mobile':ua?'desktop':'unknown';
+  try{await query('rpc/meca_prestige_public_open',{method:'POST',body:JSON.stringify({p_source:source,p_device:device})});return res.status(204).end()}catch{return res.status(503).end()}
+ }
  if(['visit','presence','conversation','conversation-file','send-message'].includes(extra)){
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return res.status(503).json({message:'Stockage indisponible'});
