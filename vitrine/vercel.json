@@ -87,6 +87,11 @@
       "source": "/paiements-test.html",
       "destination": "/tarifs.html",
       "permanent": false
+    },
+    {
+      "source": "/lib/prestige-terrain.mjs",
+      "destination": "/404.html",
+      "permanent": false
     }
   ]
 }

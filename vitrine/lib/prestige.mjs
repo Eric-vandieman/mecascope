@@ -1,3 +1,4 @@
+import {terrainAdmin} from './prestige-terrain.mjs';
 import {discoveryActive,discoveryUntil,discoveryStatus,reminderStage,discoveryActions,discoveryFeedActions,communityMember} from './prestige-discovery.mjs';
 import {isBeforeOpening,OPENING_LABEL} from '../prestige/opening.mjs';
 import {tickerMember,tickerAdmin} from './prestige-ticker.mjs';
@@ -140,6 +141,7 @@ function privateMembershipPrices(){
 export function makeHandler(admin=false){return async function handler(req,res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');try{if(!['GET','POST'].includes(req.method))throw E(405,'Méthode non autorisée.');if(req.method==='POST'&&req.headers.origin!=='https://'+req.headers.host)throw E(403,'Origine non autorisée.');await restoreOwnerRequest(req,res,admin||req.query?.prestige==='member-admin'?'__Host-admin':'__Host-mecascope-particulier');let s=setup(),u=await auth(req,s,admin||req.query?.prestige==='member-admin'),db=s.db,uid=u.id,a=req.method==='GET'?req.query?.action||'home':req.body?.action,b=req.body||{};
  if(admin){
   const [presidentialOperator]=await db('members','?user_id=eq.'+uid);if(!isPresident(presidentialOperator))throw E(403,'Administration Prestige réservée au président.');
+  if(String(a).startsWith('terrain-'))return await terrainAdmin({db,uid,a,b,req,res});
   if(['ticker-admin','ticker-category','ticker-hide','ticker-outcome'].includes(a))return res.status(200).json(await tickerAdmin(db,a,req.method,b));
   if(String(a||'').startsWith('dossier-')||a==='document-publish')return handleDossiers({db,uid,m:presidentialOperator,a,b,req,res,admin:true,identifyFile,notify:admissionMail});
   if(a==='signature-release'&&req.method==='POST'){if(!uuid(b.id)||b.confirm!==true)throw E(400,'Confirmation requise.');return res.status(200).json(await releaseSignatureReservation(db,b.id));}
