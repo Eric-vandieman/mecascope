@@ -125,7 +125,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   if(!roots.length)return res.status(200).json({posts:[],more:all.length>30});
   const ids=roots.map(p=>p.id).join(',');
   const [comments,likes,cars]=await Promise.all([db('feed_entries','?parent_id=in.('+ids+')&status=eq.published&select='+projection+'&order=created_at.asc&limit=1000'),db('feed_reactions','?entry_id=in.('+ids+')&limit=10000'),roots.some(p=>p.vehicle_id)?db('cars','?id=in.('+roots.filter(p=>p.vehicle_id).map(p=>p.vehicle_id).join(',')+')&status=eq.published&intent=eq.collection&select=id,owner_id,public_details'):[]]);
-  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,reply_to_id:p.reply_to_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,photoCount:p.photo_count??(p.has_image?1:0),vehicleId:!discovery&&cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:discovery?'':maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
+  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,reply_to_id:p.reply_to_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,photoCount:discovery?Number(!!p.has_image):(p.photo_count??(p.has_image?1:0)),vehicleId:!discovery&&cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:discovery?'':maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
   return res.status(200).json({posts:roots.map(p=>({...map(p),...summarizeReactions(likes.filter(l=>l.entry_id===p.id&&names.has(l.owner_id)),uid),comments:comments.filter(c=>c.parent_id===p.id&&names.has(c.owner_id)).map(map)})),more:all.length>30});
  }
  if(a==='feed-media'&&method==='GET'){
@@ -142,7 +142,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   if((await db('feed_entries',own(uid)+'&created_at=gte.'+encodeURIComponent(new Date(Date.now()-3600000).toISOString())+'&select=id&limit=20')).length>=20)throw err(429,'Limite horaire atteinte.');
   if(!parent&&category==='photo'){
    const supplied=b.images===undefined?[b.image]:b.images;
-   if(!Array.isArray(supplied)||supplied.length<1||supplied.length>4)throw err(400,'Choisissez entre 1 et 4 photos.');
+   if(!Array.isArray(supplied)||supplied.length<1||supplied.length>(discovery?1:4))throw err(400,'Choisissez entre 1 et 4 photos.');
    const cleanImages=supplied.map(value=>{
     if(typeof value!=='string'||value.length>700000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))throw err(400,'Photo JPEG valide requise (maximum 500 Ko).');
     const buffer=Buffer.from(value.split(',')[1],'base64');if(buffer.length>512000||identifyFile(buffer)!=='image/jpeg')throw err(400,'Photo JPEG valide requise (maximum 500 Ko).');

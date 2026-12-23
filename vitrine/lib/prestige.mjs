@@ -311,7 +311,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
  }
  if(a==='avatar-image'&&req.method==='GET'){
   if(!uuid(req.query?.id)||(prelaunch&&req.query.id!==uid)||(!approved&&!(m?.status==='pending'&&req.query.id===uid)))throw E(404,'Photo indisponible.');
-  const [target]=await db('members','?user_id=eq.'+req.query.id+(req.query.id===uid?'':'&status=eq.approved')+'&select=user_id,avatar_key');
+  const [target]=await db('members','?user_id=eq.'+req.query.id+'&select=user_id,status,avatar_key,admission_review,admission_phone,admission_car_id');if(target&&req.query.id!==uid&&!communityMember(target))throw E(404,'Photo indisponible.');
   if(!target||!uuid(target.avatar_key))throw E(404,'Photo indisponible.');
   const r=await s.request('/storage/v1/object/authenticated/'+BUCKET+'/'+target.user_id+'/avatar/'+target.avatar_key+'.jpg');
   if(!r.ok)throw E(404,'Photo indisponible.');res.setHeader('Content-Type','image/jpeg');res.setHeader('Content-Disposition','inline');return res.status(200).send(Buffer.from(await r.arrayBuffer()));

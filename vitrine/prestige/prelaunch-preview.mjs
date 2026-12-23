@@ -47,7 +47,7 @@ export function openPrelaunchPreview({member, adminMode = false} = {}) {
       <article><h3>Marché Prestige</h3><p>Sélection de véhicules et opportunités exclusives Off Market.</p></article>
       <article><h3>Paddock des passionnés</h3><p>Jeux, défis, concours photo et classements dès l’ouverture.</p></article>
       <article><h3>Cartes Privilège</h3><p>Découvrez les avantages Black, Gold, VIP et Signature.</p></article>
-    </div><h2>Devenez l’un des premiers membres</h2><p>Créez votre compte, déposez votre candidature puis attendez sa validation. Le Cercle et les interactions entre membres ouvriront le ${OPENING_SHORT}.</p><a class="prelaunch-action prelaunch-join" href="#">Déposer ma candidature</a></section>
+    </div><h2>Devenez l’un des premiers membres</h2><p>Créez votre compte, confirmez votre e-mail et activez votre accès découverte de 30 jours, sans justificatifs à cette étape. Le Cercle et les interactions entre membres ouvriront le ${OPENING_SHORT}.</p><a class="prelaunch-action prelaunch-join" href="#">Déposer ma candidature</a></section>
     <footer class="prelaunch-foot">MS Prestige · Le Mans · France</footer>`;
   dialog.prepend(style);document.body.append(dialog);
   const links=dialog.querySelectorAll('.prelaunch-join');
