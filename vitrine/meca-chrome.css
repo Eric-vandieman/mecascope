@@ -263,3 +263,7 @@ header.meca-common-top .meca-register{display:none!important}
  header.meca-common-top>nav.nav>a{font-size:12.5px!important;gap:4px!important}
  header.meca-common-top>nav.nav svg{width:15px!important;height:15px!important;flex-basis:15px!important}
 }
+
+/* Permanent access to the private club from every classic navigation. */
+header.meca-common-top>nav.nav>a.meca-prestige-nav-link,header.meca-common-top>nav.nav>a.meca-prestige-nav-link>span{color:#ffdc54!important;font-weight:850!important;white-space:nowrap!important}
+header.meca-common-top>nav.nav>a.meca-prestige-nav-link:hover>span,header.meca-common-top>nav.nav>a.meca-prestige-nav-link:focus-visible>span{color:#fff3b1!important;text-decoration:underline!important;text-underline-offset:4px}
