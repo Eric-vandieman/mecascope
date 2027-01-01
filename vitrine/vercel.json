@@ -46,7 +46,8 @@
       "maxDuration": 60
     },
     "api/particulier-auth.mjs": {
-      "maxDuration": 180
+      "maxDuration": 180,
+      "includeFiles": "prestige/assets/garage-ms-podium.webp"
     },
     "api/unitaire.mjs": {
       "maxDuration": 60,

@@ -399,8 +399,8 @@ function vehicleShowcase(initial,collection=[initial],context={}){
  top.append(brand,owner,closeButton);
  const scene=el('div',undefined,'showroom-scene'),hero=el('img',undefined,'showroom-hero'),empty=el('div',undefined,'showroom-empty'),shade=el('div',undefined,'showroom-shade');
  hero.draggable=false;hero.hidden=true;empty.hidden=true;
- const stage=el('div',undefined,'garage-stage'),tint=el('div',undefined,'garage-wall-tint'),wallLogo=el('div',undefined,'garage-wall-logo'),visualNotice=el('p',undefined,'garage-visual-notice');
- wallLogo.setAttribute('aria-label','MS Prestige');wallLogo.append(el('strong','MS'),el('span','PRESTIGE'));
+ const stage=el('div',undefined,'garage-stage'),tint=el('div',undefined,'garage-wall-tint'),wallLogo=el('img',undefined,'garage-wall-logo'),visualNotice=el('p',undefined,'garage-visual-notice');
+ wallLogo.src='assets/garage-ms-logo.webp';wallLogo.alt='MS Prestige — Le cercle automobile privé';wallLogo.draggable=false;
  stage.append(tint,wallLogo,visualNotice);stage.hidden=true;scene.append(stage,hero,empty,shade);
  const spec=el('aside',undefined,'showroom-panel showroom-technical'),gallery=el('aside',undefined,'showroom-panel showroom-gallery'),right=el('div',undefined,'showroom-right'),sale=el('aside',undefined,'showroom-panel showroom-sale'),caption=el('div',undefined,'showroom-caption'),nav=el('div',undefined,'showroom-navigation');
  const lightbox=el('section',undefined,'showroom-lightbox');lightbox.hidden=true;lightbox.setAttribute('role','region');lightbox.setAttribute('aria-label','Portfolio du véhicule');

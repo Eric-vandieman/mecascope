@@ -1,15 +1,13 @@
-/* One permanent MS Prestige garage: background, wall lettering and vehicle are independent layers. */
+/* Fixed MS Prestige presentation podium: the car and its lighting are a single rendered scene; the genuine brand plaque remains fixed. */
 .prestige-showroom.uniform-garage .showroom-scene{container-type:size;background:#090909;isolation:isolate}
-.prestige-showroom.uniform-garage .garage-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;width:min(100cqw,177.778cqh);aspect-ratio:16/9;overflow:hidden;container-type:inline-size;background:#161410 url('assets/garage-ms-prestige.webp') center/cover no-repeat;isolation:isolate}
-.garage-wall-tint{position:absolute;inset:0;pointer-events:none;z-index:0;background:transparent;mix-blend-mode:color}
+.prestige-showroom.uniform-garage .garage-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;width:min(100cqw,177.778cqh);aspect-ratio:16/9;overflow:hidden;container-type:inline-size;background:#161410 url('assets/garage-ms-podium.webp') center/cover no-repeat;isolation:isolate}
+.garage-wall-tint{position:absolute;inset:0;pointer-events:none;z-index:3;background:transparent;mix-blend-mode:color;mask-image:linear-gradient(to bottom,#000 0 34%,transparent 43%)}
 .garage-stage[data-tone="1"] .garage-wall-tint{background:linear-gradient(#263b6387 0 59%,#263b631c 63%,transparent 100%)}
 .garage-stage[data-tone="2"] .garage-wall-tint{background:linear-gradient(#66304589 0 59%,#6630451c 63%,transparent 100%)}
 .garage-stage[data-tone="3"] .garage-wall-tint{background:linear-gradient(#34594690 0 59%,#3459461c 63%,transparent 100%)}
 .garage-stage[data-tone="4"] .garage-wall-tint{background:linear-gradient(#5947778a 0 59%,#5947771c 63%,transparent 100%)}
-.garage-wall-logo{position:absolute;top:17%;left:50%;transform:translateX(-50%);z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;text-align:center;color:#e8c993;text-shadow:0 2px 0 #805a26,0 4px 5px #090503,0 0 16px #c28a4830;pointer-events:none;white-space:nowrap;font-family:Georgia,'Times New Roman',serif}
-.garage-wall-logo strong{font-size:clamp(20px,5.6cqw,94px);font-weight:600;letter-spacing:.08em;margin-left:.08em;color:#eaca93}
-.garage-wall-logo span{font-size:clamp(10px,2.4cqw,41px);font-weight:600;letter-spacing:.26em;margin-left:.26em;margin-top:.25em}
-.prestige-showroom.uniform-garage .garage-stage .showroom-hero{position:absolute;inset:auto;left:50%;bottom:8%;transform:translateX(-50%);width:59%;height:57%;object-fit:contain;object-position:center bottom;background:transparent;border:0;border-radius:0!important;filter:drop-shadow(0 11px 6px #030303a8);z-index:2;animation:none}
+.garage-wall-logo{position:absolute;top:16.7%;left:50%;transform:translateX(-50%);z-index:4;width:41.5%;height:auto;max-width:none!important;max-height:none!important;display:block;object-fit:contain;mix-blend-mode:lighten;pointer-events:none;border:0;border-radius:0!important;filter:drop-shadow(0 1px 2px #000a)}
+.prestige-showroom.uniform-garage .garage-stage .showroom-hero{position:absolute;inset:0;transform:none;width:100%;height:100%;object-fit:cover;object-position:center;background:transparent;border:0;border-radius:0!important;filter:none;z-index:2;animation:none;mask-image:linear-gradient(to bottom,transparent 0%,transparent 13%,#000 25%,#000 100%)}
 .prestige-showroom.uniform-garage .garage-visual-notice{display:none;position:absolute;bottom:2.5%;left:50%;transform:translateX(-50%);z-index:3;max-width:90%;width:max-content;margin:0;padding:5px 10px;background:#0d0e0de8;border:1px solid #c3a46b66;border-radius:5px;color:#f5e8d0;text-align:center;font-size:clamp(9px,1.3cqw,14px)}
 .prestige-showroom.uniform-garage.photo-only .garage-visual-notice:not(:empty){display:block}
 .prestige-showroom.uniform-garage .showroom-caption .showroom-kicker{display:inline-block;background:#11110fdc;border:1px solid #c3a46b66;border-radius:5px;padding:5px 9px;color:#f3e7d0;font-size:clamp(9px,.8vw,13px);line-height:1.35;letter-spacing:0;text-transform:none;text-shadow:none}
@@ -25,4 +23,4 @@
 .garage-owner-fields label{font-size:11px;color:#d9c7aa;display:grid;gap:3px}
 .garage-owner-fields input,.garage-owner-fields textarea{font:inherit;color:#f7ecda;background:#0c0d0e;border:1px solid #806c4b;border-radius:5px;padding:6px;width:100%;box-sizing:border-box;min-width:0}
 .garage-owner-fields textarea{min-height:64px;resize:vertical}
-@media(max-width:700px){.prestige-showroom.uniform-garage .garage-stage .showroom-hero{width:72%;height:61%;bottom:7%}.garage-wall-logo{top:15%}.prestige-showroom.uniform-garage .showroom-empty{inset:39% 8% 5%;padding:6px}.prestige-showroom.uniform-garage .showroom-caption .showroom-kicker{font-size:10px}.garage-owner-personalize{padding:9px}}
+@media(max-width:700px){ .prestige-showroom.uniform-garage .garage-stage .showroom-hero{width:100%;height:100%;inset:0}.garage-wall-logo{top:16.7%;width:41.5%}.prestige-showroom.uniform-garage .showroom-empty{inset:39% 8% 5%;padding:6px}.prestige-showroom.uniform-garage .showroom-caption .showroom-kicker{font-size:10px}.garage-owner-personalize{padding:9px}}
