@@ -62,7 +62,7 @@ export async function garageList(db,memberId,{includeDeclared=false,maskContact,
  const members=includeDeclared?rows.filter(communityMember):rows;
  const allowed=new Map(members.map(m=>[m.user_id,{...publicMember(m),verified:m.status==='approved'}]));
  return {members:members.map(publicMember),cars:cars.filter(c=>allowed.has(c.owner_id)&&!c.ownership_ended_at&&c.details?.market_origin!=='external'&&(!includeDeclared||['draft','pending','published'].includes(c.status))).map(c=>{
-  const m=allowed.get(c.owner_id),identity={id:c.id,member:c.owner_id,pseudo:m.pseudo,roleLabel:m.roleLabel,president:m.president,avatarTier:m.avatarTier,avatarKey:m.avatarKey};
+  const m=allowed.get(c.owner_id),identity={id:c.id,member:c.owner_id,pseudo:m.pseudo,roleLabel:m.roleLabel,president:m.president,avatarTier:m.avatarTier,avatarKey:m.avatarKey,founder:m.founder===true};
   if(includeDeclared&&(c.status!=='published'||!m.verified||!canSeePublished(c))){
    const d=c.details||{},fields=['brand','model','version','year','description','mileage','engine','power','gearbox','exterior','interior','options'];
    return {...identity,declared:true,ownershipVerified:!!c.ownership_verified_at,intent:'collection',market_section:null,market_pending:false,valuation:{entries:[]},passport:c.passport||{},details:Object.fromEntries(fields.map(k=>[k,maskContact(String(d[k]||'')).slice(0,100)])),photos:files.filter(f=>f.car_id===c.id).map(f=>f.id)};

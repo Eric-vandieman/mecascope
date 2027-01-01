@@ -97,7 +97,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   if(req.query.count==='1')return res.status(200).json({unread:unread.length});
   const rows=await db('feed_notifications',own(uid)+'&select=id,actor_id,root_id,entry_id,category,created_at,read_at&order=created_at.desc&limit=40');
   const ids=[...new Set(rows.map(r=>r.actor_id))];const people=ids.length?await db('members','?user_id=in.('+ids.join(',')+')&status=eq.approved&select='+memberColumns):[];const names=new Map(people.map(p=>[p.user_id,publicMember(p).pseudo]));
-  return res.status(200).json({unread:unread.length,notifications:rows.map(({actor_id,...r})=>({...r,pseudo:names.get(actor_id)||'Un membre'}))});
+  return res.status(200).json({unread:unread.length,notifications:rows.map(({actor_id,...r})=>({...r,pseudo:names.get(actor_id)||'Un membre',member_id:names.has(actor_id)?actor_id:null}))});
  }
  if(a==='feed-notification-read'&&method==='POST'){
   if(!validId(b.id))throw err(400,'Notification invalide.');await db('feed_notifications',own(uid)+'&id=eq.'+b.id+'&read_at=is.null','PATCH',{read_at:new Date().toISOString()});return res.status(200).json({ok:true});

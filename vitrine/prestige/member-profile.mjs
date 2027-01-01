@@ -2,8 +2,8 @@
 const categories={discussion:'Discussion',photo:'Photo',vehicle:'Véhicule',entraide:'Entraide'};
 const date=(v,options={month:'long',year:'numeric'})=>{const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('fr-FR',options):''};
 const plural=(n,s,p)=>n+' '+(n===1?s:p);
-export async function renderPublicMemberProfile({root,state,id,call,el,btn,note,memberAvatar,appendRole,saleBadge,carTitle,carImages,api,onBack,onGarage,onCar,onPost,onEdit}){
- const page=el('section',undefined,'mp-page'),bar=el('div',undefined,'mp-toolbar'),back=btn('← Fil du Cercle',onBack),title=el('span','Profil du Cercle','mp-toolbar-title'),content=el('div',undefined,'mp-content');bar.append(back,title);page.append(bar,content);root.append(page);content.append(note('Chargement du profil…'));
+export async function renderPublicMemberProfile({root,state,id,call,el,btn,note,memberAvatar,appendRole,saleBadge,carTitle,carImages,api,onBack,backLabel='← Retour au Fil du Cercle',onGarage,onCar,onPost,onEdit}){
+ const page=el('section',undefined,'mp-page'),bar=el('div',undefined,'mp-toolbar'),back=btn(backLabel,onBack),title=el('span','Profil du Cercle','mp-toolbar-title'),content=el('div',undefined,'mp-content');bar.append(back,title);page.append(bar,content);root.append(page);content.append(note('Chargement du profil…'));
  try{
   const [data,garage]=await Promise.all([call('feed-member-profile',undefined,{id}),call('garages',undefined,{id}).catch(()=>({cars:[],unavailable:true}))]);if(!page.isConnected)return;
   const m=data.member;if(!m)throw Error('Profil indisponible.');const cars=(garage.cars||[]).filter(car=>car.member===id),awards=data.awards||[],posts=data.posts||[],verifiedCars=cars.filter(car=>car.passport?.verified===true),own=id===state.member?.user_id||id===state.member?.id;

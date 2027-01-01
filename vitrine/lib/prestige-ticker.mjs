@@ -12,7 +12,7 @@ export async function tickerMember(db,uid,approved,prelaunch,a,method,b,mask){
  if(a==='ticker-preference'){if(method==='GET'){const [r]=await db('ticker_preferences','?owner_id=eq.'+uid);return {allowed:r?.allowed===true};}if(method!=='POST'||typeof b.allowed!=='boolean')throw fail(400,'Choix invalide.');const [r]=await db('ticker_preferences','?owner_id=eq.'+uid);if(r)await db('ticker_preferences','?owner_id=eq.'+uid,'PATCH',{allowed:b.allowed});else await db('ticker_preferences','','POST',{owner_id:uid,allowed:b.allowed});return {allowed:b.allowed};}
  if(a!=='ticker-live'||method!=='GET'||prelaunch)throw fail(403,'Flux réservé aux membres après le lancement.');
  await db('rpc/meca_prestige_ticker_weekly','','POST',{});
- const rows=await db('rpc/meca_prestige_ticker_snapshot','','POST',{});return {events:rows.filter(e=>Object.hasOwn(categories,e.kind)).map(e=>({id:e.id,kind:e.kind,created_at:e.created_at,text:message(e,mask)}))};
+ const rows=await db('rpc/meca_prestige_ticker_snapshot','','POST',{});return {events:rows.filter(e=>Object.hasOwn(categories,e.kind)).map(e=>({id:e.id,kind:e.kind,created_at:e.created_at,text:message(e,mask),...(['member','founder','vehicle','garage','purchase','sale','passport','champion'].includes(e.kind)&&e.pseudo&&e.member_id?{member_id:e.member_id,pseudo:clean(e.pseudo,mask)}:{})}))};
 }
 export async function tickerAdmin(db,a,method,b){
  if(a==='ticker-admin'&&method==='GET'){const [settings,events]=await Promise.all([db('ticker_categories','?order=kind'),db('ticker_events','?select=id,kind,created_at,hidden&order=id.desc&limit=100')]);return {settings,events};}

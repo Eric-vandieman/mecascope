@@ -95,7 +95,7 @@ export async function monthlyRanking(db,uid,now=new Date()){
  ]);
  const ids=[...new Set([...ranking.map(x=>x.owner_id),...awards.map(x=>x.owner_id),uid])];
  const members=[];
- for(let i=0;i<ids.length;i+=75)members.push(...await db('members','?user_id=in.('+ids.slice(i,i+75).join(',')+')&select='+memberColumns));
+ for(let i=0;i<ids.length;i+=75)members.push(...await db('members','?user_id=in.('+ids.slice(i,i+75).join(',')+')&status=eq.approved&select='+memberColumns+',admission_review'));
  const people=new Map(members.map(x=>[x.user_id,publicMember(x)]));
  const entries=ranking.filter(x=>people.has(x.owner_id)).map(x=>({...people.get(x.owner_id),rank:Number(x.rank),points:Number(x.points),days:Number(x.days),mine:x.owner_id===uid}));
  const past=awards.filter(x=>people.has(x.owner_id)).map(x=>({month:x.month,...people.get(x.owner_id),points:x.points,mine:x.owner_id===uid,claimed:!!x.claimed}));

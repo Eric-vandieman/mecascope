@@ -1,3 +1,4 @@
+import {memberLink} from './member-link.mjs?v=20270101';
 import {liveSponsorSlots,approvedCampaigns,campaignCurrent} from './sponsor-banners.mjs?v=ad-identities-3';
 import {partnerPricing,partnerPrice,formatPartnerPrice} from './business-pricing.mjs?v=1';
 const placements=[
@@ -191,13 +192,13 @@ function companyRow(row,open){
  const button=action('Voir la fiche entreprise',()=>open(row),true);
  card.append(logo,info,button);card.addEventListener('click',e=>{if(!e.target.closest('button,a'))open(row)});return card;
 }
-function companyDetail(row,back){
+function companyDetail(row,back,openMemberProfile){
  const panel=make('section',undefined,'panel business-panel business-company-detail company-showcase');
  const nav=make('div',undefined,'company-showcase-nav');nav.append(action('← Retour à l’annuaire',back));panel.append(nav);
  const official=row.official,verified=official||!!row.verified_at;
  const hero=make('div',undefined,'company-showcase-hero');if(official)hero.style.backgroundImage="linear-gradient(90deg,#090909ee,#09090955),url('assets/clubhouse-desktop-day.webp')";
  hero.append(make('span','ANNUAIRE DU CERCLE · VITRINE PROFESSIONNELLE','company-kicker'));
- const head=make('div',undefined,'company-showcase-head');head.append(companyLogo(row));const title=make('div');title.append(make('h2',row.company),make('p',[row.profession,row.city].filter(Boolean).join(' · ')));head.append(title);hero.append(head);
+ const head=make('div',undefined,'company-showcase-head');head.append(companyLogo(row));const title=make('div');title.append(make('h2',row.company),make('p',[row.profession,row.city].filter(Boolean).join(' · ')));if(row.member_id&&row.pseudo){const member=make('p',undefined,'business-member');member.append(document.createTextNode('Membre : '),memberLink(row,make('strong',row.pseudo),openMemberProfile));title.append(member)}head.append(title);hero.append(head);
  const marks=make('div',undefined,'business-company-marks');if(verified)marks.append(verifiedLabel(row));if(official)marks.append(officialMark(),make('strong','★★★★★  5/5 · note déclarée','company-stars'));hero.append(marks);panel.append(hero);
  const links=make('div',undefined,'company-showcase-links');const socials=official?{facebook:'https://www.facebook.com/profile.php?id=61597049507723'}:row.social||{};
  for(const [url,label] of [[row.website|| (official?'https://xn--mcascope-b1a.fr/':''),'Visiter le site internet'],...([['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['linkedin','LinkedIn'],['google_reviews','Avis Google'],['trustpilot','Trustpilot']].map(([key,label])=>[socials[key],label]))]){const a=privateLink(url,label);if(a){a.className='button outline';links.append(a)}}
@@ -213,7 +214,7 @@ export async function openDirectoryReview({call,api}){
  async function refresh(){content.replaceChildren(make('p','Chargement…'));try{const data=await call('directory-list');if(!d.isConnected)return;content.replaceChildren(make('p','Espace réservé au Président. Contrôlez les justificatifs et le règlement avant publication.'));for(const row of data.renewals||[]){const tile=make('div',undefined,'tile');tile.append(make('h3',row.company),make('p','Validité : '+(row.paid_until?.slice(0,10)||'à confirmer')),action('Confirmer un renouvellement',async()=>{const paidUntil=prompt('Nouvelle échéance réglée (AAAA-MM-JJ) :');if(!paidUntil)return;try{await call('directory-renew',{id:row.id,paidUntil,billingConfirmed:true});await refresh()}catch(e){tile.append(make('p',e.message))}}));content.append(tile)}if(!data.pending.length)content.append(make('p','Aucune fiche en attente.'));for(const row of data.pending){const card=businessCard(row),feedback=make('p','','formnote');card.append(privateReview(row,api));for(const [status,label] of [['published','Confirmer le partenariat et publier'],['rejected','Refuser la fiche']]){const button=action(label,async()=>{try{if(status==='published'&&!confirm('Confirmez-vous avoir contrôlé l’identité, l’existence légale, la conformité, la réputation et le sérieux de l’entreprise, puis validé son règlement ou son partenariat ?'))return;const paidUntil=status==='published'?prompt('Fin de validité du règlement ou partenariat (AAAA-MM-JJ) :'):null;if(status==='published'&&!paidUntil)return;await call('directory-review',{id:row.id,status,updated_at:row.updated_at,billingConfirmed:status==='published',checksConfirmed:status==='published',paidUntil});await refresh()}catch(e){feedback.textContent=e.message}},status==='published');if(status==='published'&&!row.complete)button.disabled=true;card.append(button)}card.append(feedback);content.append(card)}}catch(e){content.replaceChildren(make('p',e.message))}}
  await refresh();
 }
-export async function renderDirectory(root,{call,navigate,president,encodeFile,api,dreamStyleRow}){
+export async function renderDirectory(root,{call,navigate,openMemberProfile,president,encodeFile,api,dreamStyleRow}){
  const intro=section('L’Annuaire du Cercle','business-hero business-directory-hero');const copy=make('div',undefined,'business-directory-intro');copy.append(make('p','Découvrez un réseau d’entreprises soigneusement sélectionnées pour leur sérieux, leur réputation et leur professionnalisme. Le référencement est proposé à 49 € HT par mois ou inclus dans les offres Essentiel, Prestige et Signature.'),action('Découvrir les offres Partenaire Prestige',()=>navigate('partenaires')));const header=make('div',undefined,'business-directory-intro-grid');const side=make('div',undefined,'business-directory-top-actions'),notice=selectionNotice();let own=null;
  const propose=action('Proposer mon entreprise',()=>editor(root,call,own,refresh,encodeFile,api),true);propose.disabled=true;const status=make('p','','business-directory-own-status');side.append(notice,propose,status);header.append(copy,side);intro.append(header);const body=section('Rechercher une entreprise','business-directory-search-panel');root.append(intro,selectionCriteria(),body);
  const search=make('input');search.type='search';search.placeholder='Ex. agent immobilier, architecte, Le Mans';search.setAttribute('aria-label','Rechercher un métier ou une entreprise');
@@ -229,7 +230,7 @@ export async function renderDirectory(root,{call,navigate,president,encodeFile,a
  const error=make('p','Chargement de l’annuaire…','directory-load-status');error.setAttribute('role','status');
  let detail=null,selected=null,page=0,all=[],loaded=false;const pageSize=12;
  const showList=()=>{if(detail){detail.remove();detail=null}body.hidden=false;body.scrollIntoView({block:'start',behavior:'smooth'})};
- function open(row){if(detail)detail.remove();body.hidden=true;detail=companyDetail(row,showList);root.append(detail);detail.scrollIntoView({block:'start',behavior:'smooth'})}
+ function open(row){if(detail)detail.remove();body.hidden=true;detail=companyDetail(row,showList,openMemberProfile);root.append(detail);detail.scrollIntoView({block:'start',behavior:'smooth'})}
  function featuredCompany(){
   const c=approvedCampaigns['directory-feature'],now=Date.now();
   if(campaignCurrent(c,now)&&c.company&&c.website){
