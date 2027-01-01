@@ -179,7 +179,7 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
     const select=make('select');select.setAttribute('aria-label','Période de fréquentation');
     for(const [days,label] of [[1,'Aujourd’hui'],[2,'Hier et aujourd’hui'],[7,'7 derniers jours'],[30,'30 derniers jours'],[90,'90 derniers jours']]){const opt=make('option',label);opt.value=days;select.append(opt)}select.value='2';
     const refresh=make('button','Actualiser');refresh.type='button';refresh.className='btn dark small';
-    const copy=make('button','Copier le lien SMS du Cercle');copy.type='button';copy.className='btn dark small';copy.onclick=async()=>{try{await navigator.clipboard.writeText('https://xn--mcascope-b1a.fr/prestige/?utm_source=sms&utm_medium=sms');copy.textContent='Lien copié';}catch{copy.textContent='Copie indisponible';}};
+    const copy=make('button','Copier le lien SMS du Cercle');copy.type='button';copy.className='btn dark small';copy.onclick=async()=>{try{await navigator.clipboard.writeText('https://mécascope.fr/invitation');copy.textContent='Lien copié';}catch{copy.textContent='Copie indisponible';}};
     toolbar.append(select,refresh,copy);
     const status=make('small');status.setAttribute('role','status');
     const cards=make('div');cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px';

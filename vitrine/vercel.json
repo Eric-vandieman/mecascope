@@ -59,6 +59,11 @@
   },
   "redirects": [
     {
+      "source": "/invitation",
+      "destination": "/prestige/?utm_source=sms&utm_medium=sms",
+      "permanent": false
+    },
+    {
       "source": "/lib/prestige-ads.mjs",
       "destination": "/404.html",
       "permanent": false
