@@ -28,7 +28,7 @@ import {demoProfiles,demoGarage,demoFeed,demoAnim,dailyDemo,maybeAnswer} from '.
 import {activity,ballot,garageList,moderation,prepareNext,aiJSON} from './prestige-social.mjs';
 import {dailyGames,dailyPlay,monthlyRanking,claimGameAward} from './prestige-daily.mjs';
 import {randomUUID} from 'node:crypto';
-import {generateShowroom,statusShowroom,visibleShowroom,streamShowroom} from './prestige-showroom.mjs';
+import {generateShowroom,generateIllustration,statusShowroom,visibleShowroom,illustrationImage,streamShowroom} from './prestige-showroom.mjs';
 const TABLE='meca_prestige_', BUCKET='meca-prestige-private', MAX=2621440;
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const text=(v,n=500)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -364,17 +364,30 @@ export function makeHandler(admin=false){return async function handler(req,res){
   if(a==='dream-generate'&&req.method==='POST')return res.status(200).json(await generateDream(s,dream));
   throw E(405,'Méthode non autorisée.');
  }
- if(['showroom-info','showroom-image','showroom-generate'].includes(a)){
+ if(['showroom-info','showroom-image','showroom-generate','showroom-illustrate'].includes(a)){
   const id=req.method==='GET'?req.query?.id:b.id;
   const [car]=uuid(id)?await db('cars',byId(id)):[];
-  if(!car||m?.status==='suspended')throw E(404,'Showroom introuvable.');
+  if(!car||car.ownership_ended_at||m?.status==='suspended')throw E(404,'Showroom introuvable.');
   const own=car.owner_id===uid;
-  if(own){if(!approved)throw E(403,'Adhésion validée requise.')}
-  else{const [member]=await db('members','?user_id=eq.'+car.owner_id);if(!canBuy||!launchMarket(car,m,profile,uid)||member?.status!=='approved')throw E(404,'Showroom introuvable.')}
+  const [member]=own?[m]:await db('members','?user_id=eq.'+car.owner_id);
+  const publishedAccess=!own&&canBuy&&launchMarket(car,m,profile,uid)&&member?.status==='approved';
+  const garageAccess=!prelaunch&&approved&&communityMember(member)&&!isExternal(car)&&['draft','pending','published'].includes(car.status);
+  if(own){if(!approved&&!discovery)throw E(403,'Adhésion validée requise.')}
+  else if(!publishedAccess&&!garageAccess)throw E(404,'Showroom introuvable.');
+  const allowIllustration=!isExternal(car)&&(own||garageAccess),allowReference=own||publishedAccess||(garageAccess&&car.status!=='published');
   const files=await db('files','?car_id=eq.'+car.id+'&kind=eq.photo');
-  if(a==='showroom-generate'&&req.method==='POST'){if(!own||b.consent!==true)throw E(403,'La création IA doit être autorisée par le propriétaire.');return res.status(200).json(await generateShowroom({s,car,files}))}
-  if(a==='showroom-info'&&req.method==='GET')return res.status(200).json(statusShowroom(car,files,own));
-  if(a==='showroom-image'&&req.method==='GET'){const path=visibleShowroom(car,files,own);if(!path)throw E(404,'Showroom indisponible.');return streamShowroom(res,s,path)}
+  const info=statusShowroom(car,files,own,{allowReference,allowIllustration});
+  if(a==='showroom-generate'&&req.method==='POST'){
+   const authorized=own&&b.consent===true;
+   if(!authorized&&!(b.auto===true&&info.canAutoReference))throw E(403,'La création IA doit être autorisée par le propriétaire.');
+   return res.status(200).json(await generateShowroom({s,car,files,approvedOnly:!own}));
+  }
+  if(a==='showroom-illustrate'&&req.method==='POST'){if(!allowIllustration)throw E(403,'Illustration réservée au Cercle.');return res.status(200).json(await generateIllustration({s,car}));}
+  if(a==='showroom-info'&&req.method==='GET')return res.status(200).json(info);
+  if(a==='showroom-image'&&req.method==='GET'){
+   const path=(allowReference&&visibleShowroom(car,files,own))||(allowIllustration&&illustrationImage(car));
+   if(!path)throw E(404,'Showroom indisponible.');return streamShowroom(res,s,path);
+  }
   throw E(405,'Méthode non autorisée.');
  }
  if(a==='favorite'&&req.method==='POST'){if(!canBuy||!uuid(b.id))throw E(403,'Accès refusé.');let [c]=await db('cars',byId(b.id));if(!launchOffer(c,m,profile,uid))throw E(404,'Véhicule indisponible.');let ids=Array.isArray(profile?.favorites)?profile.favorites:[];ids=b.remove===true?ids.filter(x=>x!==b.id):[...new Set([...ids,b.id])].slice(0,200);if(profile)await db('profiles',owner(uid),'PATCH',{favorites:ids});else await db('profiles','','POST',{owner_id:uid,favorites:ids});return res.status(200).json({ok:true})}
@@ -393,7 +406,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
  if(!m||['rejected','suspended'].includes(m.status))throw E(403,'Candidature requise ou accès suspendu.');
 
  if(a==='admission-file-remove'&&req.method==='POST'){if(m.status!=='pending'||!uuid(b.id))throw E(403,'Candidature en attente requise.');const [file]=await db('files',byId(b.id)+'&owner_id=eq.'+uid);if(!file||!['identity','registration','other'].includes(file.kind)||file.kind!=='identity'&&file.car_id!==m.admission_car_id)throw E(404,'Justificatif introuvable.');await db('files',byId(file.id)+'&owner_id=eq.'+uid,'DELETE');await s.request('/storage/v1/object/'+BUCKET,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[file.object_path]})}).catch(()=>{});if(m.admission_review?.state==='ready')await db('members','?user_id=eq.'+uid+'&status=eq.pending','PATCH',{admission_review:{...m.admission_review,state:'incomplete',ready_mail:false}});return res.status(200).json({ok:true});}
- if(a==='upload'&&req.method==='POST'){if((await db('files',owner(uid)+'&select=id&limit=100')).length>=100)throw E(400,'Limite de 100 justificatifs et photos par membre atteinte. Contactez Mécascope.');let kind=text(b.kind,30),carId=b.car_id||null;let max=kind==='photo'?30:kind==='video'?3:10;if(kind==='identity'){if(carId||m.status!=='pending')throw E(400,'Identité : candidature en attente uniquement.');max=2}else{const admissionUpload=m.status==='pending'&&carId===m.admission_car_id&&(kind==='registration'||(kind==='other'&&m.admission_review?.state==='complement'));if(!admissionUpload&&(m.status!=='approved'||!['photo','video','registration','history','maintenance','other'].includes(kind)))throw E(403,'Accès non autorisé.');let car=await getCar(db,carId,uid);if(!admissionUpload&&!['photo','video'].includes(kind)&&activeTier(m)==='classic'&&car.intent!=='sale'&&kind!=='registration')throw E(403,'Coffre-fort réservé aux cartes Black et Gold.');if(kind!=='video'&&(car.status==='published'||car.status==='pending'))throw E(400,'Dossier verrouillé pendant publication ou revue.');if(admissionUpload)max=kind==='other'?10:2}
+ if(a==='upload'&&req.method==='POST'){if((await db('files',owner(uid)+'&select=id&limit=100')).length>=100)throw E(400,'Limite de 100 justificatifs et photos par membre atteinte. Contactez Mécascope.');let kind=text(b.kind,30),carId=b.car_id||null;let max=kind==='photo'?30:kind==='video'?3:10;if(kind==='identity'){if(carId||m.status!=='pending')throw E(400,'Identité : candidature en attente uniquement.');max=2}else{const discoveryPhoto=discovery&&carId===m.admission_car_id&&kind==='photo';const admissionUpload=m.status==='pending'&&carId===m.admission_car_id&&(kind==='registration'||(kind==='other'&&m.admission_review?.state==='complement')||discoveryPhoto);if(!admissionUpload&&(m.status!=='approved'||!['photo','video','registration','history','maintenance','other'].includes(kind)))throw E(403,'Accès non autorisé.');let car=await getCar(db,carId,uid);if(!admissionUpload&&!['photo','video'].includes(kind)&&activeTier(m)==='classic'&&car.intent!=='sale'&&kind!=='registration')throw E(403,'Coffre-fort réservé aux cartes Black et Gold.');if(!['photo','video'].includes(kind)&&(car.status==='published'||car.status==='pending'))throw E(400,'Dossier verrouillé pendant publication ou revue.');if(admissionUpload&&!discoveryPhoto)max=kind==='other'?10:2}
  if((await db('files',owner(uid)+'&kind=eq.'+kind+(carId?'&car_id=eq.'+carId:'&car_id=is.null'))).length>=max)throw E(400,'Nombre maximal de fichiers atteint.');if(typeof b.data!=='string'||b.data.length>Math.ceil(MAX*4/3)+4||!/^[A-Za-z0-9+/]+={0,2}$/.test(b.data))throw E(400,'Fichier invalide ou trop volumineux (2,5 Mio).');let buffer=Buffer.from(b.data,'base64'),mime=kind==='video'?(buffer.length>=16&&buffer.subarray(4,8).toString()==='ftyp'&&['isom','iso2','mp41','mp42','avc1','M4V '].includes(buffer.subarray(8,12).toString())?'video/mp4':null):identifyFile(buffer);if(!mime||buffer.length>MAX||(kind==='photo'&&mime==='application/pdf'))throw E(400,kind==='video'?'Vidéo MP4 compatible requise (2,5 Mio maximum).':'Formats acceptés : JPG, PNG, WebP ou PDF pour les justificatifs.');let path=uid+'/'+randomUUID();let r=await s.request('/storage/v1/object/'+BUCKET+'/'+path,{method:'POST',headers:{'Content-Type':mime,'x-upsert':'false'},body:buffer});if(!r.ok)throw E(503,'Dépôt privé indisponible.');try{await db('files','','POST',{owner_id:uid,car_id:carId,kind,object_path:path,mime})}catch(err){await s.request('/storage/v1/object/'+BUCKET,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[path]})}).catch(()=>{});throw err}if(m.status==='pending')await readyAdmission(db,m,await db('files',owner(uid)),await db('cars',owner(uid)));return res.status(201).json({ok:true})}
  if(m.status==='pending'&&m.admission_owner==='company'&&['directory-list','directory-save','directory-upload','directory-document','directory-logo'].includes(a))return await handleDirectory({db,uid,m,a,b,req,res,identifyFile});
  if(m.status!=='approved'&&!(discovery&&!prelaunch&&discoveryActions.has(a)))throw E(403,'Vérification requise pour cette fonctionnalité.');
