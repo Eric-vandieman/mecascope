@@ -113,7 +113,7 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
    db('feed_entries',own(id)+'&parent_id=is.null&status=eq.published&created_at=gte.'+encodeURIComponent(since)+'&select=id,body,category,created_at,has_image,photo_count&order=created_at.desc,id.desc&limit=10'),
    db('game_awards',own(id)+'&select=month,points&order=month.desc&limit=120')
   ]);
-  return res.status(200).json({member:{...publicMember(target,{signature:signature.length>0}),verified:true,memberSince:target.admission_verified_at||target.reviewed_at||target.created_at,founder:target.admission_review?.founding_member===true||founders.length>0,bio:maskContact(target.public_bio||'')},awards:awards.map(x=>({month:x.month,points:x.points})),posts:rows.map(p=>({id:p.id,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,photoCount:Number(p.photo_count)||Number(!!p.has_image)})),periodDays:30});
+  return res.status(200).json({member:{...publicMember(target,{signature:signature.length>0}),admitted:true,verified:!!target.admission_verified_at,memberSince:target.admission_review?.president_admitted_at||target.reviewed_at||target.created_at,founder:target.admission_review?.founding_member===true,bio:maskContact(target.public_bio||'')},awards:awards.map(x=>({month:x.month,points:x.points})),posts:rows.map(p=>({id:p.id,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,photoCount:Number(p.photo_count)||Number(!!p.has_image)})),periodDays:30});
  }
  if(a==='feed-list'&&method==='GET'){
   const offset=Math.min(10000,Math.max(0,Number.parseInt(req.query.offset)||0)),mine=req.query.mine==='1';
@@ -124,8 +124,8 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   const roots=all.slice(0,30).filter(p=>names.has(p.owner_id));
   if(!roots.length)return res.status(200).json({posts:[],more:all.length>30});
   const ids=roots.map(p=>p.id).join(',');
-  const [comments,likes,cars]=await Promise.all([db('feed_entries','?parent_id=in.('+ids+')&status=eq.published&select='+projection+'&order=created_at.asc&limit=1000'),db('feed_reactions','?entry_id=in.('+ids+')&limit=10000'),roots.some(p=>p.vehicle_id)?db('cars','?id=in.('+roots.filter(p=>p.vehicle_id).map(p=>p.vehicle_id).join(',')+')&status=eq.published&intent=eq.collection&select=id,owner_id,public_details'):[]]);
-  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,reply_to_id:p.reply_to_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,photoCount:discovery?Number(!!p.has_image):(p.photo_count??(p.has_image?1:0)),vehicleId:!discovery&&cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:discovery?'':maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.public_details?.model].filter(Boolean).join(' '))});
+  const [comments,likes,cars]=await Promise.all([db('feed_entries','?parent_id=in.('+ids+')&status=eq.published&select='+projection+'&order=created_at.asc&limit=1000'),db('feed_reactions','?entry_id=in.('+ids+')&limit=10000'),roots.some(p=>p.vehicle_id)?db('cars','?id=in.('+roots.filter(p=>p.vehicle_id).map(p=>p.vehicle_id).join(',')+')&status=in.(draft,pending,published)&ownership_ended_at=is.null&intent=eq.collection&select=id,owner_id,details'):[]]);
+  const map=p=>({...names.get(p.owner_id),id:p.id,parent_id:p.parent_id,reply_to_id:p.reply_to_id,status:p.status,garage_id:p.owner_id,mine:p.owner_id===uid,body:p.body,category:p.category,created_at:p.created_at,hasImage:!!p.has_image,photoCount:discovery?Number(!!p.has_image):(p.photo_count??(p.has_image?1:0)),vehicleId:!discovery&&cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.id||null,vehicleTitle:discovery?'':maskContact([cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.details?.brand,cars.find(c=>c.id===p.vehicle_id&&c.owner_id===p.owner_id)?.details?.model].filter(Boolean).join(' '))});
   return res.status(200).json({posts:roots.map(p=>({...map(p),...summarizeReactions(likes.filter(l=>l.entry_id===p.id&&names.has(l.owner_id)),uid),comments:comments.filter(c=>c.parent_id===p.id&&names.has(c.owner_id)).map(map)})),more:all.length>30});
  }
  if(a==='feed-media'&&method==='GET'){
@@ -152,8 +152,8 @@ export async function handleCircleFeed({db,uid,m,a,b,req,res,maskContact,identif
   }else if(b.images!==undefined||b.image!==undefined)throw err(400,'Les photos sont réservées aux publications Photo.');
   if(!parent&&category==='vehicle'){
    if(!validId(b.vehicle_id))throw err(400,'Choisissez un véhicule de votre garage.');
-   const [car]=await db('cars',byId(b.vehicle_id)+'&owner_id=eq.'+uid+'&status=eq.published&select=id,details,intent');
-   if(!car)throw err(400,'Seul un véhicule déjà publié dans votre garage peut être partagé.');
+   const [car]=await db('cars',byId(b.vehicle_id)+'&owner_id=eq.'+uid+'&status=in.(draft,published)&ownership_ended_at=is.null&select=id,details,intent');
+   if(!car)throw err(400,'Choisissez un véhicule déclaré dans votre garage.');
    if(car.intent!=='collection'){await recordConduct(db,uid,'feed',category,'market',body,maskContact,parent);return res.status(200).json(moderationResult('market'));}
    vehicle=car.id;context=[car.details?.brand,car.details?.model].filter(Boolean).join(' ');
   }

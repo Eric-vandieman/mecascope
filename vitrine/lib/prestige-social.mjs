@@ -58,21 +58,21 @@ export async function ensureRound(db,week){
 // The member garage directory is distinct from verified publications and games.
 export async function garageList(db,memberId,{includeDeclared=false,maskContact,canSeePublished=()=>true}={}){
  const suffix=memberId?'&owner_id=eq.'+memberId:'',memberSuffix=memberId?'&user_id=eq.'+memberId:'';
- const [cars,files,rows]=await Promise.all([db('cars','?status='+ (includeDeclared?'in.(draft,pending,published)':'eq.published')+'&ownership_ended_at=is.null&order=created_at.desc&limit=1000'+suffix),db('files','?kind=eq.photo&approved_photo=eq.true&select=id,car_id&limit=1000'),db('members','?status='+ (includeDeclared?'in.(approved,pending)':'eq.approved')+'&select='+memberColumns+(includeDeclared?',admission_review,admission_phone':'')+'&limit=1000'+memberSuffix)]);
+ const [cars,files,rows]=await Promise.all([db('cars','?status='+ (includeDeclared?'in.(draft,pending,published)':'eq.published')+'&ownership_ended_at=is.null&order=created_at.desc&limit=1000'+suffix),db('files','?kind=eq.photo&approved_photo=eq.true&select=id,car_id&limit=1000'),db('members','?status='+ (includeDeclared?'in.(approved,pending)':'eq.approved')+'&select='+memberColumns+',admission_review'+(includeDeclared?',admission_phone':'')+'&limit=1000'+memberSuffix)]);
  const members=includeDeclared?rows.filter(communityMember):rows;
  const allowed=new Map(members.map(m=>[m.user_id,{...publicMember(m),verified:m.status==='approved'}]));
  return {members:members.map(publicMember),cars:cars.filter(c=>allowed.has(c.owner_id)&&!c.ownership_ended_at&&c.details?.market_origin!=='external'&&(!includeDeclared||['draft','pending','published'].includes(c.status))).map(c=>{
   const m=allowed.get(c.owner_id),identity={id:c.id,member:c.owner_id,pseudo:m.pseudo,roleLabel:m.roleLabel,president:m.president,avatarTier:m.avatarTier,avatarKey:m.avatarKey};
   if(includeDeclared&&(c.status!=='published'||!m.verified||!canSeePublished(c))){
-   const d=c.details||{},fields=['brand','model','version','year'];
-   return {...identity,declared:true,ownershipVerified:!!c.ownership_verified_at,intent:'collection',market_section:null,market_pending:false,valuation:{entries:[]},passport:{},details:Object.fromEntries(fields.map(k=>[k,maskContact(String(d[k]||'')).slice(0,100)])),photos:[]};
+   const d=c.details||{},fields=['brand','model','version','year','description','mileage','engine','power','gearbox','exterior','interior','options'];
+   return {...identity,declared:true,ownershipVerified:!!c.ownership_verified_at,intent:'collection',market_section:null,market_pending:false,valuation:{entries:[]},passport:c.passport||{},details:Object.fromEntries(fields.map(k=>[k,maskContact(String(d[k]||'')).slice(0,100)])),photos:files.filter(f=>f.car_id===c.id).map(f=>f.id)};
   }
   return {...identity,intent:c.intent,market_section:marketSection(c),market_pending:isOffer(c)&&marketSection(c)===null,published_at:c.published_at,created_at:c.created_at,valuation:{entries:(c.valuation?.entries||[]).map(v=>({date:v.date,value:v.value,source:"Estimation documentée Mécascope"}))},passport:c.passport||{},details:Object.fromEntries(['brand','model','version','year','description','mileage','engine','power','gearbox','exterior','interior','options',...(['sale','considering'].includes(c.intent)?['price','market_country']:[])].map(k=>[k,c.public_details?.[k]||''])),photos:files.filter(f=>f.car_id===c.id).map(f=>f.id)};
  })};
 }
 export async function activity(db,uid,now=new Date()){
  const c=cycle(now),data=await ensureRound(db,c.week);if(!data)return {...c,preparing:true};
- const garage=await garageList(db),candidates=garage.cars.filter(x=>x.photos.length&&x.intent!=='sale');const photoCandidates=candidates.flatMap(c=>c.photos.slice(0,3).map(id=>({id,member:c.member,name:c.details.brand+' '+c.details.model}))); 
+ const garage=await garageList(db,undefined,{includeDeclared:true,maskContact:s=>String(s).replace(/(?:https?:\/\/|www\.)\S+|[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[coordonnée masquée]')}),candidates=garage.cars.filter(x=>x.photos.length&&x.intent!=='sale').map(x=>({...x,details:{brand:x.details.brand,model:x.details.model,version:x.details.version,year:x.details.year}}));const photoCandidates=candidates.flatMap(c=>c.photos.slice(0,3).map(id=>({id,member:c.member,name:c.details.brand+' '+c.details.model}))); 
  const votes=await db('ballots','?'+qWeek(c.week)+'&select=kind,owner_id,choice&limit=10000');
  const own=Object.fromEntries(votes.filter(v=>v.owner_id===uid).map(v=>[v.kind,v.choice]));
  const counts=(kind,choices)=>Object.fromEntries(choices.map(k=>[k,votes.filter(v=>v.kind===kind&&v.choice===k).length]));
@@ -85,8 +85,8 @@ export async function ballot(db,uid,b,now=new Date()){
  const data=await ensureRound(db,c.week);if(!data)throw Object.assign(Error('Animation en préparation.'),{status:503});
  let choice=String(b.choice),kind=b.kind;
  if(kind==='duel'&&!['0','1'].includes(choice)||kind==='quiz'&&!data.quiz.choices.some((_,i)=>String(i)===choice)||!['duel','collection','quiz','photo'].includes(kind))throw Object.assign(Error('Choix invalide.'),{status:400});
- if(kind==='photo'){const {cars}=await garageList(db);if(!cars.some(x=>x.intent!=='sale'&&x.member!==uid&&x.photos.slice(0,3).includes(choice)))throw Object.assign(Error('Photo indisponible ou vote pour votre propre véhicule.'),{status:400})}
- if(kind==='collection'){const {cars}=await garageList(db);if(!cars.some(x=>x.id===choice&&x.photos.length&&x.intent!=='sale'&&x.member!==uid))throw Object.assign(Error('Véhicule indisponible ou vote pour votre propre véhicule.'),{status:400})}
+ if(kind==='photo'){const {cars}=await garageList(db,undefined,{includeDeclared:true,maskContact:s=>String(s).replace(/./g,'')});if(!cars.some(x=>x.intent!=='sale'&&x.member!==uid&&x.photos.slice(0,3).includes(choice)))throw Object.assign(Error('Photo indisponible ou vote pour votre propre véhicule.'),{status:400})}
+ if(kind==='collection'){const {cars}=await garageList(db,undefined,{includeDeclared:true,maskContact:s=>String(s).replace(/./g,'')});if(!cars.some(x=>x.id===choice&&x.photos.length&&x.intent!=='sale'&&x.member!==uid))throw Object.assign(Error('Véhicule indisponible ou vote pour votre propre véhicule.'),{status:400})}
  if((await db('ballots','?'+qWeek(c.week)+'&kind=eq.'+kind+'&owner_id=eq.'+uid+'&limit=1')).length)throw Object.assign(Error('Votre choix est déjà enregistré.'),{status:409});
  await db('ballots','','POST',{week:c.week,kind,owner_id:uid,choice});return {ok:true};
 }

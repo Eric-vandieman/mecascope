@@ -71,7 +71,7 @@ export async function handleDirectory({db,uid,m,a,b,req,res,identifyFile}){
   const [row]=await db('directory',owner(target)+'&select=doc_'+kind);const file=row?.['doc_'+kind];if(!file?.data)throw fail(404,'Document indisponible.');
   res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Type',file.mime);res.setHeader('Content-Disposition','attachment; filename="prestige-'+kind+'.'+({'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.mime]||'bin')+'"');return res.status(200).send(Buffer.from(file.data,'base64'));
  }
- if(a==='directory-remove'&&req.method==='POST'){if(m?.admission_owner==='company')throw fail(409,'L’annuaire est lié à votre admission. Contactez Éric pour modifier votre situation.');await db('directory',own+'&select=owner_id','DELETE');return res.status(200).json({ok:true})}
+ if(a==='directory-remove'&&req.method==='POST'){await db('directory',own+'&select=owner_id','DELETE');return res.status(200).json({ok:true})}
  if(a==='directory-renew'&&req.method==='POST'){if(!president||!uidValid(b.id)||b.billingConfirmed!==true)throw fail(403,'Confirmation présidentielle requise.');const date=paidDate(b.paidUntil);if(!(await db('directory',owner(b.id)+'&status=eq.published&verified_at=not.is.null&select=owner_id','PATCH',{paid_until:date})).length)throw fail(404,'Fiche vérifiée introuvable.');return res.status(200).json({ok:true});}
  if(a==='directory-review'&&req.method==='POST'){
   if(!president)throw fail(403,'Réservé au président.');

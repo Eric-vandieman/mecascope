@@ -17,7 +17,7 @@ export async function renderPublicMemberProfile({root,state,id,call,el,btn,note,
   const about=el('section',undefined,'mp-about'),aboutHeader=el('h3','À propos'),bio=el('p',m.bio||'Ce membre n’a pas encore ajouté de présentation.','mp-bio');about.append(aboutHeader,bio);if(own)about.append(btn('Modifier ma présentation',onEdit));
   const distinction=el('section',undefined,'mp-distinctions');distinction.append(el('h3','Distinctions & labels'));const badges=el('div',undefined,'mp-badges');
   function earned(symbol,label,description,tone){const b=el('article',undefined,'mp-earned '+tone),icon=el('span',symbol,'mp-medal'),copy=el('div');icon.setAttribute('aria-hidden','true');copy.append(el('strong',label),el('small',description));b.append(icon,copy);badges.append(b)}
-  if(m.verified)earned('✓','Membre vérifié','Admission validée par Mécascope','verified');
+  if(m.admitted)earned('✓','Membre admis','Admission validée par le Président','verified');
   if(m.founder)earned('◆','Membre fondateur','Membre des premières adhésions fondatrices','founder');
   if(verifiedCars.length)earned('✓',plural(verifiedCars.length,'passeport véhicule vérifié','passeports véhicules vérifiés'),'Véhicules du garage présentés avec ce label','passport');
   if(awards.length)earned('★',plural(awards.length,'titre du Paddock','titres du Paddock'),'Dernier titre : '+date(awards[0].month),'champion');
