@@ -9,9 +9,9 @@ const source=readFileSync(new URL('../presence-live.js',import.meta.url),'utf8')
 function newBrowser(){
  return {storage:new Map(),cookie:'',queue:Promise.resolve()};
 }
-async function tab(browser,{url='https://xn--mcascope-b1a.fr/tarifs.html?secret=hidden',webdriver=false,visibility='visible',twice=false}={}){
+async function tab(browser,{url='https://xn--mcascope-b1a.fr/tarifs.html?secret=hidden',webdriver=false,visibility='visible',twice=false,referrer=''}={}){
  const sends=[],listeners={},notes=[];
- const document={visibilityState:visibility,addEventListener:(k,fn)=>listeners[k]=fn,
+ const document={referrer,visibilityState:visibility,addEventListener:(k,fn)=>listeners[k]=fn,
   get cookie(){return browser.cookie},set cookie(value){browser.cookie=value.split(';')[0]},
   body:{append:node=>notes.push(node.textContent)},createElement:()=>({style:{},setAttribute(){},remove(){}})};
  const ctx={window:{addEventListener:(k,fn)=>listeners[k]=fn},document,URL,location:new URL(url),
@@ -37,6 +37,15 @@ test('même navigateur entre onglets et pages ; un seul événement par chargeme
  assert.notEqual(first.sends[0].visitor,third.sends[0].visitor);
 });
 
+test('attribution : domaine seul, lien SMS marqué et identifiant de vue distinct',async()=>{
+ const b=newBrowser();
+ const first=await tab(b,{url:'https://xn--mcascope-b1a.fr/?utm_source=sms&utm_medium=sms&telephone=secret',referrer:'https://forum.example/message?email=secret'});
+ const next=await tab(b,{url:'https://xn--mcascope-b1a.fr/tarifs.html'});
+ const v=first.sends[0];
+ assert.equal(v.source,'sms');assert.equal(v.referrerHost,'forum.example');assert.equal(v.path,'/');
+ assert.equal(v.visitor,next.sends[0].visitor);assert.notEqual(v.viewId,next.sends[0].viewId);
+ assert.ok(!JSON.stringify(v).includes('secret'));
+});
 test('exclusion du propriétaire dans tous les onglets, tests automatiques et onglets masqués',async()=>{
  const b=newBrowser(),open=await tab(b);
  const opt=await tab(b,{url:'https://xn--mcascope-b1a.fr/?meca_exclure_mes_visites=1'});

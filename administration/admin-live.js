@@ -170,6 +170,48 @@ window.mecaAdminLive=async function(main,path,{passiveDossier=false}={}){
    }catch(error){if(status)status.textContent='Mesures indisponibles : '+String(error?.message||'erreur serveur');}
   }
   if(path==='/admin/statistiques'){
+   const parent=main.querySelector('#meca-pages-report');
+   if(parent&&!parent.querySelector('#meca-audience-origin')){
+    const section=document.createElement('div');section.id='meca-audience-origin';section.style.cssText='padding:16px;margin:12px 0 24px;border:1px solid #53677b;border-radius:12px;display:grid;gap:12px';
+    const make=(tag,txt)=>{const el=document.createElement(tag);if(txt!=null)el.textContent=txt;return el};
+    const heading=make('h3','Provenance et qualité du trafic');heading.style.margin='0';
+    const toolbar=make('div');toolbar.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+    const select=make('select');select.setAttribute('aria-label','Période de fréquentation');
+    for(const [days,label] of [[1,'Aujourd’hui'],[2,'Hier et aujourd’hui'],[7,'7 derniers jours'],[30,'30 derniers jours'],[90,'90 derniers jours']]){const opt=make('option',label);opt.value=days;select.append(opt)}select.value='2';
+    const refresh=make('button','Actualiser');refresh.type='button';refresh.className='btn dark small';
+    const copy=make('button','Copier le lien SMS du Cercle');copy.type='button';copy.className='btn dark small';copy.onclick=async()=>{try{await navigator.clipboard.writeText('https://xn--mcascope-b1a.fr/prestige/?utm_source=sms&utm_medium=sms');copy.textContent='Lien copié';}catch{copy.textContent='Copie indisponible';}};
+    toolbar.append(select,refresh,copy);
+    const status=make('small');status.setAttribute('role','status');
+    const cards=make('div');cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px';
+    const details=make('div');details.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px';
+    const prestige=make('div');prestige.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px';
+    const prestigeTitle=make('h4','MS Prestige · page publique (ouvertures)');prestigeTitle.style.margin='6px 0 0';
+    const note=make('small','Les accès sans référent incluent les liens SMS non marqués et les messageries privées. Les visiteurs sont des navigateurs, pas des personnes identifiées. Les durées sont des estimations par signaux visibles ; un passage court ne prouve pas qu’il s’agit d’un robot. Les ouvertures Prestige sont agrégées séparément, sans identifiant de visiteur.');
+    section.append(heading,toolbar,status,cards,details,prestigeTitle,prestige,note);parent.prepend(section);
+    const labels={not_measured:'Historique non mesuré',direct_unknown:'Direct / provenance masquée',internal:'Navigation interne',referral:'Autre site référent',sms:'SMS (lien marqué)',facebook:'Facebook',instagram:'Instagram',linkedin:'LinkedIn',tiktok:'TikTok',google:'Google',bing:'Bing',whatsapp:'WhatsApp',email:'E-mail',forum:'Forum (lien marqué)',qr:'QR code',mecascope:'Mécascope',other:'Autre site',mobile:'Mobile',tablet:'Tablette',desktop:'Ordinateur',unknown:'Inconnu'};
+    let regions;try{regions=new Intl.DisplayNames(['fr'],{type:'region'})}catch{}
+    const nice=(key,label)=>key.endsWith('countries')&&/^[A-Z]{2}$/.test(label)?(regions?.of(label)||label):key.endsWith('domains')||key==='pages'?label:(labels[label]||label);
+    const metric=(label,value)=>{const card=make('div');card.style.cssText='padding:10px;border:1px solid #53677b;border-radius:8px';const small=make('small',label),strong=make('strong',value);strong.style.cssText='display:block;font-size:21px;margin-top:5px;color:#ffdfad';card.append(small,strong);cards.append(card)};
+    const table=(container,title,key,rows,aggregate=false)=>{const box=make('div');box.style.cssText='border:1px solid #53677b;border-radius:8px;padding:10px;overflow:auto';box.append(make('strong',title));
+     if(!rows?.length){box.append(make('p','Aucune donnée mesurée sur la période.'));container.append(box);return;}
+     const t=make('table');t.style.cssText='width:100%;margin-top:8px;font-size:13px;border-collapse:collapse';const head=make('tr');
+     for(const label of (aggregate?['Origine','Ouvertures']:['Origine','Vues','Visiteurs'])){const th=make('th',label);th.style.textAlign=label==='Origine'?'left':'right';head.append(th)}t.append(head);
+     for(const row of rows){const tr=make('tr');for(const [i,val] of (aggregate?[nice(key,row.label),row.views]:[nice(key,row.label),row.views,row.visitors]).entries()){const td=make('td',String(val??'—'));td.style.cssText='padding:6px 2px;border-top:1px solid #343b45;overflow-wrap:anywhere;'+(i?'text-align:right':'');tr.append(td)}t.append(tr)}box.append(t);container.append(box)};
+    let request=0;
+    async function loadAudience(){const id=++request;refresh.disabled=true;status.textContent='Chargement des données réelles…';try{
+      const data=await call({action:'audience_sources',jours:Number(select.value)});if(id!==request||!section.isConnected)return;
+      cards.replaceChildren();details.replaceChildren();prestige.replaceChildren();
+      metric('Visites enregistrées',String(data.views??0));metric('Vues avec provenance mesurée',String(data.measured??0));metric('Anciennes vues sans suivi',String(data.not_measured??0));
+      metric('Temps visible moyen estimé',data.active_average==null?'—':String(data.active_average)+' s');metric('Vues visibles au moins 30 s',String(data.active_30s??0));metric('Ouvertures Prestige enrichies',String(data.prestige_measured??0));
+      const g=data.groups||{};
+      for(const [k,t] of [['sources','Canaux d’acquisition'],['domains','Domaines référents'],['countries','Pays approximatifs'],['devices','Appareils'],['pages','Pages consultées']])table(details,t,k,g[k]);
+      for(const [k,t] of [['prestige_sources','Canaux du Cercle'],['prestige_domains','Domaines référents du Cercle'],['prestige_countries','Pays approximatifs du Cercle'],['prestige_devices','Appareils du Cercle']])table(prestige,t,k,g[k],true);
+      status.textContent='Données réelles · actualisées à '+new Date().toLocaleTimeString('fr-FR')+' · les catégories de visiteurs ne s’additionnent pas nécessairement.';
+     }catch(error){if(id===request){status.textContent='Provenance indisponible : '+String(error?.message||'erreur serveur');cards.replaceChildren();details.replaceChildren();prestige.replaceChildren();}}finally{if(id===request)refresh.disabled=false}}
+    select.onchange=loadAudience;refresh.onclick=loadAudience;void loadAudience();
+   }
+  }
+  if(path==='/admin/statistiques'){
    const tbody=main.querySelector('#meca-pages-report-rows'),status=main.querySelector('#meca-pages-report-status');
    if(tbody){
     try{

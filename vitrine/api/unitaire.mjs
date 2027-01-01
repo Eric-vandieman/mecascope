@@ -335,7 +335,17 @@ export default async function handler(req,res){
   if(hasOwnerSession(req)||/(?:^|;\s*)__Host-meca-sans-stats=1(?:;|$)/.test(h.cookie||'')||/bot\b|crawler|spider|slurp|headless|lighthouse|uptimerobot|vercel-screenshot|facebookexternalhit|preview/i.test(ua))return res.status(204).end();
   const source=['facebook','instagram','linkedin','tiktok','google','mecascope','direct','other'].includes(req.body?.source)?req.body.source:'other';
   const device=/ipad|tablet|android(?!.*mobile)/i.test(ua)?'tablet':/mobile|iphone|ipod/i.test(ua)?'mobile':ua?'desktop':'unknown';
-  try{await query('rpc/meca_prestige_public_open',{method:'POST',body:JSON.stringify({p_source:source,p_device:device})});return res.status(204).end()}catch{return res.status(503).end()}
+  const claimed=String(req.body?.referrerHost||'').toLowerCase().replace(/\.$/,'');
+  const ref=/^(?=.{1,190}$)(?:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(claimed)?claimed:'';
+  const internal=ref&&(ref===String(h.host||'').toLowerCase().split(':')[0]||/(^|\.)(?:xn--mcascope-b1a|mecascope)\.fr$/.test(ref));
+  const tag=['sms','facebook','instagram','linkedin','tiktok','google','bing','whatsapp','email','forum','qr'].includes(req.body?.tag)?req.body.tag:'';
+  const originSource=tag||(internal?'internal':source==='direct'?(ref?'referral':'direct_unknown'):source==='other'?'referral':source);
+  const country=String(h['x-vercel-ip-country']||'').toUpperCase();
+  try{
+   if(req.body?.attribution===1)await query('rpc/meca_prestige_attribution_open',{method:'POST',body:JSON.stringify({p_legacy_source:source,p_device:device,p_source:originSource,p_host:internal?'':ref,p_country:/^[A-Z]{2}$/.test(country)?country:'unknown'})});
+   else await query('rpc/meca_prestige_public_open',{method:'POST',body:JSON.stringify({p_source:source,p_device:device})});
+   return res.status(204).end()
+  }catch{return res.status(503).end()}
  }
  if(['visit','presence','conversation','conversation-file','send-message'].includes(extra)){
   if(req.method==='POST'&&!origin(req))return res.status(403).json({message:'Origine non autorisée'});
@@ -346,15 +356,29 @@ export default async function handler(req,res){
     // Les anciens scripts envoyaient un identifiant par onglet.
     const headers=req.headers;
     if(req.body?.measurement!==2||/(?:^|;\s*)__Host-meca-sans-stats=1(?:;|$)/.test(headers.cookie||'')||
-       /bot\b|crawler|spider|slurp|headless|lighthouse|uptimerobot|vercel-screenshot/i.test(headers['user-agent']||''))return res.status(204).end();
+       /bot\b|crawler|spider|slurp|headless|lighthouse|uptimerobot|vercel-screenshot|facebookexternalhit|preview|embedly|slackbot|discordbot/i.test(headers['user-agent']||''))return res.status(204).end();
     const vid=String(req.body?.visitor||'').toLowerCase(),route=String(req.body?.path||'').normalize('NFC');
     if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(vid)||
        !/^\/[\p{L}\p{N}._%/-]{0,200}$/u.test(route))return res.status(400).end();
     // La session propriétaire est créée côté serveur : exclusion aussi sur la vitrine Prestige.
     if(['/prestige','/prestige/','/prestige/index.html'].includes(route)&&hasOwnerSession(req))return res.status(204).end();
+    const viewId=String(req.body?.viewId||'').toLowerCase();
+    const hasView=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(viewId);
     if(extra==='visit'){
      const visitorHash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update('visite-v2:'+vid).digest('hex');
-     await query('meca_visites_site',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({visiteur_hash:visitorHash,chemin:route,revision_mesure:2})});
+     const ua=String(headers['user-agent']||'');
+     const claimedHost=String(req.body?.referrerHost||'').toLowerCase().replace(/\.$/,'');
+     const referrer=/^(?=.{1,190}$)(?:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/.test(claimedHost)?claimedHost:null;
+     const ownHost=String(headers.host||'').toLowerCase().split(':')[0];
+     const internal=referrer&&(referrer===ownHost||/(^|\.)(?:xn--mcascope-b1a|mecascope)\.fr$/.test(referrer));
+     const tags=['sms','facebook','instagram','linkedin','tiktok','google','bing','whatsapp','email','forum','qr'];
+     const tag=tags.includes(req.body?.source)?req.body.source:null;
+     const domainSource=referrer&&[['facebook','facebook.com'],['instagram','instagram.com'],['linkedin','linkedin.com'],['tiktok','tiktok.com'],['google','google.com'],['google','google.fr'],['bing','bing.com'],['whatsapp','whatsapp.com']].find(([,domain])=>referrer===domain||referrer.endsWith('.'+domain))?.[0];
+     const source=tag||(internal?'internal':referrer?(domainSource||'referral'):'direct_unknown');
+     const country=String(headers['x-vercel-ip-country']||'').toUpperCase();
+     const device=/ipad|tablet|android(?!.*mobile)/i.test(ua)?'tablet':/mobile|iphone|ipod/i.test(ua)?'mobile':/Mozilla\//i.test(ua)?'desktop':'unknown';
+     const attribution=hasView?{view_id:viewId,source,referrer_host:internal?null:referrer,country_code:/^[A-Z]{2}$/.test(country)?country:null,device,active_seconds:0}:{};
+     await query('meca_visites_site',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({visiteur_hash:visitorHash,chemin:route,revision_mesure:2,...attribution})});
      return res.status(204).end();
     }
     const visitorHash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update('presence:'+vid).digest('hex');
@@ -362,6 +386,13 @@ export default async function handler(req,res){
      method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
      body:JSON.stringify({visiteur_hash:visitorHash,chemin:route,dernier_signal:new Date().toISOString()})
     });
+    if(hasView){
+     const seconds=Math.min(1800,Math.max(0,Math.trunc(Number(req.body?.activeSeconds)||0)));
+     if(seconds>=1){
+      const hash=createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update('visite-v2:'+vid).digest('hex');
+      await query('meca_visites_site?view_id=eq.'+viewId+'&visiteur_hash=eq.'+hash+'&active_seconds=lt.'+seconds,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({active_seconds:seconds})}).catch(()=>{});
+     }
+    }
     return res.status(204).end();
    }
    if(['conversation','conversation-file'].includes(extra)&&req.method!=='GET'||extra==='send-message'&&req.method!=='POST')return res.status(405).end();

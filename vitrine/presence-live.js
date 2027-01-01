@@ -26,6 +26,15 @@
    return;
   }
   if(excluded()||navigator.webdriver===true)return;
+  // Attribution limitée à un domaine et à des codes de campagne connus : aucun URL complet.
+  let referrerHost='';
+  try{const ref=new URL(document.referrer||'');if(['http:','https:'].includes(ref.protocol))referrerHost=ref.hostname.toLowerCase();}catch{}
+  const sourceTag=(url.searchParams.get('utm_source')||'').toLowerCase();
+  const mediumTag=(url.searchParams.get('utm_medium')||'').toLowerCase();
+  const allowedTags=['sms','facebook','instagram','linkedin','tiktok','google','bing','whatsapp','email','forum','qr'];
+  const source=allowedTags.includes(sourceTag)?sourceTag:allowedTags.includes(mediumTag)?mediumTag:'';
+  const viewId=crypto.randomUUID();
+  let activeSeconds=0,visibleSince=0;
   const stableId=()=>{
    let id=localStorage.getItem(browserKey);
    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id||'')){
@@ -44,9 +53,13 @@
   if(!/^\/[^\s?#]{0,200}$/.test(path))return;
   const send=(action,visitor)=>fetch('/api/unitaire',{method:'POST',credentials:'same-origin',cache:'no-store',
    headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({action,visitor,path,measurement:2}),keepalive:true});
+   body:JSON.stringify({action,visitor,path,measurement:2,viewId,referrerHost,source,activeSeconds}),keepalive:true});
   async function signal(force){
-   if(document.visibilityState!=='visible'||navigator.onLine===false||pending||excluded())return;
+   if(document.visibilityState!=='visible'||navigator.onLine===false||excluded()){visibleSince=0;return;}
+   const now=Date.now();
+   if(visibleSince)activeSeconds=Math.min(1800,activeSeconds+Math.min(35,Math.max(0,Math.floor((now-visibleSince)/1000))));
+   visibleSince=now;
+   if(pending)return;
    if(!force&&pageSent&&Date.now()-lastSent<23000)return;
    pending=true;
    try{
@@ -54,7 +67,7 @@
     if(excluded()||document.visibilityState!=='visible')return;
     if(!pageSent){
      pageSent=true;
-     send('visit',id).catch(()=>{});
+     await send('visit',id).catch(()=>{});
     }
     const response=await send('presence',id);
     if(response.ok)lastSent=Date.now();

@@ -203,7 +203,7 @@
   if(document.querySelector('script[data-meca-presence-live],script[src^="/presence-live.js"]'))return;
   const script=document.createElement('script');
   script.dataset.mecaPresenceLive='1';
-  script.src='/presence-live.js?v=20261203-audience-v2';
+  script.src='/presence-live.js?v=20270101-attribution';
   script.defer=true;
   document.head.append(script);
  }catch{}
