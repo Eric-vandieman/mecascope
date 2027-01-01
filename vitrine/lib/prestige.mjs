@@ -364,7 +364,7 @@ export function makeHandler(admin=false){return async function handler(req,res){
   if(a==='dream-generate'&&req.method==='POST')return res.status(200).json(await generateDream(s,dream));
   throw E(405,'Méthode non autorisée.');
  }
- if(['showroom-info','showroom-image','showroom-generate','showroom-illustrate'].includes(a)){
+ if(['showroom-info','showroom-image','showroom-generate','showroom-illustrate','showroom-visual-save'].includes(a)){
   const id=req.method==='GET'?req.query?.id:b.id;
   const [car]=uuid(id)?await db('cars',byId(id)):[];
   if(!car||car.ownership_ended_at||m?.status==='suspended')throw E(404,'Showroom introuvable.');
@@ -377,6 +377,14 @@ export function makeHandler(admin=false){return async function handler(req,res){
   const allowIllustration=!isExternal(car)&&(own||garageAccess),allowReference=own||publishedAccess||(garageAccess&&car.status!=='published');
   const files=await db('files','?car_id=eq.'+car.id+'&kind=eq.photo');
   const info=statusShowroom(car,files,own,{allowReference,allowIllustration});
+  if(a==='showroom-visual-save'&&req.method==='POST'){
+   if(!own||isExternal(car)||!['draft','pending','published'].includes(car.status))throw E(403,'Réservé au propriétaire du garage.');
+   if(info.status==='generating')throw E(409,'Le showroom est en cours de création. Réessayez dans quelques instants.');
+   const sh=car.showroom||{},visual_details=Object.fromEntries(['exterior','interior','options','description'].map(k=>[k,maskContact(text(b.details?.[k],k==='description'?500:100))]));
+   const q='?id=eq.'+car.id+'&owner_id=eq.'+uid+'&ownership_ended_at=is.null&showroom=eq.'+encodeURIComponent(JSON.stringify(sh));
+   if(!(await db('cars',q,'PATCH',{showroom:{...sh,visual_details}})).length)throw E(409,'Le showroom a changé. Réessayez.');
+   return res.status(200).json({ok:true,visual_details});
+  }
   if(a==='showroom-generate'&&req.method==='POST'){
    const authorized=own&&b.consent===true;
    if(!authorized&&!(b.auto===true&&info.canAutoReference))throw E(403,'La création IA doit être autorisée par le propriétaire.');

@@ -399,7 +399,9 @@ function vehicleShowcase(initial,collection=[initial],context={}){
  top.append(brand,owner,closeButton);
  const scene=el('div',undefined,'showroom-scene'),hero=el('img',undefined,'showroom-hero'),empty=el('div',undefined,'showroom-empty'),shade=el('div',undefined,'showroom-shade');
  hero.draggable=false;hero.hidden=true;empty.hidden=true;
- scene.append(hero,empty,shade);
+ const stage=el('div',undefined,'garage-stage'),tint=el('div',undefined,'garage-wall-tint'),wallLogo=el('div',undefined,'garage-wall-logo'),visualNotice=el('p',undefined,'garage-visual-notice');
+ wallLogo.setAttribute('aria-label','MS Prestige');wallLogo.append(el('strong','MS'),el('span','PRESTIGE'));
+ stage.append(tint,wallLogo,visualNotice);stage.hidden=true;scene.append(stage,hero,empty,shade);
  const spec=el('aside',undefined,'showroom-panel showroom-technical'),gallery=el('aside',undefined,'showroom-panel showroom-gallery'),right=el('div',undefined,'showroom-right'),sale=el('aside',undefined,'showroom-panel showroom-sale'),caption=el('div',undefined,'showroom-caption'),nav=el('div',undefined,'showroom-navigation');
  const lightbox=el('section',undefined,'showroom-lightbox');lightbox.hidden=true;lightbox.setAttribute('role','region');lightbox.setAttribute('aria-label','Portfolio du véhicule');
  const photoImage=el('img',undefined,'showroom-lightbox-photo'),photoTitle=el('p',undefined,'showroom-lightbox-title');
@@ -423,7 +425,7 @@ function vehicleShowcase(initial,collection=[initial],context={}){
   photoClose.focus();
  }
  function displayScene(c,url,token,mode='reference'){
-  if(token!==renderId)return;const tag=caption.querySelector('.showroom-kicker');if(tag&&!context.market)tag.textContent=mode==='illustration'?'ILLUSTRATION IA · MODÈLE REPRÉSENTATIF':mode==='reference'?'SHOWROOM IA · D’APRÈS LES PHOTOS DU MEMBRE':'SHOWROOM IA · ILLUSTRATION';hero.alt=(mode==='illustration'?'Illustration représentative de ':'Reconstitution IA de ')+carTitle(c)+' dans un garage inspiré de '+(c.details.brand||'sa marque');hero.src=url;hero.hidden=false;empty.hidden=true;modeButton.disabled=false;
+  if(token!==renderId)return;const tag=caption.querySelector('.showroom-kicker'),label=mode==='illustration'?'Représentation du modèle — ce n’est pas le véhicule réel.':'Reconstitution IA d’après les photos du propriétaire — pas une photographie réelle.';if(tag&&!context.market)tag.textContent=label;visualNotice.textContent=label;const ownNote=gallery.querySelector('.garage-owner-photo-note');if(ownNote)ownNote.textContent=mode==='reference'?'Ajoutez de nouvelles photos réelles pour préciser la reconstitution de votre voiture.':'Ajoutez des photos réelles pour retrouver votre voiture dans le garage.';hero.alt=(mode==='illustration'?'Représentation du modèle ':'Reconstitution IA de ')+carTitle(c)+' dans le garage MS Prestige';hero.src=url;hero.hidden=false;empty.hidden=true;modeButton.disabled=false;
   hero.onerror=()=>{if(token===renderId){hero.hidden=true;empty.hidden=false;empty.replaceChildren(el('strong','Showroom indisponible'),el('p','Les photos du véhicule restent consultables dans le portfolio.'));modeButton.disabled=true}};
  }
  function sceneStatus(c,title,description,button){
@@ -446,7 +448,7 @@ function vehicleShowcase(initial,collection=[initial],context={}){
     attemptedShowrooms.add(illKey);runShowroomJob(c.id,'showroom-illustrate',{}).then(()=>{if(token===renderId)refreshScene(c,token)});
    }
    if(info.status==='generating'||showroomBusy(c.id)){
-    if(!info.available)sceneStatus(c,'Création de votre showroom','Le modèle déclaré est en cours de représentation par IA.');
+    if(!info.available)sceneStatus(c,'Création de votre showroom','Le véhicule est en cours de préparation pour le garage MS Prestige.');
     pollTimer=setTimeout(()=>refreshScene(c,token),5000);return;
    }
    if(info.available)return;
@@ -484,8 +486,9 @@ function vehicleShowcase(initial,collection=[initial],context={}){
  }
  function draw(){
   const c=current,d=c.details||{},views=showroomViews(c),at=group.findIndex(x=>x.id===c.id);
+  const uniform=!context.market&&!c.demo;dialog.classList.toggle('uniform-garage',uniform);stage.hidden=!uniform;stage.dataset.tone=String(Math.max(at,0)%5);visualNotice.textContent='';if(uniform)stage.insertBefore(hero,visualNotice);else scene.insertBefore(hero,empty);
   dialog.setAttribute('aria-label','Showroom — '+carTitle(c));
-  owner.textContent=context.market?(marketExclusive(c)?'Off Market · Exclusivité':c.market==='external'?'Sélection Prestige · sélection Éric':'Sélection Prestige · véhicule membre'):c.own?'Mon garage':c.pseudo?'Garage de '+c.pseudo:'Collection Prestige';
+  owner.textContent=context.market?(marketExclusive(c)?'Off Market · Exclusivité':c.market==='external'?'Sélection Prestige · sélection Éric':'Sélection Prestige · véhicule membre'):isOwnCar(c)?'Mon garage':c.pseudo?'Garage de '+c.pseudo:'Collection Prestige';
   spec.replaceChildren(el('span','FICHE TECHNIQUE','showroom-kicker'),el('h2',d.brand||'Véhicule'),el('p',[d.model,d.version].filter(Boolean).join(' '),'showroom-model'));
   const grid=el('dl',undefined,'showroom-specs');
   const fields=[['year','Année'],['engine','Motorisation'],['power','Puissance'],['mileage','Kilométrage'],['gearbox','Transmission'],['exterior','Carrosserie'],['interior','Sellerie'],['options','Options & spécificités'],['origin','Origine'],['market_country','Localisation actuelle'],['owners','Propriétaires'],['condition','État'],['history','Historique'],['maintenance','Entretien']];
@@ -496,6 +499,17 @@ function vehicleShowcase(initial,collection=[initial],context={}){
   else if(!c.demo)spec.append(el('div','Passeport non vérifié','showroom-passport pending'));
   if(!c.declared&&(!context.market||state.member?.status==='approved'))spec.append(control('Tendance du marché',()=>{dialog.close();observatoryDetail(c)},'showroom-market'));
   gallery.replaceChildren(el('span',c.demo?'PORTFOLIO IA':'PHOTOS RÉELLES','showroom-kicker'),el('p',c.demo?'Vues illustrées du véhicule · profil IA':c.market==='external'?'Photographies de l’opportunité fournies par Éric. Cliquez pour agrandir.':'Portfolio original du propriétaire. Cliquez pour agrandir.','showroom-gallery-help'));
+  if(uniform&&isOwnCar(c)){
+   const box=el('section',undefined,'garage-owner-personalize'),photoNote=el('p','Ajoutez des photos réelles pour retrouver votre voiture dans le garage.','garage-owner-photo-note');
+   const photoInput=el('input');photoInput.type='file';photoInput.accept='image/*';photoInput.multiple=true;photoInput.hidden=true;const feedback=el('p','','showroom-gallery-help');
+   const add=control('Ajouter des photos réelles',()=>photoInput.click(),'showroom-next');
+   photoInput.addEventListener('change',async()=>{if(!photoInput.files.length)return;add.disabled=true;feedback.textContent='Envoi des photos…';try{for(const file of photoInput.files)await call('upload',{kind:'photo',car_id:c.id,data:await encodeFile(file)});feedback.textContent='Photos enregistrées. Création IA en cours ; les photos restent privées jusqu’à validation.';attemptedShowrooms.delete(c.id+':ref');startShowroomGen(c.id).then(result=>{if(!feedback.isConnected)return;if(result.error)feedback.textContent=result.error;else feedback.textContent='Vos photos sont enregistrées.';if(current.id===c.id)refreshScene(c,renderId)});if(current.id===c.id)refreshScene(c,renderId);}catch(e){feedback.textContent=e.message}finally{add.disabled=false;photoInput.value=''}});
+   box.append(photoNote,add,photoInput,el('small','En ajoutant des photos, vous autorisez leur utilisation par l’IA pour recréer votre véhicule. Évitez les plaques, personnes et documents visibles.','showroom-gallery-help'),feedback);
+   const more=el('details',undefined,'garage-owner-details'),summary=el('summary','Compléter la description du véhicule'),fields=el('div',undefined,'garage-owner-fields');more.append(summary);box.append(el('p','Plus vous renseignez la couleur, les jantes, les options et la description, plus la représentation dans votre garage sera précise.','showroom-gallery-help'));
+   const ownCar=(state.cars||[]).find(x=>x.id===c.id)||c,values={...(ownCar.details||{}),...(ownCar.showroom?.visual_details||{})},inputs={};
+   for(const [key,label] of [['exterior','Couleur / carrosserie'],['interior','Sellerie'],['options','Jantes et options'],['description','Description du véhicule']]){const field=el('label',label),input=el(key==='description'?'textarea':'input');input.maxLength=key==='description'?500:100;input.value=values[key]||'';input.placeholder=key==='description'?'Détails visibles, modifications, particularités…':label;field.append(input);fields.append(field);inputs[key]=input;}
+   const message=el('p','','showroom-gallery-help'),save=control('Enregistrer la description',async()=>{save.disabled=true;try{const result=await call('showroom-visual-save',{id:c.id,details:Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.value]))});ownCar.showroom={...(ownCar.showroom||{}),visual_details:result.visual_details};message.textContent='Description enregistrée. La représentation sera actualisée automatiquement.';attemptedShowrooms.delete(c.id+':ref');attemptedShowrooms.delete(c.id+':illustration');if(current.id===c.id)refreshScene(c,renderId);}catch(e){message.textContent=e.message}finally{save.disabled=false}},'showroom-next');more.append(fields,save,message);box.append(more);gallery.append(box);
+  }
   const list=el('div',undefined,'showroom-thumbnails');
   for(const [i,view] of views.entries()){
    const b=control(' ',()=>showPhoto(i),'showroom-thumbnail');b.textContent='';b.setAttribute('aria-label','Afficher '+view.title);const photo=el('img');photo.src=view.src;photo.alt=view.title;photo.loading='lazy';const box=el('span',undefined,'showroom-thumb-image');if(view.half!==undefined)box.classList.add(view.half?'crop-rear':'crop-front');box.append(photo);b.append(box,el('span',view.title,'showroom-thumb-caption'));list.append(b)
