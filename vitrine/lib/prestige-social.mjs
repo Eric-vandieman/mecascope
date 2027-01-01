@@ -1,5 +1,6 @@
 import {marketSection,isOffer} from './prestige-offmarket.mjs';
 import {publicMember,memberColumns} from './prestige-member.mjs';
+import {communityMember} from './prestige-discovery.mjs';
 const DAY=86400000;
 const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const local=(d)=>Object.fromEntries(fmt.formatToParts(d).map(p=>[p.type,p.value]));
@@ -54,10 +55,20 @@ export async function ensureRound(db,week){
  const content={pairIndex:i,pair:pair.map(({name,engine,power,years,drive,asset})=>({name,engine,power,years,drive,asset})),intro:short(ai?.intro,500)||THEMES[i],quiz:seed,ai:!!ai};
  await db('rounds','?'+qWeek(week),'PATCH',{content});return content;
 }
-export async function garageList(db,memberId){
- const [cars,files,members]=await Promise.all([db('cars','?status=eq.published&order=created_at.desc&limit=1000'+(memberId?'&owner_id=eq.'+memberId:'')),db('files','?kind=eq.photo&approved_photo=eq.true&select=id,car_id&limit=1000'),db('members','?status=eq.approved&select='+memberColumns+'&limit=1000'+(memberId?'&user_id=eq.'+memberId:''))]);
- const allowed=new Map(members.map(m=>[m.user_id,publicMember(m)]));
- return {members:members.map(publicMember),cars:cars.filter(c=>allowed.has(c.owner_id)&&c.details?.market_origin!=='external').map(c=>({id:c.id,member:c.owner_id,pseudo:allowed.get(c.owner_id).pseudo,roleLabel:allowed.get(c.owner_id).roleLabel,president:allowed.get(c.owner_id).president,avatarTier:allowed.get(c.owner_id).avatarTier,avatarKey:allowed.get(c.owner_id).avatarKey,intent:c.intent,market_section:marketSection(c),market_pending:isOffer(c)&&marketSection(c)===null,published_at:c.published_at,created_at:c.created_at,valuation:{entries:(c.valuation?.entries||[]).map(v=>({date:v.date,value:v.value,source:"Estimation documentée Mécascope"}))},passport:c.passport||{},details:Object.fromEntries(['brand','model','version','year','description','mileage','engine','power','gearbox','exterior','interior','options',...(['sale','considering'].includes(c.intent)?['price','market_country']:[])].map(k=>[k,c.public_details?.[k]||''])),photos:files.filter(f=>f.car_id===c.id).map(f=>f.id)}))};
+// The member garage directory is distinct from verified publications and games.
+export async function garageList(db,memberId,{includeDeclared=false,maskContact,canSeePublished=()=>true}={}){
+ const suffix=memberId?'&owner_id=eq.'+memberId:'',memberSuffix=memberId?'&user_id=eq.'+memberId:'';
+ const [cars,files,rows]=await Promise.all([db('cars','?status='+ (includeDeclared?'in.(draft,pending,published)':'eq.published')+'&ownership_ended_at=is.null&order=created_at.desc&limit=1000'+suffix),db('files','?kind=eq.photo&approved_photo=eq.true&select=id,car_id&limit=1000'),db('members','?status='+ (includeDeclared?'in.(approved,pending)':'eq.approved')+'&select='+memberColumns+(includeDeclared?',admission_review,admission_phone':'')+'&limit=1000'+memberSuffix)]);
+ const members=includeDeclared?rows.filter(communityMember):rows;
+ const allowed=new Map(members.map(m=>[m.user_id,{...publicMember(m),verified:m.status==='approved'}]));
+ return {members:members.map(publicMember),cars:cars.filter(c=>allowed.has(c.owner_id)&&!c.ownership_ended_at&&c.details?.market_origin!=='external'&&(!includeDeclared||['draft','pending','published'].includes(c.status))).map(c=>{
+  const m=allowed.get(c.owner_id),identity={id:c.id,member:c.owner_id,pseudo:m.pseudo,roleLabel:m.roleLabel,president:m.president,avatarTier:m.avatarTier,avatarKey:m.avatarKey};
+  if(includeDeclared&&(c.status!=='published'||!m.verified||!canSeePublished(c))){
+   const d=c.details||{},fields=['brand','model','version','year'];
+   return {...identity,declared:true,ownershipVerified:!!c.ownership_verified_at,intent:'collection',market_section:null,market_pending:false,valuation:{entries:[]},passport:{},details:Object.fromEntries(fields.map(k=>[k,maskContact(String(d[k]||'')).slice(0,100)])),photos:[]};
+  }
+  return {...identity,intent:c.intent,market_section:marketSection(c),market_pending:isOffer(c)&&marketSection(c)===null,published_at:c.published_at,created_at:c.created_at,valuation:{entries:(c.valuation?.entries||[]).map(v=>({date:v.date,value:v.value,source:"Estimation documentée Mécascope"}))},passport:c.passport||{},details:Object.fromEntries(['brand','model','version','year','description','mileage','engine','power','gearbox','exterior','interior','options',...(['sale','considering'].includes(c.intent)?['price','market_country']:[])].map(k=>[k,c.public_details?.[k]||''])),photos:files.filter(f=>f.car_id===c.id).map(f=>f.id)};
+ })};
 }
 export async function activity(db,uid,now=new Date()){
  const c=cycle(now),data=await ensureRound(db,c.week);if(!data)return {...c,preparing:true};
